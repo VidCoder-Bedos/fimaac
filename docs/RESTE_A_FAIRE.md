@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #47.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #48.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -50,6 +50,7 @@
 | P30 | Tri des tableaux au clavier, `aria-sort`, comparaison française et vides en fin | #45 |
 | P31 | Contraste : formule WCAG, 32 écrans corrigés, garde-fou de balayage | #46 |
 | P32 | Fonds pleins : encre mesurée, puces du calendrier lisibles, libellés SVG et graphiques | #47 |
+| P33 | Tri partagé : `SortableTh` extrait, balance et échéances triables, codes comparés comme des codes | #48 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -146,8 +147,13 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     (`bestTextOn`) pour les couleurs venues des données ; libellés SVG et couleurs
     de seuil corrigés ; garde-fou de quatre balayages. Reste : les **teintes
     claires des barres de composition** (`#34d399`, `#a78bfa`…), qui demandent une
-    palette séquentielle dédiée, et l'extension du tri aux autres tables
-    (balance, documents, échéances).
+    palette séquentielle dédiée.
+    ~~Extension du tri~~ — **fait (PR #48)** : `SortableTh` extrait en composant
+    partagé, **balance** (6 colonnes) et **matrice des obligations** triables,
+    avec un **comparateur par colonne** (`compareCodes`) parce qu'un code de
+    compte ne se compare pas comme un montant : la comparaison générique range
+    « 601 » avant « 4011 ». Documents (grille de cartes) et calendrier légal
+    (chronologique par construction) restent sans tri — décision écrite.
 13. **Densité des écrans** — jusqu'à 9 onglets ; cible ≤ 5 + sous-navigation.
 14. ~~**Parcours d'amorçage**~~ — **fait (PR #38)** : six étapes **déduites de
     l'état réel** (organisation, NIF, exercice ouvert, écritures, équilibre de la

@@ -14,6 +14,7 @@
 //      exonérée et signalée : c'est un fait comptable, pas une hypothèse.
 // ============================================================================
 import type { Account, JournalEntry } from "./types";
+import { autoliquidationSummary, type AutoliquidationSummary } from "./autoliquidation";
 
 export interface VatVentilationParams {
   /** Taux paramétrés, en %. Par défaut 18 et 9 (taux togolais), plus 0. */
@@ -58,8 +59,12 @@ export interface VatVentilation {
     ecart: number;
     deductible: number;
     deductibleImmo: number;
+    /** TVA autoliquidée portée en 4456 : due et déduite, donc neutre sur le net. */
+    autoliquidee: number;
     net: number;
   };
+  /** P35 — achats intracommunautaires déclarés (voir lib/autoliquidation). */
+  autoliquidation: AutoliquidationSummary;
   controls: VatControl[];
   blockingCount: number;
   warningCount: number;
@@ -165,6 +170,9 @@ export function ventilateVat(
   const mixedRate: string[] = [];
   /** Factures éclatées dont une part (base ou TVA) a dû être déduite. */
   const splitInferred: string[] = [];
+
+  // P35 — périmètre identique à celui de la ventilation : les écritures validées.
+  const autoliquidation = autoliquidationSummary(entries.filter((e) => e.status === "validated"));
 
   for (const entry of entries) {
     if (entry.status !== "validated") continue;
@@ -294,9 +302,10 @@ export function ventilateVat(
       ecart: round2(acc.ecart + b.ecart),
       deductible: round2(deductible),
       deductibleImmo: round2(deductibleImmo),
+      autoliquidee: 0,
       net: 0,
     }),
-    { base: 0, collectee: 0, theorique: 0, ecart: 0, deductible: round2(deductible), deductibleImmo: round2(deductibleImmo), net: 0 },
+    { base: 0, collectee: 0, theorique: 0, ecart: 0, deductible: round2(deductible), deductibleImmo: round2(deductibleImmo), autoliquidee: round2(autoliquidation.booked), net: 0 },
   );
   totals.net = round2(totals.collectee - totals.deductible);
 
@@ -356,6 +365,16 @@ export function ventilateVat(
           : `${splitInferred.length} facture(s) éclatée(s) avec une part déduite faute de code sur la ligne : ${splitInferred.slice(0, 5).join(", ")}${splitInferred.length > 5 ? "…" : ""}. Renseigner le code taxe de chaque ligne rend la répartition opposable.`,
     },
     {
+      id: "autoliquidation",
+      label: "Autoliquidation des achats intracommunautaires",
+      level: autoliquidation.count === 0 ? "ok" : autoliquidation.missing > 0.5 ? "warning" : "ok",
+      detail: autoliquidation.count === 0
+        ? "Aucun achat ne déclare d'autoliquidation (aucune ligne ne porte de code AUTOLIQ)."
+        : autoliquidation.missing > 0.5
+          ? `${autoliquidation.count} achat(s) déclarent une autoliquidation pour ${autoliquidation.montant.toFixed(0)}, dont ${autoliquidation.missing.toFixed(0)} non comptabilisés : la TVA due (4456) et la TVA déductible (4452) doivent être passées du même montant — ${autoliquidation.incomplete.slice(0, 5).map((l) => l.number).join(", ")}.`
+          : `${autoliquidation.count} achat(s) autoliquidé(s) pour ${autoliquidation.booked.toFixed(0)} : TVA due (4456) et déductible (4452) du même montant, net nul.`,
+    },
+    {
       id: "deductible",
       label: "TVA déductible et immobilisations",
       level: "ok",
@@ -366,6 +385,7 @@ export function ventilateVat(
   return {
     bands: list,
     totals,
+    autoliquidation,
     controls,
     blockingCount: controls.filter((c) => c.level === "blocking").length,
     warningCount: controls.filter((c) => c.level === "warning").length,

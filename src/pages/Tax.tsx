@@ -4,7 +4,7 @@ import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Tabs, Field, Select } from "../components/ui";
 import { computeTax } from "../lib/tax";
-import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment } from "../lib/actions";
+import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation } from "../lib/actions";
 import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
 import { totalAdjustments } from "../lib/fiscalite";
@@ -299,6 +299,38 @@ export default function Tax() {
                   </div>
                 ))}
               </div>
+              {vat.autoliquidation.count > 0 && (
+                <div className="mt-4 rounded-xl border border-slate-200 p-3">
+                  <p className="text-sm font-semibold text-slate-800">
+                    Autoliquidation — {vat.autoliquidation.count} achat(s) intracommunautaire(s)
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    TVA autoliquidable {fcfa(vat.autoliquidation.montant)} · comptabilisée {fcfa(vat.autoliquidation.booked)}
+                    {vat.autoliquidation.missing > 0.5
+                      ? ` · reste ${fcfa(vat.autoliquidation.missing)} : la dette (4456) et la déduction (4452) doivent entrer ensemble.`
+                      : " · dette et déduction du même montant, net nul sur la trésorerie."}
+                  </p>
+                  {vat.autoliquidation.incomplete.length > 0 && (
+                    <ul className="mt-2 space-y-1.5">
+                      {vat.autoliquidation.incomplete.map((l) => (
+                        <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-600">Écriture {l.number} — {fcfa(l.missing)}</span>
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              const r = bookAutoliquidation(l.id);
+                              if (!r.ok) { toast(r.error); return; }
+                              toast(`TVA autoliquidée ${fcfa(r.montant ?? 0)} comptabilisée : 4456 (due) et 4452 (déductible).`);
+                            }}
+                          >
+                            Comptabiliser
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
               <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
                 La TVA déductible ({fcfa(vat.totals.deductible)}, dont {fcfa(vat.totals.deductibleImmo)} d'immobilisations) n'est pas ventilée par taux : elle n'en dépend pas.
                 Taux paramétrés dans le moteur réglementaire ; les codes taxe des lignes priment sur toute déduction.

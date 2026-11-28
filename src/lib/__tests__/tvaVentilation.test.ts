@@ -215,3 +215,50 @@ describe("TVA — ventilation par taux", () => {
 });
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * P35 — L'autoliquidation vue depuis la déclaration.
+ *
+ * Un achat intracommunautaire ne crée pas de base taxée (aucune vente), mais il
+ * crée une TVA due **et** une TVA déductible. La déclaration doit donc en dire
+ * quelque chose, même quand elle ne change pas le net.
+ */
+describe("P35 — autoliquidation dans la ventilation", () => {
+  const achatAutoliq = (number: string, avecTva: boolean) => {
+    const lines: Line[] = [
+      { accountId: "601", debit: 100_000, taxCode: "AUTOLIQ" },
+      ...(avecTva
+        ? [
+            { accountId: "4452", debit: 18_000 } as Line,
+            { accountId: "4456", credit: 18_000 } as Line,
+          ]
+        : []),
+      { accountId: "4011", credit: 100_000 },
+    ];
+    return entry(number, lines);
+  };
+
+  it("signale un achat autoliquidable dont la TVA n'est pas comptabilisée", () => {
+    const v = ventilateVat([achatAutoliq("AC-1", false)], accounts);
+    expect(v.autoliquidation).toMatchObject({ count: 1, montant: 18_000, booked: 0, missing: 18_000 });
+    const ctrl = v.controls.find((c) => c.id === "autoliquidation")!;
+    expect(ctrl.level).toBe("warning");
+    expect(ctrl.detail).toContain("AC-1");
+    expect(v.totals.autoliquidee).toBe(0);
+  });
+
+  it("une autoliquidation comptabilisée est neutre, et mesurée", () => {
+    const v = ventilateVat([achatAutoliq("AC-1", true)], accounts);
+    expect(v.autoliquidation.missing).toBe(0);
+    expect(v.controls.find((c) => c.id === "autoliquidation")!.level).toBe("ok");
+    expect(v.totals.autoliquidee).toBe(18_000);
+    // Neutre : la TVA due et la TVA déductible s'annulent, le net ne bouge pas.
+    expect(v.totals.net).toBe(0);
+  });
+
+  it("sans achat intracommunautaire, le contrôle le dit sans alarmer", () => {
+    const v = ventilateVat([], accounts);
+    expect(v.autoliquidation.count).toBe(0);
+    expect(v.controls.find((c) => c.id === "autoliquidation")!.level).toBe("ok");
+  });
+});

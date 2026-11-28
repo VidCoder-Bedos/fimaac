@@ -21,6 +21,7 @@ import { isThirdPartyAccount } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
 import { ventilateVat } from "./tvaVentilation";
+import { autoliquidationLines, autoliquidationStatus } from "./autoliquidation";
 import { computeMonthlyDueDate, computeAnnualDueDate } from "./obligations";
 import { resolveTaxRule, profileOfCompany, validateCategory } from "./taxRegime";
 
@@ -1324,6 +1325,49 @@ export function clearManualNote(companyId: string, exercise: string, code: strin
       `Saisie de la note ${code} (exercice ${exercise}) supprimée`);
   });
   return { ok: true };
+}
+
+/**
+ * P35 — Comptabiliser l'autoliquidation d'un achat intracommunautaire.
+ *
+ * L'écriture ne porte que le HT chez le fournisseur : la TVA, c'est nous qui la
+ * devons **et** qui la déduisons. On n'ajoute donc jamais une seule ligne — la
+ * dette (4456) et la déduction (4452) entrent ensemble, du même montant, pour
+ * que l'écriture reste équilibrée et que la déclaration porte les deux.
+ *
+ * Refus explicites : rien à autoliquider, ou déjà comptabilisée — on
+ * n'ajoute pas un second 4456 sur une écriture qui le porte déjà.
+ */
+export function bookAutoliquidation(entryId: string): { ok: boolean; montant?: number; error?: string } {
+  const db = getDB();
+  const entry = db.entries.find((e) => e.id === entryId);
+  if (!entry) return { ok: false, error: "Écriture introuvable." };
+  if (entry.status === "cancelled") return { ok: false, error: "Une écriture annulée ne s'autoliquide pas." };
+  const status = autoliquidationStatus(entry);
+  if (!status.required) return { ok: false, error: "Aucune ligne d'achat ne porte de code d'autoliquidation (AUTOLIQ)." };
+  if (status.missing <= 0.5) return { ok: false, error: "Autoliquidation déjà comptabilisée sur cette écriture." };
+
+  const montant = status.missing;
+  mutate((s) => {
+    const target = s.entries.find((e) => e.id === entryId);
+    if (!target) return;
+    for (const l of autoliquidationLines(montant)) {
+      target.lines.push({
+        id: uid(),
+        accountId: l.accountId,
+        label: l.label,
+        debit: l.debit,
+        credit: l.credit,
+        taxCode: null,
+        thirdPartyId: null,
+        analytic: null,
+      });
+    }
+    target.updatedAt = new Date().toISOString();
+    audit(s, currentUserId() || "", currentOrgId() || "", "AUTOLIQ", "JournalEntry", entry.number,
+      `TVA autoliquidée ${montant} FCFA : 4456 (due) et 4452 (déductible), net nul`);
+  });
+  return { ok: true, montant };
 }
 
 export function assignThirdPartyToLine(entryId: string, lineIndex: number, thirdPartyId: string): { ok: boolean; error?: string } {

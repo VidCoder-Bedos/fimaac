@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #49.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #50.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -52,6 +52,7 @@
 | P32 | Fonds pleins : encre mesurée, puces du calendrier lisibles, libellés SVG et graphiques | #47 |
 | P33 | Tri partagé : `SortableTh` extrait, balance et échéances triables, codes comparés comme des codes | #48 |
 | P34 | TVA ventilée **à la ligne** : une facture à deux taux est éclatée, restes répartis et signalés | #49 |
+| P35 | **Autoliquidation** : 4456/4452 déclarées par code, contrôle, action tracée, neutralité mesurée | #50 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -113,9 +114,13 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    50 000 @9 % ne sont plus déclarés 150 000 à 18 %, ce qui créait un écart de
    −4 500) ; les restes sans code se répartissent au prorata de la TVA théorique
    et le contrôle dit lesquels ont été **déduits** ; la somme des tranches vaut
-   le total au centime. Reste : **autoliquidation** sur les achats
-   intracommunautaires (TVA due = TVA déductible, sans flux) — elle demande de
-   créer les deux lignes de TVA à la saisie.
+   le total au centime. ~~Autoliquidation~~ — **fait (PR #50)** : une ligne
+   d'achat qui porte le code `AUTOLIQ` déclare l'autoliquidation ; la dette
+   (4456 « TVA transférée ») et la déduction (4452 « TVA récupérable sur
+   achats ») sont posées **ensemble**, du même montant, par une action tracée
+   qui refuse d'ajouter un second 4456 ; le contrôle mesure ce qui manque et la
+   neutralité, et le net de TVA ne bouge pas. Reste : la **détection
+   automatique** — elle exige le pays du tiers, que la base ne porte pas.
 10. ~~**Cas 441 débiteur**~~ — **fait (PR #30)** : le sens du solde décide du
     côté du bilan (nouveau poste « Créances sociales et fiscales »), dans le
     moteur de liasse **et** dans le moteur factorisé. Le total du bilan passe de

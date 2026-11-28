@@ -248,7 +248,7 @@ export default function Tax() {
             <div className="mt-4 flex items-start gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-700"><Info size={14} className="mt-0.5 shrink-0" /> Calcul explicable, identique à celui de l'onglet Calculs : TVA nette = TVA collectée (443) − TVA déductible (445) − crédit reporté. La base HT est le chiffre d'affaires comptable (comptes 70), et non la TVA collectée.</div>
             <div className="mt-6">
               <h4 className="font-bold text-slate-800">Ventilation par taux</h4>
-              <p className="mb-3 text-xs text-slate-500">18 % · 9 % · exonéré — la TVA nette ci-dessus ne peut être juste que si la ventilation l'est.</p>
+              <p className="mb-3 text-xs text-slate-500">18 % · 9 % · exonéré — une facture qui mélange deux taux est <strong>éclatée ligne à ligne</strong> : sa base à 9 % n'est pas déclarée à 18 %.</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>

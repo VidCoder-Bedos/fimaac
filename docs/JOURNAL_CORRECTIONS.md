@@ -458,3 +458,13 @@
 | Mesures | `compareValues("601","4011") < 0` mais `compareCodes("601","4011") > 0` — la comparaison générique offrait **un tri faux** · balance triée sur les codes → `401, 4011, 4111, 4472, 601` · sur les débits décroissants → `4111, 601, 401, 4011, 4472` · libellés à la française → `Achats, Clients, État, Fournisseurs, Fournisseurs divers` · échéances → `-12j, -2j, 0j, 3j` · un **zéro n'est pas un vide** (0 se trie, le vide reste en fin) |
 | Vérifications | `tsc` 0 erreur · `vitest` **395/395** (6 nouveaux) · build 9,29 s |
 | Limite déclarée | **Documents** n'est pas un tableau (grille de cartes déjà filtrée) et le **calendrier légal** est chronologique par construction : ni l'un ni l'autre ne reçoit de tri, et la raison est écrite plutôt que laissée vide. |
+
+## P34 — La TVA se ventile à la ligne (PR #49)
+| Point | Détail |
+|---|---|
+| Symptôme | La ventilation par taux existait (P5/#19), mais une facture mêlant deux taux était seulement **signalée** puis rangée entière dans la tranche du premier code rencontré (`rate = distinct[0]`). Une facture de 150 000 HT dont 100 000 à 18 % et 50 000 à 9 % était déclarée **150 000 à 18 %** : TVA théorique 27 000 pour ≤22 500 comptabilisés, écart **−4 500**, et **0** de base à 9 %. |
+| Décision | Éclater **par ligne d'écriture** (c'est la ligne qui porte le code taxe), répartir les restes au prorata de la TVA théorique, et ne jamais rendre une part déduite silencieuse. Le chemin mono-taux reste identique. |
+| Livré | `tvaVentilation.ts` : lecture ligne à ligne (`perRate`), `splitUncoded` (répartition exacte au centime, arrondi à la dernière tranche), tranche à 0 % traitée comme les autres, contrôle « Factures à plusieurs taux » distinguant éclatement **lu** et éclatement **déduit** ; `Tax.tsx` : la phrase de la grille dit désormais l'éclatement ; 5 tests, 1 réécrit. |
+| Mesures | facture mixte 100 000 @18 + 50 000 @9, TVA codée → tranches **100 000/18 000** et **50 000/4 500**, écart **0**, contrôle `ok` · TVA non codée (22 500) → **18 000 / 4 500** (le prorata des bases aurait donné 15 000 / 7 500) et contrôle `warning` « part déduite » · sommes de tranches sur une facture à centimes : base **100 000,00**, TVA **11 999,99**, au centime près · exonération mêlée → tranche **0 % : 40 000** · mono-taux : **1** tranche, `inferred` **0** · **dossier de démonstration inchangé** : base 20 190 000, collectée 3 634 200, net **2 473 332** |
+| Vérifications | `tsc` 0 erreur · `vitest` **399/399** (5 nouveaux) · build 12,39 s |
+| Reste | **autoliquidation** des achats intracommunautaires (TVA due = TVA déductible) : elle exige de créer deux lignes de TVA, donc de toucher la saisie — lot suivant. |

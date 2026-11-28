@@ -58,9 +58,33 @@ export function compareValues(a: unknown, b: unknown): number {
  * décroissant — sinon la première ligne d'un tri descendant serait toujours une
  * ligne sans donnée.
  */
-export function sortRows<T>(rows: readonly T[], state: SortState, valueOf: (row: T, key: string) => unknown): T[] {
+export type RowComparator = (a: unknown, b: unknown) => number;
+
+/**
+ * P33 — Un **code** se compare comme un code, pas comme un nombre.
+ *
+ * `compareValues` lit les chiffres comme des nombres (« 601 » avant « 4011 »),
+ * ce qui est le bon comportement pour un montant et le mauvais pour un plan
+ * comptable, où l'ordre de lecture est `401` → `4011` → `601`. La comparaison
+ * est donc strictement lexicographique, caractère par caractère.
+ */
+export function compareCodes(a: unknown, b: unknown): number {
+  const left = String(a ?? "");
+  const right = String(b ?? "");
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/**
+ * Trie sans jamais modifier l'entrée (tri stable, vides en fin).
+ *
+ * `comparators` permet de remplacer la comparaison **pour une colonne donnée**
+ * sans toucher aux autres : c'est ainsi qu'une colonne de codes garde son ordre
+ * de plan comptable pendant qu'une colonne de montants se compare en nombres.
+ */
+export function sortRows<T>(rows: readonly T[], state: SortState, valueOf: (row: T, key: string) => unknown, comparators: Record<string, RowComparator> = {}): T[] {
   if (!state) return [...rows];
   const factor = state.direction === "asc" ? 1 : -1;
+  const compare = comparators[state.key] ?? compareValues;
   return rows
     .map((row, index) => ({ row, index }))
     .sort((left, right) => {
@@ -69,7 +93,7 @@ export function sortRows<T>(rows: readonly T[], state: SortState, valueOf: (row:
       // Les vides ne changent jamais de camp, quel que soit le sens demandé.
       if (isBlank(a) && !isBlank(b)) return 1;
       if (!isBlank(a) && isBlank(b)) return -1;
-      const diff = compareValues(a, b) * factor;
+      const diff = compare(a, b) * factor;
       return diff !== 0 ? diff : left.index - right.index;
     })
     .map((x) => x.row);

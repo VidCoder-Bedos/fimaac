@@ -14,6 +14,9 @@ import type { BadgeTone } from "../components/ui";
 import { generateObligationInstances, summarizeObligations, companyProfileFrom } from "../lib/obligations";
 import { holidayMonthMap, addHoliday, removeHoliday } from "../lib/actions";
 import { toast } from "../lib/toast";
+// P33 — le tri s'étend aux échéances : mêmes en-têtes, même annonce d'état.
+import { sortRows, type SortState } from "../lib/tableSort";
+import { SortableTh } from "../components/SortableTh";
 
 const STATUS_META: Record<string, { tone: BadgeTone; label: string; icon: React.ReactNode }> = {
   a_venir: { tone: "slate", label: "À venir", icon: <Clock size={12} /> },
@@ -44,6 +47,24 @@ interface UnifiedObligation {
   assigneeId?: string | null;
 }
 
+/**
+ * P33 — valeur de tri d'une obligation, colonne par colonne.
+ * « J restants » trie sur le nombre de jours réels : un retard de 12 jours passe
+ * donc avant une échéance à 3 jours, ce que le libellé affiché (« 12j de
+ * retard ») ne permettrait pas de comparer.
+ */
+function obligationSortValue(o: UnifiedObligation, key: string): unknown {
+  switch (key) {
+    case "client": return o.companyName;
+    case "label": return o.label;
+    case "due": return o.dueDate;
+    case "days": return daysUntil(o.dueDate);
+    case "amount": return o.amount;
+    case "status": return (STATUS_META[o.status] || STATUS_META.a_venir).label;
+    default: return "";
+  }
+}
+
 function normalizeStatus(raw: string): string {
   const s = raw.toLowerCase();
   if (s.includes("overdue") || s.includes("retard") || s.includes("past")) return "en_retard";
@@ -65,6 +86,7 @@ export default function Obligations() {
   const [tab, setTab] = useState("matrix");
   const [filterCat, setFilterCat] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [sort, setSort] = useState<SortState>(null);
   const [calMonth, setCalMonth] = useState(new Date());
   const [horizon, setHorizon] = useState(12);
   const companies = useMemo(() => {
@@ -274,16 +296,16 @@ export default function Obligations() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
-                        <th className="px-4 py-2">Client</th>
-                        <th className="px-4 py-2">Obligation</th>
-                        <th className="px-4 py-2 text-right">Échéance</th>
-                        <th className="px-4 py-2 text-center">J restants</th>
-                        <th className="px-4 py-2 text-right">Montant</th>
-                        <th className="px-4 py-2 text-center">Statut</th>
+                        <SortableTh label="Client" sortKey="client" state={sort} onToggle={setSort} />
+                        <SortableTh label="Obligation" sortKey="label" state={sort} onToggle={setSort} />
+                        <SortableTh label="Échéance" sortKey="due" state={sort} onToggle={setSort} align="right" />
+                        <SortableTh label="J restants" sortKey="days" state={sort} onToggle={setSort} align="right" />
+                        <SortableTh label="Montant" sortKey="amount" state={sort} onToggle={setSort} align="right" />
+                        <SortableTh label="Statut" sortKey="status" state={sort} onToggle={setSort} align="right" />
                       </tr>
                     </thead>
                     <tbody>
-                      {items.map((o) => {
+                      {sortRows(items, sort, obligationSortValue).map((o) => {
                         const days = daysUntil(o.dueDate);
                         const isLate = days < 0 && o.status !== "paye" && o.status !== "depose";
                         const meta = STATUS_META[o.status] || STATUS_META.a_venir;

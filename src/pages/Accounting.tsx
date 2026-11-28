@@ -14,7 +14,8 @@ import type { Account, Journal, JournalEntry, JournalEntryLine, ThirdParty, Acco
 import { auditNumbering } from "../lib/entryNumbering";
 import { auditFiscalYearPlacement } from "../lib/periods";
 import { missingFor } from "../lib/emptyStates";
-import { sortRows, toggleSort, ariaSort, type SortState } from "../lib/tableSort";
+import { sortRows, compareCodes, type SortState } from "../lib/tableSort";
+import { SortableTh } from "../components/SortableTh";
 import AccountInquiry from "../components/AccountInquiry";
 import { EntryEditor } from "../components/EntryEditor";
 import { Can } from "../components/Can";
@@ -607,6 +608,20 @@ function LedgerView({ entries, accounts }: { entries: JournalEntry[]; accounts: 
 /* ---------------- Balance ---------------- */
 function BalanceView({ entries, accounts, onOpen }: { entries: JournalEntry[]; accounts: Account[]; onOpen?: (code: string) => void }) {
   const rows = trialBalance(entries, accounts);
+  // P33 — la balance se trie, et ses codes se comparent comme des codes :
+  // « 401 » avant « 4011 » avant « 601 », pas l'inverse.
+  const [sort, setSort] = useState<SortState>(null);
+  const ordered = sortRows(rows, sort, (r, key) => {
+    switch (key) {
+      case "code": return r.code;
+      case "label": return r.label;
+      case "debit": return r.debit;
+      case "credit": return r.credit;
+      case "soldeDebit": return r.soldeDebit;
+      case "soldeCredit": return r.soldeCredit;
+      default: return "";
+    }
+  }, { code: compareCodes });
   const classes = classTotals(entries, accounts);
   const tDebit = rows.reduce((s, r) => s + r.debit, 0);
   const tCredit = rows.reduce((s, r) => s + r.credit, 0);
@@ -625,10 +640,15 @@ function BalanceView({ entries, accounts, onOpen }: { entries: JournalEntry[]; a
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
-                <th className="px-3 py-2">Compte</th><th className="px-3 py-2">Libellé</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde D</th><th className="px-3 py-2 text-right">Solde C</th>
+                <SortableTh label="Compte" sortKey="code" state={sort} onToggle={setSort} />
+                <SortableTh label="Libellé" sortKey="label" state={sort} onToggle={setSort} />
+                <SortableTh label="Débit" sortKey="debit" state={sort} onToggle={setSort} align="right" />
+                <SortableTh label="Crédit" sortKey="credit" state={sort} onToggle={setSort} align="right" />
+                <SortableTh label="Solde D" sortKey="soldeDebit" state={sort} onToggle={setSort} align="right" />
+                <SortableTh label="Solde C" sortKey="soldeCredit" state={sort} onToggle={setSort} align="right" />
               </tr></thead>
               <tbody>
-                {rows.map((r) => <tr key={r.code} className="cursor-pointer border-b border-slate-50 hover:bg-indigo-50/40" onDoubleClick={onOpen ? () => onOpen(r.code) : undefined} title="Double-clic pour consulter le compte"><td className="px-3 py-2 font-mono font-semibold">{r.code}</td><td className="px-3 py-2 text-slate-600">{r.label}</td><td className="px-3 py-2 text-right tabular-nums">{r.debit ? fcfa(r.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.credit ? fcfa(r.credit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeDebit ? fcfa(r.soldeDebit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeCredit ? fcfa(r.soldeCredit) : "—"}</td></tr>)}
+                {ordered.map((r) => <tr key={r.code} className="cursor-pointer border-b border-slate-50 hover:bg-indigo-50/40" onDoubleClick={onOpen ? () => onOpen(r.code) : undefined} title="Double-clic pour consulter le compte"><td className="px-3 py-2 font-mono font-semibold">{r.code}</td><td className="px-3 py-2 text-slate-600">{r.label}</td><td className="px-3 py-2 text-right tabular-nums">{r.debit ? fcfa(r.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.credit ? fcfa(r.credit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeDebit ? fcfa(r.soldeDebit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeCredit ? fcfa(r.soldeCredit) : "—"}</td></tr>)}
                 <tr className="border-t-2 border-slate-200 font-bold text-slate-800"><td className="px-3 py-2" colSpan={2}>TOTAUX</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(tDebit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(tCredit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(tSoldeD)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(tSoldeC)}</td></tr>
               </tbody>
             </table>
@@ -754,32 +774,3 @@ function MissingTiersView({ companyId, entries, tiers }: { companyId: string; en
   );
 }
 
-/**
- * P30 — En-tête de colonne triable.
- * L'état est porté par `aria-sort` (annoncé par les lecteurs d'écran) et par une
- * flèche visible ; le bouton reste atteignable au clavier, comme n'importe quel
- * contrôle, et le tri se fait avec Entrée ou Espace.
- */
-function SortableTh({ label, sortKey, state, onToggle, align = "left" }: {
-  label: string;
-  sortKey: string;
-  state: SortState;
-  onToggle: (next: SortState) => void;
-  align?: "left" | "right";
-}) {
-  const active = state?.key === sortKey;
-  const direction = ariaSort(state, sortKey);
-  return (
-    <th scope="col" aria-sort={direction} className={`px-3 py-2 ${align === "right" ? "text-right" : ""}`}>
-      <button
-        type="button"
-        onClick={() => onToggle(toggleSort(state, sortKey))}
-        className={`inline-flex items-center gap-1 rounded font-semibold uppercase tracking-wide transition hover:text-slate-700 ${active ? "text-slate-800" : "text-slate-500"}`}
-        title={direction === "ascending" ? "Tri croissant — cliquer pour inverser" : direction === "descending" ? "Tri décroissant — cliquer pour revenir à l'ordre d'origine" : "Trier sur cette colonne"}
-      >
-        {label}
-        <span aria-hidden className={active ? "text-indigo-600" : "text-slate-500"}>{direction === "ascending" ? "▲" : direction === "descending" ? "▼" : "↕"}</span>
-      </button>
-    </th>
-  );
-}

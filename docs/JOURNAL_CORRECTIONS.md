@@ -448,3 +448,13 @@
 | Mesures | blanc sur `amber-500` **2,15** → `amber-700` **5,02** · `sky-500` **2,77** → `sky-700` **5,93** · `slate-400` **2,56** → `slate-600` **7,58** · `rose-500` **3,67** → `rose-700` **6,29** · `emerald-500` **2,54** → `emerald-700` **5,48** · `#f59e0b` en blanc **2,15**, en ardoise **8,31** · `#10b981` en blanc 2,54, en ardoise **7,04** · meilleure encre sur `#6366f1` = **4,47** (d'où la pastille) · aplats sous 3:1 restants : **2**, déclarés (pastille décorative sur dégradé, `1,92:1`) · textes SVG à couleur variable : **0** |
 | Vérifications | `tsc` 0 erreur · `vitest` **389/389** (14 nouveaux) · build 12,62 s |
 | Limite déclarée | Les **teintes claires des barres de composition** (`#34d399`, `#6ee7b7`, `#a3e635`, `#a78bfa`, `#ec4899`) restent sous 3:1 : ce sont des aplats **côte à côte**, nommés en légende, et non du texte. Les assombrir uniformément effacerait la distinction entre séries ; le sujet mérite une palette séquentielle dédiée, inscrite au registre. |
+
+## P33 — Le tri partout, et les codes comparés comme des codes (PR #48)
+| Point | Détail |
+|---|---|
+| Symptôme | La PR #45 avait rendu triable le **journal des écritures** et laissé le reste : la **balance générale** (6 colonnes) et la **matrice des obligations** ne se triaient pas du tout — sur une balance de plusieurs centaines de lignes, il fallait trier à l'œil ou exporter. |
+| Décision | Un seul composant d'en-tête, extrait de `Accounting.tsx` pour être réutilisé ; et, l'extension révélant le cas, un **comparateur par colonne** : un code de compte ne se compare pas comme un montant. |
+| Livré | `SortableTh` extrait vers `src/components/SortableTh.tsx` ; `compareCodes` + 4ᵉ paramètre `comparators` de `sortRows` ; balance triable sur Compte, Libellé, Débit, Crédit, Solde D, Solde C ; matrice des obligations triable sur Client, Obligation, Échéance, J restants, Montant, Statut ; 6 tests. |
+| Mesures | `compareValues("601","4011") < 0` mais `compareCodes("601","4011") > 0` — la comparaison générique offrait **un tri faux** · balance triée sur les codes → `401, 4011, 4111, 4472, 601` · sur les débits décroissants → `4111, 601, 401, 4011, 4472` · libellés à la française → `Achats, Clients, État, Fournisseurs, Fournisseurs divers` · échéances → `-12j, -2j, 0j, 3j` · un **zéro n'est pas un vide** (0 se trie, le vide reste en fin) |
+| Vérifications | `tsc` 0 erreur · `vitest` **395/395** (6 nouveaux) · build 9,29 s |
+| Limite déclarée | **Documents** n'est pas un tableau (grille de cartes déjà filtrée) et le **calendrier légal** est chronologique par construction : ni l'un ni l'autre ne reçoit de tri, et la raison est écrite plutôt que laissée vide. |

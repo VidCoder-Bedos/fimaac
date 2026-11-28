@@ -123,14 +123,77 @@ describe("TVA — ventilation par taux", () => {
     expect(c.detail).toContain("TVA_BIDON");
   });
 
-  it("signale une facture qui mélange deux taux", () => {
+  it("éclate une facture qui mélange deux taux, quand chaque ligne porte son code", () => {
     const mixed = entry("FA-6", [
+      { accountId: "701", credit: 100_000, taxCode: "TVA18" },
+      { accountId: "701", credit: 50_000, taxCode: "TVA9" },
+      { accountId: "4431", credit: 18_000, taxCode: "TVA18" },
+      { accountId: "4431", credit: 4_500, taxCode: "TVA9" },
+    ]);
+    const v = ventilateVat([mixed], accounts);
+    const at18 = v.bands.find((b) => b.rate === 18)!;
+    const at9 = v.bands.find((b) => b.rate === 9)!;
+    // Avant P34, toute la facture tombait dans une seule tranche (celle du
+    // premier code rencontré) : 150 000 de base à 18 % et 0 à 9 %.
+    expect(at18.base).toBe(100_000);
+    expect(at18.vat).toBe(18_000);
+    expect(at9.base).toBe(50_000);
+    expect(at9.vat).toBe(4_500);
+    expect(v.controls.find((c) => c.id === "mixte")?.level).toBe("ok");
+    expect(v.controls.find((c) => c.id === "mixte")?.detail).toContain("éclatée");
+  });
+
+  it("répartit la TVA restée sans code au prorata de la TVA théorique, et le dit", () => {
+    const mixed = entry("FA-7", [
       { accountId: "701", credit: 100_000, taxCode: "TVA18" },
       { accountId: "701", credit: 50_000, taxCode: "TVA9" },
       { accountId: "4431", credit: 22_500 },
     ]);
     const v = ventilateVat([mixed], accounts);
-    expect(v.controls.find((c) => c.id === "mixte")?.level).toBe("warning");
+    // 22 500 se répartit au prorata des TVA théoriques (18 000 / 4 500) : on
+    // retrouve exactement les montants d'une facture 100 000 à 18 % + 50 000 à
+    // 9 %, au lieu des 15 000 / 7 500 qu'un prorata des bases donnerait à tort.
+    expect(v.bands.find((b) => b.rate === 18)!.vat).toBe(18_000);
+    expect(v.bands.find((b) => b.rate === 9)!.vat).toBe(4_500);
+    const ctrl = v.controls.find((c) => c.id === "mixte")!;
+    expect(ctrl.level).toBe("warning");
+    expect(ctrl.detail).toContain("part déduite");
+  });
+
+  it("la somme des tranches vaut exactement le total de la facture (pas de centime perdu)", () => {
+    const odd = entry("FA-8", [
+      { accountId: "701", credit: 33_333.33, taxCode: "TVA18" },
+      { accountId: "707", credit: 66_666.67, taxCode: "TVA9" },
+      { accountId: "4431", credit: 11_999.99 },
+    ]);
+    const v = ventilateVat([odd], accounts);
+    const baseSum = v.bands.reduce((s, b) => s + b.base, 0);
+    const vatSum = v.bands.reduce((s, b) => s + b.vat, 0);
+    expect(Math.round(baseSum * 100) / 100).toBe(100_000);
+    expect(Math.round(vatSum * 100) / 100).toBe(11_999.99);
+  });
+
+  it("éclate aussi quand l'un des taux est une exonération", () => {
+    const mixed = entry("FA-9", [
+      { accountId: "701", credit: 100_000, taxCode: "TVA18" },
+      { accountId: "701", credit: 40_000, taxCode: "EXO" },
+      { accountId: "4431", credit: 18_000, taxCode: "TVA18" },
+    ]);
+    const v = ventilateVat([mixed], accounts);
+    expect(v.bands.find((b) => b.rate === 0)!.base).toBe(40_000);
+    expect(v.bands.find((b) => b.rate === 0)!.vat).toBe(0);
+    expect(v.bands.find((b) => b.rate === 18)!.base).toBe(100_000);
+  });
+
+  it("ne touche pas au cas d'une facture à un seul taux", () => {
+    const single = entry("FA-10", [
+      { accountId: "701", credit: 200_000, taxCode: "TVA18" },
+      { accountId: "4431", credit: 36_000, taxCode: "TVA18" },
+    ]);
+    const v = ventilateVat([single], accounts);
+    expect(v.bands).toHaveLength(1);
+    expect(v.bands[0]).toMatchObject({ rate: 18, base: 200_000, vat: 36_000, inferred: 0, entries: 1 });
+    expect(v.controls.find((c) => c.id === "mixte")?.detail).toContain("Aucune facture");
   });
 
   it("ventile la TVA déductible et isole les immobilisations", () => {

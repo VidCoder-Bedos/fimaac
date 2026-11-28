@@ -103,6 +103,44 @@ const rateLabel = (rate: number) =>
   rate === 0 ? "Exonéré (0 %)" : `Taux ${rate} %`;
 
 /**
+ * Répartit ce qui n'a pas de code sur les tranches déjà identifiées.
+ *
+ * Une base sans code se répartit au prorata des bases codées ; une TVA sans code
+ * au prorata des TVA codées — à défaut, au prorata de la TVA théorique de chaque
+ * tranche, puis des bases. Les centimes d'arrondi vont à la dernière tranche,
+ * pour que la somme des tranches vaille **exactement** le total de la facture.
+ */
+function splitUncoded(
+  perRate: Map<number, { base: number; vat: number }>,
+  codedRates: number[],
+  baseSansCode: number,
+  vatSansCode: number,
+): Map<number, { base: number; vat: number }> {
+  const out = new Map<number, { base: number; vat: number }>(
+    codedRates.map((r) => [r, { base: perRate.get(r)!.base, vat: perRate.get(r)!.vat }]),
+  );
+  const distribute = (total: number, weights: number[], field: "base" | "vat") => {
+    if (Math.abs(total) < 0.005) return;
+    const sum = weights.reduce((s, w) => s + Math.abs(w), 0);
+    if (sum <= 0) return;
+    let done = 0;
+    codedRates.forEach((r, i) => {
+      const cell = out.get(r)!;
+      const isLast = i === codedRates.length - 1;
+      const part = isLast ? round2(total - done) : round2((total * Math.abs(weights[i])) / sum);
+      done = round2(done + part);
+      cell[field] = round2(cell[field] + part);
+    });
+  };
+  distribute(baseSansCode, codedRates.map((r) => perRate.get(r)!.base), "base");
+  const vatWeights = codedRates.map((r) => perRate.get(r)!.vat);
+  const vatSum = vatWeights.reduce((s, w) => s + Math.abs(w), 0);
+  const weights = vatSum > 0 ? vatWeights : codedRates.map((r) => (perRate.get(r)!.base * r) / 100);
+  distribute(vatSansCode, weights, "vat");
+  return out;
+}
+
+/**
  * Ventile la TVA collectée d'un dossier par taux.
  * Périmètre : écritures **validées** uniquement (un brouillon ne se déclare pas).
  */
@@ -125,40 +163,97 @@ export function ventilateVat(
   const offGrid: string[] = [];
   const withoutVat: string[] = [];
   const mixedRate: string[] = [];
+  /** Factures éclatées dont une part (base ou TVA) a dû être déduite. */
+  const splitInferred: string[] = [];
 
   for (const entry of entries) {
     if (entry.status !== "validated") continue;
 
-    // Base et TVA de l'écriture, lues sur les comptes, jamais sur un montant saisi.
+    // Base, TVA et **taux porté par chaque ligne**, lus sur les comptes et sur
+    // les codes taxe — jamais sur un montant saisi.
     let base = 0;
     let vat = 0;
-    const lineCodes = new Set<string>();
+    // P34 — ventilation à la ligne : ce que chaque taux porte réellement.
+    const perRate = new Map<number, { base: number; vat: number }>();
+    let baseSansCode = 0;
+    let vatSansCode = 0;
+    const rateOfLine = (taxCode: string | null | undefined): number | null => {
+      if (!taxCode) return null;
+      const code = String(taxCode).trim().toUpperCase();
+      const resolved = rateFromTaxCode(code, codes);
+      if (resolved === null) {
+        unknownCodes.add(code);
+        return null;
+      }
+      return resolved;
+    };
+    const bump = (rate: number, field: "base" | "vat", amount: number) => {
+      const cell = perRate.get(rate) ?? { base: 0, vat: 0 };
+      cell[field] += amount;
+      perRate.set(rate, cell);
+    };
+
     for (const l of entry.lines) {
       const account = l.accountId;
-      if (isRevenue(account)) base += (l.credit || 0) - (l.debit || 0);
-      if (isVatCollected(account)) vat += (l.credit || 0) - (l.debit || 0);
+      const rev = (l.credit || 0) - (l.debit || 0);
+      if (isRevenue(account)) {
+        base += rev;
+        const r = rateOfLine(l.taxCode);
+        if (r === null) baseSansCode += rev;
+        else bump(r, "base", rev);
+      }
+      if (isVatCollected(account)) {
+        vat += rev;
+        const r = rateOfLine(l.taxCode);
+        if (r === null) vatSansCode += rev;
+        else bump(r, "vat", rev);
+      }
       if (isVatDeductible(account)) {
         const amount = (l.debit || 0) - (l.credit || 0);
         deductible += amount;
         if (isVatImmo(account)) deductibleImmo += amount;
       }
-      if (l.taxCode) {
-        const code = String(l.taxCode).trim().toUpperCase();
-        if (rateFromTaxCode(code, codes) === null) unknownCodes.add(code);
-        else if (isRevenue(account) || isVatCollected(account)) lineCodes.add(code);
-      }
     }
 
     if (base <= 0) continue;
 
+    /** Tranche d'un taux, créée à la demande (un taux hors grille reste mesuré). */
+    const bandOf = (rate: number) => {
+      let band = bands.get(rate);
+      if (!band) {
+        band = { rate, label: rateLabel(rate), base: 0, vat: 0, vatTheorique: 0, ecart: 0, entries: 0, inferred: 0 };
+        bands.set(rate, band);
+      }
+      return band;
+    };
+
+    const codedRates = [...perRate.keys()].sort((a, b) => b - a);
+
+    // ── Cas 1 : la facture porte plusieurs taux ────────────────────────────
+    // Elle est **éclatée** au lieu d'être rangée dans une seule tranche : c'est
+    // la seule façon qu'une base à 9 % ne soit pas déclarée à 18 %.
+    if (codedRates.length >= 2) {
+      mixedRate.push(entry.number);
+      const parts = splitUncoded(perRate, codedRates, baseSansCode, vatSansCode);
+      const deduced = Math.abs(baseSansCode) > 0.005 || Math.abs(vatSansCode) > 0.005;
+      if (deduced) splitInferred.push(entry.number);
+      for (const r of codedRates) {
+        const part = parts.get(r)!;
+        const band = bandOf(r);
+        band.base = round2(band.base + part.base);
+        band.vat = round2(band.vat + part.vat);
+        band.entries += 1;
+        if (deduced) band.inferred += 1;
+      }
+      continue;
+    }
+
+    // ── Cas 2 : un seul taux (ou aucun code) — comportement historique ─────
     // 1. code explicite ; 2. taux effectif ; 3. exonéré constaté.
     let rate: number | null = null;
     let inferred = false;
-    const codedRates = [...lineCodes].map((c) => rateFromTaxCode(c, codes)!).filter((r) => r !== undefined);
-    if (codedRates.length > 0) {
-      const distinct = [...new Set(codedRates)];
-      if (distinct.length > 1) mixedRate.push(entry.number);
-      rate = distinct[0];
+    if (codedRates.length === 1) {
+      rate = codedRates[0];
     } else if (vat > 0) {
       const snapped = snapRate((vat / base) * 100, rates, tolerance);
       if (snapped) {
@@ -176,12 +271,11 @@ export function ventilateVat(
       withoutVat.push(entry.number);
     }
 
-    const band = bands.get(rate) ?? { rate, label: rateLabel(rate), base: 0, vat: 0, vatTheorique: 0, ecart: 0, entries: 0, inferred: 0 };
+    const band = bandOf(rate);
     band.base = round2(band.base + base);
     band.vat = round2(band.vat + vat);
     band.entries += 1;
     if (inferred) band.inferred += 1;
-    bands.set(rate, band);
   }
 
   const list = [...bands.values()]
@@ -253,9 +347,13 @@ export function ventilateVat(
     },
     {
       id: "mixte",
-      label: "Un taux par facture",
-      level: mixedRate.length === 0 ? "ok" : "warning",
-      detail: mixedRate.length === 0 ? "Aucune facture ne mélange deux taux." : `Factures à deux taux ou plus : ${mixedRate.slice(0, 5).join(", ")} (ventilation à faire au niveau de la ligne).`,
+      label: "Factures à plusieurs taux",
+      level: splitInferred.length === 0 ? "ok" : "warning",
+      detail: mixedRate.length === 0
+        ? "Aucune facture ne mélange deux taux."
+        : splitInferred.length === 0
+          ? `${mixedRate.length} facture(s) à plusieurs taux, éclatée(s) à la ligne : ${mixedRate.slice(0, 5).join(", ")}${mixedRate.length > 5 ? "…" : ""}.`
+          : `${splitInferred.length} facture(s) éclatée(s) avec une part déduite faute de code sur la ligne : ${splitInferred.slice(0, 5).join(", ")}${splitInferred.length > 5 ? "…" : ""}. Renseigner le code taxe de chaque ligne rend la répartition opposable.`,
     },
     {
       id: "deductible",

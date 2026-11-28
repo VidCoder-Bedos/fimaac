@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #48.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #49.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -51,6 +51,7 @@
 | P31 | Contraste : formule WCAG, 32 écrans corrigés, garde-fou de balayage | #46 |
 | P32 | Fonds pleins : encre mesurée, puces du calendrier lisibles, libellés SVG et graphiques | #47 |
 | P33 | Tri partagé : `SortableTh` extrait, balance et échéances triables, codes comparés comme des codes | #48 |
+| P34 | TVA ventilée **à la ligne** : une facture à deux taux est éclatée, restes répartis et signalés | #49 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -107,9 +108,14 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    le Regulatory Engine (c'est une source OTR, pas une donnée à inventer).
 9. ~~**TVA à taux multiples**~~ — **fait (PR #19)** : ventilation par taux avec
    résolution code taxe → taux effectif → exonération constatée, contrôles et
-   affichage dans la grille. Reste : **ventilation à la ligne** (une facture
-   mêlant deux taux est aujourd'hui signalée, pas éclatée) et **autoliquidation**
-   sur les achats intracommunautaires.
+   affichage dans la grille. ~~Ventilation à la ligne~~ — **fait (PR #49)** : une
+   facture à deux taux alimente **une tranche par taux** (100 000 @18 % +
+   50 000 @9 % ne sont plus déclarés 150 000 à 18 %, ce qui créait un écart de
+   −4 500) ; les restes sans code se répartissent au prorata de la TVA théorique
+   et le contrôle dit lesquels ont été **déduits** ; la somme des tranches vaut
+   le total au centime. Reste : **autoliquidation** sur les achats
+   intracommunautaires (TVA due = TVA déductible, sans flux) — elle demande de
+   créer les deux lignes de TVA à la saisie.
 10. ~~**Cas 441 débiteur**~~ — **fait (PR #30)** : le sens du solde décide du
     côté du bilan (nouveau poste « Créances sociales et fiscales »), dans le
     moteur de liasse **et** dans le moteur factorisé. Le total du bilan passe de

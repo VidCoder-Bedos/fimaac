@@ -625,7 +625,36 @@ export function updateTaxRate(code: string, rate: number, verified: boolean): vo
   });
 }
 
-export function generateTvaDeclaration(companyId: string): { ok: boolean; error?: string } {
+/** Libellé de période TVA (« novembre 2026 ») — même format que l'écran. */
+export function tvaPeriodLabel(year: number, month: number): string {
+  return new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(year, month, 1));
+}
+
+/** Mois précédant un couple (année, mois 0-indexé). */
+export function previousMonth(year: number, month: number): { year: number; month: number } {
+  return month === 0 ? { year: year - 1, month: 11 } : { year, month: month - 1 };
+}
+
+/**
+ * P39 — crédit de TVA reporté : la dernière déclaration TVA de la période
+ * précédente porte le crédit constaté. On le relit dans les champs structurés
+ * (P39), à défaut dans la ligne ad hoc du breakdown (déclarations antérieures).
+ */
+export function tvaCreditReporte(companyId: string, year: number, month: number): number {
+  const prev = previousMonth(year, month);
+  const label = tvaPeriodLabel(prev.year, prev.month);
+  const decl = getDB().taxDeclarations
+    .filter((d) => d.companyId === companyId && d.taxCode === "TVA" && d.periodLabel === label)
+    .at(-1);
+  if (!decl) return 0;
+  if (typeof decl.creditReporte === "number") return Math.max(0, decl.creditReporte);
+  return Math.max(0, decl.breakdown.find((b) => b.label === "Crédit de TVA à reporter")?.amount ?? 0);
+}
+
+export function generateTvaDeclaration(
+  companyId: string,
+  period?: { year: number; month: number },
+): { ok: boolean; error?: string } {
   const db = getDB();
   const entries = db.entries.filter((e) => e.companyId === companyId);
   const rule = db.taxRules.find((r) => r.code === "TVA");
@@ -636,7 +665,10 @@ export function generateTvaDeclaration(companyId: string): { ok: boolean; error?
   if (!company) return { ok: false, error: "Dossier introuvable." };
   const scope = resolveTaxRule(db.taxRules, "TVA", profileOfCompany(company));
   if (!scope.shouldCompute) return { ok: false, error: scope.message };
-  const res = computeTax("TVA", entries, db.taxRules);
+  // P39 — le crédit du mois précédent s'impute sur ce mois, une seule fois.
+  const when = period ?? { year: new Date().getFullYear(), month: new Date().getMonth() };
+  const creditAnterieur = tvaCreditReporte(companyId, when.year, when.month);
+  const res = computeTax("TVA", entries, db.taxRules, { creditAnterieur });
   if (!res) return { ok: false, error: "TVA non calculable sur ce dossier." };
 
   // P11 : la déclaration reprend la ventilation par taux de l'écran (18 / 9 /
@@ -647,9 +679,9 @@ export function generateTvaDeclaration(companyId: string): { ok: boolean; error?
     { label: `TVA ${b.label}`, amount: b.vat },
   ]);
 
-  const now = new Date();
-  const due = computeMonthlyDueDate(now.getFullYear(), now.getMonth(), holidayMonthMap());
-  const label = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(now);
+  const due = computeMonthlyDueDate(when.year, when.month, holidayMonthMap());
+  const label = tvaPeriodLabel(when.year, when.month);
+  const creditReporte = res.tva?.creditReporte ?? 0;
   const breakdown = [
     ...ventilation,
     ...res.breakdown,
@@ -667,9 +699,11 @@ export function generateTvaDeclaration(companyId: string): { ok: boolean; error?
       status: "ready",
       dueDate: due,
       createdAt: new Date().toISOString(),
+      creditAnterieur,
+      creditReporte,
     });
     audit(s, currentUserId() || "", currentOrgId() || "", "GEN_TVA", "TaxDeclaration", companyId,
-      `TVA ${label} générée : ${res.montant} FCFA · échéance ${due}`);
+      `TVA ${label} générée : ${res.montant} FCFA · échéance ${due} · crédit antérieur imputé ${creditAnterieur} · crédit reportable ${creditReporte}`);
   });
   return { ok: true };
 }
@@ -697,7 +731,7 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
     .filter((d) => d.companyId === companyId && d.taxCode === "IS" && d.periodLabel === `Exercice ${Number(exercise) - 1}`)
     .at(-1);
   const creditAnterieur = previous
-    ? Math.max(0, previous.breakdown.find((b) => b.label === IS_LABEL_CREDIT)?.amount ?? 0)
+    ? Math.max(0, previous.creditReporte ?? previous.breakdown.find((b) => b.label === IS_LABEL_CREDIT)?.amount ?? 0)
     : 0;
   const res = computeTax("IS", entries, db.taxRules, { adjustments, creditAnterieur });
   if (!res || !res.is) return { ok: false, error: "IS non calculable sur ce dossier." };
@@ -720,6 +754,8 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
       status: "ready",
       dueDate: due,
       createdAt: new Date().toISOString(),
+      creditAnterieur: is.creditAnterieur,
+      creditReporte: is.creditReporte,
     });
     audit(s, currentUserId() || "", currentOrgId() || "", "GEN_IS", "TaxDeclaration", companyId,
       `IS ${exercise} généré : dû ${is.impotDu}, acomptes ${is.acomptes}, reste à payer ${is.resteAPayer}, crédit reportable ${is.creditReporte} (résultat fiscal ${is.resultatFiscalArrondi}, minimum ${is.minimumPerception}) · échéance ${due}`);

@@ -535,6 +535,10 @@ export interface TaxDeclaration {
   status: DeclarationStatus;
   dueDate: string;
   createdAt: string;
+  /** P39 — crédit reporté de la période précédente, imputé sur celle-ci. */
+  creditAnterieur?: number;
+  /** P39 — crédit constaté sur cette période, reportable sur la suivante. */
+  creditReporte?: number;
 }
 
 export interface TaxDeadline {

@@ -82,6 +82,22 @@ export function entriesForMonth<T extends { date: string }>(entries: T[], year: 
   return entries.filter((e) => String(e.date ?? "").startsWith(prefix));
 }
 
+/** P48 — trimestre civil (1 à 4) d'un mois 0-indexé. */
+export function quarterOf(month: number): 1 | 2 | 3 | 4 {
+  return (Math.floor(month / 3) + 1) as 1 | 2 | 3 | 4;
+}
+
+/**
+ * P48 — écritures d'un trimestre civil (mois de 0 à 11).
+ * Une déclaration trimestrielle couvre trois mois consécutifs ; aucun mois
+ * n'appartient à deux trimestres, donc aucun euro n'est déclaré deux fois.
+ */
+export function entriesForQuarter<T extends { date: string }>(entries: T[], year: number, quarter: 1 | 2 | 3 | 4): T[] {
+  const start = (quarter - 1) * 3;
+  const prefixes = [start, start + 1, start + 2].map((m) => `${year}-${String(m + 1).padStart(2, "0")}`);
+  return entries.filter((e) => prefixes.some((p) => String(e.date ?? "").startsWith(p)));
+}
+
 /**
  * Résout l'exercice et la période d'une date comptable.
  * Ne modifie rien : retourne un diagnostic que l'appelant applique.

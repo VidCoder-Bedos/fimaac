@@ -17,7 +17,7 @@ import { TEMPLATE_BY_ID, scaleTemplate } from "./entryTemplates";
 import { extractFromDocument, OCR_FIELD_DEFS } from "./ocr";
 import { getDocumentFile, putDocumentFile } from "./documentStore";
 import { nextEntryNumber } from "./entryNumbering";
-import { resolveAccountingDate, isValidIsoDate, entriesForMonth } from "./periods";
+import { resolveAccountingDate, isValidIsoDate, entriesForMonth, entriesForQuarter, quarterOf } from "./periods";
 import { isThirdPartyAccount } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
@@ -25,7 +25,7 @@ import { ventilateVat } from "./tvaVentilation";
 import { parseEntriesDelimited, parseEntriesGrid } from "./entryImport";
 import { autoliquidationLines, autoliquidationStatus } from "./autoliquidation";
 import { normalizePays, paysDe, paysDossierDe, paysLabel, regimeTvaTiers, tiersEtranger, PAYS_DEFAUT } from "./pays";
-import { computeMonthlyDueDate, computeAnnualDueDate } from "./obligations";
+import { computeMonthlyDueDate, computeQuarterlyDueDate, computeAnnualDueDate } from "./obligations";
 import { resolveTaxRule, profileOfCompany, validateCategory } from "./taxRegime";
 
 function audit(s: DBState, userId: string, orgId: string, action: string, entity: string, entityId: string, after: string) {
@@ -741,13 +741,117 @@ export function previousMonth(year: number, month: number): { year: number; mont
  */
 export function tvaCreditReporte(companyId: string, year: number, month: number): number {
   const prev = previousMonth(year, month);
-  const label = tvaPeriodLabel(prev.year, prev.month);
+  return tvaCreditDePeriode(companyId, tvaPeriodLabel(prev.year, prev.month));
+}
+
+/**
+ * P48 — crédit porté par la déclaration d'une période nommée.
+ * Le libellé est la clé : « juin 2026 » comme « T1 2026 ». La lecture reste la
+ * même (champ structuré P39, à défaut la ligne ad hoc du breakdown).
+ */
+export function tvaCreditDePeriode(companyId: string, label: string): number {
   const decl = getDB().taxDeclarations
     .filter((d) => d.companyId === companyId && d.taxCode === "TVA" && d.periodLabel === label)
     .at(-1);
   if (!decl) return 0;
   if (typeof decl.creditReporte === "number") return Math.max(0, decl.creditReporte);
   return Math.max(0, decl.breakdown.find((b) => b.label === "Crédit de TVA à reporter")?.amount ?? 0);
+}
+
+/** P48 — périodicité déclarative de la TVA. */
+export type TvaPeriodicite = "mensuelle" | "trimestrielle";
+
+/** P48 — période demandée : un mois (0-indexé) ou un trimestre. */
+export interface TvaPeriode {
+  year: number;
+  month?: number;
+  quarter?: 1 | 2 | 3 | 4;
+}
+
+export interface TvaPeriodeResolue {
+  periodicite: TvaPeriodicite;
+  label: string;
+  /** Libellé de la période précédente, pour relire son crédit. */
+  previousLabel: string | null;
+  dueDate: string;
+  year: number;
+  months: number[];
+  quarter: 1 | 2 | 3 | 4;
+}
+
+/** Libellé d'un trimestre (« T1 2026 »). */
+export function tvaQuarterLabel(year: number, quarter: 1 | 2 | 3 | 4): string {
+  return `T${quarter} ${year}`;
+}
+
+/**
+ * P48 — résout la période déclarée selon la périodicité du dossier.
+ * Mensuelle : un mois. Trimestrielle : trois mois consécutifs, avec l'échéance
+ * du 15 du mois suivant le trimestre. Le mois fourni sert à déduire le trimestre
+ * quand l'appelant n'en donne pas : jamais de période inventée hors exercice.
+ */
+export function resolveTvaPeriode(
+  periodicite: TvaPeriodicite,
+  periode: TvaPeriode,
+  holidays: Record<string, string> = {},
+): TvaPeriodeResolue {
+  const year = Math.round(periode.year);
+  const monthFromQuarter = periode.quarter ? (periode.quarter - 1) * 3 : undefined;
+  const month = Number.isFinite(periode.month as number) ? (periode.month as number) : monthFromQuarter;
+  const quarter: 1 | 2 | 3 | 4 = periode.quarter ?? quarterOf(Math.max(0, Math.min(11, month ?? 0)));
+
+  if (periodicite === "trimestrielle") {
+    const previous = quarter === 1
+      ? { year: year - 1, quarter: 4 as const }
+      : { year, quarter: (quarter - 1) as 1 | 2 | 3 };
+    return {
+      periodicite,
+      label: tvaQuarterLabel(year, quarter),
+      previousLabel: tvaQuarterLabel(previous.year, previous.quarter),
+      dueDate: computeQuarterlyDueDate(year, quarter, holidays),
+      year,
+      months: [(quarter - 1) * 3, (quarter - 1) * 3 + 1, (quarter - 1) * 3 + 2],
+      quarter,
+    };
+  }
+
+  const m = Math.max(0, Math.min(11, month ?? 0));
+  const prev = previousMonth(year, m);
+  return {
+    periodicite: "mensuelle",
+    label: tvaPeriodLabel(year, m),
+    previousLabel: tvaPeriodLabel(prev.year, prev.month),
+    dueDate: computeMonthlyDueDate(year, m, holidays),
+    year,
+    months: [m],
+    quarter: quarterOf(m),
+  };
+}
+
+/**
+ * P48 — la périodicité TVA est une donnée du dossier, pas une convention
+ * implicite : la changer change le découpage de toutes les déclarations à venir.
+ */
+export function setCompanyTvaPeriodicite(
+  companyId: string,
+  periodicite: TvaPeriodicite,
+): { ok: boolean; error?: string } {
+  if (periodicite !== "mensuelle" && periodicite !== "trimestrielle") {
+    return { ok: false, error: "Périodicité inconnue : « mensuelle » ou « trimestrielle »." };
+  }
+  const db = getDB();
+  const company = db.companies.find((c) => c.id === companyId);
+  if (!company) return { ok: false, error: "Dossier introuvable." };
+  const avant = company.tvaPeriodicity ?? "mensuelle";
+  if (avant === periodicite) return { ok: true };
+  mutate((s) => {
+    const c = s.companies.find((x) => x.id === companyId);
+    if (!c) return;
+    c.tvaPeriodicity = periodicite;
+    audit(s, currentUserId() || "", c.organizationId, "COMPANY_TVA_PERIODICITE", "Company", companyId,
+      `Périodicité TVA du dossier ${c.name} : ${avant} → ${periodicite}`);
+  });
+  return { ok: true };
 }
 
 /**
@@ -777,7 +881,7 @@ export function setCompanyCountry(companyId: string, country: string): { ok: boo
 
 export function generateTvaDeclaration(
   companyId: string,
-  period?: { year: number; month: number },
+  period?: TvaPeriode,
 ): { ok: boolean; error?: string } {
   const db = getDB();
   const entries = db.entries.filter((e) => e.companyId === companyId);
@@ -789,13 +893,17 @@ export function generateTvaDeclaration(
   if (!company) return { ok: false, error: "Dossier introuvable." };
   const scope = resolveTaxRule(db.taxRules, "TVA", profileOfCompany(company));
   if (!scope.shouldCompute) return { ok: false, error: scope.message };
-  // P39 — le crédit du mois précédent s'impute sur ce mois, une seule fois.
-  const when = period ?? { year: new Date().getFullYear(), month: new Date().getMonth() };
-  // P47 — la déclaration porte sur SA période. Sans ce filtre, la déclaration
-  // de novembre additionnait les douze mois, et décembre re-déclarait la même
-  // TVA : deux dépôts pour un seul impôt.
-  const periodEntries = entriesForMonth(entries, when.year, when.month);
-  const creditAnterieur = tvaCreditReporte(companyId, when.year, when.month);
+  // P39 — le crédit de la période précédente s'impute ici, une seule fois.
+  // P47 — la déclaration porte sur SA période (jamais l'exercice entier).
+  // P48 — la périodicité du dossier décide du découpage : mois ou trimestre.
+  const periodicite: TvaPeriodicite = company.tvaPeriodicity ?? "mensuelle";
+  const fallback: TvaPeriode = { year: new Date().getFullYear(), month: new Date().getMonth() };
+  const when = period ?? fallback;
+  const resolved = resolveTvaPeriode(periodicite, when, holidayMonthMap());
+  const periodEntries = periodicite === "trimestrielle"
+    ? entriesForQuarter(entries, resolved.year, resolved.quarter)
+    : entriesForMonth(entries, resolved.year, resolved.months[0]);
+  const creditAnterieur = resolved.previousLabel ? tvaCreditDePeriode(companyId, resolved.previousLabel) : 0;
   const res = computeTax("TVA", periodEntries, db.taxRules, { creditAnterieur });
   if (!res) return { ok: false, error: "TVA non calculable sur ce dossier." };
 
@@ -810,8 +918,8 @@ export function generateTvaDeclaration(
     { label: `TVA ${b.label}`, amount: b.vat },
   ]);
 
-  const due = computeMonthlyDueDate(when.year, when.month, holidayMonthMap());
-  const label = tvaPeriodLabel(when.year, when.month);
+  const due = resolved.dueDate;
+  const label = resolved.label;
   const creditReporte = res.tva?.creditReporte ?? 0;
   const breakdown = [
     ...ventilation,
@@ -838,7 +946,7 @@ export function generateTvaDeclaration(
       creditReporte,
     });
     audit(s, currentUserId() || "", currentOrgId() || "", "GEN_TVA", "TaxDeclaration", companyId,
-      `TVA ${label} générée : ${res.montant} FCFA · ${periodEntries.length} écriture(s) de la période · échéance ${due} · crédit antérieur imputé ${creditAnterieur} · crédit reportable ${creditReporte}`);
+      `TVA ${label} (${periodicite}) générée : ${res.montant} FCFA · ${periodEntries.length} écriture(s) de la période · échéance ${due} · crédit antérieur imputé ${creditAnterieur} · crédit reportable ${creditReporte}`);
   });
   return { ok: true };
 }

@@ -120,6 +120,8 @@ export interface Company {
   taxRegime: TaxRegime;
   /** P21 — Catégorie d'entreprise déclarée : support des taux différenciés. */
   taxCategory?: string;
+  /** P48 — périodicité déclarative de la TVA. Absent = mensuelle. */
+  tvaPeriodicity?: "mensuelle" | "trimestrielle";
   vatPayer: boolean;
   currency: "XOF";
   fiscalYearStartMonth: number;

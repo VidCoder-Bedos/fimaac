@@ -174,6 +174,26 @@ export function resolveAccountingDate(
   };
 }
 
+/**
+ * P64 — verrou d'écriture : la date tombe-t-elle dans un exercice ou une période
+ * **clos** ? S'appuie sur `resolveAccountingDate`, seule source de vérité des
+ * dates comptables : aucune seconde logique de bornes ici. Seules les clôtures
+ * bloquent — une date invalide ou hors exercice reste du ressort de la saisie.
+ */
+export function verrouEcriture(
+  date: string,
+  fiscalYears: FiscalYear[],
+  periods: AccountingPeriod[],
+  companyId?: string,
+): { bloque: boolean; message: string } {
+  const placement = resolveAccountingDate(date, fiscalYears, periods, { companyId });
+  if (placement.ok) return { bloque: false, message: "" };
+  if (placement.code !== "closed-period" && placement.code !== "closed-fiscal-year") {
+    return { bloque: false, message: "" };
+  }
+  return { bloque: true, message: placement.message };
+}
+
 export interface PlacementAnomaly {
   entryId: string;
   number: string;

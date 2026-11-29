@@ -17,7 +17,7 @@ import { TEMPLATE_BY_ID, scaleTemplate } from "./entryTemplates";
 import { extractFromDocument, OCR_FIELD_DEFS } from "./ocr";
 import { getDocumentFile, putDocumentFile } from "./documentStore";
 import { nextEntryNumber } from "./entryNumbering";
-import { resolveAccountingDate, isValidIsoDate, entriesForExercise, entriesDeExercice, exerciceDe, entriesForMonth, entriesForQuarter, quarterOf } from "./periods";
+import { resolveAccountingDate, isValidIsoDate, entriesForExercise, entriesDeExercice, exerciceDe, entriesForMonth, entriesForQuarter, quarterOf, verrouEcriture } from "./periods";
 import { isThirdPartyAccount } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
@@ -47,6 +47,29 @@ function audit(s: DBState, userId: string, orgId: string, action: string, entity
   s.auditLogs.unshift(sealed);
 }
 
+
+/** P64 — une action qui refuse rend toujours son motif : jamais d'échec muet. */
+export interface ActionIssue {
+  ok: boolean;
+  error?: string;
+}
+
+/**
+ * P64 — le verrou de clôture appliqué à une écriture existante.
+ *
+ * La saisie passait déjà par `resolveAccountingDate` (P9), mais valider,
+ * contrepasser ou lettrer une écriture d'une période close ne vérifiait rien :
+ * la liasse déposée pouvait encore changer. Ici on refuse, en nommant la
+ * période et la sortie (la réouverture).
+ */
+function verrouDeLEntree(e: { date: string; number: string; companyId: string }, db: DBState): string | null {
+  const verrou = verrouEcriture(e.date, db.fiscalYears, db.periods, e.companyId);
+  return verrou.bloque ? verrou.message : null;
+}
+
+function refus(prefixe: string, message: string): ActionIssue {
+  return { ok: false, error: `${prefixe} ${message}`.trim() };
+}
 
 /** Notification non bloquante (remplace `alert`, qui gelait l'UI). */
 function notify(orgId: string, title: string, body: string, type: "info" | "warning" | "danger" = "warning") {
@@ -320,7 +343,18 @@ export function importEntries(companyId: string, source: string | unknown[][]): 
   return { ok: true, imported: accepted.length, refused: parsed.entries.length - accepted.length, issues };
 }
 
-export function setEntryStatus(entryId: string, status: "draft" | "in_review" | "validated" | "rejected" | "cancelled"): void {
+export function setEntryStatus(entryId: string, status: "draft" | "in_review" | "validated" | "rejected" | "cancelled"): ActionIssue {
+  const db = getDB();
+  const courante = db.entries.find((x) => x.id === entryId);
+  if (!courante) return { ok: false, error: "Écriture introuvable." };
+  // P64 — un statut ne change plus dans une période close : réouvrir d'abord.
+  const verrou = verrouDeLEntree(courante, db);
+  if (verrou) {
+    return refus(
+      "Statut inchangé :",
+      `${verrou} ${courante.number} reste « ${courante.status} » — réouvrez la période (Comptabilité › Clôture) pour la modifier.`,
+    );
+  }
   mutate((s) => {
     const e = s.entries.find((x) => x.id === entryId);
     if (!e) return;
@@ -336,12 +370,22 @@ export function setEntryStatus(entryId: string, status: "draft" | "in_review" | 
     e.updatedAt = new Date().toISOString();
     audit(s, currentUserId() || "", currentOrgId() || "", "ENTRY_STATUS", "JournalEntry", entryId, `${e.number} → ${status}`);
   });
+  return { ok: true };
 }
 
-export function counterEntry(entryId: string): void {
+export function counterEntry(entryId: string): ActionIssue {
   const db = getDB();
   const e = db.entries.find((x) => x.id === entryId);
-  if (!e) return;
+  if (!e) return { ok: false, error: "Écriture introuvable." };
+  // P64 — la contrepassation recopiait la date de la source sans passer par le
+  // contrôle de clôture : elle pouvait donc naître validée dans un mois clos.
+  const verrou = verrouDeLEntree(e, db);
+  if (verrou) {
+    return refus(
+      "Contrepassation refusée :",
+      `${verrou} Une contrepassation serait datée du ${e.date} : réouvrez la période, ou passez une écriture datée d'une période ouverte.`,
+    );
+  }
   mutate((s) => {
     const src = s.entries.find((x) => x.id === entryId);
     if (!src) return;
@@ -361,6 +405,7 @@ export function counterEntry(entryId: string): void {
     });
     audit(s, currentUserId() || "", currentOrgId() || "", "COUNTER_ENTRY", "JournalEntry", id, `Contrepassation de ${src.number}`);
   });
+  return { ok: true };
 }
 
 // ---------------- Modification d'écriture ----------------
@@ -1365,7 +1410,27 @@ export function deleteEntryTemplate(id: string): void {
 }
 
 // ---------------- Lettrage (tiers) ----------------
-export function letterLines(targets: { entryId: string; lineId: string }[], letter: string): void {
+/**
+ * P64 — le lettrage d'une période close est refusé : il change le FEC déjà
+ * déposé (EcritureLet / DateLet) sans changer un solde, donc sans que personne
+ * ne le remarque.
+ */
+function verrouLettrage(targets: { entryId: string; lineId: string }[], db: DBState): string | null {
+  const bloques: string[] = [];
+  for (const t of targets) {
+    const e = db.entries.find((x) => x.id === t.entryId);
+    if (!e) continue;
+    const verrou = verrouDeLEntree(e, db);
+    if (verrou) bloques.push(`${e.number} (${e.date})`);
+  }
+  if (bloques.length === 0) return null;
+  const liste = [...new Set(bloques)];
+  return `${liste.slice(0, 3).join(", ")}${liste.length > 3 ? ` et ${liste.length - 3} autre(s)` : ""} — réouvrez la période (Comptabilité › Clôture) pour lettrer.`;
+}
+
+export function letterLines(targets: { entryId: string; lineId: string }[], letter: string): ActionIssue {
+  const verrou = verrouLettrage(targets, getDB());
+  if (verrou) return refus("Lettrage refusé : période clôturée pour", verrou);
   mutate((s) => {
     for (const t of targets) {
       const e = s.entries.find((x) => x.id === t.entryId);
@@ -1374,9 +1439,12 @@ export function letterLines(targets: { entryId: string; lineId: string }[], lett
     }
     audit(s, currentUserId() || "", currentOrgId() || "", "LETTER", "JournalEntryLine", letter, `${targets.length} ligne(s) lettrées : ${letter}`);
   });
+  return { ok: true };
 }
 
-export function unletterLines(targets: { entryId: string; lineId: string }[]): void {
+export function unletterLines(targets: { entryId: string; lineId: string }[]): ActionIssue {
+  const verrou = verrouLettrage(targets, getDB());
+  if (verrou) return refus("Délettrage refusé : période clôturée pour", verrou);
   mutate((s) => {
     for (const t of targets) {
       const e = s.entries.find((x) => x.id === t.entryId);
@@ -1384,20 +1452,26 @@ export function unletterLines(targets: { entryId: string; lineId: string }[]): v
       if (l) l.letter = null;
     }
   });
+  return { ok: true };
 }
 
 /** Lettrage automatique : apparie débit/crédit de même montant sur un compte de tiers.
  *  Chaque paire reçoit un code de lettrage UNIQUE (A, B, C… puis AA, AB…), évitant tout conflit. */
-export function autoLetter(companyId: string, accountCode: string): { lettered: number } {
+export function autoLetter(companyId: string, accountCode: string): { lettered: number; ignores: number } {
   const db = getDB();
   const debits: { entryId: string; lineId: string; amount: number }[] = [];
   const credits: { entryId: string; lineId: string; amount: number }[] = [];
   // codes de lettrage déjà utilisés sur ce compte (pour ne pas réutiliser)
   const used = new Set<string>();
+  // P64 — le lettrage automatique n'écrit que dans l'ouvert : les lignes des
+  // périodes closes sont écartées (et comptées), pas la cause d'un refus global.
+  let ignores = 0;
   for (const e of db.entries) {
     if (e.companyId !== companyId || e.status !== "validated") continue;
+    const verrouille = verrouDeLEntree(e, db) !== null;
     for (const l of e.lines) {
       if (l.accountId !== accountCode) continue;
+      if (verrouille && !l.letter) { ignores += 1; continue; }
       if (l.letter) used.add(l.letter);
       else if (l.debit > 0) debits.push({ entryId: e.id, lineId: l.id, amount: l.debit });
       else if (l.credit > 0) credits.push({ entryId: e.id, lineId: l.id, amount: l.credit });
@@ -1423,7 +1497,7 @@ export function autoLetter(companyId: string, accountCode: string): { lettered: 
       lettered += 2;
     }
   }
-  return { lettered };
+  return { lettered, ignores };
 }
 
 // ---------------- Payroll ----------------
@@ -1873,7 +1947,37 @@ export function guidedSettlement(companyId: string, data: { kind: "receipt" | "p
 }
 
 // ---------------- Clôture / réouverture de période ----------------
-export function closePeriod(periodId: string): void { mutate((s) => { const p = s.periods.find((x) => x.id === periodId); if (p) p.status = "closed"; audit(s, currentUserId() || "", currentOrgId() || "", "CLOSE_PERIOD", "AccountingPeriod", periodId, "Période clôturée"); }); }
+/**
+ * P64 — on ne clôture pas sur des brouillons.
+ *
+ * Clôturer un mois dont une écriture reste à valider gelait cette écriture
+ * (une fois la P64 en place) ou la laissait modifiable (avant) : dans les deux
+ * cas, la clôture ne voulait rien dire. Le refus nomme les pièces ; l'utilisateur
+ * valide ou rejette explicitement, puis clôture.
+ */
+export function closePeriod(periodId: string): ActionIssue {
+  const db = getDB();
+  const p = db.periods.find((x) => x.id === periodId);
+  if (!p) return { ok: false, error: "Période introuvable." };
+  if (p.status === "closed") return { ok: false, error: `La période ${p.label} est déjà clôturée.` };
+  const brouillons = db.entries.filter(
+    (e) => e.companyId === p.companyId && e.date >= p.startDate && e.date <= p.endDate && e.status !== "validated",
+  );
+  if (brouillons.length > 0) {
+    const numeros = brouillons.slice(0, 5).map((e) => `${e.number} (${e.status})`);
+    return {
+      ok: false,
+      error: `${p.label} : ${brouillons.length} écriture(s) non validée(s) — ${numeros.join(", ")}${brouillons.length > 5 ? "…" : ""}. Validez-les ou rejetez-les explicitement avant de clôturer.`,
+    };
+  }
+  mutate((s) => {
+    const per = s.periods.find((x) => x.id === periodId);
+    if (!per) return;
+    per.status = "closed";
+    audit(s, currentUserId() || "", currentOrgId() || "", "CLOSE_PERIOD", "AccountingPeriod", periodId, `Période ${per.label} clôturée — ${db.entries.filter((e) => e.companyId === p.companyId && e.date >= p.startDate && e.date <= p.endDate).length} écriture(s) validée(s)`);
+  });
+  return { ok: true };
+}
 export function reopenPeriod(periodId: string): void { mutate((s) => { const p = s.periods.find((x) => x.id === periodId); if (p) p.status = "open"; audit(s, currentUserId() || "", currentOrgId() || "", "REOPEN_PERIOD", "AccountingPeriod", periodId, "Période rouverte"); }); }
 
 // ---------------- Pointage bancaire par lot ----------------

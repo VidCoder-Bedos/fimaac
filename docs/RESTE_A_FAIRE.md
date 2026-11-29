@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #78.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #79.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -67,6 +67,7 @@
 | P61 | **Périodicité TVA vs CA** : recommandation chiffrée (CA, seuil, écart), bascule jamais automatique ; seuil 50 000 000 **non vérifié**, paramétrable | #76 |
 | P62 | **Dates du FEC** : `validatedAt` au geste, relu dans l'audit à défaut, **vide** sans trace ; `DateLet` seulement si le code de lettrage a une trace unique ; 2 avertissements → 0 | #77 |
 | P63 | **Déficits fiscaux expirés** : fenêtre de report appliquée **pendant** le chaînage (5 ans, paramétrable et non vérifié), contrôle `deficit-expire` informatif et chiffré | #78 |
+| P64 | **Clôture étanche** : validation, contrepassation et lettrage refusés sur une période close ; clôture impossible sur des brouillons ; refus toujours motivés et affichés | #79 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

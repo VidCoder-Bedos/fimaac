@@ -21,7 +21,7 @@ import { isThirdPartyAccount } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
 import { ventilateVat } from "./tvaVentilation";
-import { parseEntriesDelimited } from "./entryImport";
+import { parseEntriesDelimited, parseEntriesGrid } from "./entryImport";
 import { autoliquidationLines, autoliquidationStatus } from "./autoliquidation";
 import { normalizePays, paysDe, paysDossierDe, paysLabel, regimeTvaTiers, tiersEtranger, PAYS_DEFAUT } from "./pays";
 import { computeMonthlyDueDate, computeAnnualDueDate } from "./obligations";
@@ -231,7 +231,7 @@ export function addEntry(companyId: string, data: { date: string; journalId: str
  * rangée ailleurs), et les pièces importées arrivent en **brouillon** — elles
  * restent à valider par un humain.
  */
-export function importEntries(companyId: string, text: string): {
+export function importEntries(companyId: string, source: string | unknown[][]): {
   ok: boolean;
   imported: number;
   refused: number;
@@ -243,10 +243,11 @@ export function importEntries(companyId: string, text: string): {
   if (!company) return { ok: false, imported: 0, refused: 0, issues: [], error: "Dossier introuvable." };
 
   const scopedJournals = db.journals.filter((j) => j.companyId === companyId);
-  const parsed = parseEntriesDelimited(text, {
-    accounts: db.accounts,
-    journals: scopedJournals,
-  });
+  const parseOpts = { accounts: db.accounts, journals: scopedJournals };
+  // P42 — même contrôle pour un texte délimité et pour une feuille de classeur.
+  const parsed = typeof source === "string"
+    ? parseEntriesDelimited(source, parseOpts)
+    : parseEntriesGrid(source, parseOpts);
   const issues = [...parsed.issues];
   if (!parsed.ok) return { ok: false, imported: 0, refused: 0, issues, error: issues.find((i) => i.level === "error")?.message ?? "Fichier illisible." };
 

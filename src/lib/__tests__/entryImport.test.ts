@@ -11,11 +11,13 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   parseEntriesDelimited,
+  parseEntriesGrid,
   parseImportAmount,
   parseImportDate,
   detectDelimiter,
   splitRow,
 } from "../entryImport";
+import { sheetToGrid, gridIsEmpty, type SheetLike } from "../xlsxGrid";
 import { importEntries } from "../actions";
 import { getDB, resetDB } from "../store";
 import { seedDatabase } from "../seed";
@@ -178,5 +180,74 @@ describe("P41 > l'import passe par le contrôle d'exercice et arrive en brouillo
     const r = importEntries(companyId, [HEADER, "01/01/2019;X;ODV;601;A;10;", "01/01/2019;X;ODV;4011;B;;10"].join("\n"));
     expect(r.ok).toBe(false);
     expect(r.error).toContain("exercice ouvert");
+  });
+});
+
+describe("P42 > lecture d'un classeur (mêmes règles que le CSV)", () => {
+  /** Faux onglet ExcelJS : valeurs brutes, dates en `Date`, montants en nombre. */
+  const sheet = (rows: unknown[][]): SheetLike => ({
+    rowCount: rows.length,
+    columnCount: Math.max(...rows.map((r) => r.length)),
+    getRow: (r) => ({ getCell: (c) => ({ value: rows[r - 1]?.[c - 1] ?? null }) }),
+  });
+
+  const grid = (): unknown[][] => [
+    ["Date", "Pièce", "Journal", "Compte", "Libellé", "Débit", "Crédit"],
+    [new Date(Date.UTC(2026, 0, 5)), "XL-001", "VTE", "4111", "Facture client", 1180000, null],
+    [new Date(Date.UTC(2026, 0, 5)), "XL-001", "VTE", "7061", "Prestation", null, 1000000],
+    [new Date(Date.UTC(2026, 0, 5)), "XL-001", "VTE", "4431", "TVA 18 %", null, 180000],
+  ];
+
+  it("extrait une feuille en grille et reconnaît une feuille vide", () => {
+    const g = sheetToGrid(sheet(grid()));
+    expect(g).toHaveLength(4);
+    expect(g[1][0]).toBeInstanceOf(Date);
+    expect(g[1][5]).toBe(1180000);
+    expect(gridIsEmpty(sheetToGrid(sheet([["", null]])))).toBe(true);
+    expect(gridIsEmpty(sheetToGrid(sheet(grid())))).toBe(false);
+  });
+
+  it("lit les dates Excel et les montants numériques sans les déformer", () => {
+    expect(parseImportDate(new Date(Date.UTC(2026, 0, 5)))).toBe("2026-01-05");
+    expect(parseImportDate(new Date("invalid"))).toBeNull();
+    expect(parseImportAmount(1180000)).toBe(1180000);
+    expect(parseImportAmount(1234.56)).toBe(1234.56);
+  });
+
+  it("regroupe et équilibre comme pour un CSV", () => {
+    const r = parseEntriesGrid(grid(), { accounts: [{ code: "4111" }, { code: "7061" }, { code: "4431" }] });
+    expect(r.ok).toBe(true);
+    expect(r.entries).toHaveLength(1);
+    expect(r.entries[0]).toMatchObject({ piece: "XL-001", date: "2026-01-05", journal: "VTE" });
+    expect(r.totals).toEqual({ debit: 1180000, credit: 1180000 });
+  });
+
+  it("refuse les mêmes défauts, avec les mêmes motifs", () => {
+    const r = parseEntriesGrid([
+      ["Date", "Pièce", "Journal", "Compte", "Libellé", "Débit", "Crédit"],
+      [new Date(Date.UTC(2026, 0, 5)), "XL-2", "VTE", "601", "Achat", 1000, null],
+      [new Date(Date.UTC(2026, 0, 5)), "XL-2", "VTE", "4011", "Fournisseur", null, 900],
+    ]);
+    expect(r.ok).toBe(false);
+    expect(r.issues.some((i) => i.message.includes("déséquilibrée de 100.00"))).toBe(true);
+  });
+
+  it("une grille vide est un fichier vide, pas un import silencieux", () => {
+    const r = parseEntriesGrid([]);
+    expect(r.ok).toBe(false);
+    expect(r.issues[0].message).toContain("Fichier vide");
+  });
+
+  it("un classeur se lit par la même action que le texte", async () => {
+    resetDB();
+    seedDatabase();
+    const companyId = getDB().companies[0].id;
+    const r = importEntries(companyId, grid());
+    expect(r.ok).toBe(true);
+    expect(r.imported).toBe(1);
+    await sleep();
+    const imported = getDB().entries.at(-1)!;
+    expect(imported.reference).toBe("XL-001");
+    expect(imported.status).toBe("draft");
   });
 });

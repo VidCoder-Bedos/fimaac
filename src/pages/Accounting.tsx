@@ -14,6 +14,8 @@ import { missingThirdPartyLines, groupMissingTiers, tiersForAccount, describeAss
 import type { Account, Journal, JournalEntry, JournalEntryLine, ThirdParty, AccountingPeriod, DBState } from "../lib/types";
 import { auditNumbering } from "../lib/entryNumbering";
 import { auditFiscalYearPlacement } from "../lib/periods";
+import { parseEntriesDelimited, parseEntriesGrid } from "../lib/entryImport";
+import { readWorkbookGrid } from "../lib/xlsxGrid";
 import { missingFor } from "../lib/emptyStates";
 import { sortRows, compareCodes, type SortState } from "../lib/tableSort";
 import { SortableTh } from "../components/SortableTh";
@@ -271,12 +273,45 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
   const db = useDB();
   const [filter, setFilter] = useState("all");
   const [expanded, setExpanded] = useState<string | null>(null);
-  // P41 — import en lot : rapport visible, jamais un simple « ok ».
+  // P41/P42 — import en lot : fichier ou collage, PRÉVISUALISATION avant écriture,
+  // puis rapport. Rien n'entre dans le dossier sans avoir été annoncé.
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
+  const [importGrid, setImportGrid] = useState<unknown[][] | null>(null);
+  const [importSource, setImportSource] = useState("");
+  const [preview, setPreview] = useState<ReturnType<typeof parseEntriesGrid> | null>(null);
   const [report, setReport] = useState<{ ok: boolean; imported: number; refused: number; issues: { row: number; level: string; message: string }[]; error?: string } | null>(null);
+  const scopedJournals = db.journals.filter((j) => j.companyId === companyId);
+  const parseOptions = { accounts, journals: scopedJournals };
+  const analyse = (grid: unknown[][] | null, text: string) => {
+    const res = grid ? parseEntriesGrid(grid, parseOptions) : parseEntriesDelimited(text, parseOptions);
+    setPreview(res);
+    setReport(null);
+    return res;
+  };
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setReport(null);
+    setImportText("");
+    setImportGrid(null);
+    setPreview(null);
+    setImportSource(file.name);
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".csv") || lower.endsWith(".txt") || lower.endsWith(".tsv")) {
+      const text = await file.text();
+      setImportText(text);
+      analyse(null, text);
+      return;
+    }
+    const wb = await readWorkbookGrid(file);
+    if (!wb.ok) { toast(wb.error ?? "Classeur illisible.", "danger"); return; }
+    setImportGrid(wb.grid);
+    analyse(wb.grid, "");
+  };
+  const resetImport = () => { setImportText(""); setImportGrid(null); setImportSource(""); setPreview(null); setReport(null); };
   const runImport = () => {
-    const r = importEntries(companyId, importText);
+    if (!importGrid && !importText.trim()) return;
+    const r = importEntries(companyId, importGrid ?? importText);
     setReport(r);
     if (r.ok) toast(`${r.imported} pièce(s) importée(s) en brouillon${r.refused ? `, ${r.refused} refusée(s)` : ""}.`);
     else toast(r.error ?? "Import refusé.", "danger");
@@ -305,21 +340,54 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
         {["all", "draft", "in_review", "validated", "rejected"].map((s) => (
           <button key={s} onClick={() => setFilter(s)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${filter === s ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"}`}>{s === "all" ? "Toutes" : s === "draft" ? "Brouillons" : s === "validated" ? "Validées" : s === "rejected" ? "Rejetées" : "En revue"}</button>
         ))}
-        <Button size="sm" variant="outline" className="ml-auto" onClick={() => { setImportText(""); setReport(null); setImportOpen(true); }}><Upload size={14} /> Importer (CSV)</Button>
+        <Button size="sm" variant="outline" className="ml-auto" onClick={() => { resetImport(); setImportOpen(true); }}><Upload size={14} /> Importer</Button>
       </div>
       <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Importer des écritures" size="lg">
         <p className="mb-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          Une ligne = une ligne d'écriture. Colonnes : <b>Date</b> · <b>Pièce</b> · <b>Journal</b> · <b>Compte</b> · <b>Libellé</b> · <b>Débit</b> · <b>Crédit</b>.
-          Les pièces déséquilibrées, datées hors exercice ou portant un compte inconnu sont <b>refusées et expliquées</b> ; les pièces acceptées arrivent en <b>brouillon</b>.
+          Un fichier <b>.csv</b>, <b>.txt</b> ou <b>.xlsx</b> (première feuille), ou un collage. Une ligne = une ligne d'écriture ;
+          colonnes : <b>Date</b> · <b>Pièce</b> · <b>Journal</b> · <b>Compte</b> · <b>Libellé</b> · <b>Débit</b> · <b>Crédit</b>.
+          Les pièces déséquilibrées, hors exercice ou portant un compte inconnu sont <b>refusées et expliquées</b> ; les pièces acceptées arrivent en <b>brouillon</b>.
         </p>
-        <Textarea rows={10} value={importText} onChange={(e) => setImportText(e.target.value)} placeholder={"Date;Pièce;Journal;Compte;Libellé;Débit;Crédit\n05/01/2026;IMP-001;VTE;4111;Facture client;1180000;\n05/01/2026;IMP-001;VTE;7061;Prestation;;1000000\n05/01/2026;IMP-001;VTE;4431;TVA 18 %;;180000"} />
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            <Upload size={14} /> Choisir un fichier
+            <input type="file" accept=".csv,.txt,.tsv,.xlsx" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
+          </label>
+          {importSource && <Badge tone="indigo">{importSource}{importGrid ? ` · ${importGrid.length} lignes` : ""}</Badge>}
+          <Button size="sm" variant="outline" disabled={!importText.trim()} onClick={() => { setImportGrid(null); analyse(null, importText); }}>Analyser le collage</Button>
+        </div>
+        <Textarea rows={6} value={importText} onChange={(e) => { setImportText(e.target.value); setImportGrid(null); setPreview(null); setReport(null); }} placeholder={"Date;Pièce;Journal;Compte;Libellé;Débit;Crédit\n05/01/2026;IMP-001;VTE;4111;Facture client;1180000;\n05/01/2026;IMP-001;VTE;7061;Prestation;;1000000\n05/01/2026;IMP-001;VTE;4431;TVA 18 %;;180000"} />
+        {preview && (
+          <div className="mt-3 rounded-xl border border-slate-100 p-3">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Prévisualisation — rien n'est encore écrit</p>
+            {preview.entries.length === 0 ? (
+              <p className="text-xs text-rose-700">Aucune pièce importable.</p>
+            ) : (
+              <div className="max-h-40 overflow-y-auto">
+                <table className="w-full text-xs">
+                  <thead><tr className="text-left text-slate-500"><th className="py-1">Pièce</th><th className="py-1">Date</th><th className="py-1">Journal</th><th className="py-1 text-right">Lignes</th><th className="py-1 text-right">Débit</th><th className="py-1 text-right">Crédit</th><th className="py-1 text-right">Écart</th></tr></thead>
+                  <tbody>{preview.entries.map((e) => {
+                    const d = e.lines.reduce((s, l) => s + l.debit, 0);
+                    const c = e.lines.reduce((s, l) => s + l.credit, 0);
+                    return <tr key={`${e.date}-${e.piece}`} className="border-t border-slate-50"><td className="py-1 font-mono">{e.piece}</td><td className="py-1">{e.date}</td><td className="py-1">{e.journal || "—"}</td><td className="py-1 text-right tabular-nums">{e.lines.length}</td><td className="py-1 text-right tabular-nums">{fcfa(d)}</td><td className="py-1 text-right tabular-nums">{fcfa(c)}</td><td className={`py-1 text-right tabular-nums ${d === c ? "text-emerald-700" : "text-rose-700"}`}>{fcfa(d - c)}</td></tr>;
+                  })}</tbody>
+                </table>
+              </div>
+            )}
+            <p className="mt-2 text-xs text-slate-600">{preview.entries.length} pièce(s) prête(s) · total débit {fcfa(preview.totals.debit)} · total crédit {fcfa(preview.totals.credit)} · {preview.issues.filter((i) => i.level === "error").length} erreur(s), {preview.issues.filter((i) => i.level === "warning").length} avertissement(s)</p>
+            {preview.issues.length > 0 && <ul className="mt-1 max-h-28 list-disc overflow-y-auto pl-4 text-xs">{preview.issues.slice(0, 10).map((i, k) => <li key={k} className={i.level === "warning" ? "text-amber-800" : "text-rose-700"}>ligne {i.row > 0 ? i.row : "—"} : {i.message}</li>)}</ul>}
+          </div>
+        )}
         {report && (
           <div className={`mt-3 rounded-xl px-3 py-2 text-xs ${report.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-700"}`}>
-            <p className="font-semibold">{report.ok ? `${report.imported} pièce(s) importée(s)` : report.error}{report.ok && report.refused > 0 ? ` · ${report.refused} refusée(s)` : ""}</p>
+            <p className="font-semibold">{report.ok ? `${report.imported} pièce(s) importée(s) en brouillon` : report.error}{report.ok && report.refused > 0 ? ` · ${report.refused} refusée(s)` : ""}</p>
             {report.issues.length > 0 && <ul className="mt-1 list-disc pl-4">{report.issues.slice(0, 8).map((i, k) => <li key={k} className={i.level === "warning" ? "text-amber-800" : ""}>ligne {i.row > 0 ? i.row : "—"} : {i.message}</li>)}</ul>}
           </div>
         )}
-        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setImportOpen(false)}>Fermer</Button><Button onClick={runImport} disabled={!importText.trim()}>Importer</Button></div>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setImportOpen(false)}>Fermer</Button>
+          <Button onClick={runImport} disabled={!preview?.ok || !preview.entries.length}>Importer {preview?.entries.length ?? 0} pièce(s)</Button>
+        </div>
       </Modal>
       {filtered.length === 0 ? <EmptyState
         icon={<FileText />}

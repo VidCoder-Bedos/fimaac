@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #56.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #57.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -216,8 +216,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     d'écritures ; `importEntries` lit un fichier délimité (regroupement par
     pièce, équilibre vérifié, comptes confrontés au plan, journal résolu et
     annoncé), fait passer **chaque pièce** par `resolveAccountingDate`, et
-    dépose des **brouillons** numérotés à la suite. Reste : lire directement un
-    `.xlsx` (l'écran passe aujourd'hui par un CSV).
+    dépose des **brouillons** numérotés à la suite. ~~Lire un `.xlsx` /
+    prévisualiser~~ — **fait (PR #57)** : l'import lit la première feuille d'un
+    classeur (une seule extraction, `xlsxGrid`), et l'écran **prévisualise** les
+    pièces — date, journal, lignes, débit, crédit, écart — avant d'écrire quoi
+    que ce soit.
 20. ~~**Moteurs dormants**~~ — **fait (PR #40)** : inventaire refait sur
     l'import réel. `obligations.generateObligationInstances`, `notes` et
     `liasseEngine` sont **branchés** (Obligations, liasse, ateliers) ; quatre

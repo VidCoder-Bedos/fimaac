@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Search, BookOpen, FileText, ListTree, Scale, Trash2, Check, X, Eye, RotateCcw, AlertTriangle, Download, Link2, Wand2, Users, ArrowLeftRight, Lock, Unlock, Paperclip, Pencil, Upload } from "lucide-react";
+import { Plus, Search, BookOpen, FileText, ListTree, Scale, Trash2, Check, X, Eye, RotateCcw, AlertTriangle, Download, Link2, Wand2, Users, ArrowLeftRight, Lock, Unlock, Paperclip, Pencil, Upload, Info } from "lucide-react";
 import { useDB } from "../lib/store";
+import { controlerClotureExercice } from "../lib/clotureExercice";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, Tabs, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
-import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, assignThirdPartyToAccount, assignThirdPartyToLine } from "../lib/actions";
+import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
 import { CLASS_LABELS } from "../lib/chartOfAccounts";
 import { JOURNAL_TYPE_LABELS } from "../lib/journals";
@@ -504,6 +505,7 @@ function ClosingView({ companyId, years, periods, entries }: { companyId: string
         </div>
       )}
       <div className="mb-4 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Une période clôturée interdit toute saisie ou validation sur ce mois.</div>
+      <ExerciceCloture years={years} periods={periods} entries={entries} />
       <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Période</th><th className="px-3 py-2 text-right">Écritures</th><th className="px-3 py-2">Statut</th><th className="px-3 py-2 text-right">Action</th></tr></thead>
         <tbody>{sorted.map((p) => { const cnt = entries.filter((e) => e.periodId === p.id).length; return (
@@ -513,6 +515,60 @@ function ClosingView({ companyId, years, periods, entries }: { companyId: string
         ); })}</tbody>
       </table></div>
     </Card>
+  );
+}
+
+/* ---------------- Clôture de l'exercice (P65) ---------------- */
+function ExerciceCloture({ years, periods, entries }: { years: DBState["fiscalYears"]; periods: AccountingPeriod[]; entries: JournalEntry[] }) {
+  const db = useDB();
+  if (years.length === 0) return null;
+  return (
+    <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4">
+      <SectionHeading title="Clôture de l'exercice" subtitle="Douze périodes closes ne valent pas un exercice clos : ici on se prononce sur le dossier." />
+      <div className="space-y-3">
+        {[...years].sort((a, b) => a.startDate.localeCompare(b.startDate)).reverse().map((fy) => {
+          const controle = controlerClotureExercice({ exercice: fy, periodes: periods, entries, declarations: db.taxDeclarations });
+          return (
+            <div key={fy.id} className="rounded-xl border border-slate-100 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-slate-800">Exercice {fy.label}</span>
+                  <span className="text-xs text-slate-500">{formatDate(fy.startDate)} → {formatDate(fy.endDate)}</span>
+                  {fy.status === "closed" ? <Badge tone="rose"><Lock size={11} /> Clos</Badge> : <Badge tone="emerald"><Unlock size={11} /> Ouvert</Badge>}
+                </div>
+                {fy.status === "closed" ? (
+                  <Button size="sm" variant="outline" onClick={() => {
+                    const r = reopenFiscalYear(fy.id);
+                    if (r.ok) toastSuccess(`Exercice ${fy.label} rouvert.`, "Les périodes conservent leur statut : réouvrez celles à corriger.");
+                    else toastError(r.error!);
+                  }}>Réouvrir l'exercice</Button>
+                ) : (
+                  <Button size="sm" disabled={!controle.ok} onClick={() => {
+                    const r = closeFiscalYear(fy.id);
+                    if (!r.ok) { toastError(r.error!); return; }
+                    toastSuccess(`Exercice ${fy.label} clos.`, r.avertissements?.length ? r.avertissements.join(" ") : `${controle.ecritures} écriture(s), ${controle.periodesOuvertes.length + 0} période(s) ouverte(s).`);
+                  }}>Clôturer l'exercice</Button>
+                )}
+              </div>
+              {fy.status !== "closed" && controle.blocages.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {controle.blocages.map((b, i) => (
+                    <li key={i} className="flex items-start gap-2 text-xs text-rose-700"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> <span>{b}</span></li>
+                  ))}
+                </ul>
+              )}
+              {controle.avertissements.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {controle.avertissements.map((a, i) => (
+                    <li key={i} className="flex items-start gap-2 text-xs text-amber-700"><Info size={13} className="mt-0.5 shrink-0" /> <span>{a}</span></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

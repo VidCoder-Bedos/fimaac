@@ -18,6 +18,7 @@ import { extractFromDocument, OCR_FIELD_DEFS } from "./ocr";
 import { getDocumentFile, putDocumentFile } from "./documentStore";
 import { nextEntryNumber } from "./entryNumbering";
 import { resolveAccountingDate, isValidIsoDate, entriesForExercise, entriesDeExercice, exerciceDe, entriesForMonth, entriesForQuarter, quarterOf, verrouEcriture } from "./periods";
+import { controlerClotureExercice } from "./clotureExercice";
 import { isThirdPartyAccount } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
@@ -1978,6 +1979,63 @@ export function closePeriod(periodId: string): ActionIssue {
   });
   return { ok: true };
 }
+/**
+ * P65 — clore un **exercice**.
+ *
+ * Douze périodes closes ne valent pas un exercice clos : le contrôle
+ * (`controlerClotureExercice`) exige des périodes closes, aucune écriture en
+ * brouillon, et pose des avertissements quand la liasse ne sera rapprochée de
+ * rien. Les périodes ne sont **pas** touchées : rouvrir un exercice ne
+ * déverrouille pas douze mois.
+ */
+export function closeFiscalYear(fiscalYearId: string): ActionIssue & { avertissements?: string[] } {
+  const db = getDB();
+  const fy = db.fiscalYears.find((x) => x.id === fiscalYearId);
+  if (!fy) return { ok: false, error: "Exercice introuvable." };
+  if (fy.status === "closed") return { ok: false, error: `L'exercice ${fy.label} est déjà clos.` };
+
+  const controle = controlerClotureExercice({
+    exercice: fy,
+    periodes: db.periods,
+    entries: db.entries,
+    declarations: db.taxDeclarations,
+  });
+  if (!controle.ok) {
+    return {
+      ok: false,
+      error: `${controle.blocages.join(" ")}${controle.avertissements.length ? ` ${controle.avertissements.join(" ")}` : ""}`,
+      avertissements: controle.avertissements,
+    };
+  }
+
+  mutate((s) => {
+    const exercice = s.fiscalYears.find((x) => x.id === fiscalYearId);
+    if (!exercice) return;
+    exercice.status = "closed";
+    audit(
+      s, currentUserId() || "", currentOrgId() || "", "CLOSE_FISCAL_YEAR", "FiscalYear", fiscalYearId,
+      `Exercice ${exercice.label} clos — ${controle.ecritures} écriture(s) validée(s), ${controle.periodesOuvertes.length} période(s) ouverte(s), ${controle.declarations} déclaration(s) IS`,
+    );
+  });
+  return { ok: true, avertissements: controle.avertissements };
+}
+
+/** P65 — rouvrir un exercice : les périodes restent dans leur état. */
+export function reopenFiscalYear(fiscalYearId: string): ActionIssue {
+  const db = getDB();
+  const fy = db.fiscalYears.find((x) => x.id === fiscalYearId);
+  if (!fy) return { ok: false, error: "Exercice introuvable." };
+  if (fy.status !== "closed") return { ok: false, error: `L'exercice ${fy.label} n'est pas clos.` };
+  mutate((s) => {
+    const exercice = s.fiscalYears.find((x) => x.id === fiscalYearId);
+    if (!exercice) return;
+    exercice.status = "open";
+    audit(s, currentUserId() || "", currentOrgId() || "", "REOPEN_FISCAL_YEAR", "FiscalYear", fiscalYearId,
+      `Exercice ${exercice.label} rouvert — les périodes conservent leur statut`);
+  });
+  return { ok: true };
+}
+
 export function reopenPeriod(periodId: string): void { mutate((s) => { const p = s.periods.find((x) => x.id === periodId); if (p) p.status = "open"; audit(s, currentUserId() || "", currentOrgId() || "", "REOPEN_PERIOD", "AccountingPeriod", periodId, "Période rouverte"); }); }
 
 // ---------------- Pointage bancaire par lot ----------------

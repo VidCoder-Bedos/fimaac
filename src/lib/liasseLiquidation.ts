@@ -14,8 +14,11 @@
  *   - crédit antérieur = crédit de la déclaration IS de l'exercice précédent.
  * Aucun calcul fiscal n'est refait ici : tout vient de `computeIsFiscal`.
  */
+import type { TaxAdjustment, TaxDeclaration } from "./types";
 import {
+  adjustmentsForExercise,
   computeIsFiscal,
+  deficitsReportablesAt,
   fiscalBaseFromMoves,
   IS_PARAMS_DEFAUT,
   EMPTY_ADJUSTMENTS,
@@ -248,4 +251,40 @@ export function buildLiasseLiquidation(
     lines,
     totals,
   };
+}
+
+/**
+ * P53 — ce qu'un dossier apporte à la liquidation : le crédit d'impôt de
+ * l'exercice précédent (déclaration IS N-1), les réintégrations / déductions
+ * saisies sur l'exercice, et les déficits fiscaux encore reportables.
+ *
+ * Trois écrans composaient ces trois valeurs chacun de leur côté (page Liasse,
+ * contrôles fiscaux, atelier d'états) : la même liasse pouvait sortir avec un
+ * crédit ici et sans crédit là. Elles se lisent désormais **ici**.
+ */
+export interface DossierLiquidationContext {
+  /** Exercice de la liasse (AAAA). */
+  exercise: string;
+  /** Déclarations du dossier (tout exercice confondu : le module borne). */
+  declarations: TaxDeclaration[];
+  /** Retraitements fiscaux du dossier (tout exercice confondu : le module borne). */
+  taxAdjustments: TaxAdjustment[];
+}
+
+export function liquidationOptionsDossier(ctx: DossierLiquidationContext): LiquidationOptions {
+  const isDecls = ctx.declarations.filter((d) => d.taxCode === "IS");
+  const previous = isDecls.filter((d) => d.periodLabel === `Exercice ${Number(ctx.exercise) - 1}`).at(-1);
+  return {
+    creditAnterieur: Math.max(0, previous?.creditReporte ?? 0),
+    adjustments: adjustmentsForExercise(ctx.taxAdjustments, ctx.exercise),
+    deficitsReportables: deficitsReportablesAt(isDecls, ctx.exercise),
+  };
+}
+
+/** Liquidation d'un dossier : la même composition, plus la balance. */
+export function liquidationDossier(
+  rows: LiquidationSourceRow[],
+  ctx: DossierLiquidationContext & { resultatComptable?: number },
+): LiasseLiquidation {
+  return buildLiasseLiquidation(rows, { ...liquidationOptionsDossier(ctx), resultatComptable: ctx.resultatComptable });
 }

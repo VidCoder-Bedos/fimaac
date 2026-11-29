@@ -6,7 +6,7 @@ import { missingFor } from "../lib/emptyStates";
 import { Card, Button, Badge, EmptyState, SectionHeading, Tabs, Spinner, Input, Field, Modal } from "../components/ui";
 import { parseBalanceReport, buildStatements, runChecks, exportLiasseXlsx, fillTemplate, downloadWorkbook } from "../lib/liasse";
 import { buildLiasseLiquidation } from "../lib/liasseLiquidation";
-import { adjustmentsForExercise, deficitsReportablesAt } from "../lib/fiscalite";
+import { liquidationOptionsDossier } from "../lib/liasseLiquidation";
 import type { BalanceImportResult } from "../lib/balanceImport";
 import { parseBalance6, runCoherenceChecks, fillStateTemplate, mappingCoverage, type Balance6, type CoherenceReport } from "../lib/liasseEngine";
 import { auditNormativeCoherence } from "../lib/normative";
@@ -55,34 +55,22 @@ export default function Liasse() {
     [cur, prev, db.accounts, company, exercise, savedNotes],
   );
   const [entering, setEntering] = useState<AnnexNote | null>(null);
-  // P44 — la liquidation entre dans la liasse : le crédit d'impôt de l'exercice
-  // précédent vient de la déclaration IS N-1, jamais d'une saisie parallèle.
-  const creditIsN1 = useMemo(() => {
-    const label = `Exercice ${Number(exercise) - 1}`;
-    const prevDecl = db.taxDeclarations
-      .filter((d) => d.companyId === (companyId || company?.id || "") && d.taxCode === "IS" && d.periodLabel === label)
-      .at(-1);
-    return Math.max(0, prevDecl?.creditReporte ?? 0);
-  }, [db.taxDeclarations, companyId, company, exercise]);
-  // P45 — les retraitements saisis entrent dans la liquidation de la liasse,
-  // lus une seule fois : la déclaration IS et la feuille « Liquidation » ne
-  // peuvent plus retenir des réintégrations différentes.
-  const adjustments = useMemo(
-    () => adjustmentsForExercise(db.taxAdjustments.filter((a) => a.companyId === (companyId || company?.id || "")), exercise),
-    [db.taxAdjustments, companyId, company, exercise],
-  );
-  // P46 — les déficits des exercices antérieurs se reportent : même chaînage que
-  // la déclaration IS, relu depuis les déclarations du dossier.
-  const deficitsIs = useMemo(
-    () => deficitsReportablesAt(
-      db.taxDeclarations.filter((d) => d.companyId === (companyId || company?.id || "") && d.taxCode === "IS"),
+  // P44/P45/P46/P53 — la liquidation entre dans la liasse : crédit d'impôt de
+  // l'exercice précédent (déclaration IS N-1), retraitements saisis et déficits
+  // reportables se lisent **une seule fois**, dans `liquidationOptionsDossier` —
+  // la même composition que les contrôles fiscaux et l'atelier d'états.
+  const contexteLiquidation = useMemo(
+    () => ({
       exercise,
-    ),
-    [db.taxDeclarations, companyId, company, exercise],
+      declarations: db.taxDeclarations.filter((d) => d.companyId === (companyId || company?.id || "")),
+      taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === (companyId || company?.id || "")),
+    }),
+    [db.taxDeclarations, db.taxAdjustments, companyId, company, exercise],
   );
+  const liquidationOptions = useMemo(() => liquidationOptionsDossier(contexteLiquidation), [contexteLiquidation]);
   const liquidation = useMemo(
-    () => (cur ? buildLiasseLiquidation(cur, { creditAnterieur: creditIsN1, adjustments, deficitsReportables: deficitsIs, resultatComptable: stmt?.result.resultat }) : null),
-    [cur, stmt, creditIsN1, adjustments, deficitsIs],
+    () => (cur ? buildLiasseLiquidation(cur, { ...liquidationOptions, resultatComptable: stmt?.result.resultat }) : null),
+    [cur, stmt, liquidationOptions],
   );
 
   const onFile = async (which: string, file: File | null) => {
@@ -114,7 +102,7 @@ export default function Liasse() {
   const generate = async () => {
     if (!cur) { toast("Importez d'abord la Balance N."); return; }
     setLoading("gen");
-    try { await exportLiasseXlsx(info, prev || [], cur, checks, { liquidation: { creditAnterieur: creditIsN1, adjustments, deficitsReportables: deficitsIs } }); } catch { toast("Erreur lors de la génération de la liasse."); }
+    try { await exportLiasseXlsx(info, prev || [], cur, checks, { liquidation: liquidationOptions }); } catch { toast("Erreur lors de la génération de la liasse."); }
     setLoading("");
   };
 

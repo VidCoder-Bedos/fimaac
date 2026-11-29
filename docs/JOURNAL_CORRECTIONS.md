@@ -548,3 +548,13 @@
 | Mesures | feuille 3 lignes (dates `Date`, montants numériques) → **1 pièce** équilibrée 1 180 000 / 1 180 000 · grille déséquilibrée de 100 → refus « déséquilibrée de 100.00 » · grille vide → refus « Fichier vide » · feuille vide → `gridIsEmpty` vrai, refus nommant la feuille · import par la **même action** que le texte (pièce `XL-001`, statut **brouillon**) · dossier de démonstration inchangé : TVA nette **2 473 332** |
 | Vérifications | `tsc` 0 erreur · `vitest` **489/489** (6 nouveaux) · build 11,83 s · `check:conflicts` propre |
 | Reste | La prévisualisation ne permet pas d'**éditer** une pièce refusée dans l'écran (il faut corriger le fichier ou le collage) ; l'import ne remplit pas les codes taxe ni les tiers. |
+
+## P43 — Une seule liquidation d'IS dans tout le produit (PR #58)
+| Point | Détail |
+|---|---|
+| Symptôme | `liasse.ts` refaisait la liquidation d'IS de son côté (27 %, minimum de perception, troncature) alors que `fiscalite.ts` portait la vraie : base arrondie au millier, réintégrations/déductions, **acomptes du 441** et **crédit de l'exercice précédent**. La liasse ignorait le crédit antérieur et le moindre écart d'arrondi pouvait faire lire deux « impôts dus » différents pour le même exercice — le défaut corrigé côté déclaration par les P36/P51, resté intact dans le moteur de liasse. |
+| Décision | **Une seule liquidation** : `computeLiquidationIS` conserve son nom et la forme du classeur (H12/H14/H15/H29/H30) mais **délègue** à `computeIsFiscal`. `roundDown` local supprimé au profit de celui de `fiscalite.ts` ; `EMPTY_FISCAL_BASE` exporté ; 4ᵉ paramètre optionnel `creditAnterieur`. |
+| Livré | `computeLiquidationIS` délégante (+ `creditAnterieur`), `EMPTY_FISCAL_BASE`, import unique de `roundDown`, `liasseLiquidation.test.ts` (9 tests). |
+| Mesures | démonstration : minimum 201 900, IS calculé 0, acomptes 520 000, reste 0, crédit **318 100** · CA 1 800 000 → forfait 20 000, CA 2 000 000 → forfait, CA 2 000 001 → 1 % · résultat 879 805 → base 879 000 → IS **237 330** · crédit antérieur 318 100 + acomptes 100 000 → reste 0, crédit **216 200** conservé · reste jamais négatif · exercice à zéro → minimum 20 000 dû · `computeResultatFiscal` −479 805 + 120 000 − 40 000 → net −399 805 → arrondi **−399 000** · déficits 500 000 − 300 000 → **200 000** · DP inchangé |
+| Vérifications | `tsc` 0 erreur · `vitest` **498/498** (45 fichiers, 9 nouveaux) · build 12,55 s · `check:conflicts` propre · dossier de démonstration inchangé (IS dû 201 900, TVA nette 2 473 332) |
+| Reste | Pas de **feuille « Liquidation »** dans le classeur exporté ; les acomptes ne sont pas relus du 441 par la liasse (transmis par l'appelant). |

@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { loadXlsxSafe } from "./xlsx-sanitizer";
 import { sheetToGrid } from "./xlsxGrid";
+import { computeIsFiscal, IS_PARAMS_DEFAUT, roundDown, EMPTY_FISCAL_BASE, EMPTY_ADJUSTMENTS } from "./fiscalite";
 import { parseBalanceGrid, parseBalanceText, type BalanceImportResult } from "./balanceImport";
 import { computePostes, money } from "./etatsMapping";
 import { buildTafire, tafireLines } from "./tafire";
@@ -397,12 +398,6 @@ export async function downloadWorkbook(wb: ExcelJS.Workbook, name: string) {
 // 8. LIQUIDATION IS_IR_MP — DOCUMENT 4 (feuille Liquidation IS_IR_MP, 16 formules)
 // ============================================================================
 
-/** Excel ROUNDDOWN : tronque vers zéro au multiple 10^digits (digits<0 → dizaines, milliers). */
-function roundDown(value: number, digits: number): number {
-  if (digits >= 0) return Math.trunc(value * Math.pow(10, digits)) / Math.pow(10, digits);
-  const f = Math.pow(10, -digits);
-  return Math.trunc(value / f) * f;
-}
 
 export interface LiquidationIS {
   resultatFiscal: number;
@@ -436,19 +431,28 @@ export function computeLiquidationIS(
   resultatFiscal: number,
   acomptes: number = 0,
   chiffreAffaires: number = 0,
+  creditAnterieur: number = 0,
 ): LiquidationIS {
-  // H9 = CA ; H11 = CA (H10 = 0 par défaut)
-  // H12 = ROUNDDOWN(IF(H11<=2 000 000; 20 000; H11/100); -1)
-  const minimumPerception = roundDown(chiffreAffaires <= 2_000_000 ? 20_000 : chiffreAffaires / 100, -1);
-  // H14 = IF(H13>0; ROUNDDOWN(H13*0.27; -1); 0)
-  const impotCalcule = resultatFiscal > 0 ? roundDown(resultatFiscal * 0.27, -1) : 0;
-  // H15 = MAX(H12; H14)
-  const impotDu = Math.max(minimumPerception, impotCalcule);
-  // H29 / H30
+  // P43 — une seule liquidation dans le produit : celle de `lib/fiscalite.ts`.
+  // Les formules du classeur (H12/H14/H15/H29/H30) y sont portées, avec les
+  // acomptes du 441 et le crédit de l'exercice précédent. Cette fonction garde
+  // la **forme** du classeur pour la liasse ; elle ne recalcule plus rien.
+  const is = computeIsFiscal(
+    resultatFiscal,
+    { ...EMPTY_FISCAL_BASE, chiffreAffaires, acomptesImpot: acomptes },
+    IS_PARAMS_DEFAUT,
+    EMPTY_ADJUSTMENTS,
+    { creditAnterieur },
+  );
   return {
-    resultatFiscal, chiffreAffaires, minimumPerception, impotCalcule, impotDu, acomptes,
-    resteAPayer: Math.max(0, impotDu - acomptes),
-    creditReportable: Math.max(0, acomptes - impotDu),
+    resultatFiscal,
+    chiffreAffaires,
+    minimumPerception: is.minimumPerception,
+    impotCalcule: is.impotCalcule,
+    impotDu: is.impotDu,
+    acomptes: is.acomptes,
+    resteAPayer: is.resteAPayer,
+    creditReportable: is.creditReporte,
   };
 }
 

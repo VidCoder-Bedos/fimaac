@@ -47,6 +47,18 @@ export interface FiscalBase {
  * Extrait les grandeurs fiscales d'un ensemble de mouvements de comptes.
  * `moves` est le format retourné par `movementsByAccount` (écritures validées).
  */
+/** Base fiscale nulle — outil de calcul quand seule une grandeur compte. */
+export const EMPTY_FISCAL_BASE: FiscalBase = {
+  chiffreAffaires: 0,
+  produits: 0,
+  charges: 0,
+  resultatComptable: 0,
+  tvaCollectee: 0,
+  tvaDeductible: 0,
+  tvaDeductibleImmo: 0,
+  acomptesImpot: 0,
+};
+
 export function fiscalBaseFromMoves(moves: Map<string, Mouvement>): FiscalBase {
   let chiffreAffaires = 0;
   let produits = 0;

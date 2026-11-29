@@ -141,8 +141,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     entrent dans la liquidation, la déclaration porte le **reste à payer**
     (201 900 d'impôt couverts par 520 000 versés → 0 à payer, **318 100** de
     crédit reportable), et ce crédit s'impute automatiquement sur la
-    déclaration de l'exercice suivant. Reste : les **charges non justifiées**
-    (aucun compte dédié).
+    déclaration de l'exercice suivant. ~~Deux liquidations concurrentes~~ —
+    **fait (PR #58)** : la liasse ne recalcule plus l'IS, elle **délègue** à
+    `computeIsFiscal` (acomptes et crédit antérieur compris) : un seul impôt dû
+    pour un même exercice, où qu'on le lise. Reste : la liasse exportée n'a pas
+    encore de feuille « Liquidation », et les **charges non justifiées** n'ont
+    aucun compte dédié.
 
 ## 3. Qualité produit (audit §D)
 

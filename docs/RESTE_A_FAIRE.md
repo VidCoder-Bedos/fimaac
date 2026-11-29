@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #91.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #92.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -80,6 +80,7 @@
 | P74 | **Erreur de ligne** : `erreursLignes` nomme la ligne fautive (montant sans compte, compte sans montant, négatif, illisible, débit+crédit), message sous la cellule, focus sur la première ; le compteur du tableau ne parle plus seul | #89 |
 | P75 | **Tiers dans la saisie** : le sélecteur ne s'affichait jamais (`=== "401"` contre un plan en 4011) ; options limitées aux tiers compatibles (2 fournisseurs sur 4011, 1 client sur 4111), ligne de tiers sans tiers signalée sans être refusée | #90 |
 | P76 | **Cohérence tiers/compte** : `incoherencesTiers` (tiers inconnu, compte non-tiers, nature croisée) appelée par `addEntry` **et** `updateEntry` ; une règle d'écran devient une règle de dossier | #91 |
+| P77 | **Onglet dans l'URL** : `ongletUrl.ts` (`lireOnglet` valide, `ecrireOnglet` conserve les autres paramètres et retire le défaut, `urlAvecOnglet`) ; Comptabilité et Liasse lisent/écrivent `?onglet=`, changement d'onglet après import compris ; `Tabs` devient un vrai `tablist` (flèches, Début/Fin, focus suiveur) | #92 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -227,8 +228,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
 13. ~~**Densité des écrans**~~ — **fait (PR #83)** : `GroupedTabs` (groupes + onglets du
     groupe actif), jamais plus de **5** onglets affichés, identifiants d'onglet
     inchangés ; Liasse 10 → 3 groupes, Comptabilité 8 → 3 groupes ; garde-fou qui
-    compte réellement les listes (`tabs={[…]}` **et** `tabs: […]`). Reste : le
-    sous-niveau coûte un clic, l'onglet actif n'est pas dans l'URL, ARIA partiel.
+    compte réellement les listes (`tabs={[…]}` **et** `tabs: […]`). ~~Onglet actif
+    absent de l'URL~~ — **fait (PR #92)** : `?onglet=` lu/écrit par les deux
+    écrans, défaut non écrit, autres paramètres conservés. ~~ARIA partiel~~ —
+    **fait (PR #92)** : `role="tablist"`/`tab`/`tabpanel`, flèches, Début/Fin,
+    focus suiveur. Reste : le sous-niveau coûte toujours un clic ; `Tabs` non
+    groupé hors URL.
 14. ~~**Parcours d'amorçage**~~ — **fait (PR #38)** : six étapes **déduites de
     l'état réel** (organisation, NIF, exercice ouvert, écritures, équilibre de la
     balance, liasse), chacune avec sa raison et son lien ; la carte disparaît

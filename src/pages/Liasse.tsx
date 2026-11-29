@@ -3,7 +3,7 @@ import { FileSpreadsheet, Upload, FileDown, AlertTriangle, CheckCircle2, XCircle
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { missingFor } from "../lib/emptyStates";
-import { Card, Button, Badge, EmptyState, SectionHeading, GroupedTabs, Spinner, Input, Field, Modal } from "../components/ui";
+import { Card, Button, Badge, EmptyState, SectionHeading, GroupedTabs, type TabGroupe, Spinner, Input, Field, Modal } from "../components/ui";
 import { parseBalanceReport, buildStatements, runChecks, exportLiasseXlsx, fillTemplate, downloadWorkbook } from "../lib/liasse";
 import { buildLiasseLiquidation } from "../lib/liasseLiquidation";
 import { liquidationOptionsDossier } from "../lib/liasseLiquidation";
@@ -24,11 +24,42 @@ import PrintSheet from "../components/PrintSheet";
 import LiassePrint from "../components/LiassePrint";
 import { fcfa, fcfaCompact } from "../lib/format";
 import { toast } from "../lib/toast";
+import { ecrireOnglet, lireOnglet } from "../lib/ongletUrl";
+import { useSearchParams } from "react-router-dom";
+
+/** P77 — les onglets vivent aussi dans l'URL : `#/liasse?onglet=checks`. */
+const GROUPES_ONGLETS: TabGroupe[] = [
+  { id: "import", label: "Import & retraitement", tabs: [
+    { id: "univ", label: "Import universel", icon: <Upload size={15} /> },
+    { id: "reconst", label: "Audit & reconstitution", icon: <FileSpreadsheet size={15} /> },
+    { id: "bal6", label: "Balance 6 colonnes", icon: <FileSpreadsheet size={15} /> },
+    { id: "fourni", label: "État fourni (mode B)", icon: <Wand2 size={15} /> },
+  ] },
+  { id: "liasse", label: "Liasse", tabs: [
+    { id: "edit", label: "Génération (mode A)", icon: <FileSpreadsheet size={15} /> },
+    { id: "checks", label: "Contrôles de base", icon: <ShieldCheck size={15} /> },
+    { id: "coherence", label: "Cohérence SYSCOHADA", icon: <ShieldCheck size={15} /> },
+  ] },
+  { id: "annexes", label: "Annexes", tabs: [
+    { id: "tafire", label: "TAFIRE", icon: <FileSpreadsheet size={15} /> },
+    { id: "notes", label: "Notes annexes", icon: <FileSpreadsheet size={15} /> },
+    { id: "plan", label: "Plan & écritures", icon: <ShieldCheck size={15} /> },
+  ] },
+];
+const ONGLETS_IDS = GROUPES_ONGLETS.flatMap((g) => g.tabs.map((t) => t.id));
+const ONGLET_DEFAUT = "edit";
 
 export default function Liasse() {
   const db = useDB();
   const { id: companyId } = useCompanyScope();
-  const [tab, setTab] = useState("edit");
+  // P77 — l'onglet actif est dans l'URL (y compris quand le code change d'onglet
+  // après un import : `choisirOnglet` remplace `setTab`).
+  const [params, setParams] = useSearchParams();
+  const [tab, setTab] = useState(() => lireOnglet(params.toString(), ONGLETS_IDS, ONGLET_DEFAUT));
+  const choisirOnglet = (id: string) => {
+    setTab(id);
+    setParams(new URLSearchParams(ecrireOnglet(id, ONGLETS_IDS, ONGLET_DEFAUT, params.toString()).slice(1)), { replace: true });
+  };
   const [prev, setPrev] = useState<BalanceRow[] | null>(null);
   const [cur, setCur] = useState<BalanceRow[] | null>(null);
   const [loading, setLoading] = useState("");
@@ -188,7 +219,7 @@ export default function Liasse() {
   const onRunChecks = () => {
     if (!cur) { toast("Importez d'abord la Balance N (ou la balance 6 colonnes)."); return; }
     setReport(runCoherenceChecks(prev || [], cur));
-    setTab("coherence");
+    choisirOnglet("coherence");
   };
 
   return (
@@ -199,28 +230,7 @@ export default function Liasse() {
       </div>
       {/* P68 — dix onglets sur une ligne : trois groupes, mêmes identifiants. */}
       <div className="mb-6">
-        <GroupedTabs
-          active={tab}
-          onChange={setTab}
-          groups={[
-            { id: "import", label: "Import & retraitement", tabs: [
-              { id: "univ", label: "Import universel", icon: <Upload size={15} /> },
-              { id: "reconst", label: "Audit & reconstitution", icon: <FileSpreadsheet size={15} /> },
-              { id: "bal6", label: "Balance 6 colonnes", icon: <FileSpreadsheet size={15} /> },
-              { id: "fourni", label: "État fourni (mode B)", icon: <Wand2 size={15} /> },
-            ] },
-            { id: "liasse", label: "Liasse", tabs: [
-              { id: "edit", label: "Génération (mode A)", icon: <FileSpreadsheet size={15} /> },
-              { id: "checks", label: "Contrôles de base", icon: <ShieldCheck size={15} /> },
-              { id: "coherence", label: "Cohérence SYSCOHADA", icon: <ShieldCheck size={15} /> },
-            ] },
-            { id: "annexes", label: "Annexes", tabs: [
-              { id: "tafire", label: "TAFIRE", icon: <FileSpreadsheet size={15} /> },
-              { id: "notes", label: "Notes annexes", icon: <FileSpreadsheet size={15} /> },
-              { id: "plan", label: "Plan & écritures", icon: <ShieldCheck size={15} /> },
-            ] },
-          ]}
-        />
+        <GroupedTabs active={tab} onChange={choisirOnglet} groups={GROUPES_ONGLETS} />
       </div>
 
       {/* P66 — scellement : la liasse doit pouvoir dire qu'elle n'a pas bougé. */}
@@ -560,7 +570,7 @@ export default function Liasse() {
           )}
         </div>
       )}
-      {tab === "univ" && <UniversalImportView onResult={(n) => { setCur(n.balanceN.length ? n.balanceN : null); setPrev(n.balanceN1.length ? n.balanceN1 : null); if (n.kind === "balance6" || n.kind === "balance") setTab("coherence"); }} />}
+      {tab === "univ" && <UniversalImportView onResult={(n) => { setCur(n.balanceN.length ? n.balanceN : null); setPrev(n.balanceN1.length ? n.balanceN1 : null); if (n.kind === "balance6" || n.kind === "balance") choisirOnglet("coherence"); }} />}
       {tab === "reconst" && <ReconstitutionView cur={cur} prev={prev} />}
       {tab === "plan" && <PlanCoherenceView companyId={companyId!} />}
       {tab === "bal6" && (

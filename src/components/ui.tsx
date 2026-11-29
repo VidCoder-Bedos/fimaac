@@ -293,11 +293,32 @@ export function Modal({ open, onClose, title, children, size = "md" }: { open: b
 
 /* ---------------- Tabs ---------------- */
 export function Tabs({ tabs, active, onChange }: { tabs: { id: string; label: string; icon?: React.ReactNode }[]; active: string; onChange: (id: string) => void }) {
+  // P77 — un vrai jeu d'onglets : `role="tablist"`, flèches gauche/droite,
+  // Début/Fin, et le focus qui suit la sélection (le clavier ne reste pas
+  // coincé sur l'onglet quitté).
+  const deplacer = (e: React.KeyboardEvent) => {
+    const index = tabs.findIndex((t) => t.id === active);
+    if (index < 0) return;
+    let cible = -1;
+    if (e.key === "ArrowRight") cible = (index + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") cible = (index - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") cible = 0;
+    else if (e.key === "End") cible = tabs.length - 1;
+    if (cible < 0) return;
+    e.preventDefault();
+    const id = tabs[cible].id;
+    onChange(id);
+    requestAnimationFrame(() => document.getElementById(`onglet-${id}`)?.focus());
+  };
   return (
-    <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+    <div role="tablist" onKeyDown={deplacer} className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
       {tabs.map((t) => (
         <button
           key={t.id}
+          id={`onglet-${t.id}`}
+          role="tab"
+          aria-selected={active === t.id}
+          tabIndex={active === t.id ? 0 : -1}
           onClick={() => onChange(t.id)}
           className={cn("relative flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-all", active === t.id ? "text-indigo-700" : "text-slate-500 hover:text-slate-800")}
         >
@@ -309,7 +330,6 @@ export function Tabs({ tabs, active, onChange }: { tabs: { id: string; label: st
   );
 }
 
-/* ---------------- GroupedTabs (P68) ---------------- */
 export interface TabGroupe {
   id: string;
   label: string;
@@ -349,7 +369,13 @@ export function GroupedTabs({ groups, active, onChange }: { groups: TabGroupe[];
           );
         })}
       </div>
-      <div id={`groupe-${groupe.id}`}>
+      <div
+        id={`groupe-${groupe.id}`}
+        role="tabpanel"
+        aria-labelledby={active ? `onglet-${active}` : undefined}
+        className="focus:outline-none"
+        tabIndex={-1}
+      >
         <Tabs tabs={groupe.tabs} active={active} onChange={onChange} />
       </div>
     </div>

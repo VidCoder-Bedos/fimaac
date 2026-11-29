@@ -174,7 +174,6 @@ describe("bornes d'exercice — un exercice décalé reste un exercice (P58)", (
       };
       s.taxDeclarations.push(
         { ...base, id: "d-t2", periodLabel: "T2 2026" },
-// @ts-expect-error doublon volontaire : deux libellés couvrent le même mois
         { ...base, id: "d-mai", periodLabel: "mai 2026" },
       );
     });

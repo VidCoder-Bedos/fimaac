@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #73.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #74.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -62,6 +62,7 @@
 | P56 | **Exercice ouvert du dossier** (`exerciceOuvert`) dans la vue cabinet et l'écran Fiscalité + ligne cabinet cliquable qui ouvre le dossier sur ses contrôles | #71 |
 | P57 | **IS de l'écran Fiscalité avec la chaîne complète** (crédit N-1, déficits, retraitements via `liquidationOptionsDossier`) : écran = déclaration = liasse | #72 |
 | P58 | **Exercice décalé** (1er juillet → 30 juin) : écritures et mois de TVA bornés par les dates, libellés « Exercice 2025-2026 », déclaration IS et contrôles alignés | #73 |
+| P59 | **Contrôle de ventilation TVA** : base déclarée par taux = ventilation des écritures des périodes déclarées (une répartition fausse à total juste est critique) | #74 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

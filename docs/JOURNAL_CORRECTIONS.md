@@ -688,3 +688,13 @@
 | Mesures | exercices 2025/2026/2027 ouverts → **2026** · aucun ne contient le jour → **2025** · 2026 clos + 2025 ouvert → **2025** · exercices d'un autre dossier → **ignorés** · dossier sans exercice → année du jour · contrôle sur l'exercice courant → `tva-somme` **critique** (constaté 90 000) · sur l'exercice précédent → **info**, 0 critique · vue cabinet 2 dossiers → chacun jugé sur ses données (0 critique pour le dossier sans écriture) |
 | Vérifications | `tsc` 0 erreur · `vitest` **619/619** (58 fichiers, 8 nouveaux) · build 9,10 s · `check:conflicts` propre · dossier de démonstration inchangé |
 | Reste | Exercice toujours identifié par son année de rattachement (décalage juillet → juin non modélisé) ; l'exercice choisi dans le dossier n'est pas mémorisé dans l'URL. |
+
+## P57 — L'écran Fiscalité calcule l'IS avec la chaîne complète (PR #72)
+| Point | Détail |
+|---|---|
+| Symptôme | `computeTax("IS", entriesExercice, rules, { adjustments })` : l'écran passait les retraitements mais **ni le crédit de l'exercice précédent, ni les déficits reportables**, que la déclaration IS et la liasse appliquent toutes les deux. Sur un dossier bénéficiaire (vente de 5 000 000) ayant une perte antérieure de 900 000, l'écran affichait **1 220 400** d'impôt dû là où la déclaration et la liasse disent **977 400** : **243 000** d'écart (27 % × 900 000) pour le même impôt, le même exercice. |
+| Décision | L'écran ne compose plus ses entrées : il appelle `liquidationOptionsDossier` (P53) — crédit N-1, retraitements de l'exercice, chaînage des déficits — et passe **les trois** au moteur. Les déclarations du dossier sont lues une seule fois (`useMemo`) et servent à l'IS, aux contrôles fiscaux et à l'onglet des déclarations. |
+| Livré | `Tax.tsx` : `optionsIs`, `declarationsSociete` unique, IS avec crédit + déficits ; `isEcranCoherent.test.ts` (5 tests : écran = déclaration = liasse). |
+| Mesures | écran **sans** chaîne : impôt dû **1 220 400** · avec : **977 400**, déficit imputé **900 000** · écart **243 000** · déclaration : impôt dû **977 400**, résultat fiscal **3 620 000** · liasse : impôt dû **977 400**, déficit imputé **900 000** · crédit antérieur **318 100** imputé · reste à payer **139 300** (977 400 − 520 000 − 318 100) identique aux trois endroits · crédit reportable identique · réintégration de 200 000 → **1 031 400** (+**54 000**), liasse alignée, jamais comptée deux fois |
+| Vérifications | `tsc` 0 erreur · `vitest` **624/624** (59 fichiers, 5 nouveaux) · build 10,33 s · `check:conflicts` propre · dossier de démonstration inchangé |
+| Reste | L'écran n'affiche pas la feuille « Liquidation » complète (réf. GUDEF) : les montants sont communs, la présentation diffère ; pas de comparatif N / N-1. |

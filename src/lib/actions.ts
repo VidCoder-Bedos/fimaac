@@ -22,6 +22,7 @@ import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
 import { ventilateVat } from "./tvaVentilation";
 import { autoliquidationLines, autoliquidationStatus } from "./autoliquidation";
+import { normalizePays, paysDe, paysLabel, regimeTvaTiers, PAYS_DEFAUT } from "./pays";
 import { computeMonthlyDueDate, computeAnnualDueDate } from "./obligations";
 import { resolveTaxRule, profileOfCompany, validateCategory } from "./taxRegime";
 
@@ -640,7 +641,7 @@ export function generateTvaDeclaration(companyId: string): { ok: boolean; error?
 
   // P11 : la déclaration reprend la ventilation par taux de l'écran (18 / 9 /
   // exonéré), et non un décompte à un seul taux.
-  const vent = ventilateVat(entries, db.accounts);
+  const vent = ventilateVat(entries, db.accounts, { tiers: db.tiers.filter((t) => t.companyId === companyId) });
   const ventilation = vent.bands.flatMap((b) => [
     { label: `Base HT ${b.label}`, amount: b.base },
     { label: `TVA ${b.label}`, amount: b.vat },
@@ -1218,11 +1219,12 @@ export function tvaGrid(companyId: string, entries: JournalEntry[]): { rate: num
 }
 
 // ---------------- Tiers (plan tiers : clients / fournisseurs) ----------------
-export function addThirdParty(companyId: string, data: Partial<{ code: string; collective: string; type: "customer" | "supplier"; name: string; address: string; city: string; nif: string; contact: string; phone: string; paymentTerms: string; creditLimit: number }>): void {
+export function addThirdParty(companyId: string, data: Partial<{ code: string; collective: string; type: "customer" | "supplier"; name: string; address: string; city: string; nif: string; contact: string; phone: string; country: string; paymentTerms: string; creditLimit: number }>): void {
   const orgId = currentOrgId() || "";
   mutate((s) => {
-    s.tiers.push({ id: uid(), organizationId: orgId, companyId, code: data.code || "TIER", collective: data.collective || (data.type === "supplier" ? "4011" : "4111"), type: data.type || "customer", name: data.name || "Nouveau tiers", address: data.address, city: data.city, nif: data.nif, contact: data.contact, phone: data.phone, paymentTerms: data.paymentTerms, creditLimit: data.creditLimit, createdAt: new Date().toISOString() });
-    audit(s, currentUserId() || "", orgId, "CREATE_TIER", "ThirdParty", data.name || "", `Création du tiers ${data.name}`);
+    const country = normalizePays(data.country) || PAYS_DEFAUT;
+    s.tiers.push({ id: uid(), organizationId: orgId, companyId, code: data.code || "TIER", collective: data.collective || (data.type === "supplier" ? "4011" : "4111"), type: data.type || "customer", name: data.name || "Nouveau tiers", address: data.address, city: data.city, nif: data.nif, contact: data.contact, phone: data.phone, country, paymentTerms: data.paymentTerms, creditLimit: data.creditLimit, createdAt: new Date().toISOString() });
+    audit(s, currentUserId() || "", orgId, "CREATE_TIER", "ThirdParty", data.name || "", `Création du tiers ${data.name} (${paysLabel(country)}, ${regimeTvaTiers({ country })})`);
   });
 }
 
@@ -1438,7 +1440,24 @@ export function assignThirdPartyToAccount(companyId: string, accountId: string, 
   return { ok: true, count };
 }
 
-export function updateThirdParty(id: string, patch: Partial<{ code: string; collective: string; type: "customer" | "supplier"; name: string; address: string; city: string; nif: string; contact: string; phone: string; paymentTerms: string; creditLimit: number }>): void { mutate((s) => { const t = s.tiers.find((x) => x.id === id); if (t) Object.assign(t, patch); }); }
+/**
+ * P38 — le pays d'un tiers change son régime de TVA : le changement est
+ * **tracé** (ancien pays, nouveau pays, régime déduit), jamais silencieux.
+ */
+export function updateThirdParty(id: string, patch: Partial<{ code: string; collective: string; type: "customer" | "supplier"; name: string; address: string; city: string; nif: string; contact: string; phone: string; country: string; paymentTerms: string; creditLimit: number }>): void {
+  mutate((s) => {
+    const t = s.tiers.find((x) => x.id === id);
+    if (!t) return;
+    const before = paysDe(t);
+    const next = patch.country === undefined ? null : normalizePays(patch.country) || PAYS_DEFAUT;
+    if (next && next !== before) {
+      audit(s, currentUserId() || "", t.organizationId, "TIER_PAYS", "ThirdParty", t.name,
+        `Pays du tiers ${t.name} : ${paysLabel(before)} → ${paysLabel(next)} · régime TVA ${regimeTvaTiers({ country: before })} → ${regimeTvaTiers({ country: next })}`);
+    }
+    Object.assign(t, patch);
+    if (next) t.country = next;
+  });
+}
 export function deleteThirdParty(id: string): void { mutate((s) => { s.tiers = s.tiers.filter((x) => x.id !== id); }); }
 
 // ---------------- Atelier d'états financiers (sessions cabinet, découplées) ----------------

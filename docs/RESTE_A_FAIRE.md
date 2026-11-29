@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #52.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #53.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -119,8 +119,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    (4456 « TVA transférée ») et la déduction (4452 « TVA récupérable sur
    achats ») sont posées **ensemble**, du même montant, par une action tracée
    qui refuse d'ajouter un second 4456 ; le contrôle mesure ce qui manque et la
-   neutralité, et le net de TVA ne bouge pas. Reste : la **détection
-   automatique** — elle exige le pays du tiers, que la base ne porte pas.
+   neutralité, et le net de TVA ne bouge pas. ~~Détection automatique~~ —
+   **fait (PR #53)** : la fiche tiers porte son **pays** (ISO), un catalogue de
+   zones (UEMOA / CEMAC / autre) en déduit le régime de TVA, et un contrôle
+   nomme les achats de fournisseurs étrangers restés **sans** autoliquidation
+   déclarée. C'est une question posée, jamais une écriture automatique.
 10. ~~**Cas 441 débiteur**~~ — **fait (PR #30)** : le sens du solde décide du
     côté du bilan (nouveau poste « Créances sociales et fiscales »), dans le
     moteur de liasse **et** dans le moteur factorisé. Le total du bilan passe de
@@ -192,7 +195,9 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     dialogue de confirmation explicite. Reste : **empiler les erreurs de
     formulaire au niveau du champ** (aujourd'hui une notification globale).
 17. **Mono-devise / mono-pays** — la promesse « espace OHADA » n'est pas tenue
-    au-delà du Togo (country packs à prévoir).
+    au-delà du Togo (country packs à prévoir). Première brique posée par la
+    **PR #53** : le **pays du tiers** et le régime de TVA qui en découle. Reste :
+    le **pays du dossier** (taux, plan comptable, devise) et les country packs.
 
 ## 4. Qualité technique (audit §F)
 

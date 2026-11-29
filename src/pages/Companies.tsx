@@ -11,6 +11,7 @@ import { addCompanyWithAccess, addPermanentDoc, deletePermanentDoc, regenerateCo
 import { financialSummary } from "../lib/accounting";
 import { canAccessCompany } from "../lib/scope";
 import { fcfa, fcfaCompact, formatDate } from "../lib/format";
+import { calendrierReglementaire } from "../lib/calendrierReglementaire";
 import type { TaxRegime } from "../lib/types";
 
 const REGIMES: Record<string, string> = { rs: "Réel simplifié", ri: "Réel normal", rsmi: "RSMI", rnc: "Résultat net comptable", exempt: "Exonéré" };
@@ -156,7 +157,16 @@ export function CompanyDetail() {
   const entries = db.entries.filter((e) => e.companyId === company.id);
   const sum = financialSummary(entries);
   const profile = db.taxProfiles.find((p) => p.companyId === company.id);
-  const deadlines = db.taxDeadlines.filter((d) => d.companyId === company.id);
+  // P67 — le même calendrier que l'accueil et le Centre des obligations : les
+  // lignes de `taxDeadlines` n'étaient qu'un suivi manuel posé par le seed.
+  const calendrierDossier = calendrierReglementaire({
+    companies: [company],
+    employees: db.employees,
+    holidays: Object.fromEntries(db.holidays.map((h) => [h.date, h.label])),
+    today: new Date().toISOString().slice(0, 10),
+    horizonMois: 3,
+  });
+  const deadlines = calendrierDossier.prochaines;
   const openInModule = (path: string) => { scope.set(company.id); navigate(path); };
   const info = [
     { label: "Forme juridique", value: company.legalForm }, { label: "NIF", value: company.nif || "—" },
@@ -197,7 +207,7 @@ export function CompanyDetail() {
         <Card className="p-5">
           <SectionHeading title="Profil fiscal" />
           {profile ? <div className="space-y-2">{profile.obligations.map((o) => <div key={o} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"><ShieldAlert size={14} className="text-amber-700" /> {o}</div>)}</div> : <p className="text-sm text-slate-500">Profil non configuré</p>}
-          <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase text-slate-500">Échéances</p>{deadlines.length === 0 ? <p className="text-sm text-slate-500">Aucune</p> : deadlines.map((d) => <p key={d.id} className="text-sm text-slate-600">{d.taxCode} · {formatDate(d.dueDate)}</p>)}</div>
+          <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-xs font-semibold uppercase text-slate-500">Échéances (3 prochains mois)</p>{deadlines.length === 0 ? <p className="text-sm text-slate-500">Aucune échéance réglementaire</p> : deadlines.slice(0, 4).map((d) => <p key={d.id} className="text-sm text-slate-600">{d.obligationName} · {formatDate(d.dueDate)}</p>)}</div>
         </Card>
       </div>
       <Card className="mt-6 p-5">

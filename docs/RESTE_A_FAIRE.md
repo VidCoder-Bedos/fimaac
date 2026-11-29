@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #81.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #82.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -70,6 +70,7 @@
 | P64 | **Clôture étanche** : validation, contrepassation et lettrage refusés sur une période close ; clôture impossible sur des brouillons ; refus toujours motivés et affichés | #79 |
 | P65 | **Clôture d'exercice** : contrôle des prérequis (périodes closes, zéro brouillon), avertissements (aucune déclaration IS, dossier vide), geste tracé, réouverture qui ne déverrouille pas douze mois | #80 |
 | P66 | **Scellement de la liasse** : empreinte canonique des figures, écart nommé poste par poste, re-scellement motivé et tracé ; DB_VERSION 8 | #81 |
+| P67 | **Un seul calendrier d'échéances** : accueil et fiche société lisent `calendrierReglementaire` (mêmes instances que le Centre), plus `taxDeadlines` ; compteurs en retard/urgents vérifiés contre `summarizeObligations` | #82 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -244,8 +245,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    **fait (PR #64)** : `adaptObligationTva` sert 4 échéances TVA à un dossier
    trimestriel, avec les mêmes libellé et échéance que la déclaration, sans
    toucher au catalogue. Reste : aucune bascule automatique n'existe selon le
-   chiffre d'affaires (seuil légal à confirmer), et les échéances déjà générées
-   ne sont pas recalculées rétroactivement.
+   chiffre d'affaires (seuil légal à confirmer) — et ~~les échéances déjà
+   générées ne sont pas recalculées rétroactivement~~ : **résolu autrement (PR
+   #82)** ; le calendrier n'est pas persisté, il est recalculé à chaque
+   affichage, donc il ne peut pas être périmé. `taxDeadlines` ne sert plus de
+   calendrier (suivi manuel seulement).
     ~~Pays du dossier~~ — **fait (PR #55)** : la société déclare son pays, le
     « national » n'est plus codé en dur sur le Togo, et un **espace fiscal**
     (UEMOA / CEMAC / UE / pays isolé) décide de l'autoliquidation ou de

@@ -15,7 +15,8 @@ import { AreaTrend, GroupedBars, HBars, Gauge, RadialRings, ScatterPlot, Waterfa
 import { computeDashboard } from "../lib/analytics";
 import { SERIE_INK, SEUIL_INK, rampColor } from "../lib/palette";
 import { computeOnboarding } from "../lib/onboarding";
-import { fcfa, fcfaCompact, formatDate, daysUntil } from "../lib/format";
+import { fcfa, fcfaCompact, formatDate } from "../lib/format";
+import { calendrierReglementaire, joursAvant } from "../lib/calendrierReglementaire";
 
 export default function Dashboard() {
   const db = useDB();
@@ -37,6 +38,18 @@ export default function Dashboard() {
     [db, activeId, companyIds],
   );
   const { summary, health, aggregate } = data;
+  // P67 — un seul calendrier : l'accueil compte les mêmes échéances que le
+  // Centre des obligations, pas trois lignes posées à la main dans le seed.
+  const calendrier = useMemo(
+    () => calendrierReglementaire({
+      companies,
+      employees: db.employees,
+      holidays: Object.fromEntries(db.holidays.map((h) => [h.date, h.label])),
+      today: new Date().toISOString().slice(0, 10),
+      horizonMois: 3,
+    }),
+    [companies, db.employees, db.holidays],
+  );
   const lastIdx = data.months.length - 1;
   const prevIdx = lastIdx > 0 ? lastIdx - 1 : -1;
   const caNow = data.caSeries[lastIdx] ?? 0;
@@ -132,8 +145,9 @@ export default function Dashboard() {
         <div className="grid grid-cols-3 divide-x divide-slate-100">
           {(() => {
             const inScope = (companyId: string) => companyIds.includes(companyId);
-            const late = db.taxDeadlines.filter((d) => inScope(d.companyId) && d.status === "overdue").length;
-            const urgent = db.taxDeadlines.filter((d) => inScope(d.companyId) && d.status !== "paid" && daysUntil(d.dueDate) >= 0 && daysUntil(d.dueDate) <= 7).length;
+            // P67 — les deux compteurs viennent du calendrier réglementaire.
+            const late = calendrier.enRetard;
+            const urgent = calendrier.urgents;
             const pendingDocs = db.documentRequests.filter((r) => inScope(r.companyId) && r.status !== "received").length;
             const toPay = db.taxPaymentRequests.filter((p) => inScope(p.companyId) && p.status !== "paid").length;
             const items = [
@@ -286,15 +300,18 @@ export default function Dashboard() {
             <Link to="/app/obligations" className="text-xs font-semibold text-indigo-600">Tout voir</Link>
           </div>
           <div className="space-y-2">
-            {db.taxDeadlines.filter((d) => companyIds.includes(d.companyId) && d.status !== "paid").sort((a, b) => +new Date(a.dueDate) - +new Date(b.dueDate)).slice(0, 3).map((d) => {
-              const dd = daysUntil(d.dueDate);
+            {calendrier.prochaines.slice(0, 3).map((d) => {
+              const dd = joursAvant(d.dueDate, new Date().toISOString().slice(0, 10));
               return (
                 <div key={d.id} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-xs">
-                  <span className="truncate font-medium text-slate-700">{d.taxCode} · {companyName(d.companyId)}</span>
-                  {dd < 0 ? <Badge tone="rose">{Math.abs(dd)}j retard</Badge> : <Badge tone="slate">{dd}j</Badge>}
+                  <span className="min-w-0 truncate font-medium text-slate-700">{d.obligationName} · {companyName(d.companyId)}</span>
+                  {dd < 0 ? <Badge tone="rose">{Math.abs(dd)}j retard</Badge> : <Badge tone="slate">{formatDate(d.dueDate)}</Badge>}
                 </div>
               );
             })}
+            {calendrier.prochaines.length === 0 && (
+              <p className="rounded-lg border border-slate-100 px-3 py-2 text-xs text-slate-500">Aucune échéance réglementaire dans les trois prochains mois.</p>
+            )}
           </div>
         </Card>
         <Card className="p-5">

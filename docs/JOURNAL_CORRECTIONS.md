@@ -568,3 +568,13 @@
 | Mesures | démonstration : résumé −479 805, minimum **201 900**, IS calculé 0, dû **201 900**, reste **0**, crédit **318 100** · crédit N-1 318 100 imputé → crédit reportable **636 200** · réintégration 700 000 → base **220 000**, IS **59 400**, dû **201 900** (minimum supérieur) · balance vide → feuille qui **écrit le refus** · 441 répété → agrégé 300 000 + 220 000 = **520 000** · classeur produit : `H15` 201 900, `H29` 0, `H30` 318 100, **deux contrôles à 0** · autres feuilles intactes |
 | Vérifications | `tsc` 0 erreur · `vitest` **508/508** (46 fichiers, 10 nouveaux) · build 11,77 s · `check:conflicts` propre · dossier de démonstration inchangé (IS dû 201 900, TVA nette 2 473 332) |
 | Reste | Les réintégrations/déductions ne sont pas relues automatiquement par l'export (API prête, écran non branché) ; ni déficits reportables ni acomptes antérieurs hors solde 441 dans la feuille. |
+
+## P45 — Les retraitements fiscaux entrent dans la liasse (PR #60)
+| Point | Détail |
+|---|---|
+| Symptôme | La déclaration IS lisait `taxAdjustments` (via `fiscalAdjustmentsFor`, privée dans `actions.ts`), la feuille « Liquidation » de la liasse n'en lisait rien : une réintégration de 700 000 modifiait la base de la déclaration **sans** modifier celle du classeur. Même défaut que la P43, mais sur les données d'entrée et non sur la formule. |
+| Décision | Une seule lecture, `fiscalite.adjustmentsForExercise(list, exercise)` (filtre exercice + borne à zéro partagés) ; `fiscalAdjustmentsFor` y **délègue** ; l'écran Liasse la calcule une fois et la transmet à la carte **et** à `exportLiasseXlsx` ; la carte affiche résultat comptable, réintégrations et déductions quand ils existent. |
+| Livré | `adjustmentsForExercise` (exportée) ; `fiscalAdjustmentsFor` délégante ; branchement `db.taxAdjustments` → liquidation de la liasse ; carte enrichie ; `liasseRetraitements.test.ts` (6 tests). |
+| Mesures | liste 2026 → réintégrations **700 000**, déductions **50 000** (2025 ignoré) · 2025 → 149 000 / 0 · montant négatif −80 000 → **0** · exercice vierge → `EMPTY_ADJUSTMENTS` · feuille : base **170 000** (au lieu de −479 000), IS **45 900**, dû **201 900** (minimum supérieur) · réintégration 3 000 000 → base **2 520 000**, IS et dû **680 400**, reste **160 400** · égalité exacte avec `computeIsFiscal` et `computeLiquidationIS` |
+| Vérifications | `tsc` 0 erreur · `vitest` **514/514** (47 fichiers, 6 nouveaux) · build 11,72 s · `check:conflicts` propre · dossier de démonstration inchangé (IS dû 201 900, TVA nette 2 473 332) |
+| Reste | Ni déficits reportables ni acomptes antérieurs hors solde 441 dans la feuille ; les charges non justifiées n'ont aucun compte dédié. |

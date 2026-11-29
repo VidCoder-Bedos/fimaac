@@ -7,7 +7,7 @@ import type {
   DocumentItem, AccountingPeriod,
 } from "./types";
 import { computeTax, IS_LABEL_CREDIT } from "./tax";
-import { computeTvaFiscal, fiscalBaseFromMoves, totalAdjustments } from "./fiscalite";
+import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from "./fiscalite";
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
 import { movementsByAccount } from "./accounting";
@@ -1803,11 +1803,9 @@ export function deleteTaxAdjustment(id: string): void {
 
 /** Retraitements d'un dossier pour un exercice, prêts pour `computeIsFiscal`. */
 function fiscalAdjustmentsFor(companyId: string, exercise: string): { reintegrations: number; deductions: number } {
-  const list = getDB().taxAdjustments.filter((a) => a.companyId === companyId && a.exercise === exercise);
-  return {
-    reintegrations: totalAdjustments(list, "reintegration"),
-    deductions: totalAdjustments(list, "deduction"),
-  };
+  // P45 — même lecture que la liasse : `adjustmentsForExercise` filtre l'exercice.
+  const list = getDB().taxAdjustments.filter((a) => a.companyId === companyId);
+  return adjustmentsForExercise(list, exercise);
 }
 
 // ============================================================================

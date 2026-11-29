@@ -6,6 +6,7 @@ import { missingFor } from "../lib/emptyStates";
 import { Card, Button, Badge, EmptyState, SectionHeading, Tabs, Spinner, Input, Field, Modal } from "../components/ui";
 import { parseBalanceReport, buildStatements, runChecks, exportLiasseXlsx, fillTemplate, downloadWorkbook } from "../lib/liasse";
 import { buildLiasseLiquidation } from "../lib/liasseLiquidation";
+import { adjustmentsForExercise } from "../lib/fiscalite";
 import type { BalanceImportResult } from "../lib/balanceImport";
 import { parseBalance6, runCoherenceChecks, fillStateTemplate, mappingCoverage, type Balance6, type CoherenceReport } from "../lib/liasseEngine";
 import { auditNormativeCoherence } from "../lib/normative";
@@ -63,9 +64,16 @@ export default function Liasse() {
       .at(-1);
     return Math.max(0, prevDecl?.creditReporte ?? 0);
   }, [db.taxDeclarations, companyId, company, exercise]);
+  // P45 — les retraitements saisis entrent dans la liquidation de la liasse,
+  // lus une seule fois : la déclaration IS et la feuille « Liquidation » ne
+  // peuvent plus retenir des réintégrations différentes.
+  const adjustments = useMemo(
+    () => adjustmentsForExercise(db.taxAdjustments.filter((a) => a.companyId === (companyId || company?.id || "")), exercise),
+    [db.taxAdjustments, companyId, company, exercise],
+  );
   const liquidation = useMemo(
-    () => (cur ? buildLiasseLiquidation(cur, { creditAnterieur: creditIsN1, resultatComptable: stmt?.result.resultat }) : null),
-    [cur, stmt, creditIsN1],
+    () => (cur ? buildLiasseLiquidation(cur, { creditAnterieur: creditIsN1, adjustments, resultatComptable: stmt?.result.resultat }) : null),
+    [cur, stmt, creditIsN1, adjustments],
   );
 
   const onFile = async (which: string, file: File | null) => {
@@ -97,7 +105,7 @@ export default function Liasse() {
   const generate = async () => {
     if (!cur) { toast("Importez d'abord la Balance N."); return; }
     setLoading("gen");
-    try { await exportLiasseXlsx(info, prev || [], cur, checks, { liquidation: { creditAnterieur: creditIsN1 } }); } catch { toast("Erreur lors de la génération de la liasse."); }
+    try { await exportLiasseXlsx(info, prev || [], cur, checks, { liquidation: { creditAnterieur: creditIsN1, adjustments } }); } catch { toast("Erreur lors de la génération de la liasse."); }
     setLoading("");
   };
 
@@ -242,6 +250,13 @@ export default function Liasse() {
                 <Card className="p-5"><SectionHeading title="Liquidation de l'IS (feuille « Liquidation »)" subtitle={`Impôt dû, acomptes du 441 et crédit de l'exercice précédent — les mêmes montants que la déclaration IS et que la feuille ajoutée au classeur.`} />
                   <div className="grid gap-x-8 gap-y-1.5 sm:grid-cols-2">
                     <Row2 l="Chiffre d'affaires" v={fcfa(liquidation.chiffreAffaires)} />
+                    <Row2 l="Résultat comptable" v={fcfa(liquidation.resultatComptable)} />
+                    {(liquidation.lines.find((l) => l.ref === "D49")?.amount || 0) > 0 && (
+                      <Row2 l="Réintégrations" v={fcfa(liquidation.lines.find((l) => l.ref === "D49")?.amount || 0)} />
+                    )}
+                    {(liquidation.lines.find((l) => l.ref === "D50")?.amount || 0) > 0 && (
+                      <Row2 l="Déductions" v={fcfa(liquidation.lines.find((l) => l.ref === "D50")?.amount || 0)} />
+                    )}
                     <Row2 l="Résultat fiscal (base arrondie)" v={fcfa(liquidation.resultatFiscal)} />
                     <Row2 l="Minimum de perception" v={fcfa(liquidation.minimumPerception)} />
                     <Row2 l="IS calculé sur le résultat" v={fcfa(liquidation.impotCalcule)} />

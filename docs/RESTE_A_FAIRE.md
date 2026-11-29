@@ -148,8 +148,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     **fait (PR #59)** : le classeur porte la liquidation ligne à ligne (CA,
     résultat fiscal, minimum, IS, acomptes du 441, crédit N-1, reste, crédit
     reportable) avec deux contrôles à zéro, et l'écran montre les mêmes chiffres.
-    Reste : les **charges non justifiées** n'ont aucun compte dédié, et les
-    retraitements ne sont pas relus automatiquement par l'export.
+    ~~Retraitements dans l'export~~ — **fait (PR #60)** : l'écran Liasse lit
+    `taxAdjustments` par `adjustmentsForExercise` (la même fonction que la
+    déclaration IS) et transmet les réintégrations/déductions à la feuille
+    « Liquidation ». Reste : les **charges non justifiées** n'ont aucun compte
+    dédié, et ni déficits reportables ni acomptes antérieurs n'entrent dans la
+    feuille.
 
 ## 3. Qualité produit (audit §D)
 

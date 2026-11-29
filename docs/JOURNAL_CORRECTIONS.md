@@ -858,3 +858,13 @@
 | Mesures | saisie vide : **1** message → **3** messages sous leurs champs · ordre de lecture respecté · focus sur le premier invalide · « … (1 pour l'instant) » au lieu d'un message muet · correction d'un champ : seule son erreur disparaît · `aria-invalid` + `role="alert"` vérifiés sur le source |
 | Vérifications | `tsc` 0 erreur · `vitest` **755/755** (75 fichiers, 6 nouveaux ; les 749 antérieurs passent sans retouche) · build 9,64 s · `check:conflicts` propre · démonstration inchangée (TVA 2 473 332, IS dû 201 900, actif = passif 27 960 921) |
 | Reste | `Auth` et `WorkbookExtractor` gardent un message global (assumé) · la ligne fautive n'a pas encore d'erreur propre · pas de DOM de test : le focus n'est vérifié que par le source. |
+
+## P74 — La ligne fautive se nomme elle-même (PR #89)
+| Point | Détail |
+|---|---|
+| Symptôme | La P73 s'arrêtait au tableau : une saisie de six lignes dont deux fautives recevait « au moins deux lignes… (4 pour l'instant) », un compteur qui ne désigne personne. Mesuré sur quatre lignes (une bonne, une sans compte, une sans montant, une illisible `abc`) : **1** message, **0** ligne désignée, et `abc` lu comme **0** sans un mot. |
+| Décision | **Le tableau ne compte plus, il nomme.** `erreursLignes(lignes)` (pur) rend une erreur par ligne renseignée — montant sans compte, compte sans montant, montant négatif, montant illisible, débit et crédit ensemble — triée par numéro de ligne affiché. `EntryEditor` ancre chaque contrôle (`data-ligne="2-compte"`), affiche le message sous la cellule (`role="alert"`, `aria-invalid`), et donne le focus **d'abord** à la première ligne fautive. Les erreurs n'apparaissent qu'après une tentative d'enregistrement. |
+| Livré | `erreursChamps.ts` (`ChampLigne`, `ErreurLigne`, `ligneRenseignee`, `erreursLignes`) · `EntryEditor.tsx` (ancrages, messages sous cellule, focus) · `erreursChamps.test.ts` (4 tests de plus, 10 au total) |
+| Mesures | 4 lignes dont 3 fautives → **3** messages nommés (lignes 2, 3, 4) au lieu d'un compteur · ligne vierge muette · `abc` signalé « n'est pas un montant lisible » au lieu d'être lu 0 · ordre : numéro de ligne puis compte/montant · focus sur la ligne avant les champs d'en-tête (vérifié sur le source) |
+| Vérifications | `tsc` 0 erreur · `vitest` **759/759** (75 fichiers, 4 nouveaux ; les 755 antérieurs passent sans retouche) · build 12,79 s · `check:conflicts` propre · démonstration inchangée (TVA 2 473 332, IS dû 201 900, actif = passif 27 960 921) |
+| Reste | Pas d'erreur au niveau du **tiers** (401/411 sans tiers) · pas de DOM de test, focus vérifié par le source · `Auth` et `WorkbookExtractor` en message global (assumé P73). |

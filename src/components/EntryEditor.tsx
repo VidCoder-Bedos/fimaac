@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Scale, Trash2 } from "lucide-react";
 import { Modal, Button, Badge, Field, Input, Select } from "./ui";
 import { addEntry, updateEntry } from "../lib/actions";
 import { resolveAccountingDate, describeFiscalYears } from "../lib/periods";
 import { useDB } from "../lib/store";
 import { isEntryValidatable } from "../lib/accounting";
-import { erreursEcriture, type ChampEcriture, type ErreurChamp } from "../lib/erreursChamps";
+import { erreursEcriture, erreursLignes, type ChampEcriture, type ChampLigne, type ErreurChamp, type ErreurLigne } from "../lib/erreursChamps";
 import { fcfa, parseFcfa } from "../lib/format";
 import type { Account, Journal, JournalEntry, ThirdParty } from "../lib/types";
 
@@ -49,10 +49,31 @@ export function EntryEditor({
   // les refus du moteur (période close, exercice, backend), qui ne désignent
   // aucun champ.
   const [erreursChamps, setErreursChamps] = useState<ErreurChamp[]>([]);
+  // P74 — une ligne fautive se signale **sur sa ligne**, pas par un compteur.
+  const [tentative, setTentative] = useState(false);
   const erreurDe = (champ: ChampEcriture): string | undefined =>
     erreursChamps.find((e) => e.champ === champ)?.message;
   const oublierErreur = (champ: ChampEcriture) =>
     setErreursChamps((prev) => prev.filter((e) => e.champ !== champ));
+
+  const lignesBrutes = useMemo(
+    () => lines.map((l) => ({
+      accountId: l.accountId,
+      debitTexte: l.debit,
+      creditTexte: l.credit,
+      debit: parseFcfa(l.debit),
+      credit: parseFcfa(l.credit),
+    })),
+    [lines],
+  );
+  // Les erreurs de ligne n'apparaissent qu'après une tentative d'enregistrement :
+  // accueillir une ligne vide par « un compte sans montant » serait du bruit.
+  const erreursDesLignes: ErreurLigne[] = useMemo(
+    () => (tentative ? erreursLignes(lignesBrutes) : []),
+    [tentative, lignesBrutes],
+  );
+  const erreurLigne = (numero: number, champ: ChampLigne): ErreurLigne | undefined =>
+    erreursDesLignes.find((e) => e.ligne === numero && e.champ === champ);
 
   // Pré-chargement en mode modification
   useEffect(() => {
@@ -145,18 +166,30 @@ export function EntryEditor({
 
   const save = () => {
     setError(null);
-    // 1) Les champs d'abord : brouillon comme écriture validée, une écriture
-    //    sans journal ni lignes n'est pas une écriture.
+    setTentative(true);
+    // 1) Les lignes d'abord : une ligne fautive est plus précise qu'un compteur,
+    //    et c'est elle qu'il faut corriger.
+    const lignesFautives = erreursLignes(lignesBrutes);
+    if (lignesFautives.length > 0) {
+      const premiere = lignesFautives[0];
+      setErreursChamps([]);
+      document
+        .querySelector<HTMLElement>(`[data-ligne="${premiere.ligne}-${premiere.champ}"]`)
+        ?.focus();
+      return;
+    }
+    // 2) Puis les champs : brouillon comme écriture validée, une écriture sans
+    //    journal ni lignes n'est pas une écriture.
     const champs = champsInvalides();
     setErreursChamps(champs);
     if (champs.length > 0) {
       document.querySelector<HTMLElement>(`[data-champ="${champs[0].champ}"]`)?.focus();
       return;
     }
-    // 2) P9 : refus explicite plutôt que rattachement silencieux à un autre exercice.
+    // 3) P9 : refus explicite plutôt que rattachement silencieux à un autre exercice.
     const placement = resolveAccountingDate(date, db.fiscalYears, db.periods, { companyId });
     if (!placement.ok) { setError(placement.message); return; }
-    // 3) Le moteur, si l'écriture est validée (mêmes règles que le backend).
+    // 4) Le moteur, si l'écriture est validée (mêmes règles que le backend).
     if (status === "validated") {
       const raison = raisonSemantique();
       if (raison) { setError(raison); return; }
@@ -246,10 +279,15 @@ export function EntryEditor({
                 return (
                   <tr key={i} className="border-t border-slate-100">
                     <td className="px-2 py-1.5">
-                      <Select value={l.accountId} onChange={(e) => onAccount(i, e.target.value)} className="h-9">
+                      <Select value={l.accountId} data-ligne={`${i + 1}-compte`}
+                        aria-invalid={erreurLigne(i + 1, "compte") ? true : undefined}
+                        onChange={(e) => onAccount(i, e.target.value)} className="h-9">
                         <option value="">—</option>
                         {accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.label}</option>)}
                       </Select>
+                      {erreurLigne(i + 1, "compte") && (
+                        <p role="alert" className="mt-1 text-[11px] font-medium text-rose-700">{erreurLigne(i + 1, "compte")!.message}</p>
+                      )}
                       {isTier && (
                         <Select value={l.tierId} onChange={(e) => setLine(i, { tierId: e.target.value })} className="mt-1 h-8 text-xs">
                           <option value="">— Tiers —</option>
@@ -260,8 +298,19 @@ export function EntryEditor({
                       )}
                     </td>
                     <td className="px-2 py-1.5"><Input value={l.label} onChange={(e) => setLine(i, { label: e.target.value })} placeholder="—" className="h-9" /></td>
-                    <td className="px-2 py-1.5"><Input value={l.debit} onChange={(e) => setLine(i, { debit: e.target.value, credit: "" })} inputMode="numeric" className="h-9 text-right" /></td>
-                    <td className="px-2 py-1.5"><Input value={l.credit} onChange={(e) => setLine(i, { credit: e.target.value, debit: "" })} inputMode="numeric" className="h-9 text-right" /></td>
+                    <td className="px-2 py-1.5">
+                      <Input value={l.debit} data-ligne={`${i + 1}-montant`}
+                        aria-invalid={erreurLigne(i + 1, "montant") ? true : undefined}
+                        onChange={(e) => setLine(i, { debit: e.target.value, credit: "" })} inputMode="numeric" className="h-9 text-right" />
+                      {erreurLigne(i + 1, "montant") && (
+                        <p role="alert" className="mt-1 text-[11px] font-medium text-rose-700">{erreurLigne(i + 1, "montant")!.message}</p>
+                      )}
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <Input value={l.credit} data-ligne={`${i + 1}-montant-credit`}
+                        aria-invalid={erreurLigne(i + 1, "montant") ? true : undefined}
+                        onChange={(e) => setLine(i, { credit: e.target.value, debit: "" })} inputMode="numeric" className="h-9 text-right" />
+                    </td>
                     <td className="px-2 py-1.5 text-center">
                       <button onClick={() => setLines((p) => p.filter((_, idx) => idx !== i))} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button>
                     </td>

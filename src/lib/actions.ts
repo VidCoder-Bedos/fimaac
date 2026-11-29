@@ -20,7 +20,7 @@ import { nextEntryNumber } from "./entryNumbering";
 import { resolveAccountingDate, isValidIsoDate, entriesForExercise, entriesDeExercice, exerciceDe, entriesForMonth, entriesForQuarter, quarterOf, verrouEcriture } from "./periods";
 import { controlerClotureExercice } from "./clotureExercice";
 import { libelleEcart, verifierScellement, type FigureLiasse } from "./scellementLiasse";
-import { incoherencesTiers, isThirdPartyAccount, missingThirdPartyLines } from "./thirdParties";
+import { incoherencesTiers, isThirdPartyAccount, missingThirdPartyLines, motifIncoherenceLigne } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
 import { ventilateVat } from "./tvaVentilation";
@@ -1955,6 +1955,74 @@ export function detacherTiersLigne(entryId: string, lineIndex: number): { ok: bo
       `Tiers ${ancien?.code || "?"} détaché de la ligne ${lineIndex + 1} (compte ${line.accountId})`);
   });
   return { ok: true };
+}
+
+/**
+ * P80 — Réparer **tout un compte** d'un coup.
+ *
+ * Le balayage de la P78 réparait ligne par ligne. Sur un dossier repris, un
+ * compte fautif en porte des dizaines : la correction à la main est une
+ * punition, donc elle n'est pas faite, donc la faute reste. Ici on répare le
+ * compte : soit un tiers conforme pour toutes ses lignes incohérentes, soit le
+ * détachement de toutes (`thirdPartyId = null`).
+ *
+ * Ce qui n'est **jamais** touché : une ligne cohérente. Le décompte est établi
+ * avant la mutation (la file de `mutate` rendrait 0 sinon — leçon de P14).
+ */
+export function reparerTiersDuCompte(
+  companyId: string,
+  accountId: string,
+  thirdPartyId: string | null,
+): { ok: boolean; count: number; error?: string } {
+  const db = getDB();
+  const societe = db.companies.find((c) => c.id === companyId);
+  if (!societe) return { ok: false, count: 0, error: "Entreprise introuvable." };
+
+  let tier = null as (typeof db.tiers)[number] | null;
+  if (thirdPartyId) {
+    tier = db.tiers.find((t) => t.id === thirdPartyId) ?? null;
+    if (!tier) return { ok: false, count: 0, error: "Tiers introuvable." };
+    if (tier.companyId !== companyId) return { ok: false, count: 0, error: "Ce tiers appartient à une autre société." };
+    // La règle de la P76 : réparer ne peut pas créer une autre faute.
+    const motifs = incoherencesTiers([{ accountId, tierId: thirdPartyId }], db.tiers);
+    if (motifs.length > 0) {
+      return { ok: false, count: 0, error: `Rattachement refusé : ${motifs[0].replace(/^Ligne 1 : /, "")}` };
+    }
+  }
+
+  const targets: { entryId: string; lineIndex: number }[] = [];
+  for (const entry of db.entries) {
+    if (entry.companyId !== companyId) continue;
+    entry.lines.forEach((line, lineIndex) => {
+      if (line.accountId !== accountId) return;
+      if (!motifIncoherenceLigne(line.accountId, line.thirdPartyId, db.tiers)) return;
+      targets.push({ entryId: entry.id, lineIndex });
+    });
+  }
+  const count = targets.length;
+  if (count === 0) {
+    return { ok: false, count: 0, error: `Aucune ligne incohérente sur le compte ${accountId} : rien à réparer.` };
+  }
+
+  mutate((s) => {
+    for (const t of targets) {
+      const target = s.entries.find((e) => e.id === t.entryId);
+      const line = target?.lines[t.lineIndex];
+      if (line) line.thirdPartyId = thirdPartyId;
+    }
+    audit(
+      s,
+      currentUserId() || "",
+      currentOrgId() || "",
+      "REPARE_TIERS_MASSE",
+      "Account",
+      accountId,
+      thirdPartyId
+        ? `${count} ligne(s) incohérente(s) du compte ${accountId} rattachées à ${tier!.code} — ${tier!.name}`
+        : `${count} ligne(s) incohérente(s) du compte ${accountId} : tiers détachés`,
+    );
+  });
+  return { ok: true, count };
 }
 
 /**

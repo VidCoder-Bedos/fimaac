@@ -8,11 +8,11 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, GroupedTabs, type TabGroupe, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
-import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne, setExigerTiers } from "../lib/actions";
+import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne, reparerTiersDuCompte, setExigerTiers } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
 import { CLASS_LABELS } from "../lib/chartOfAccounts";
 import { JOURNAL_TYPE_LABELS } from "../lib/journals";
-import { missingThirdPartyLines, groupMissingTiers, tiersForAccount, tiersEligibles, describeAssignment, lignesIncoherentes } from "../lib/thirdParties";
+import { missingThirdPartyLines, groupMissingTiers, tiersForAccount, tiersEligibles, describeAssignment, lignesIncoherentes, type LigneIncoherente } from "../lib/thirdParties";
 import type { Account, Journal, JournalEntry, JournalEntryLine, ThirdParty, AccountingPeriod, DBState } from "../lib/types";
 import { auditNumbering } from "../lib/entryNumbering";
 import { auditFiscalYearPlacement } from "../lib/periods";
@@ -906,10 +906,25 @@ function PolitiqueTiersCard({ companyId }: { companyId: string }) {
  * correction applique la règle de la P76 (donc ne peut pas créer une nouvelle
  * faute) ; le détachement est là pour les cas où aucun tiers ne peut convenir —
  * la ligne retombe alors dans « Tiers manquants ».
+ *
+ * P80 — Le compte est l'unité de travail. Un dossier repris a des dizaines de
+ * lignes fautives par compte : corriger à la main n'est pas fait, donc la faute
+ * reste. Chaque compte se répare donc d'un geste (tiers conforme pour toutes
+ * ses lignes, ou détachement de toutes), sans jamais toucher une ligne saine.
  */
 function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: string; entries: JournalEntry[]; tiers: ThirdParty[] }) {
   const lignes = useMemo(() => lignesIncoherentes(entries, tiers, companyId), [entries, tiers, companyId]);
   const [choix, setChoix] = useState<Record<string, string>>({});
+  const [choixCompte, setChoixCompte] = useState<Record<string, string>>({});
+  const groupes = useMemo(() => {
+    const m = new Map<string, LigneIncoherente[]>();
+    for (const l of lignes) {
+      const liste = m.get(l.accountId) || [];
+      liste.push(l);
+      m.set(l.accountId, liste);
+    }
+    return [...m.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  }, [lignes]);
 
   if (lignes.length === 0) {
     return (
@@ -923,55 +938,91 @@ function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: strin
     );
   }
 
+  const reparer = (accountId: string, tierId: string | null) => {
+    const r = reparerTiersDuCompte(companyId, accountId, tierId);
+    if (!r.ok) { toast(r.error, undefined, "danger"); return; }
+    toast(
+      tierId ? `${r.count} ligne(s) du compte ${accountId} rattachée(s) à un tiers conforme.` : `${r.count} ligne(s) du compte ${accountId} : tiers détachés.`,
+      tierId ? "Le journal d'audit conserve la réparation." : "Les lignes rejoignent « Tiers manquants ».",
+      "success",
+    );
+  };
+
   return (
     <Card className="p-5">
       <SectionHeading
         title="Rattachements incohérents"
-        subtitle={`${lignes.length} ligne(s) déjà enregistrée(s) dont le tiers ne s'accorde pas avec le compte — la balance auxiliaire et le FEC les portent tels quels`}
+        subtitle={`${lignes.length} ligne(s) déjà enregistrée(s) sur ${groupes.length} compte(s) — la balance auxiliaire et le FEC les portent tels quels`}
         action={<Badge tone="rose">{lignes.length} ligne(s)</Badge>}
       />
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead><tr className="border-b border-slate-100 text-left uppercase text-slate-500"><th className="px-2 py-2">Pièce</th><th className="px-2 py-2">Date</th><th className="px-2 py-2">Libellé</th><th className="px-2 py-2">Compte</th><th className="px-2 py-2 text-right">Montant</th><th className="px-2 py-2">Tiers</th><th className="px-2 py-2">Motif</th><th className="px-2 py-2 text-right">Réparer</th></tr></thead>
-          <tbody>
-            {lignes.map((l) => {
-              const cle = `${l.entryId}-${l.lineIndex}`;
-              const eligibles = tiersEligibles(tiers, l.accountId, companyId);
-              const choisi = choix[cle] || "";
-              return (
-                <tr key={cle} className="border-b border-slate-50 align-top">
-                  <td className="px-2 py-2 font-mono text-slate-600">{l.entryNumber}<span className="ml-1 text-slate-500">L{l.lineIndex + 1}</span></td>
-                  <td className="px-2 py-2 text-slate-500">{formatDate(l.date)}</td>
-                  <td className="px-2 py-2 text-slate-700">{l.label}</td>
-                  <td className="px-2 py-2 font-mono font-semibold text-slate-700">{l.accountId}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{fcfa(Math.abs(l.amount))}</td>
-                  <td className="px-2 py-2"><span className="font-mono">{l.tierCode}</span> <span className="text-slate-500">{l.tierName}</span></td>
-                  <td className="px-2 py-2 text-rose-700" role="status">{l.motif}</td>
-                  <td className="px-2 py-2">
-                    <div className="flex flex-wrap items-center justify-end gap-1">
-                      {eligibles.length > 0 && (
-                        <>
-                          <Select className="h-8 w-40 text-xs" aria-label={`Tiers de remplacement pour la pièce ${l.entryNumber}`} value={choisi} onChange={(e) => setChoix({ ...choix, [cle]: e.target.value })}>
-                            <option value="">Choisir…</option>
-                            {eligibles.map((t) => <option key={t.id} value={t.id}>{t.code} — {t.name}</option>)}
-                          </Select>
-                          <Button size="sm" disabled={!choisi} onClick={() => {
-                            const r = corrigerTiersLigne(l.entryId, l.lineIndex, choisi);
-                            toast(r.ok ? `Pièce ${l.entryNumber} : tiers corrigé.` : r.error, undefined, r.ok ? "success" : "danger");
-                          }}>Corriger</Button>
-                        </>
-                      )}
-                      <Button size="sm" variant="ghost" onClick={() => {
-                        const r = detacherTiersLigne(l.entryId, l.lineIndex);
-                        toast(r.ok ? `Pièce ${l.entryNumber} : tiers détaché — la ligne rejoint « Tiers manquants ».` : r.error, undefined, r.ok ? "info" : "danger");
-                      }}>Détacher</Button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="space-y-4">
+        {groupes.map(([accountId, liste]) => {
+          const eligibles = tiersEligibles(tiers, accountId, companyId);
+          const choisiCompte = choixCompte[accountId] || "";
+          return (
+            <div key={accountId} className="rounded-xl border border-slate-100 p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-slate-800">
+                  Compte <span className="font-mono">{accountId}</span>
+                  <span className="ml-2 text-xs font-medium text-slate-500">{liste.length} ligne(s) · attendu : {liste[0].attendu === "customer" ? "client" : liste[0].attendu === "supplier" ? "fournisseur" : "aucun tiers"}</span>
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {eligibles.length > 0 && (
+                    <>
+                      <Select className="h-8 w-44 text-xs" aria-label={`Tiers conforme pour le compte ${accountId}`} value={choisiCompte} onChange={(e) => setChoixCompte({ ...choixCompte, [accountId]: e.target.value })}>
+                        <option value="">Choisir un tiers…</option>
+                        {eligibles.map((t) => <option key={t.id} value={t.id}>{t.code} — {t.name}</option>)}
+                      </Select>
+                      <Button size="sm" disabled={!choisiCompte} onClick={() => reparer(accountId, choisiCompte)}>Tout corriger ({liste.length})</Button>
+                    </>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={() => reparer(accountId, null)}>Tout détacher ({liste.length})</Button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead><tr className="border-b border-slate-100 text-left uppercase text-slate-500"><th className="px-2 py-2">Pièce</th><th className="px-2 py-2">Date</th><th className="px-2 py-2">Libellé</th><th className="px-2 py-2 text-right">Montant</th><th className="px-2 py-2">Tiers</th><th className="px-2 py-2">Motif</th><th className="px-2 py-2 text-right">Réparer</th></tr></thead>
+                  <tbody>
+                    {liste.map((l) => {
+                      const cle = `${l.entryId}-${l.lineIndex}`;
+                      const choisi = choix[cle] || "";
+                      return (
+                        <tr key={cle} className="border-b border-slate-50 align-top">
+                          <td className="px-2 py-2 font-mono text-slate-600">{l.entryNumber}<span className="ml-1 text-slate-500">L{l.lineIndex + 1}</span></td>
+                          <td className="px-2 py-2 text-slate-500">{formatDate(l.date)}</td>
+                          <td className="px-2 py-2 text-slate-700">{l.label}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{fcfa(Math.abs(l.amount))}</td>
+                          <td className="px-2 py-2"><span className="font-mono">{l.tierCode}</span> <span className="text-slate-500">{l.tierName}</span></td>
+                          <td className="px-2 py-2 text-rose-700" role="status">{l.motif}</td>
+                          <td className="px-2 py-2">
+                            <div className="flex flex-wrap items-center justify-end gap-1">
+                              {eligibles.length > 0 && (
+                                <>
+                                  <Select className="h-8 w-36 text-xs" aria-label={`Tiers de remplacement pour la pièce ${l.entryNumber}`} value={choisi} onChange={(e) => setChoix({ ...choix, [cle]: e.target.value })}>
+                                    <option value="">Choisir…</option>
+                                    {eligibles.map((t) => <option key={t.id} value={t.id}>{t.code} — {t.name}</option>)}
+                                  </Select>
+                                  <Button size="sm" disabled={!choisi} onClick={() => {
+                                    const r = corrigerTiersLigne(l.entryId, l.lineIndex, choisi);
+                                    toast(r.ok ? `Pièce ${l.entryNumber} : tiers corrigé.` : r.error, undefined, r.ok ? "success" : "danger");
+                                  }}>Corriger</Button>
+                                </>
+                              )}
+                              <Button size="sm" variant="ghost" onClick={() => {
+                                const r = detacherTiersLigne(l.entryId, l.lineIndex);
+                                toast(r.ok ? `Pièce ${l.entryNumber} : tiers détaché — la ligne rejoint « Tiers manquants ».` : r.error, undefined, r.ok ? "info" : "danger");
+                              }}>Détacher</Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </Card>
   );

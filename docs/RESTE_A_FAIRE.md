@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #54.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #55.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -196,8 +196,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     formulaire au niveau du champ** (aujourd'hui une notification globale).
 17. **Mono-devise / mono-pays** — la promesse « espace OHADA » n'est pas tenue
     au-delà du Togo (country packs à prévoir). Première brique posée par la
-    **PR #53** : le **pays du tiers** et le régime de TVA qui en découle. Reste :
-    le **pays du dossier** (taux, plan comptable, devise) et les country packs.
+    **PR #53** : le **pays du tiers** et le régime de TVA qui en découle.
+    ~~Pays du dossier~~ — **fait (PR #55)** : la société déclare son pays, le
+    « national » n'est plus codé en dur sur le Togo, et un **espace fiscal**
+    (UEMOA / CEMAC / UE / pays isolé) décide de l'autoliquidation ou de
+    l'importation. Reste : les **country packs** (taux, plan comptable, devise).
 
 ## 4. Qualité technique (audit §F)
 

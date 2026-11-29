@@ -221,6 +221,7 @@ type TiersLike = { id: string; name: string; country?: string | null };
 export function achatsEtrangersSansAutoliquidation(
   entries: Pick<JournalEntry, "id" | "number" | "lines">[],
   tiers: TiersLike[],
+  paysDossier?: string,
 ): AchatEtranger[] {
   const byId = new Map(tiers.map((t) => [t.id, t]));
   const out: AchatEtranger[] = [];
@@ -232,7 +233,7 @@ export function achatsEtrangersSansAutoliquidation(
       if (!line.thirdPartyId) continue;
       if (!isPurchaseAccount(String(line.accountId))) continue;
       const t = byId.get(line.thirdPartyId);
-      if (!t || !tiersEtranger(t)) continue;
+      if (!t || !tiersEtranger(t, paysDossier)) continue;
       parTiers.set(t.id, (parTiers.get(t.id) ?? 0) + (line.debit - line.credit));
     }
     for (const [tiersId, base] of parTiers) {
@@ -245,7 +246,7 @@ export function achatsEtrangersSansAutoliquidation(
         tiersNom: t.name,
         pays: paysCode(t),
         paysNom: paysLabel(t.country),
-        regime: regimeTvaTiers(t),
+        regime: regimeTvaTiers(t, paysDossier),
         base: round2(base),
       });
     }

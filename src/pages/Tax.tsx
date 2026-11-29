@@ -12,7 +12,8 @@ import { trialBalance } from "../lib/accounting";
 import { suggestAdjustments, describeSuggestions } from "../lib/taxSuggestions";
 import { missingFor } from "../lib/emptyStates";
 import { resolveTaxRule, profileOfCompany, describeProfile, TAX_REGIME_CODES, TAX_REGIME_LABELS } from "../lib/taxRegime";
-import { setCompanyTaxProfile } from "../lib/actions";
+import { setCompanyCountry, setCompanyTaxProfile } from "../lib/actions";
+import { PAYS, paysDossierDe, paysLabel } from "../lib/pays";
 import type { TaxRegime } from "../lib/types";
 import type { TaxRuleRef, DeclarationStatus } from "../lib/types";
 import { toast } from "../lib/toast";
@@ -35,7 +36,8 @@ export default function Tax() {
   const deadlines = db.taxDeadlines.filter((d) => d.companyId === companyId);
   const declarations = db.taxDeclarations.filter((d) => d.companyId === companyId);
   const tiers = useMemo(() => db.tiers.filter((t) => t.companyId === companyId), [db.tiers, companyId]);
-  const vat = useMemo(() => ventilateVat(entries, db.accounts, { tiers }), [entries, db.accounts, tiers]);
+  const paysDossier = paysDossierDe(company);
+  const vat = useMemo(() => ventilateVat(entries, db.accounts, { tiers, paysDossier }), [entries, db.accounts, tiers, paysDossier]);
   // P21 — le régime déclaré et la catégorie décident de la règle applicable.
   const profile = profileOfCompany(company!);
   const scopeIS = resolveTaxRule(db.taxRules, "IS", profile);
@@ -73,6 +75,14 @@ export default function Tax() {
           </Field>
           <Field label="Catégorie d'entreprise">
             <CategoryInput companyId={company!.id} regime={profile.regime} value={company!.taxCategory || ""} />
+          </Field>
+          <Field label="Pays du dossier" hint="Il décide de ce qui est « national » : un fournisseur d'une autre zone relève de l'autoliquidation ou de l'import.">
+            <Select className="h-9 w-52" value={paysDossier} onChange={(e) => {
+              const r = setCompanyCountry(company!.id, e.target.value);
+              toast(r.ok ? `Pays du dossier : ${paysLabel(e.target.value)}.` : r.error!);
+            }}>
+              {PAYS.map((p) => <option key={p.code} value={p.code}>{p.label} ({p.code}) · {p.zone}</option>)}
+            </Select>
           </Field>
         </div>
         {!scopeIS.shouldCompute || !scopeTVA.shouldCompute || scopeIS.indicativeOnly || scopeTVA.indicativeOnly ? (

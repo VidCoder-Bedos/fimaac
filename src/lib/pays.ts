@@ -20,7 +20,7 @@
  * écriture.
  */
 
-export type Zone = "UEMOA" | "CEMAC" | "AUTRE";
+export type Zone = "UEMOA" | "CEMAC" | "UE" | "AUTRE";
 export type RegimeTva = "national" | "intracommunautaire" | "import";
 
 export interface Pays {
@@ -54,13 +54,13 @@ export const PAYS: Pays[] = [
   { code: "GH", label: "Ghana", zone: "AUTRE" },
   { code: "MA", label: "Maroc", zone: "AUTRE" },
   { code: "ZA", label: "Afrique du Sud", zone: "AUTRE" },
-  { code: "FR", label: "France", zone: "AUTRE" },
-  { code: "BE", label: "Belgique", zone: "AUTRE" },
-  { code: "DE", label: "Allemagne", zone: "AUTRE" },
-  { code: "NL", label: "Pays-Bas", zone: "AUTRE" },
-  { code: "IT", label: "Italie", zone: "AUTRE" },
-  { code: "ES", label: "Espagne", zone: "AUTRE" },
-  { code: "PT", label: "Portugal", zone: "AUTRE" },
+  { code: "FR", label: "France", zone: "UE" },
+  { code: "BE", label: "Belgique", zone: "UE" },
+  { code: "DE", label: "Allemagne", zone: "UE" },
+  { code: "NL", label: "Pays-Bas", zone: "UE" },
+  { code: "IT", label: "Italie", zone: "UE" },
+  { code: "ES", label: "Espagne", zone: "UE" },
+  { code: "PT", label: "Portugal", zone: "UE" },
   { code: "GB", label: "Royaume-Uni", zone: "AUTRE" },
   { code: "US", label: "États-Unis", zone: "AUTRE" },
   { code: "CA", label: "Canada", zone: "AUTRE" },
@@ -83,10 +83,18 @@ export function normalizePays(code: string | null | undefined): string {
   return PAR_CODE.has(c) ? c : "";
 }
 
+/** Pays du dossier : le code déclaré sur la société, à défaut le Togo. */
+export function paysDossierDe(company: { country?: string | null } | null | undefined): string {
+  return normalizePays(company?.country) || PAYS_DEFAUT;
+}
+
 /** Pays d'un tiers : le code déclaré, ou le pays du dossier s'il est absent. */
-export function paysDe(tiers: { country?: string | null } | null | undefined): string {
+export function paysDe(
+  tiers: { country?: string | null } | null | undefined,
+  dossier: string = PAYS_DEFAUT,
+): string {
   const declared = normalizePays(tiers?.country);
-  return declared || PAYS_DEFAUT;
+  return declared || normalizePays(dossier) || PAYS_DEFAUT;
 }
 
 /** Fiche pays (libellé, zone) ; `null` si le pays est hors catalogue. */
@@ -114,12 +122,32 @@ export function paysLabel(code: string | null | undefined): string {
 }
 
 /**
+ * Espace fiscal d'un pays : c'est lui qui décide si un achat est
+ * « intracommunautaire » (même espace que le dossier) ou importé.
+ *
+ * Un pays de la zone `AUTRE` forme son **propre** espace : la France et la
+ * Chine sont toutes deux « hors UEMOA », mais un dossier français n'autoliquide
+ * pas un achat chinois. Sans ce découpage, la P38 aurait classé tout achat
+ * hors-Afrique comme intracommunautaire.
+ */
+export function espaceTva(code: string | null | undefined): string {
+  const c = normalizePays(code);
+  if (!c) return "INCONNU";
+  const zone = PAR_CODE.get(c)!.zone;
+  return zone === "AUTRE" ? `AUTRE:${c}` : zone;
+}
+
+/**
  * Régime de TVA d'un tiers, déduit de son pays.
  * Un pays inconnu est traité comme étranger **et non intracommunautaire** :
  * dans le doute, le contrôle demande une vérification plutôt que de supposer
  * une autoliquidation.
  */
-export function regimeTvaTiers(tiers: { country?: string | null } | null | undefined): RegimeTva {
+export function regimeTvaTiers(
+  tiers: { country?: string | null } | null | undefined,
+  dossier: string = PAYS_DEFAUT,
+): RegimeTva {
+  const paysDossier = normalizePays(dossier) || PAYS_DEFAUT;
   const raw = String(tiers?.country ?? "").trim();
   if (!raw) return "national"; // pays absent : le tiers est réputé établi au pays du dossier
   const declared = normalizePays(raw);
@@ -127,13 +155,19 @@ export function regimeTvaTiers(tiers: { country?: string | null } | null | undef
   // traite comme étranger, et l'absence de zone UEMOA connue interdit de
   // supposer une autoliquidation.
   if (!declared) return "import";
-  if (declared === PAYS_DEFAUT) return "national";
-  return PAR_CODE.get(declared)!.zone === "UEMOA" ? "intracommunautaire" : "import";
+  if (declared === paysDossier) return "national";
+  // Un fournisseur du même espace fiscal que le dossier relève de
+  // l'autoliquidation ; hors espace, de l'importation. Le « national » dépend
+  // donc du dossier, pas d'un pays codé en dur.
+  return espaceTva(declared) === espaceTva(paysDossier) ? "intracommunautaire" : "import";
 }
 
 /** Un tiers est étranger dès que son pays diffère de celui du dossier. */
-export function tiersEtranger(tiers: { country?: string | null } | null | undefined): boolean {
-  return regimeTvaTiers(tiers) !== "national";
+export function tiersEtranger(
+  tiers: { country?: string | null } | null | undefined,
+  dossier: string = PAYS_DEFAUT,
+): boolean {
+  return regimeTvaTiers(tiers, dossier) !== "national";
 }
 
 /** Ce que le régime impose, en une phrase — affichée à côté du pays choisi. */
@@ -142,7 +176,7 @@ export function regimeTvaLabel(regime: RegimeTva): string {
     case "national":
       return "TVA facturée par le fournisseur (cas ordinaire).";
     case "intracommunautaire":
-      return "Achat dans l'UEMOA : la TVA est due par l'acheteur — autoliquidation (code AUTOLIQ).";
+      return "Achat dans la même zone que le dossier : la TVA est due par l'acheteur — autoliquidation (code AUTOLIQ).";
     default:
       return "Achat hors zone : TVA perçue à l'importation, sur pièce douanière.";
   }

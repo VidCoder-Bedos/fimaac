@@ -20,11 +20,14 @@ import {
   regimeTvaTiers,
   regimeTvaLabel,
   tiersEtranger,
+  espaceTva,
+  paysDossierDe,
 } from "../pays";
 import { achatsEtrangersSansAutoliquidation } from "../autoliquidation";
 import { ventilateVat } from "../tvaVentilation";
-import { addThirdParty, updateThirdParty } from "../actions";
+import { addThirdParty, setCompanyCountry, updateThirdParty } from "../actions";
 import { getDB, resetDB } from "../store";
+import { seedDatabase } from "../seed";
 import type { JournalEntry } from "../types";
 
 type Line = Partial<JournalEntry["lines"][number]>;
@@ -89,7 +92,7 @@ describe("P38 > catalogue de pays", () => {
     expect(new Set(PAYS.map((p) => p.code)).size).toBe(PAYS.length);
     for (const p of PAYS) {
       expect(p.code).toMatch(/^[A-Z]{2}$/);
-      expect(["UEMOA", "CEMAC", "AUTRE"]).toContain(p.zone);
+      expect(["UEMOA", "CEMAC", "UE", "AUTRE"]).toContain(p.zone);
       expect(p.label.length).toBeGreaterThan(2);
     }
     const uemoa = PAYS.filter((p) => p.zone === "UEMOA").map((p) => p.code).sort();
@@ -195,5 +198,72 @@ describe("P38 > la fiche tiers porte le pays, et le changement est tracé", () =
     updateThirdParty(tiers.id, { city: "Kara", country: "TG" });
     await sleep();
     expect(getDB().auditLogs.filter((a) => a.action === "TIER_PAYS")).toHaveLength(before);
+  });
+});
+
+describe("P40 > le pays du dossier décide de ce qui est national", () => {
+  it("le pays du dossier se lit sur la société, Togo par défaut", () => {
+    expect(paysDossierDe({})).toBe("TG");
+    expect(paysDossierDe({ country: " sn " })).toBe("SN");
+    expect(paysDossierDe({ country: "ZZ" })).toBe("TG"); // hors catalogue : on retombe sur le défaut
+  });
+
+  it("dossier sénégalais : un fournisseur togolais devient intracommunautaire", () => {
+    expect(regimeTvaTiers({ country: "TG" }, "SN")).toBe("intracommunautaire");
+    expect(regimeTvaTiers({ country: "SN" }, "SN")).toBe("national");
+    expect(regimeTvaTiers({ country: "FR" }, "SN")).toBe("import");
+    expect(tiersEtranger({ country: "TG" }, "SN")).toBe(true);
+    expect(tiersEtranger({ country: "SN" }, "SN")).toBe(false);
+  });
+
+  it("l'espace fiscal distingue l'UE d'un pays isolé", () => {
+    expect(espaceTva("FR")).toBe("UE");
+    expect(espaceTva("DE")).toBe("UE");
+    expect(espaceTva("SN")).toBe("UEMOA");
+    expect(espaceTva("CN")).not.toBe(espaceTva("FR"));
+    // Dossier français : l'Allemagne est intracommunautaire, la Chine importée.
+    expect(regimeTvaTiers({ country: "DE" }, "FR")).toBe("intracommunautaire");
+    expect(regimeTvaTiers({ country: "CN" }, "FR")).toBe("import");
+    expect(regimeTvaTiers({ country: "FR" }, "FR")).toBe("national");
+  });
+
+  it("le contrôle des achats étrangers suit le pays du dossier", () => {
+    const tiers = [
+      { id: "t-tg", name: "Lomé Négoce", country: "TG" },
+      { id: "t-sn", name: "Dakar Fournitures", country: "SN" },
+    ];
+    const achat = entry("AC-20", [{ accountId: "601", debit: 800_000, thirdPartyId: "t-tg" }]);
+    expect(achatsEtrangersSansAutoliquidation([achat], tiers)).toEqual([]); // dossier TG
+    const depuisDakar = achatsEtrangersSansAutoliquidation([achat], tiers, "SN");
+    expect(depuisDakar).toHaveLength(1);
+    expect(depuisDakar[0]).toMatchObject({ tiersNom: "Lomé Négoce", paysNom: "Togo", regime: "intracommunautaire" });
+
+    const control = ventilateVat([achat], [], { tiers, paysDossier: "SN" }).controls.find((c) => c.id === "achatsEtrangers")!;
+    expect(control.level).toBe("warning");
+    expect(control.detail).toContain("Lomé Négoce");
+  });
+
+  it("changer le pays du dossier est tracé et compte les tiers devenus étrangers", async () => {
+    resetDB();
+    seedDatabase();
+    const companyId = getDB().companies[0].id;
+    addThirdParty(companyId, { name: "Fournisseur Togolais", type: "supplier", country: "TG" });
+    await sleep();
+    expect(getDB().companies[0].country).toBeUndefined();
+
+    const r = setCompanyCountry(companyId, "sn");
+    expect(r.ok).toBe(true);
+    await sleep();
+    expect(getDB().companies[0].country).toBe("SN");
+    const trace = getDB().auditLogs.filter((a) => a.action === "COMPANY_PAYS").at(-1)!;
+    expect(trace.after).toContain("Togo → Sénégal");
+    expect(trace.after).toContain("tiers désormais étrangers");
+
+    // Un pays hors catalogue est refusé, sans rien changer.
+    const bad = setCompanyCountry(companyId, "ZZ");
+    expect(bad.ok).toBe(false);
+    expect(bad.error).toContain("catalogue");
+    await sleep();
+    expect(getDB().companies[0].country).toBe("SN");
   });
 });

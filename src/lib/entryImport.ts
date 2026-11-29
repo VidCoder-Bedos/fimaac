@@ -136,8 +136,12 @@ export function parseImportAmount(raw: unknown): number | null {
   return negative ? -n : n;
 }
 
-/** Date : AAAA-MM-JJ, JJ/MM/AAAA ou JJ-MM-AAAA — sinon `null`. */
+/** Date : objet `Date` (cellule Excel), AAAA-MM-JJ, JJ/MM/AAAA ou JJ-MM-AAAA. */
 export function parseImportDate(raw: unknown): string | null {
+  if (raw instanceof Date) {
+    if (Number.isNaN(raw.getTime())) return null;
+    return iso(raw.getUTCFullYear(), raw.getUTCMonth() + 1, raw.getUTCDate());
+  }
   const text = String(raw ?? "").trim();
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
   if (m) return iso(Number(m[1]), Number(m[2]), Number(m[3]));
@@ -166,16 +170,30 @@ export interface EntryImportOptions {
  * Ne place rien dans l'exercice : c'est le rôle de l'action d'import.
  */
 export function parseEntriesDelimited(text: string, opts: EntryImportOptions = {}): EntryImportResult {
-  const issues: EntryImportIssue[] = [];
   const clean = text.replace(/^\uFEFF/, "");
   const delimiter = detectDelimiter(clean);
-  const rawRows = clean.split(/\r?\n/).filter((l) => l.trim() !== "");
+  const grid = clean
+    .split(/\r?\n/)
+    .map((line) => splitRow(line, delimiter))
+    .filter((row) => row.some((cell) => cell.trim() !== ""));
+  return parseEntriesGrid(grid, opts);
+}
+
+/**
+ * Même lecture, depuis une **grille** : c'est le chemin des classeurs
+ * (`.xlsx`), où une cellule de date arrive en `Date` et un montant en nombre.
+ */
+export function parseEntriesGrid(grid: unknown[][], opts: EntryImportOptions = {}): EntryImportResult {
+  const issues: EntryImportIssue[] = [];
+  const rawRows = grid
+    .map((row) => row.map((cell) => (cell instanceof Date ? cell : cell ?? "")))
+    .filter((row) => row.some((cell) => String(cell).trim() !== ""));
   if (rawRows.length === 0) {
     return { ok: false, entries: [], issues: [{ row: 0, level: "error", message: "Fichier vide : aucune ligne à importer." }], readRows: 0, totals: { debit: 0, credit: 0 } };
   }
 
   // En-tête : la première ligne qui nomme au moins trois colonnes connues.
-  const headerCells = splitRow(rawRows[0], delimiter).map(normalize);
+  const headerCells = rawRows[0].map((cell) => normalize(cell));
   const detected = (Object.keys(HEADERS) as (keyof typeof HEADERS)[])
     .map((key) => ({ key, index: headerCells.findIndex((h) => HEADERS[key].includes(h)) }))
     .filter((c) => c.index >= 0);
@@ -210,10 +228,15 @@ export function parseEntriesDelimited(text: string, opts: EntryImportOptions = {
 
   for (let i = hasHeader ? 1 : 0; i < rawRows.length; i++) {
     const rowNumber = i + 1;
-    const cells = splitRow(rawRows[i], delimiter);
-    const pick = (key: keyof typeof HEADERS): string => (col(key) >= 0 ? cells[col(key)] ?? "" : "");
+    const cells = rawRows[i];
+    const pick = (key: keyof typeof HEADERS): string => {
+      const index = col(key);
+      if (index < 0) return "";
+      const cell = cells[index];
+      return cell instanceof Date ? cell.toISOString().slice(0, 10) : String(cell ?? "");
+    };
 
-    const date = parseImportDate(pick("date"));
+    const date = parseImportDate(cells[col("date")] ?? "");
     const piece = pick("piece") || `L${rowNumber}`;
     const account = pick("account").replace(/\s/g, "");
     const label = pick("label") || pick("entryLabel") || `Ligne ${rowNumber}`;

@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { loadXlsxSafe } from "./xlsx-sanitizer";
+import { sheetToGrid } from "./xlsxGrid";
 import { parseBalanceGrid, parseBalanceText, type BalanceImportResult } from "./balanceImport";
 import { computePostes, money } from "./etatsMapping";
 import { buildTafire, tafireLines } from "./tafire";
@@ -52,28 +53,6 @@ function fillOf(argb: string): ExcelJS.FillPattern {
 }
 const HEADER_FILL = fillOf("FF4F46E5");
 const SECTION_FILL = fillOf("FFE0E7FF");
-
-/** Convertit une feuille ExcelJS en grille de valeurs brutes. */
-function sheetToGrid(ws: ExcelJS.Worksheet): unknown[][] {
-  const grid: unknown[][] = [];
-  for (let r = 1; r <= ws.rowCount; r++) {
-    const row = ws.getRow(r);
-    const cells: unknown[] = [];
-    for (let c = 1; c <= ws.columnCount; c++) {
-      const cell = row.getCell(c);
-      const raw = (cell.value as { text?: string } | null)?.text ?? cell.value;
-      if (raw && typeof raw === "object" && "result" in (raw as object)) {
-        cells.push((raw as { result?: unknown }).result ?? "");
-      } else if (raw && typeof raw === "object" && "richText" in (raw as object)) {
-        cells.push((raw as { richText: { text: string }[] }).richText.map((t) => t.text).join(""));
-      } else {
-        cells.push(raw ?? "");
-      }
-    }
-    grid.push(cells);
-  }
-  return grid;
-}
 
 /**
  * P0-4 — Import de balance avec rapport complet.

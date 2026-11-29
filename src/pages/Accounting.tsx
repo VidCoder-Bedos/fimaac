@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Search, BookOpen, FileText, ListTree, Scale, Trash2, Check, X, Eye, RotateCcw, AlertTriangle, Download, Link2, Wand2, Users, ArrowLeftRight, Lock, Unlock, Paperclip, Pencil } from "lucide-react";
+import { Plus, Search, BookOpen, FileText, ListTree, Scale, Trash2, Check, X, Eye, RotateCcw, AlertTriangle, Download, Link2, Wand2, Users, ArrowLeftRight, Lock, Unlock, Paperclip, Pencil, Upload } from "lucide-react";
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
-import { Card, Button, Badge, StatusBadge, Tabs, Modal, Field, Input, Select, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
+import { Card, Button, Badge, StatusBadge, Tabs, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
-import { ensureFiscalYear, addJournal, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, assignThirdPartyToAccount, assignThirdPartyToLine } from "../lib/actions";
+import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, assignThirdPartyToAccount, assignThirdPartyToLine } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
 import { CLASS_LABELS } from "../lib/chartOfAccounts";
 import { JOURNAL_TYPE_LABELS } from "../lib/journals";
@@ -271,6 +271,16 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
   const db = useDB();
   const [filter, setFilter] = useState("all");
   const [expanded, setExpanded] = useState<string | null>(null);
+  // P41 — import en lot : rapport visible, jamais un simple « ok ».
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [report, setReport] = useState<{ ok: boolean; imported: number; refused: number; issues: { row: number; level: string; message: string }[]; error?: string } | null>(null);
+  const runImport = () => {
+    const r = importEntries(companyId, importText);
+    setReport(r);
+    if (r.ok) toast(`${r.imported} pièce(s) importée(s) en brouillon${r.refused ? `, ${r.refused} refusée(s)` : ""}.`);
+    else toast(r.error ?? "Import refusé.", "danger");
+  };
   const filtered = entries.filter((e) => filter === "all" || e.status === filter);
   // P30 — tri au clavier, état annoncé (`aria-sort`), ordre d'origine restaurable.
   const [sort, setSort] = useState<SortState>(null);
@@ -295,7 +305,22 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
         {["all", "draft", "in_review", "validated", "rejected"].map((s) => (
           <button key={s} onClick={() => setFilter(s)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${filter === s ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"}`}>{s === "all" ? "Toutes" : s === "draft" ? "Brouillons" : s === "validated" ? "Validées" : s === "rejected" ? "Rejetées" : "En revue"}</button>
         ))}
+        <Button size="sm" variant="outline" className="ml-auto" onClick={() => { setImportText(""); setReport(null); setImportOpen(true); }}><Upload size={14} /> Importer (CSV)</Button>
       </div>
+      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Importer des écritures" size="lg">
+        <p className="mb-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          Une ligne = une ligne d'écriture. Colonnes : <b>Date</b> · <b>Pièce</b> · <b>Journal</b> · <b>Compte</b> · <b>Libellé</b> · <b>Débit</b> · <b>Crédit</b>.
+          Les pièces déséquilibrées, datées hors exercice ou portant un compte inconnu sont <b>refusées et expliquées</b> ; les pièces acceptées arrivent en <b>brouillon</b>.
+        </p>
+        <Textarea rows={10} value={importText} onChange={(e) => setImportText(e.target.value)} placeholder={"Date;Pièce;Journal;Compte;Libellé;Débit;Crédit\n05/01/2026;IMP-001;VTE;4111;Facture client;1180000;\n05/01/2026;IMP-001;VTE;7061;Prestation;;1000000\n05/01/2026;IMP-001;VTE;4431;TVA 18 %;;180000"} />
+        {report && (
+          <div className={`mt-3 rounded-xl px-3 py-2 text-xs ${report.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-700"}`}>
+            <p className="font-semibold">{report.ok ? `${report.imported} pièce(s) importée(s)` : report.error}{report.ok && report.refused > 0 ? ` · ${report.refused} refusée(s)` : ""}</p>
+            {report.issues.length > 0 && <ul className="mt-1 list-disc pl-4">{report.issues.slice(0, 8).map((i, k) => <li key={k} className={i.level === "warning" ? "text-amber-800" : ""}>ligne {i.row > 0 ? i.row : "—"} : {i.message}</li>)}</ul>}
+          </div>
+        )}
+        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setImportOpen(false)}>Fermer</Button><Button onClick={runImport} disabled={!importText.trim()}>Importer</Button></div>
+      </Modal>
       {filtered.length === 0 ? <EmptyState
         icon={<FileText />}
         title="Aucune écriture"

@@ -21,6 +21,7 @@ import { isThirdPartyAccount } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
 import { ventilateVat } from "./tvaVentilation";
+import { parseEntriesDelimited } from "./entryImport";
 import { autoliquidationLines, autoliquidationStatus } from "./autoliquidation";
 import { normalizePays, paysDe, paysDossierDe, paysLabel, regimeTvaTiers, tiersEtranger, PAYS_DEFAUT } from "./pays";
 import { computeMonthlyDueDate, computeAnnualDueDate } from "./obligations";
@@ -218,6 +219,102 @@ export function addEntry(companyId: string, data: { date: string; journalId: str
     audit(s, currentUserId() || "", currentOrgId() || "", data.status === "validated" ? "VALIDATE_ENTRY" : "CREATE_ENTRY", "JournalEntry", id, `${nextNumber} : ${data.label}`);
   });
   return id;
+}
+
+/**
+ * P41 — Import d'écritures en lot.
+ *
+ * Le registre reprochait à la saisie en lot de **ne pas passer par le contrôle
+ * d'exercice** ; en réalité, il n'existait aucun import d'écritures. Celui-ci
+ * prend le même chemin que la saisie : `resolveAccountingDate` décide du
+ * placement, une pièce hors exercice est **refusée et expliquée** (jamais
+ * rangée ailleurs), et les pièces importées arrivent en **brouillon** — elles
+ * restent à valider par un humain.
+ */
+export function importEntries(companyId: string, text: string): {
+  ok: boolean;
+  imported: number;
+  refused: number;
+  issues: { row: number; level: "error" | "warning"; message: string }[];
+  error?: string;
+} {
+  const db = getDB();
+  const company = db.companies.find((c) => c.id === companyId);
+  if (!company) return { ok: false, imported: 0, refused: 0, issues: [], error: "Dossier introuvable." };
+
+  const scopedJournals = db.journals.filter((j) => j.companyId === companyId);
+  const parsed = parseEntriesDelimited(text, {
+    accounts: db.accounts,
+    journals: scopedJournals,
+  });
+  const issues = [...parsed.issues];
+  if (!parsed.ok) return { ok: false, imported: 0, refused: 0, issues, error: issues.find((i) => i.level === "error")?.message ?? "Fichier illisible." };
+
+  const companiesEntries = db.entries.filter((e) => e.companyId === companyId);
+  const accepted: { entry: (typeof parsed.entries)[number]; fiscalYearId: string; periodId: string; journalId: string; number: string }[] = [];
+  const numbers = companiesEntries.map((e) => e.number);
+
+  for (const entry of parsed.entries) {
+    const placement = resolveAccountingDate(entry.date, db.fiscalYears, db.periods, { companyId });
+    if (!placement.ok) {
+      issues.push({ row: entry.rows[0], level: "error", message: `Pièce ${entry.piece} (${entry.date}) : ${placement.message}` });
+      continue;
+    }
+    // Résolution du journal : code exact, sinon journal des opérations diverses,
+    // sinon le premier du dossier — et on DIT lequel, au lieu de le taire.
+    const code = entry.journal.toUpperCase();
+    const journal = scopedJournals.find((j) => j.code.toUpperCase() === code)
+      ?? scopedJournals.find((j) => j.type === "misc")
+      ?? scopedJournals.find((j) => j.code.toUpperCase().startsWith("OD"))
+      ?? scopedJournals[0];
+    if (!journal) {
+      issues.push({ row: entry.rows[0], level: "error", message: `Pièce ${entry.piece} : aucun journal dans ce dossier — créez-en un avant d'importer.` });
+      continue;
+    }
+    if (code && journal.code.toUpperCase() !== code) {
+      issues.push({ row: entry.rows[0], level: "warning", message: `Pièce ${entry.piece} : le journal « ${code} » n'existe pas dans le dossier, la pièce est rattachée à « ${journal.code} » (${journal.name}).` });
+    }
+    const number = nextEntryNumber(numbers, journal.code);
+    numbers.push(number);
+    accepted.push({ entry, fiscalYearId: placement.fiscalYear!.id, periodId: placement.period?.id ?? "", journalId: journal.id, number });
+  }
+
+  if (accepted.length === 0) {
+    return { ok: false, imported: 0, refused: parsed.entries.length, issues, error: "Aucune pièce n'a pu être placée dans un exercice ouvert." };
+  }
+
+  mutate((s) => {
+    for (const a of accepted) {
+      const id = uid();
+      s.entries.push({
+        id,
+        companyId,
+        fiscalYearId: a.fiscalYearId,
+        periodId: a.periodId,
+        journalId: a.journalId,
+        number: a.number,
+        date: a.entry.date,
+        reference: a.entry.reference,
+        label: a.entry.label,
+        sourceDocumentId: null,
+        authorId: currentUserId() || "",
+        validatorId: null,
+        // Import = saisie, pas validation : un humain relit avant de valider.
+        status: "draft",
+        attachmentDocIds: [],
+        lines: a.entry.lines.map((l) => ({
+          id: uid(), accountId: l.accountId, label: l.label, debit: l.debit, credit: l.credit,
+          taxCode: null, thirdPartyId: null, analytic: null,
+        })),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    audit(s, currentUserId() || "", currentOrgId() || "", "IMPORT_ENTRIES", "Company", companyId,
+      `${accepted.length} pièce(s) importée(s) en brouillon (${accepted.map((a) => a.entry.piece).slice(0, 5).join(", ")}${accepted.length > 5 ? "…" : ""}) — ${parsed.entries.length - accepted.length} refusée(s)`);
+  });
+
+  return { ok: true, imported: accepted.length, refused: parsed.entries.length - accepted.length, issues };
 }
 
 export function setEntryStatus(entryId: string, status: "draft" | "in_review" | "validated" | "rejected" | "cancelled"): void {

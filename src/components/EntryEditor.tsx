@@ -5,6 +5,7 @@ import { addEntry, updateEntry } from "../lib/actions";
 import { resolveAccountingDate, describeFiscalYears } from "../lib/periods";
 import { useDB } from "../lib/store";
 import { isEntryValidatable } from "../lib/accounting";
+import { erreursEcriture, type ChampEcriture, type ErreurChamp } from "../lib/erreursChamps";
 import { fcfa, parseFcfa } from "../lib/format";
 import type { Account, Journal, JournalEntry, ThirdParty } from "../lib/types";
 
@@ -44,6 +45,14 @@ export function EntryEditor({
   const [status, setStatus] = useState<JournalEntry["status"]>("draft");
   const [lines, setLines] = useState<EditorLine[]>([blankLine(), blankLine()]);
   const [error, setError] = useState<string | null>(null);
+  // P73 — les erreurs de champ vivent à côté du champ ; le bandeau ne garde que
+  // les refus du moteur (période close, exercice, backend), qui ne désignent
+  // aucun champ.
+  const [erreursChamps, setErreursChamps] = useState<ErreurChamp[]>([]);
+  const erreurDe = (champ: ChampEcriture): string | undefined =>
+    erreursChamps.find((e) => e.champ === champ)?.message;
+  const oublierErreur = (champ: ChampEcriture) =>
+    setErreursChamps((prev) => prev.filter((e) => e.champ !== champ));
 
   // Pré-chargement en mode modification
   useEffect(() => {
@@ -105,12 +114,24 @@ export function EntryEditor({
       return [...prev.slice(0, -1), last];
     });
 
-  /** Validation côté client (mêmes règles que le backend). */
-  const validate = (): { ok: boolean; error?: string } => {
-    if (!journalId) return { ok: false, error: "Sélectionnez un journal." };
-    if (!label.trim()) return { ok: false, error: "Saisissez un libellé." };
+  /**
+   * P73 — deux validations, deux endroits.
+   *
+   * `champsInvalides` : ce qui manque **dans** un champ (date, journal, libellé,
+   * lignes) — affiché sous le champ, annoncé, et le premier reçoit le focus.
+   * `raisonSemantique` : ce que le moteur refuse et qui ne désigne aucun champ
+   * (compte non imputable, TVA incohérente, exercice clos) — bandeau.
+   */
+  const champsInvalides = (): ErreurChamp[] =>
+    erreursEcriture({
+      date,
+      journalId,
+      label,
+      lignes: lines.map((l) => ({ accountId: l.accountId, debit: parseFcfa(l.debit), credit: parseFcfa(l.credit) })),
+    });
+
+  const raisonSemantique = (): string | null => {
     const clean = lines.filter((l) => l.accountId && (parseFcfa(l.debit) > 0 || parseFcfa(l.credit) > 0));
-    if (clean.length < 2) return { ok: false, error: "Au moins deux lignes avec un compte et un montant." };
     const temp = {
       lines: clean.map((l) => ({
         id: "x", accountId: l.accountId, label: l.label || "—",
@@ -119,18 +140,26 @@ export function EntryEditor({
       })),
     } as JournalEntry;
     const v = isEntryValidatable(temp, accounts);
-    return { ok: v.ok, error: v.reason };
+    return v.ok ? null : (v.reason ?? null);
   };
 
   const save = () => {
     setError(null);
-    // P9 : refus explicite plutôt que rattachement silencieux à un autre exercice.
+    // 1) Les champs d'abord : brouillon comme écriture validée, une écriture
+    //    sans journal ni lignes n'est pas une écriture.
+    const champs = champsInvalides();
+    setErreursChamps(champs);
+    if (champs.length > 0) {
+      document.querySelector<HTMLElement>(`[data-champ="${champs[0].champ}"]`)?.focus();
+      return;
+    }
+    // 2) P9 : refus explicite plutôt que rattachement silencieux à un autre exercice.
     const placement = resolveAccountingDate(date, db.fiscalYears, db.periods, { companyId });
     if (!placement.ok) { setError(placement.message); return; }
-    // Validation stricte si l'écriture est validée (mêmes règles que le backend)
+    // 3) Le moteur, si l'écriture est validée (mêmes règles que le backend).
     if (status === "validated") {
-      const v = validate();
-      if (!v.ok) { setError(v.error || "Erreur"); return; }
+      const raison = raisonSemantique();
+      if (raison) { setError(raison); return; }
     }
     const clean = lines.filter((l) => l.accountId && (parseFcfa(l.debit) > 0 || parseFcfa(l.credit) > 0));
     const payload = {
@@ -173,14 +202,16 @@ export function EntryEditor({
           </div>
         )}
         <div className="grid gap-3 sm:grid-cols-4">
-          <Field label="Date">
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Field label="Date" error={erreurDe("date")}>
+            <Input type="date" value={date} data-champ="date" aria-label="Date de l'écriture"
+              onChange={(e) => { setDate(e.target.value); oublierErreur("date"); }} />
             <p className="mt-1 text-[11px] text-slate-500">
               Exercices du dossier : {describeFiscalYears(db.fiscalYears.filter((f) => f.companyId === companyId))}
             </p>
           </Field>
-          <Field label="Journal">
-            <Select value={journalId} onChange={(e) => setJournalId(e.target.value)}>
+          <Field label="Journal" error={erreurDe("journal")}>
+            <Select value={journalId} data-champ="journal" aria-label="Journal"
+              onChange={(e) => { setJournalId(e.target.value); oublierErreur("journal"); }}>
               <option value="">—</option>
               {journals.map((j) => <option key={j.id} value={j.id}>{j.code} — {j.name}</option>)}
             </Select>
@@ -192,8 +223,13 @@ export function EntryEditor({
             </Select>
           </Field>
         </div>
-        <Field label="Libellé"><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Libellé de l'écriture" /></Field>
-        <div className="overflow-hidden rounded-xl border border-slate-200">
+        <Field label="Libellé" error={erreurDe("label")}>
+          <Input value={label} data-champ="label" aria-label="Libellé de l'écriture"
+            onChange={(e) => { setLabel(e.target.value); oublierErreur("label"); }}
+            placeholder="Libellé de l'écriture" />
+        </Field>
+        <div className="overflow-hidden rounded-xl border border-slate-200" data-champ="lignes" tabIndex={-1}
+          aria-describedby={erreurDe("lignes") ? "erreur-lignes" : undefined}>
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
@@ -243,6 +279,9 @@ export function EntryEditor({
             </tfoot>
           </table>
         </div>
+        {erreurDe("lignes") && (
+          <p id="erreur-lignes" role="alert" className="text-xs font-medium text-rose-700">{erreurDe("lignes")}</p>
+        )}
         {error && <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</div>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">

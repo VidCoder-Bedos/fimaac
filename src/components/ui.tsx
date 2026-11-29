@@ -145,15 +145,26 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 /* ---------------- Form ---------------- */
-export function Field({ label, children, hint, required }: { label: string; children: React.ReactNode; hint?: string; required?: boolean }) {
+export function Field({ label, children, hint, required, error }: {
+  label: string;
+  children: React.ReactNode;
+  hint?: string;
+  required?: boolean;
+  /** P73 — l'erreur du champ se dit **ici**, sous le champ, pas dans un bandeau. */
+  error?: string;
+}) {
   // Le libellé est déjà associé implicitement (le contrôle est enfant du
   // `<label>`) ; on ajoute la description pour que l'indication « Montant en
-  // FCFA » soit annoncée avec le champ, et non comme un texte voisin.
+  // FCFA » soit annoncée avec le champ, et non comme un texte voisin. Une erreur
+  // s'annonce de la même façon, et marque le contrôle comme invalide.
   const hintId = React.useId();
+  const errorId = React.useId();
+  const described = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
   const control = React.isValidElement(children)
     ? React.cloneElement(children as React.ReactElement<Record<string, unknown>>, {
-        "aria-describedby": hint ? hintId : undefined,
+        "aria-describedby": described,
         "aria-required": required || undefined,
+        "aria-invalid": error ? true : undefined,
       })
     : children;
   return (
@@ -163,6 +174,11 @@ export function Field({ label, children, hint, required }: { label: string; chil
       </span>
       {control}
       {hint && <span id={hintId} className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {error && (
+        <span id={errorId} role="alert" className="mt-1 block text-xs font-medium text-rose-700">
+          {error}
+        </span>
+      )}
     </label>
   );
 }

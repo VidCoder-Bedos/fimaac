@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #87.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #88.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -76,6 +76,7 @@
 | P70 | **Le montant partout** : `montant.ts` (une règle), quatre lecteurs y délèguent (`importers`, `format`, `entryImport`, `ocr`) ; « 1,250,000 » ne vaut plus 1 FCFA, « 2 500- » garde son signe ; un seul fichier juge un montant | #85 |
 | P71 | **Une date, un seul lecteur** : `date.ts` (série Excel, année à 2 chiffres, ISO non remplie, AAAAMMJJ), `parseImportDate`/`fecDate`/OCR y délèguent ; journal en séries Excel importé, FEC plus jamais daté vide | #86 |
 | P72 | **En-têtes de balance** : `balanceEntetes.ts` (vocabulaire français/anglais, SD/SC, colonnes signées, période N/N-1) ; `balanceImport` et `balance6` projettent — plus de position supposée quand un en-tête est reconnu | #87 |
+| P73 | **Erreurs au niveau du champ** : `erreursChamps.ts` (toutes les erreurs, ordre de lecture), `Field` porte `aria-invalid`/`role="alert"`, focus au premier champ invalide ; la saisie d'écriture passe de 1 message en bas à 3 messages sous leurs champs | #88 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -240,8 +241,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     dernières commandes.
 16. ~~**`alert()` natifs restants**~~ — **fait (PR #27)** : 41 `alert()` et le
     dernier `confirm()` remplacés par des notifications non bloquantes et un
-    dialogue de confirmation explicite. Reste : **empiler les erreurs de
-    formulaire au niveau du champ** (aujourd'hui une notification globale).
+    dialogue de confirmation explicite. ~~Erreurs au niveau du champ~~ —
+    **fait (PR #88)** sur la saisie d'écriture : `erreursChamps.ts` rend toutes
+    les erreurs dans l'ordre de lecture, `Field` les porte sous le champ avec
+    `aria-invalid` et `role="alert"`, le premier champ invalide reçoit le focus.
+    Reste : `Auth` et `WorkbookExtractor` (message global assumé), et l'erreur
+    au niveau de la **ligne** dans le tableau des lignes.
 17. **Mono-devise / mono-pays** — la promesse « espace OHADA » n'est pas tenue
     au-delà du Togo (country packs à prévoir). Première brique posée par la
     **PR #53** : le **pays du tiers** et le régime de TVA qui en découle.

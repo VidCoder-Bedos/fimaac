@@ -89,18 +89,18 @@ describe("Déclarations — IS", () => {
     const creditN = n.breakdown.find((b) => b.label === "Crédit d'impôt reportable sur l'exercice suivant")!.amount;
     expect(creditN).toBe(318_100);
 
-    expect(generateIsDeclaration(companyId(), String(year + 1)).ok).toBe(true);
+    // P55 — une déclaration porte sur SON exercice : l'exercice suivant, vide de
+    // toute écriture, est refusé explicitement au lieu de reprendre le grand
+    // livre de N (c'est ce cumul qui donnait ici 636 200 de crédit reportable,
+    // acomptes de N compris). La chaîne crédit N → N+1 sur deux bases séparées
+    // est couverte par creditImpot.test.ts et isExercice.test.ts.
+    const refuse = generateIsDeclaration(companyId(), String(year + 1));
+    expect(refuse.ok).toBe(false);
+    expect(refuse.error).toContain(`Aucune écriture sur l'exercice ${year + 1}`);
     await new Promise((res) => setTimeout(res, 150));
-    const n1 = getDB().taxDeclarations.filter((d) => d.taxCode === "IS").at(-1)!;
-    const amount = (label: string) => n1.breakdown.find((b) => b.label === label)!.amount;
-    expect(amount("Crédit d'impôt reporté de l'exercice précédent")).toBe(-318_100);
-    expect(amount("Impôt dû (le plus élevé des deux)")).toBe(201_900);
-    expect(n1.amount).toBe(0); // 318 100 de crédit couvrent les 201 900 d'impôt
-    // Le jeu de démonstration ne porte qu'un exercice : le grand livre expose
-    // encore les 520 000 d'acomptes, que le crédit de 318 100 vient s'ajouter.
-    // 520 000 + 318 100 − 201 900 = 636 200. Le cas « crédit seul » est couvert
-    // par creditImpot.test.ts (chaîne N → N+1 sur des bases séparées).
-    expect(amount("Crédit d'impôt reportable sur l'exercice suivant")).toBe(636_200);
+    expect(getDB().taxDeclarations.filter((d) => d.taxCode === "IS" && d.periodLabel === `Exercice ${year + 1}`)).toHaveLength(0);
+    // Le crédit constaté sur N reste bien celui de la déclaration N.
+    expect(creditN).toBe(318_100);
   });
 
   it("refuse d'émettre une déclaration sans règle paramétrée", () => {

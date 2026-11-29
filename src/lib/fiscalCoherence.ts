@@ -16,7 +16,7 @@ import { movementsByAccount } from "./accounting";
 import { computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
 import { trialBalance } from "./accounting";
 import { liquidationDossier } from "./liasseLiquidation";
-import { entriesForMonth, entriesForQuarter, quarterOf } from "./periods";
+import { entriesForExercise, entriesForMonth, entriesForQuarter, quarterOf } from "./periods";
 import type { TvaPeriodicite } from "./actions";
 
 export type FiscalCheckStatus = "ok" | "info" | "warning" | "critical";
@@ -350,7 +350,7 @@ export interface DossierFiscalInput {
  */
 export function fiscalChecksPourDossier(input: DossierFiscalInput): FiscalCoherenceSummary {
   const year = input.exercise;
-  const yearEntries = input.entries.filter((e) => String(e.date ?? "").startsWith(year));
+  const yearEntries = entriesForExercise(input.entries, year);
   // P53 — la liquidation vient de la même composition que la page Liasse et
   // l'atelier d'états (`liquidationDossier`) : crédit N-1, retraitements et
   // déficits ne peuvent plus être lus deux fois de deux façons.

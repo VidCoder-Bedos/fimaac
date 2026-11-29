@@ -82,6 +82,21 @@ export function entriesForMonth<T extends { date: string }>(entries: T[], year: 
   return entries.filter((e) => String(e.date ?? "").startsWith(prefix));
 }
 
+/**
+ * P55 — les écritures d'un exercice (AAAA), et **seulement** celles-là.
+ *
+ * Un exercice comptable est identifié par son année de rattachement partout
+ * dans le produit (périodes, mois, trimestres, FEC, liasse) : cette fonction est
+ * la seule définition de ce filtre. Sans elle, l'IS se calculait sur tout
+ * l'historique du dossier — une déclaration 2025 pouvait porter les écritures
+ * de 2026.
+ */
+export function entriesForExercise<T extends { date: string }>(entries: T[], exercise: string | number): T[] {
+  // Comparaison sur l'année exacte (4 chiffres) : « 202 » ne ramasse pas 2026.
+  const year = String(exercise).slice(0, 4);
+  return entries.filter((e) => String(e.date ?? "").slice(0, 4) === year);
+}
+
 /** P48 — trimestre civil (1 à 4) d'un mois 0-indexé. */
 export function quarterOf(month: number): 1 | 2 | 3 | 4 {
   return (Math.floor(month / 3) + 1) as 1 | 2 | 3 | 4;

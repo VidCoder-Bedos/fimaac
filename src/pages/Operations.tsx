@@ -3,6 +3,7 @@ import { Landmark, Boxes, Users, Plus, Check, AlertTriangle, Calculator, X, Wand
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, EmptyState, SectionHeading, Modal, Field, Input, Select, StatCard } from "../components/ui";
+import { missingFor } from "../lib/emptyStates";
 import {
   addBankTransaction, toggleReconcile, addFixedAsset, depreciationSchedule, generateDepreciationEntry,
   autoReconcile, addReconRule, deleteReconRule, addStockItem, adjustStock, deleteStockItem,
@@ -48,7 +49,7 @@ export function Bank() {
       </div>
       <Card className="p-5">
         <SectionHeading title="Relevé & pointage" subtitle="Pointage manuel ou rapprochement automatique par montant correspondant." />
-        {txs.length === 0 ? <EmptyState icon={<Landmark />} title="Aucune transaction" /> : (
+        {txs.length === 0 ? <EmptyState icon={<Landmark />} title="Aucune transaction" description="Un rapprochement bancaire se fait sur un relevé : aucune transaction n'a encore été saisie pour ce dossier." next={missingFor("banque", db, companyId) ?? undefined} /> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Date</th><th className="px-3 py-2">Libellé</th><th className="px-3 py-2 text-right">Montant</th><th className="px-3 py-2">Lettré</th><th className="px-3 py-2 text-right">Pointage</th></tr></thead>
             <tbody>{txs.map((t) => (
@@ -243,7 +244,7 @@ export function Payroll() {
         </Card>
       )}
       <Card className="p-5"><SectionHeading title="Effectifs" />
-        {employees.length === 0 ? <EmptyState icon={<Users />} title="Aucun employé" /> : (
+        {employees.length === 0 ? <EmptyState icon={<Users />} title="Aucun employé" description="Un bulletin de paie se calcule pour un salarié : l'effectif du dossier est vide." next={missingFor("paie", db, companyId) ?? undefined} /> : (
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Employé</th><th className="px-3 py-2">Poste</th><th className="px-3 py-2">Contrat</th><th className="px-3 py-2 text-right">Salaire brut</th></tr></thead>
             <tbody>{employees.map((e) => <tr key={e.id} className="border-b border-slate-50"><td className="px-3 py-2.5 font-medium text-slate-800">{e.firstName} {e.lastName}</td><td className="px-3 py-2.5 text-slate-600">{e.position}</td><td className="px-3 py-2.5"><Badge tone="sky">{e.contractType.toUpperCase()}</Badge></td><td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-800">{fcfa(e.grossSalary)}</td></tr>)}</tbody>
           </table></div>

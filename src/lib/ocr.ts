@@ -7,6 +7,8 @@
 //     tous les champs passent en "unreadable" — jamais de valeur déduite.
 //   • Un champ non déterminé vaut null (jamais 0) — cf. §24 du moteur.
 // ============================================================================
+import { parseMontant } from "./montant";
+
 import { loadXlsxSafe } from "./xlsx-sanitizer";
 
 /** Statut de lecture d'un champ. */
@@ -72,23 +74,13 @@ function allFields(status: OcrFieldStatus, note: string): OcrField[] {
 }
 
 /** Nettoie un montant : "1 250 000,00" → "1250000" (format canonique entier). */
-function normalizeAmount(raw: string): string | null {
-  const s = raw.replace(/[^\d.,-]/g, "").trim();
-  if (!s) return null;
-  const hasComma = s.includes(",");
-  const hasDot = s.includes(".");
-  let cleaned = s;
-  if (hasComma && hasDot) {
-    // Le séparateur décimal est le dernier rencontré
-    cleaned = s.lastIndexOf(",") > s.lastIndexOf(".")
-      ? s.replace(/\./g, "").replace(",", ".")
-      : s.replace(/,/g, "");
-  } else if (hasComma) {
-    // virgule = milliers si groupes de 3, sinon décimale
-    cleaned = /,\d{3}(\s|$)/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
-  }
-  const n = Number.parseFloat(cleaned);
-  if (!Number.isFinite(n)) return null;
+export function normalizeAmount(raw: string): string | null {
+  // P70 — le bruit OCR (lettres parasites, en-têtes de colonne) est retiré ici,
+  // puis le montant est jugé une seule fois, dans `montant.ts` : c'est la même
+  // règle que la saisie et que l'import, appliquée à un texte plus sale.
+  const nettoye = String(raw ?? "").replace(/[^\d.,()\s\u2212\u2013-]/g, "");
+  const n = parseMontant(nettoye);
+  if (n === null) return null;
   return String(Math.round(n));
 }
 

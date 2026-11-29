@@ -2,6 +2,8 @@
 // Amounts are stored as INTEGER FCFA (XOF has no centime subdivision).
 // Never use naive floating point for financial math — operate on integers.
 
+import { parseMontant } from "./montant";
+
 export function uid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
@@ -40,32 +42,17 @@ export function fcfaCompact(amount: number): string {
 export function parseFcfa(input: string): number {
   if (input == null) return 0;
   let s = String(input).trim();
-  let negative = false;
-  if (/^\(.*\)$/.test(s)) negative = true;
-  s = s.replace(/[()\s\u00a0]/g, "").replace(/^[−–-]+/, () => { negative = true; return ""; });
-  if (s === "" || s === "-") return 0;
-  // Suffixes de magnitude (saisie compacte)
+  if (!s) return 0;
+  // Seule règle propre à la saisie : les multiplicateurs compacts (« 1,5 M »,
+  // « 250 k »). Tout le reste — signes, monnaie, suffixe D/C, séparateurs —
+  // est jugé une seule fois, dans `montant.ts`.
   let mult = 1;
   if (/[Mm]\s*$/.test(s)) { mult = 1_000_000; s = s.replace(/[Mm]\s*$/, ""); }
   else if (/[kK]\s*$/.test(s)) { mult = 1_000; s = s.replace(/[kK]\s*$/, ""); }
-  if (s === "" || s === ".") return 0;
-  // Heuristique de séparateur décimal
-  const lastComma = s.lastIndexOf(",");
-  const lastDot = s.lastIndexOf(".");
-  if (lastComma > lastDot) {
-    // virgule décimale : points = milliers
-    s = s.replace(/\./g, "").replace(",", ".");
-  } else if (lastDot > lastComma && (s.split(".").pop() ?? "").length === 3 && /\d{1,3}(\.\d{3})+/.test(s)) {
-    // milliers en points : 1.250.000
-    s = s.replace(/\./g, "");
-  } else if (lastComma > -1 && lastComma === s.length - 4) {
-    // milliers en virgules : 1,250,000
-    s = s.replace(/,/g, "");
-  }
-  const n = parseFloat(s);
-  if (!Number.isFinite(n)) return 0;
-  const v = Math.round(n * mult);
-  return negative ? -v : v;
+  if (!s || s === ".") return 0;
+  const n = parseMontant(s);
+  if (n === null) return 0;
+  return Math.round(n * mult);
 }
 
 export function formatDate(iso: string | null | undefined): string {

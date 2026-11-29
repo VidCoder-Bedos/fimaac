@@ -19,6 +19,8 @@
 // l'action d'import appelle pour chaque pièce.
 // ============================================================================
 
+import { parseMontant } from "./montant";
+
 export interface EntryImportLine {
   accountId: string;
   label: string;
@@ -113,27 +115,12 @@ export function splitRow(line: string, delimiter: string): string[] {
 
 /** Montant à la française ou à l'anglaise : 1 234,56 · 1,234.56 · (250) · -250. */
 export function parseImportAmount(raw: unknown): number | null {
-  const text = String(raw ?? "").trim();
-  if (!text) return 0;
-  let value = text.replace(/\s|\u00A0|\u202F/g, "").replace(/FCFA|XOF/gi, "");
-  const negative = /^\(.*\)$/.test(value) || value.startsWith("-");
-  value = value.replace(/[()]/g, "").replace(/^[-+]/, "");
-  const lastComma = value.lastIndexOf(",");
-  const lastDot = value.lastIndexOf(".");
-  // Le séparateur décimal est celui qui apparaît en dernier et sépare 1 ou 2 chiffres.
-  if (lastComma > lastDot && lastComma >= 0) {
-    value = value.slice(0, lastComma).replace(/[.,]/g, "") + "." + value.slice(lastComma + 1);
-  } else if (lastDot > lastComma && lastDot >= 0) {
-    const decimals = value.length - lastDot - 1;
-    value = decimals <= 2
-      ? value.slice(0, lastDot).replace(/[.,]/g, "") + "." + value.slice(lastDot + 1)
-      : value.replace(/[.,]/g, "");
-  } else {
-    value = value.replace(/[.,]/g, "");
-  }
-  if (!/^\d+(\.\d+)?$/.test(value)) return null;
-  const n = Number(value);
-  return negative ? -n : n;
+  // P70 — plus de règle locale : le montant est jugé dans `montant.ts`.
+  // Le contrat de l'import d'écritures ne change pas : une cellule vide vaut 0,
+  // une cellule illisible rend `null` (la ligne est refusée avec son motif).
+  const texte = String(raw ?? "").trim();
+  if (!texte) return 0;
+  return parseMontant(texte);
 }
 
 /** Date : objet `Date` (cellule Excel), AAAA-MM-JJ, JJ/MM/AAAA ou JJ-MM-AAAA. */

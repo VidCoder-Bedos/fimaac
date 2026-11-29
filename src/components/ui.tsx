@@ -293,6 +293,53 @@ export function Tabs({ tabs, active, onChange }: { tabs: { id: string; label: st
   );
 }
 
+/* ---------------- GroupedTabs (P68) ---------------- */
+export interface TabGroupe {
+  id: string;
+  label: string;
+  tabs: { id: string; label: string; icon?: React.ReactNode }[];
+}
+
+/**
+ * P68 — deux niveaux de navigation, un seul état.
+ *
+ * Dix onglets sur une ligne ne se lisent pas : le dernier n'est jamais vu. Ici
+ * une rangée de **groupes** (3 maximum) et la rangée d'onglets du groupe actif —
+ * donc jamais plus de cinq onglets affichés. L'identifiant actif ne change pas :
+ * les contenus (`tab === "…"`) restent exactement les mêmes.
+ */
+export function GroupedTabs({ groups, active, onChange }: { groups: TabGroupe[]; active: string; onChange: (id: string) => void }) {
+  if (groups.length === 0) return null;
+  const groupe = groups.find((g) => g.tabs.some((t) => t.id === active)) ?? groups[0];
+  return (
+    <div className="space-y-2">
+      <div role="tablist" aria-label="Sections" className="flex flex-wrap items-center gap-1">
+        {groups.map((g) => {
+          const actif = g.id === groupe.id;
+          return (
+            <button
+              key={g.id}
+              role="tab"
+              aria-selected={actif}
+              aria-controls={`groupe-${g.id}`}
+              onClick={() => onChange(g.tabs[0].id)}
+              className={cn(
+                "rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors",
+                actif ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800",
+              )}
+            >
+              {g.label}
+            </button>
+          );
+        })}
+      </div>
+      <div id={`groupe-${groupe.id}`}>
+        <Tabs tabs={groupe.tabs} active={active} onChange={onChange} />
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- StatCard ---------------- */
 export function StatCard({ title, value, icon, trend, tone = "indigo", sub, countTo }: { title: string; value: string; icon?: React.ReactNode; trend?: string; tone?: BadgeTone; sub?: string; countTo?: number }) {
   const tones: Record<string, string> = {

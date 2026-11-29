@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #82.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #83.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -71,6 +71,7 @@
 | P65 | **Clôture d'exercice** : contrôle des prérequis (périodes closes, zéro brouillon), avertissements (aucune déclaration IS, dossier vide), geste tracé, réouverture qui ne déverrouille pas douze mois | #80 |
 | P66 | **Scellement de la liasse** : empreinte canonique des figures, écart nommé poste par poste, re-scellement motivé et tracé ; DB_VERSION 8 | #81 |
 | P67 | **Un seul calendrier d'échéances** : accueil et fiche société lisent `calendrierReglementaire` (mêmes instances que le Centre), plus `taxDeadlines` ; compteurs en retard/urgents vérifiés contre `summarizeObligations` | #82 |
+| P68 | **Densité des écrans** : `GroupedTabs` à deux niveaux, Liasse 10 → 3 groupes (4/3/3), Comptabilité 8 → 3 groupes (3/3/2), identifiants d'onglets inchangés ; garde-fou qui compte les listes (forme en ligne comprise) | #83 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -215,7 +216,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     compte ne se compare pas comme un montant : la comparaison générique range
     « 601 » avant « 4011 ». Documents (grille de cartes) et calendrier légal
     (chronologique par construction) restent sans tri — décision écrite.
-13. **Densité des écrans** — jusqu'à 9 onglets ; cible ≤ 5 + sous-navigation.
+13. ~~**Densité des écrans**~~ — **fait (PR #83)** : `GroupedTabs` (groupes + onglets du
+    groupe actif), jamais plus de **5** onglets affichés, identifiants d'onglet
+    inchangés ; Liasse 10 → 3 groupes, Comptabilité 8 → 3 groupes ; garde-fou qui
+    compte réellement les listes (`tabs={[…]}` **et** `tabs: […]`). Reste : le
+    sous-niveau coûte un clic, l'onglet actif n'est pas dans l'URL, ARIA partiel.
 14. ~~**Parcours d'amorçage**~~ — **fait (PR #38)** : six étapes **déduites de
     l'état réel** (organisation, NIF, exercice ouvert, écritures, équilibre de la
     balance, liasse), chacune avec sa raison et son lien ; la carte disparaît

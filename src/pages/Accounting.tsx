@@ -4,7 +4,7 @@ import { Plus, Search, BookOpen, FileText, ListTree, Scale, Trash2, Check, X, Ey
 import { useDB } from "../lib/store";
 import { controlerClotureExercice } from "../lib/clotureExercice";
 import { useCompanyScope, Page } from "../components/Layout";
-import { Card, Button, Badge, StatusBadge, Tabs, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
+import { Card, Button, Badge, StatusBadge, GroupedTabs, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
 import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine } from "../lib/actions";
@@ -65,16 +65,27 @@ export default function Accounting() {
         </div>
       </div>
       <div className="mb-6">
-        <Tabs active={tab} onChange={setTab} tabs={[
-          { id: "chart", label: "Plan comptable", icon: <ListTree size={15} /> },
-          { id: "tiers", label: "Tiers", icon: <Users size={15} /> },
-          { id: "journals", label: "Journaux", icon: <BookOpen size={15} /> },
-          { id: "entries", label: "Écritures", icon: <FileText size={15} /> },
-          { id: "ledger", label: "Grand livre", icon: <ListTree size={15} /> },
-          { id: "balance", label: "Balance", icon: <Scale size={15} /> },
-          { id: "lettrage", label: "Lettrage", icon: <Link2 size={15} /> },
-          { id: "cloture", label: "Clôture", icon: <Lock size={15} /> },
-        ]} />
+        {/* P68 — huit onglets ne se lisaient pas : trois groupes, mêmes identifiants. */}
+        <GroupedTabs
+          active={tab}
+          onChange={setTab}
+          groups={[
+            { id: "referentiel", label: "Référentiel", tabs: [
+              { id: "chart", label: "Plan comptable", icon: <ListTree size={15} /> },
+              { id: "journals", label: "Journaux", icon: <BookOpen size={15} /> },
+              { id: "tiers", label: "Tiers", icon: <Users size={15} /> },
+            ] },
+            { id: "saisie", label: "Saisie & contrôle", tabs: [
+              { id: "entries", label: "Écritures", icon: <FileText size={15} /> },
+              { id: "lettrage", label: "Lettrage", icon: <Link2 size={15} /> },
+              { id: "cloture", label: "Clôture", icon: <Lock size={15} /> },
+            ] },
+            { id: "etats", label: "États", tabs: [
+              { id: "ledger", label: "Grand livre", icon: <ListTree size={15} /> },
+              { id: "balance", label: "Balance", icon: <Scale size={15} /> },
+            ] },
+          ]}
+        />
       </div>
       {tab === "chart" && <ChartView accounts={db.accounts} onOpen={(c: string) => setInquiry({ code: c })} />}
       {tab === "tiers" && <TiersView companyId={company.id} paysDossier={paysDossierDe(company)} tiers={db.tiers.filter((t) => t.companyId === company.id)} entries={entries} journals={journals} onOpen={(code: string, tierId?: string) => setInquiry({ code, tierId })} />}

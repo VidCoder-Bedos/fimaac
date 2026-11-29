@@ -144,9 +144,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     déclaration de l'exercice suivant. ~~Deux liquidations concurrentes~~ —
     **fait (PR #58)** : la liasse ne recalcule plus l'IS, elle **délègue** à
     `computeIsFiscal` (acomptes et crédit antérieur compris) : un seul impôt dû
-    pour un même exercice, où qu'on le lise. Reste : la liasse exportée n'a pas
-    encore de feuille « Liquidation », et les **charges non justifiées** n'ont
-    aucun compte dédié.
+    pour un même exercice, où qu'on le lise. ~~Feuille « Liquidation »~~ —
+    **fait (PR #59)** : le classeur porte la liquidation ligne à ligne (CA,
+    résultat fiscal, minimum, IS, acomptes du 441, crédit N-1, reste, crédit
+    reportable) avec deux contrôles à zéro, et l'écran montre les mêmes chiffres.
+    Reste : les **charges non justifiées** n'ont aucun compte dédié, et les
+    retraitements ne sont pas relus automatiquement par l'export.
 
 ## 3. Qualité produit (audit §D)
 

@@ -6,6 +6,7 @@ import { parseBalanceGrid, parseBalanceText, type BalanceImportResult } from "./
 import { computePostes, money } from "./etatsMapping";
 import { buildTafire, tafireLines } from "./tafire";
 import { buildNotesAnnex } from "./notesAnnex";
+import { buildLiasseLiquidation, type LiquidationOptions } from "./liasseLiquidation";
 // FIMAAC liasse engine — GUDEF / SYSCOHADA
 export interface BalanceRow {
   code: string;
@@ -207,7 +208,12 @@ function addIdBlock(ws: ExcelJS.Worksheet, info: { name: string; nif: string; rc
   });
 }
 
-export async function exportLiasseXlsx(info: { name: string; nif: string; rccm: string; form: string; exercise: string; currency: string }, prevRows: BalanceRow[], curRows: BalanceRow[], checks: CoherenceCheck[]): Promise<void> {
+/** P44 — options d'export : la liquidation entre dans le classeur. */
+export interface LiasseExportOptions {
+  liquidation?: LiquidationOptions;
+}
+
+export async function buildLiasseWorkbook(info: { name: string; nif: string; rccm: string; form: string; exercise: string; currency: string }, prevRows: BalanceRow[], curRows: BalanceRow[], checks: CoherenceCheck[], options: LiasseExportOptions = {}): Promise<ExcelJS.Workbook> {
   const cur = buildStatements(curRows);
   const prev = prevRows.length ? buildStatements(prevRows) : null;
   const wb = new ExcelJS.Workbook();
@@ -336,6 +342,49 @@ export async function exportLiasseXlsx(info: { name: string; nif: string; rccm: 
   });
   wsc.columns.forEach((col, i) => { col.width = [44, 16, 16, 16, 16, 12, 50][i] || 16; });
 
+  // P44 — Liquidation de l'IS : la liasse montre enfin l'impôt qu'elle produit.
+  // Les montants viennent de `buildLiasseLiquidation` → `computeIsFiscal` (une
+  // seule liquidation dans le produit) ; les acomptes du 441 et le crédit de
+  // l'exercice précédent y entrent, au lieu de rester sur un autre écran.
+  const liq = buildLiasseLiquidation(curRows, {
+    ...options.liquidation,
+    resultatComptable: cur.result.resultat,
+  });
+  const wsl = wb.addWorksheet("Liquidation");
+  addIdBlock(wsl, info);
+  wsl.getRow(8).values = ["Réf.", "Poste", "Montant", "Origine / règle"];
+  styleHeaderRow(wsl, 8, 4);
+  let lr = 9;
+  if (!liq.available) {
+    const row = wsl.getRow(lr);
+    row.values = ["", liq.reason || "Liquidation indisponible", "", ""];
+    row.font = { italic: true, color: { argb: "FFB91C1C" } };
+    lr++;
+  } else {
+    liq.lines.forEach((l) => {
+      const row = wsl.getRow(lr);
+      row.values = [l.ref, l.label, l.amount, l.note];
+      row.getCell(3).numFmt = NUMFMT;
+      if (l.strong) {
+        row.font = { bold: true };
+        [1, 2, 3].forEach((c) => { row.getCell(c).fill = SECTION_FILL; });
+      }
+      lr++;
+    });
+    wsl.getRow(lr).values = ["", "Contrôle : impôt dû = max(IS calculé, minimum de perception)", liq.impotDu - Math.max(liq.impotCalcule, liq.minimumPerception), "doit être nul"];
+    wsl.getRow(lr).getCell(3).numFmt = NUMFMT;
+    lr++;
+    wsl.getRow(lr).values = ["", "Contrôle : impôt dû = reste à payer + acomptes + crédit imputé", liq.impotDu - (liq.resteAPayer + Math.min(liq.acomptes + liq.creditAnterieur, liq.impotDu)), "doit être nul"];
+    wsl.getRow(lr).getCell(3).numFmt = NUMFMT;
+    lr++;
+  }
+  wsl.columns.forEach((col, i) => { col.width = [10, 58, 18, 62][i] || 16; });
+
+  return wb;
+}
+
+export async function exportLiasseXlsx(info: { name: string; nif: string; rccm: string; form: string; exercise: string; currency: string }, prevRows: BalanceRow[], curRows: BalanceRow[], checks: CoherenceCheck[], options: LiasseExportOptions = {}): Promise<void> {
+  const wb = await buildLiasseWorkbook(info, prevRows, curRows, checks, options);
   const buffer = await wb.xlsx.writeBuffer();
   downloadBlob(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `Liasse_GUDEF_${info.name}.xlsx`);
 }

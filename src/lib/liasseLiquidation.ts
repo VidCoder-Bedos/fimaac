@@ -53,6 +53,10 @@ export interface LiasseLiquidation {
   impotDu: number;
   acomptes: number;
   creditAnterieur: number;
+  /** P46 — déficit reportable ouvert, imputé, restant. */
+  deficitsReportables: number;
+  deficitImpute: number;
+  deficitRestant: number;
   resteAPayer: number;
   creditReporte: number;
   lines: LiquidationLine[];
@@ -66,6 +70,8 @@ export interface LiquidationOptions {
   adjustments?: FiscalAdjustments;
   /** Résultat comptable de la liasse, s'il diffère du calcul de balance. */
   resultatComptable?: number;
+  /** P46 — déficits fiscaux encore reportables (déclarations IS antérieures). */
+  deficitsReportables?: number;
 }
 
 /** Agrège la balance en mouvements par compte (débit/crédit cumulés). */
@@ -108,6 +114,9 @@ export function buildLiasseLiquidation(
       impotDu: 0,
       acomptes: 0,
       creditAnterieur: 0,
+      deficitsReportables: 0,
+      deficitImpute: 0,
+      deficitRestant: 0,
       resteAPayer: 0,
       creditReporte: 0,
       lines: [],
@@ -119,13 +128,14 @@ export function buildLiasseLiquidation(
   const adjustments = opts.adjustments ?? EMPTY_ADJUSTMENTS;
   const resultatComptable = opts.resultatComptable ?? base.resultatComptable;
   const creditAnterieur = Math.max(0, Math.round(opts.creditAnterieur || 0));
+  const deficitsReportables = Math.max(0, Math.round(opts.deficitsReportables || 0));
 
   const is = computeIsFiscal(
     resultatComptable,
     { ...base, acomptesImpot: base.acomptesImpot },
     IS_PARAMS_DEFAUT,
     adjustments,
-    { creditAnterieur },
+    { creditAnterieur, deficitsReportables },
   );
 
   const lines: LiquidationLine[] = [
@@ -153,6 +163,18 @@ export function buildLiasseLiquidation(
       label: "Déductions",
       amount: Math.round(Math.max(0, adjustments.deductions || 0)),
       note: "produits non imposables saisis",
+    },
+    {
+      ref: "D52",
+      label: "Déficit fiscal reporté, imputé sur l'exercice",
+      amount: is.deficitImpute,
+      note: `déficits ouverts ${is.deficitsReportables} — imputés à hauteur du bénéfice seulement`,
+    },
+    {
+      ref: "D53",
+      label: "Déficit fiscal restant à reporter",
+      amount: is.deficitRestant,
+      note: "reporté sur les exercices suivants, jamais perdu",
     },
     {
       ref: "D51",
@@ -218,6 +240,9 @@ export function buildLiasseLiquidation(
     impotDu: is.impotDu,
     acomptes: is.acomptes,
     creditAnterieur: is.creditAnterieur,
+    deficitsReportables: is.deficitsReportables,
+    deficitImpute: is.deficitImpute,
+    deficitRestant: is.deficitRestant,
     resteAPayer: is.resteAPayer,
     creditReporte: is.creditReporte,
     lines,

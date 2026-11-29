@@ -7,6 +7,7 @@ import type {
   DocumentItem, AccountingPeriod,
 } from "./types";
 import { computeTax, IS_LABEL_CREDIT } from "./tax";
+import { deficitsReportablesAt } from "./fiscalite";
 import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from "./fiscalite";
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
@@ -859,7 +860,13 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
   const creditAnterieur = previous
     ? Math.max(0, previous.creditReporte ?? previous.breakdown.find((b) => b.label === IS_LABEL_CREDIT)?.amount ?? 0)
     : 0;
-  const res = computeTax("IS", entries, db.taxRules, { adjustments, creditAnterieur });
+  // P46 — le déficit des exercices antérieurs n'est plus perdu : `base` étant
+  // bornée à zéro, il fallait un champ signé pour le transporter.
+  const deficitsReportables = deficitsReportablesAt(
+    db.taxDeclarations.filter((d) => d.companyId === companyId && d.taxCode === "IS"),
+    exercise,
+  );
+  const res = computeTax("IS", entries, db.taxRules, { adjustments, creditAnterieur, deficitsReportables });
   if (!res || !res.is) return { ok: false, error: "IS non calculable sur ce dossier." };
 
   const year = Number.parseInt(exercise, 10);
@@ -882,9 +889,12 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
       createdAt: new Date().toISOString(),
       creditAnterieur: is.creditAnterieur,
       creditReporte: is.creditReporte,
+      resultatFiscal: is.resultatFiscalArrondi,
+      deficitImpute: is.deficitImpute,
+      deficitsReportables: is.deficitRestant,
     });
     audit(s, currentUserId() || "", currentOrgId() || "", "GEN_IS", "TaxDeclaration", companyId,
-      `IS ${exercise} généré : dû ${is.impotDu}, acomptes ${is.acomptes}, reste à payer ${is.resteAPayer}, crédit reportable ${is.creditReporte} (résultat fiscal ${is.resultatFiscalArrondi}, minimum ${is.minimumPerception}) · échéance ${due}`);
+      `IS ${exercise} généré : dû ${is.impotDu}, acomptes ${is.acomptes}, reste à payer ${is.resteAPayer}, crédit reportable ${is.creditReporte} (résultat fiscal ${is.resultatFiscalArrondi}, minimum ${is.minimumPerception}, déficit imputé ${is.deficitImpute}, déficit restant ${is.deficitRestant}) · échéance ${due}`);
   });
   return { ok: true };
 }

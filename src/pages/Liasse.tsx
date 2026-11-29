@@ -6,7 +6,7 @@ import { missingFor } from "../lib/emptyStates";
 import { Card, Button, Badge, EmptyState, SectionHeading, Tabs, Spinner, Input, Field, Modal } from "../components/ui";
 import { parseBalanceReport, buildStatements, runChecks, exportLiasseXlsx, fillTemplate, downloadWorkbook } from "../lib/liasse";
 import { buildLiasseLiquidation } from "../lib/liasseLiquidation";
-import { adjustmentsForExercise } from "../lib/fiscalite";
+import { adjustmentsForExercise, deficitsReportablesAt } from "../lib/fiscalite";
 import type { BalanceImportResult } from "../lib/balanceImport";
 import { parseBalance6, runCoherenceChecks, fillStateTemplate, mappingCoverage, type Balance6, type CoherenceReport } from "../lib/liasseEngine";
 import { auditNormativeCoherence } from "../lib/normative";
@@ -71,9 +71,18 @@ export default function Liasse() {
     () => adjustmentsForExercise(db.taxAdjustments.filter((a) => a.companyId === (companyId || company?.id || "")), exercise),
     [db.taxAdjustments, companyId, company, exercise],
   );
+  // P46 — les déficits des exercices antérieurs se reportent : même chaînage que
+  // la déclaration IS, relu depuis les déclarations du dossier.
+  const deficitsIs = useMemo(
+    () => deficitsReportablesAt(
+      db.taxDeclarations.filter((d) => d.companyId === (companyId || company?.id || "") && d.taxCode === "IS"),
+      exercise,
+    ),
+    [db.taxDeclarations, companyId, company, exercise],
+  );
   const liquidation = useMemo(
-    () => (cur ? buildLiasseLiquidation(cur, { creditAnterieur: creditIsN1, adjustments, resultatComptable: stmt?.result.resultat }) : null),
-    [cur, stmt, creditIsN1, adjustments],
+    () => (cur ? buildLiasseLiquidation(cur, { creditAnterieur: creditIsN1, adjustments, deficitsReportables: deficitsIs, resultatComptable: stmt?.result.resultat }) : null),
+    [cur, stmt, creditIsN1, adjustments, deficitsIs],
   );
 
   const onFile = async (which: string, file: File | null) => {
@@ -105,7 +114,7 @@ export default function Liasse() {
   const generate = async () => {
     if (!cur) { toast("Importez d'abord la Balance N."); return; }
     setLoading("gen");
-    try { await exportLiasseXlsx(info, prev || [], cur, checks, { liquidation: { creditAnterieur: creditIsN1, adjustments } }); } catch { toast("Erreur lors de la génération de la liasse."); }
+    try { await exportLiasseXlsx(info, prev || [], cur, checks, { liquidation: { creditAnterieur: creditIsN1, adjustments, deficitsReportables: deficitsIs } }); } catch { toast("Erreur lors de la génération de la liasse."); }
     setLoading("");
   };
 
@@ -257,6 +266,9 @@ export default function Liasse() {
                     {(liquidation.lines.find((l) => l.ref === "D50")?.amount || 0) > 0 && (
                       <Row2 l="Déductions" v={fcfa(liquidation.lines.find((l) => l.ref === "D50")?.amount || 0)} />
                     )}
+                    {(liquidation.deficitImpute || 0) > 0 && (
+                      <Row2 l="Déficit reporté imputé" v={fcfa(liquidation.deficitImpute)} />
+                    )}
                     <Row2 l="Résultat fiscal (base arrondie)" v={fcfa(liquidation.resultatFiscal)} />
                     <Row2 l="Minimum de perception" v={fcfa(liquidation.minimumPerception)} />
                     <Row2 l="IS calculé sur le résultat" v={fcfa(liquidation.impotCalcule)} />
@@ -268,6 +280,9 @@ export default function Liasse() {
                   </div>
                   {liquidation.creditAnterieur > 0 && (
                     <p className="mt-2 text-xs text-slate-500">Crédit de l'exercice précédent imputé : {fcfa(liquidation.creditAnterieur)}.</p>
+                  )}
+                  {liquidation.deficitRestant > 0 && (
+                    <p className="mt-1 text-xs text-slate-500">Déficit encore reportable sur les exercices suivants : {fcfa(liquidation.deficitRestant)}.</p>
                   )}
                 </Card>
               )}

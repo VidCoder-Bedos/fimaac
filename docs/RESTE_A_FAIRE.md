@@ -151,9 +151,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     ~~Retraitements dans l'export~~ — **fait (PR #60)** : l'écran Liasse lit
     `taxAdjustments` par `adjustmentsForExercise` (la même fonction que la
     déclaration IS) et transmet les réintégrations/déductions à la feuille
-    « Liquidation ». Reste : les **charges non justifiées** n'ont aucun compte
-    dédié, et ni déficits reportables ni acomptes antérieurs n'entrent dans la
-    feuille.
+    « Liquidation ». ~~Déficits reportables~~ — **fait (PR #61)** : le résultat
+    fiscal est stocké **signé**, `deficitsReportablesAt` refait le chaînage des
+    reports, le déficit s'impute après les retraitements et la liasse porte les
+    lignes `D52`/`D53`. Reste : les **charges non justifiées** n'ont aucun compte
+    dédié, la limite d'ancienneté du report n'est pas paramétrée, et les acomptes
+    antérieurs hors solde 441 n'entrent pas dans la feuille.
 
 ## 3. Qualité produit (audit §D)
 

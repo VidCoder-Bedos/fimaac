@@ -78,7 +78,7 @@ export function computeIS(
   entries: JournalEntry[],
   rule: TaxRuleRef,
   adjustments: FiscalAdjustments = EMPTY_ADJUSTMENTS,
-  options: { creditAnterieur?: number } = {},
+  options: { creditAnterieur?: number; deficitsReportables?: number } = {},
 ): TaxResult {
   const base = fiscalBaseFromMoves(movementsByAccount(entries));
   // P10 : les retraitements fiscaux entrent dans le calcul, jamais après.
@@ -96,6 +96,7 @@ export function computeIS(
       { label: "Résultat comptable", amount: base.resultatComptable },
       { label: "Réintégrations fiscales", amount: is.reintegrations },
       { label: "Déductions fiscales", amount: -is.deductions },
+      { label: IS_LABEL_DEFICIT_IMPUTE, amount: -is.deficitImpute },
       { label: "Résultat fiscal avant arrondi", amount: is.resultatFiscalAvantArrondi },
       { label: "Résultat fiscal arrondi au millier inférieur", amount: is.resultatFiscalArrondi },
       { label: `IS au taux de ${rule.rate} % (résultat positif seulement)`, amount: is.impotCalcule },
@@ -105,6 +106,7 @@ export function computeIS(
       { label: "Crédit d'impôt reporté de l'exercice précédent", amount: -is.creditAnterieur },
       { label: IS_LABEL_RESTE, amount: is.resteAPayer },
       { label: IS_LABEL_CREDIT, amount: is.creditReporte },
+      { label: IS_LABEL_DEFICIT_RESTANT, amount: is.deficitRestant },
     ],
     warning: rule.verified ? undefined : AVERTISSEMENT,
     is,
@@ -115,17 +117,25 @@ export function computeIS(
 export const IS_LABEL_IMPOT_DU = "Impôt dû (le plus élevé des deux)";
 export const IS_LABEL_RESTE = "Reste à payer";
 export const IS_LABEL_CREDIT = "Crédit d'impôt reportable sur l'exercice suivant";
+/** P46 — lignes stables du déficit reportable. */
+export const IS_LABEL_DEFICIT_IMPUTE = "Déficit fiscal reporté imputé sur l'exercice";
+export const IS_LABEL_DEFICIT_RESTANT = "Déficit fiscal restant à reporter";
 
 export function computeTax(
   taxCode: string,
   entries: JournalEntry[],
   rules: TaxRuleRef[],
-  opts: { creditAnterieur?: number; adjustments?: FiscalAdjustments } = {},
+  opts: { creditAnterieur?: number; adjustments?: FiscalAdjustments; deficitsReportables?: number } = {},
 ): TaxResult | null {
   const rule = rules.find((r) => r.code === taxCode);
   if (!rule) return null;
   if (taxCode === "TVA") return computeTVA(entries, rule, { creditAnterieur: opts.creditAnterieur });
-  if (taxCode === "IS") return computeIS(entries, rule, opts.adjustments ?? EMPTY_ADJUSTMENTS, { creditAnterieur: opts.creditAnterieur });
+  if (taxCode === "IS") {
+    return computeIS(entries, rule, opts.adjustments ?? EMPTY_ADJUSTMENTS, {
+      creditAnterieur: opts.creditAnterieur,
+      deficitsReportables: opts.deficitsReportables,
+    });
+  }
   return {
     montant: 0,
     base: 0,

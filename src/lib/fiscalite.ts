@@ -267,6 +267,12 @@ export interface IsComputation {
   acomptes: number;
   /** Crédit d'impôt venu de l'exercice précédent. */
   creditAnterieur: number;
+  /** P46 — déficits fiscaux encore reportables à l'ouverture de l'exercice. */
+  deficitsReportables: number;
+  /** P46 — part du déficit effectivement imputée sur ce résultat. */
+  deficitImpute: number;
+  /** P46 — déficit qui reste à reporter après imputation. */
+  deficitRestant: number;
   /** Reste à payer : IS dû − acomptes − crédit antérieur (jamais négatif). */
   resteAPayer: number;
   /** Crédit d'impôt reportable sur l'exercice suivant (jamais négatif). */
@@ -277,6 +283,45 @@ export interface IsComputation {
 export interface IsOptions {
   /** Crédit d'impôt reporté de l'exercice précédent. */
   creditAnterieur?: number;
+  /**
+   * P46 — déficits fiscaux reportables ouverts sur l'exercice.
+   * Un déficit ne s'impute que sur un bénéfice, et jamais au-delà : le surplus
+   * reste reportable, il n'est pas perdu.
+   */
+  deficitsReportables?: number;
+}
+
+/** Déclaration minimale dont le report déficitaire a besoin. */
+export interface DeclarationFiscale {
+  taxCode?: string;
+  periodLabel: string;
+  /** P46 — résultat fiscal **signé** (négatif = déficit). */
+  resultatFiscal?: number;
+  /** Repli pour les déclarations antérieures à la P46 (base jamais négative). */
+  base?: number;
+}
+
+/**
+ * P46 — déficits fiscaux encore reportables à l'ouverture d'un exercice.
+ *
+ * Le chaînage se recalcule **ici** plutôt que de faire confiance à un champ
+ * stocké : un déficit s'ajoute l'année où il naît, et se consomme — au plus —
+ * par les bénéfices des exercices suivants.
+ */
+export function deficitsReportablesAt(list: DeclarationFiscale[], exercise: string): number {
+  const target = Number.parseInt(exercise, 10);
+  if (!Number.isFinite(target)) return 0;
+  const earlier = list
+    .map((d) => ({ d, year: Number.parseInt(/Exercice\s*(\d{4})/.exec(d.periodLabel)?.[1] ?? "", 10) }))
+    .filter((x) => Number.isFinite(x.year) && x.year < target)
+    .sort((a, b) => a.year - b.year);
+  let deficits = 0;
+  for (const { d } of earlier) {
+    const resultat = Number(d.resultatFiscal ?? d.base ?? 0) || 0;
+    if (resultat < 0) deficits += -resultat;
+    else deficits = Math.max(0, deficits - resultat);
+  }
+  return Math.round(deficits);
 }
 
 /**
@@ -295,7 +340,13 @@ export function computeIsFiscal(
   // déductions sont appliquées ici, une seule fois, pour que tous les écrans
   // (page Fiscalité, liasse, déclaration) partent du même montant.
   const adjusted = applyFiscalAdjustments(resultatFiscal, adjustments);
-  const resultatFiscalArrondi = roundDown(adjusted.resultatFiscal, -3);
+  // P46 — le déficit reportable réduit la base, jamais en dessous de zéro, et
+  // seulement à hauteur du bénéfice : le solde reste reportable.
+  const deficitsReportables = Math.max(0, Math.round(options.deficitsReportables || 0));
+  const deficitImpute = adjusted.resultatFiscal > 0 ? Math.min(deficitsReportables, adjusted.resultatFiscal) : 0;
+  const deficitRestant = Math.max(0, deficitsReportables - deficitImpute);
+  const resultatFiscalApresDeficit = adjusted.resultatFiscal - deficitImpute;
+  const resultatFiscalArrondi = roundDown(resultatFiscalApresDeficit, -3);
   const chiffreAffaires = base.chiffreAffaires;
 
   const minimumPerception = roundDown(
@@ -317,13 +368,16 @@ export function computeIsFiscal(
     resultatComptable: base.resultatComptable,
     reintegrations: adjusted.reintegrations,
     deductions: adjusted.deductions,
-    resultatFiscalAvantArrondi: adjusted.resultatFiscal,
+    resultatFiscalAvantArrondi: resultatFiscalApresDeficit,
     resultatFiscalArrondi,
     impotCalcule,
     minimumPerception,
     impotDu,
     acomptes,
     creditAnterieur,
+    deficitsReportables,
+    deficitImpute,
+    deficitRestant,
     resteAPayer: Math.max(0, impotDu - disponible),
     creditReporte: Math.max(0, disponible - impotDu),
   };

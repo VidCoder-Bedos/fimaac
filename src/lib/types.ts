@@ -541,6 +541,16 @@ export interface TaxDeclaration {
   creditAnterieur?: number;
   /** P39 — crédit constaté sur cette période, reportable sur la suivante. */
   creditReporte?: number;
+  /**
+   * P46 — résultat fiscal **signé** de l'exercice (négatif = déficit).
+   * `base` reste la base imposable (jamais négative) ; ce champ est ce qui
+   * permet de reporter un déficit au lieu de le perdre.
+   */
+  resultatFiscal?: number;
+  /** P46 — déficit imputé sur l'exercice. */
+  deficitImpute?: number;
+  /** P46 — déficit encore reportable **après** cet exercice. */
+  deficitsReportables?: number;
 }
 
 export interface TaxDeadline {

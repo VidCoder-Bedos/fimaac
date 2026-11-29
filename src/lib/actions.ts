@@ -2026,6 +2026,75 @@ export function reparerTiersDuCompte(
 }
 
 /**
+ * P81 — Un compte fautif ne se répare pas toujours d'un seul tiers.
+ *
+ * La P80 réparait tout un compte d'un geste et l'avait écrit : c'est faux dès
+ * qu'un compte collectif porte **plusieurs** auxiliaires (4011 avec deux
+ * fournisseurs, par exemple). Or la faute, elle, est groupée : c'est **un**
+ * mauvais tiers qu'on a posé sur **un** compte, sur plusieurs pièces. L'unité
+ * de réparation est donc le couple (compte, tiers fautif) — remplacer CLI001
+ * partout où il a été posé sur 4011, sans toucher aux lignes qui portent déjà
+ * l'autre fournisseur.
+ */
+export function reparerGroupeTiers(
+  companyId: string,
+  accountId: string,
+  depuisTierId: string,
+  versTierId: string | null,
+): { ok: boolean; count: number; error?: string } {
+  const db = getDB();
+  if (!db.companies.some((c) => c.id === companyId)) return { ok: false, count: 0, error: "Entreprise introuvable." };
+  if (!depuisTierId) return { ok: false, count: 0, error: "Aucun tiers fautif indiqué : rien à réparer." };
+
+  let vers = null as (typeof db.tiers)[number] | null;
+  if (versTierId) {
+    vers = db.tiers.find((t) => t.id === versTierId) ?? null;
+    if (!vers) return { ok: false, count: 0, error: "Tiers introuvable." };
+    if (vers.companyId !== companyId) return { ok: false, count: 0, error: "Ce tiers appartient à une autre société." };
+    const motifs = incoherencesTiers([{ accountId, tierId: versTierId }], db.tiers);
+    if (motifs.length > 0) {
+      return { ok: false, count: 0, error: `Rattachement refusé : ${motifs[0].replace(/^Ligne 1 : /, "")}` };
+    }
+  }
+
+  const targets: { entryId: string; lineIndex: number }[] = [];
+  for (const entry of db.entries) {
+    if (entry.companyId !== companyId) continue;
+    entry.lines.forEach((line, lineIndex) => {
+      if (line.accountId !== accountId) return;
+      if ((line.thirdPartyId ?? "") !== depuisTierId) return;
+      if (!motifIncoherenceLigne(line.accountId, line.thirdPartyId, db.tiers)) return;
+      targets.push({ entryId: entry.id, lineIndex });
+    });
+  }
+  const count = targets.length;
+  if (count === 0) {
+    return { ok: false, count: 0, error: `Aucune ligne incohérente sur le compte ${accountId} portant ce tiers : rien à réparer.` };
+  }
+
+  mutate((s) => {
+    for (const t of targets) {
+      const target = s.entries.find((e) => e.id === t.entryId);
+      const line = target?.lines[t.lineIndex];
+      if (line) line.thirdPartyId = versTierId;
+    }
+    const depuis = db.tiers.find((t) => t.id === depuisTierId);
+    audit(
+      s,
+      currentUserId() || "",
+      currentOrgId() || "",
+      "REPARE_TIERS_GROUPE",
+      "Account",
+      accountId,
+      vers
+        ? `${count} ligne(s) (compte ${accountId}) : ${depuis?.code || "?"} → ${vers.code} — ${vers.name}`
+        : `${count} ligne(s) (compte ${accountId}) : tiers ${depuis?.code || "?"} détaché`,
+    );
+  });
+  return { ok: true, count };
+}
+
+/**
  * Affectation en masse : toutes les lignes **encore sans tiers** d'un compte.
  * Les lignes déjà rattachées ne sont jamais écrasées — une réaffectation
  * silencieuse changerait la balance âgée sans que personne ne l'ait demandé.

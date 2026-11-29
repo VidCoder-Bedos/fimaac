@@ -8,7 +8,7 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, GroupedTabs, type TabGroupe, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
-import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne, reparerTiersDuCompte, setExigerTiers } from "../lib/actions";
+import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne, reparerTiersDuCompte, reparerGroupeTiers, setExigerTiers } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
 import { CLASS_LABELS } from "../lib/chartOfAccounts";
 import { JOURNAL_TYPE_LABELS } from "../lib/journals";
@@ -925,6 +925,16 @@ function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: strin
     }
     return [...m.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
   }, [lignes]);
+  /** Sous-groupes par (compte, tiers fautif) : c'est l'unité de réparation de la P81. */
+  const fautifsDe = (liste: LigneIncoherente[]) => {
+    const m = new Map<string, { tierId: string; tierCode: string; tierName: string; lignes: LigneIncoherente[] }>();
+    for (const l of liste) {
+      const g = m.get(l.tierId) || { tierId: l.tierId, tierCode: l.tierCode, tierName: l.tierName, lignes: [] };
+      g.lignes.push(l);
+      m.set(l.tierId, g);
+    }
+    return [...m.values()].sort((a, b) => b.lignes.length - a.lignes.length);
+  };
 
   if (lignes.length === 0) {
     return (
@@ -938,8 +948,12 @@ function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: strin
     );
   }
 
-  const reparer = (accountId: string, tierId: string | null) => {
-    const r = reparerTiersDuCompte(companyId, accountId, tierId);
+  const reparer = (accountId: string, tierId: string | null, depuisTierId?: string) => {
+    // P81 — réparer un compte entier n'est juste que s'il n'a **qu'un** tiers
+    // fautif ; sinon la réparation porte sur le couple (compte, tiers fautif).
+    const r = depuisTierId
+      ? reparerGroupeTiers(companyId, accountId, depuisTierId, tierId)
+      : reparerTiersDuCompte(companyId, accountId, tierId);
     if (!r.ok) { toast(r.error, undefined, "danger"); return; }
     toast(
       tierId ? `${r.count} ligne(s) du compte ${accountId} rattachée(s) à un tiers conforme.` : `${r.count} ligne(s) du compte ${accountId} : tiers détachés.`,
@@ -958,26 +972,53 @@ function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: strin
       <div className="space-y-4">
         {groupes.map(([accountId, liste]) => {
           const eligibles = tiersEligibles(tiers, accountId, companyId);
-          const choisiCompte = choixCompte[accountId] || "";
+          const fautifs = fautifsDe(liste);
           return (
             <div key={accountId} className="rounded-xl border border-slate-100 p-3">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-slate-800">
-                  Compte <span className="font-mono">{accountId}</span>
-                  <span className="ml-2 text-xs font-medium text-slate-500">{liste.length} ligne(s) · attendu : {liste[0].attendu === "customer" ? "client" : liste[0].attendu === "supplier" ? "fournisseur" : "aucun tiers"}</span>
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {eligibles.length > 0 && (
-                    <>
-                      <Select className="h-8 w-44 text-xs" aria-label={`Tiers conforme pour le compte ${accountId}`} value={choisiCompte} onChange={(e) => setChoixCompte({ ...choixCompte, [accountId]: e.target.value })}>
-                        <option value="">Choisir un tiers…</option>
-                        {eligibles.map((t) => <option key={t.id} value={t.id}>{t.code} — {t.name}</option>)}
-                      </Select>
-                      <Button size="sm" disabled={!choisiCompte} onClick={() => reparer(accountId, choisiCompte)}>Tout corriger ({liste.length})</Button>
-                    </>
-                  )}
-                  <Button size="sm" variant="ghost" onClick={() => reparer(accountId, null)}>Tout détacher ({liste.length})</Button>
-                </div>
+              <p className="mb-2 text-sm font-semibold text-slate-800">
+                Compte <span className="font-mono">{accountId}</span>
+                <span className="ml-2 text-xs font-medium text-slate-500">{liste.length} ligne(s) · attendu : {liste[0].attendu === "customer" ? "client" : liste[0].attendu === "supplier" ? "fournisseur" : "aucun tiers"}</span>
+              </p>
+              {/* Le tiers fautif est le vrai groupe de réparation : un compte peut en porter plusieurs. */}
+              <div className="mb-3 space-y-2">
+                {fautifs.map((f) => {
+                  const choisi = choixCompte[`${accountId}|${f.tierId}`] || "";
+                  const seul = fautifs.length === 1;
+                  return (
+                    <div key={f.tierId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
+                      <p className="text-xs text-slate-600">
+                        Tiers posé à tort : <span className="font-mono font-semibold text-slate-800">{f.tierCode}</span> {f.tierName}
+                        <span className="ml-2 text-slate-500">{f.lignes.length} ligne(s)</span>
+                        {!seul && <span className="ml-2 text-slate-500">— réparation de ce tiers seulement</span>}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {eligibles.length > 0 && (
+                          <>
+                            <Select
+                              className="h-8 w-44 text-xs"
+                              aria-label={`Tiers conforme pour le compte ${accountId} (remplace ${f.tierCode})`}
+                              value={choisi}
+                              onChange={(e) => setChoixCompte({ ...choixCompte, [`${accountId}|${f.tierId}`]: e.target.value })}
+                            >
+                              <option value="">Choisir un tiers…</option>
+                              {eligibles.map((t) => <option key={t.id} value={t.id}>{t.code} — {t.name}</option>)}
+                            </Select>
+                            <Button
+                              size="sm"
+                              disabled={!choisi}
+                              onClick={() => reparer(accountId, choisi, seul ? undefined : f.tierId)}
+                            >Tout corriger ({f.lignes.length})</Button>
+                          </>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => reparer(accountId, null, seul ? undefined : f.tierId)}
+                        >Tout détacher ({f.lignes.length})</Button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">

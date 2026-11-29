@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Receipt, AlertTriangle, Check, FileDown, CalendarClock, ShieldAlert, Info } from "lucide-react";
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Tabs, Field, Select, Textarea } from "../components/ui";
 import { computeTax } from "../lib/tax";
 import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
-import { entriesForExercise, entriesForMonth, entriesForQuarter, quarterOf } from "../lib/periods";
+import { entriesForExercise, entriesForMonth, entriesForQuarter, exerciceOuvert, quarterOf } from "../lib/periods";
 import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
 import { totalAdjustments } from "../lib/fiscalite";
@@ -24,14 +25,25 @@ import { toast } from "../lib/toast";
 export default function Tax() {
   const db = useDB();
   const { id: companyId } = useCompanyScope();
-  const [tab, setTab] = useState("calc");
+  // P56 — la vue cabinet peut ouvrir directement un dossier sur ses contrôles
+  // fiscaux (`?onglet=controles`) ; l'onglet reste pilotable à la main ensuite.
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get("onglet") === "controles" ? "controles" : "calc");
   // P52 — décision en cours de saisie sur un contrôle (note obligatoire).
   const [decision, setDecision] = useState<{ checkId: string; status: "justifie" | "corrige"; note: string } | null>(null);
   // P54 — la déclaration générée montre son détail (les trois mois d'un trimestre).
   const [detailDeclaration, setDetailDeclaration] = useState<string | null>(null);
   const company = db.companies.find((c) => c.id === companyId);
   const entries = db.entries.filter((e) => e.companyId === companyId);
-  const [exercise, setExercise] = useState(String(new Date().getFullYear()));
+  // P56 — l'exercice par défaut est celui que le dossier tient réellement
+  // (exercice ouvert), plus l'année civile du jour.
+  const [exercise, setExercise] = useState(() => exerciceOuvert(db.fiscalYears, companyId || ""));
+  const exercicesDisponibles = useMemo(() => {
+    const ouverts = db.fiscalYears.filter((f) => f.companyId === companyId);
+    const liste = new Set(ouverts.map((f) => f.startDate.slice(0, 4)));
+    liste.add(exercise);
+    return [...liste].sort().reverse();
+  }, [db.fiscalYears, companyId, exercise]);
   const [adj, setAdj] = useState({ type: "reintegration" as "reintegration" | "deduction", label: "", amount: "", reference: "" });
   const adjustments = useMemo(() => {
     const list = db.taxAdjustments.filter((a) => a.companyId === companyId && a.exercise === exercise);
@@ -189,7 +201,7 @@ export default function Tax() {
               subtitle="Amendes et pénalités, dons sans reçu, charges non justifiées (réintégrations) · produits non imposables (déductions)"
               action={
                 <Select value={exercise} onChange={(e) => setExercise(e.target.value)} className="h-9 w-32">
-                  {[...new Set([String(new Date().getFullYear() - 1), String(new Date().getFullYear()), String(new Date().getFullYear() + 1)])].map((y) => <option key={y} value={y}>Exercice {y}</option>)}
+                  {exercicesDisponibles.map((y) => <option key={y} value={y}>Exercice {y}</option>)}
                 </Select>
               }
             />

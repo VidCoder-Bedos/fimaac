@@ -243,3 +243,27 @@ export function auditFiscalYearPlacement(
     unassigned,
   };
 }
+
+/**
+ * P56 — l'exercice **ouvert** d'un dossier, celui sur lequel ses écrans doivent
+ * travailler par défaut.
+ *
+ * Les écrans prenaient `new Date().getFullYear()` : un dossier dont l'exercice
+ * ouvert est 2025 (clôture 2026 en préparation) voyait ses contrôles fiscaux, sa
+ * liasse et son IS calculés sur 2026 — un exercice vide, ou pas le sien.
+ * Règle : l'exercice ouvert qui contient la date du jour, sinon le plus récent
+ * des exercices ouverts, sinon l'année civile du jour.
+ */
+export function exerciceOuvert(
+  fiscalYears: FiscalYear[],
+  companyId: string,
+  today: Date = new Date(),
+): string {
+  const ouverts = fiscalYears
+    .filter((f) => f.companyId === companyId && f.status === "open")
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const iso = today.toISOString().slice(0, 10);
+  const contenant = ouverts.find((f) => f.startDate <= iso && iso <= f.endDate);
+  const choisi = contenant ?? ouverts.at(-1);
+  return choisi ? choisi.startDate.slice(0, 4) : String(today.getFullYear());
+}

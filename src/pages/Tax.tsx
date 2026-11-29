@@ -10,9 +10,7 @@ import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
 import { totalAdjustments } from "../lib/fiscalite";
 import { trialBalance } from "../lib/accounting";
-import { buildLiasseLiquidation } from "../lib/liasseLiquidation";
-import { runFiscalChecks, summarizeFiscalChecks } from "../lib/fiscalCoherence";
-import { adjustmentsForExercise, deficitsReportablesAt } from "../lib/fiscalite";
+import { fiscalChecksPourDossier } from "../lib/fiscalCoherence";
 import { suggestAdjustments, describeSuggestions } from "../lib/taxSuggestions";
 import { missingFor } from "../lib/emptyStates";
 import { resolveTaxRule, profileOfCompany, describeProfile, TAX_REGIME_CODES, TAX_REGIME_LABELS } from "../lib/taxRegime";
@@ -59,29 +57,20 @@ export default function Tax() {
   // P50 — les déclarations déposées contre les moteurs : une déclaration en
   // double, un mois oublié, un crédit ou un déficit non transmis se voient ici.
   const declarationsSociete = db.taxDeclarations.filter((d) => d.companyId === companyId);
-  const controleFiscal = useMemo(() => {
-    const yearEntries = entries.filter((e) => String(e.date ?? "").startsWith(exercise));
-    const etat = adjustmentsForExercise(db.taxAdjustments.filter((a) => a.companyId === companyId), exercise);
-    const deficits = deficitsReportablesAt(declarationsSociete.filter((d) => d.taxCode === "IS"), exercise);
-    const creditIsN1 = Math.max(0, db.taxDeclarations
-      .filter((d) => d.companyId === companyId && d.taxCode === "IS" && d.periodLabel === `Exercice ${Number(exercise) - 1}`)
-      .at(-1)?.creditReporte ?? 0);
-    const liquidation = buildLiasseLiquidation(
-      trialBalance(yearEntries, db.accounts).map((r) => ({ code: r.code, label: r.label, debit: r.debit, credit: r.credit })),
-      { creditAnterieur: creditIsN1, adjustments: etat, deficitsReportables: deficits },
-    );
-    const checks = runFiscalChecks({
+  // P50/P51 — les contrôles fiscaux viennent d'une fonction unique, partagée
+  // avec la vue cabinet : deux écrans ne peuvent pas contrôler deux choses.
+  const controleFiscal = useMemo(
+    () => fiscalChecksPourDossier({
+      company: { id: company?.id || companyId || "", name: company?.name || "", tvaPeriodicity: company?.tvaPeriodicity },
+      entries,
+      accounts: db.accounts,
       declarations: declarationsSociete,
-      entries: yearEntries,
-      year: Number(exercise),
-      tvaPeriodicite: periodiciteTva,
+      taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === companyId),
       tvaRate: tva.rule.rate,
-      liasseIs: liquidation.available
-        ? { impotDu: liquidation.impotDu, resultatFiscal: liquidation.resultatFiscal, creditReporte: liquidation.creditReporte }
-        : null,
-    });
-    return summarizeFiscalChecks(checks);
-  }, [declarationsSociete, entries, exercise, db.accounts, db.taxAdjustments, db.taxDeclarations, companyId, periodiciteTva, tva.rule.rate]);
+      exercise,
+    }),
+    [company, companyId, entries, db.accounts, declarationsSociete, db.taxAdjustments, tva.rule.rate, exercise],
+  );
   const deadlines = db.taxDeadlines.filter((d) => d.companyId === companyId);
   const declarations = db.taxDeclarations.filter((d) => d.companyId === companyId);
   const tiers = useMemo(() => db.tiers.filter((t) => t.companyId === companyId), [db.tiers, companyId]);
@@ -281,7 +270,7 @@ export default function Tax() {
             title={`Contrôles fiscaux — exercice ${exercise}`}
             subtitle="Les déclarations déposées contre les moteurs : une déclaration en double, un mois oublié, un crédit ou un déficit non transmis sont nommés ici."
             action={<Badge tone={controleFiscal.status === "critical" ? "rose" : controleFiscal.status === "warning" ? "amber" : "emerald"}>
-              {controleFiscal.criticals} critique(s) · {controleFiscal.warnings} avertissement(s) · {controleFiscal.ok} conforme(s)
+              {controleFiscal.criticals} critique(s) · {controleFiscal.warnings} avertissement(s) · {controleFiscal.ok} conforme(s){controleFiscal.infos > 0 ? ` · ${controleFiscal.infos} info` : ""}
             </Badge>}
           />
           <div className="overflow-x-auto">

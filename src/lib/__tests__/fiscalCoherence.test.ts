@@ -243,7 +243,7 @@ describe("synthèse", () => {
     const s = summarizeFiscalChecks(checks);
     expect(s.criticals).toBeGreaterThan(0);
     expect(s.status).toBe("critical");
-    expect(s.ok + s.warnings + s.criticals).toBe(checks.length);
+    expect(s.ok + s.warnings + s.criticals + s.infos).toBe(checks.length);
   });
 
   it("dit « ok » quand tout concorde", () => {

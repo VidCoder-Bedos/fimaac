@@ -10,6 +10,7 @@ import { seuilInk } from "../lib/palette";
 import { fcfa, fcfaCompact, formatDate } from "../lib/format";
 import { buildStatements, runChecks } from "../lib/liasse";
 import { runCrossChecks } from "../lib/crossCheck";
+import { runCabinetFiscalChecks } from "../lib/fiscalCoherence";
 import PrintSheet from "../components/PrintSheet";
 import StatementsPrint from "../components/StatementsPrint";
 import { buildFec, fecScopeFromFiscalYear, type FecScope } from "../lib/fec";
@@ -242,6 +243,18 @@ export function Compliance() {
         fixedAssets: db.fixedAssets.filter((f) => f.companyId === company.id),
       })
     : null;
+  // P51 — vue cabinet : chaque dossier contrôlé par la même fonction que son écran.
+  const exerciceControle = String(new Date().getFullYear());
+  const tauxTva = db.taxRules.find((r) => r.code === "TVA")?.rate ?? 18;
+  const cabinet = runCabinetFiscalChecks(db.companies.map((c) => ({
+    company: { id: c.id, name: c.tradeName || c.name, tvaPeriodicity: c.tvaPeriodicity },
+    entries: db.entries.filter((e) => e.companyId === c.id),
+    accounts: db.accounts,
+    declarations: db.taxDeclarations.filter((d) => d.companyId === c.id),
+    taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === c.id),
+    tvaRate: tauxTva,
+    exercise: exerciceControle,
+  })));
   if (!company) return <Page><EmptyState icon={<ShieldCheck />} title="Sélectionnez une entreprise" /></Page>;
   const score = Math.max(20, 100 - issues.reduce((s, i) => s + (i.severity === "critical" ? 15 : i.severity === "warning" ? 7 : 3), 0));
   const cats = ["accounting", "tax", "social", "legal", "documents", "deadlines"];
@@ -268,6 +281,52 @@ export function Compliance() {
         )}
       </Card>
 
+      {cabinet.length > 0 && (
+        <Card className="mt-6 p-5">
+          <SectionHeading
+            title="Contrôles fiscaux — vue cabinet"
+            subtitle={`Exercice ${exerciceControle} · ${cabinet.filter((d) => d.summary.criticals > 0).length} dossier(s) en écart critique sur ${cabinet.length} — même contrôle que l'onglet « Contrôles fiscaux » du dossier.`}
+            action={<Badge tone={cabinet[0].summary.status === "critical" ? "rose" : cabinet[0].summary.status === "warning" ? "amber" : "emerald"}>
+              {cabinet[0].summary.status === "critical" ? "Écarts critiques" : cabinet[0].summary.status === "warning" ? "À examiner" : "Aucun écart"}
+            </Badge>}
+          />
+          <p className="mb-3 text-xs text-slate-500">
+            Un dossier sans déclaration n'est pas « en écart » : il est en information. Seuls un doublon de période, une somme déclarée fausse, un crédit ou un déficit non transmis, ou un désaccord avec la liasse sont critiques.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
+                  <th className="px-3 py-2">Dossier</th>
+                  <th className="px-3 py-2 text-right">Critiques</th>
+                  <th className="px-3 py-2 text-right">Avertissements</th>
+                  <th className="px-3 py-2 text-right">Conformes</th>
+                  <th className="px-3 py-2">Statut</th>
+                  <th className="px-3 py-2">Points à traiter</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cabinet.map((d) => {
+                  const tone = d.summary.status === "critical" ? "rose" : d.summary.status === "warning" ? "amber" : "emerald";
+                  const label = d.summary.status === "critical" ? "Écart" : d.summary.status === "warning" ? "À vérifier" : "Conforme";
+                  return (
+                    <tr key={d.companyId} className="border-b border-slate-50 align-top">
+                      <td className="px-3 py-2.5 font-medium text-slate-800">{d.companyName}{d.companyId === company.id ? <span className="ml-2 text-xs text-slate-500">(dossier ouvert)</span> : null}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{d.summary.criticals}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{d.summary.warnings}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{d.summary.ok}</td>
+                      <td className="px-3 py-2.5"><Badge tone={tone as never}>{label}</Badge></td>
+                      <td className="px-3 py-2.5 text-xs text-slate-600">
+                        {d.points.length === 0 ? "Aucun" : d.points.slice(0, 2).map((p) => p.label).join(" · ") + (d.points.length > 2 ? ` · +${d.points.length - 2}` : "")}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
       {cross && (
         <Card className="mt-6 p-5">
           <SectionHeading

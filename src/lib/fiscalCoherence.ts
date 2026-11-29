@@ -11,9 +11,11 @@
  * recompose avec les mêmes fonctions que la production (`computeTvaFiscal`,
  * `deficitsReportablesAt`) et **nomme** chaque écart.
  */
-import type { JournalEntry, TaxDeclaration } from "./types";
+import type { Account, JournalEntry, TaxAdjustment, TaxDeclaration } from "./types";
 import { movementsByAccount } from "./accounting";
-import { computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
+import { adjustmentsForExercise, computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
+import { trialBalance } from "./accounting";
+import { buildLiasseLiquidation } from "./liasseLiquidation";
 import { entriesForMonth, entriesForQuarter, quarterOf } from "./periods";
 import type { TvaPeriodicite } from "./actions";
 
@@ -111,18 +113,19 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
   const recalcul = computeTvaFiscal(base, { rate: input.tvaRate });
   const declaredOfYear = tva.filter((d) => yearOfTvaLabel(d.periodLabel) === input.year);
   const declared = declaredOfYear.reduce((s, d) => s + d.amount, 0);
-  checks.push(
-    check(
-      "tva-somme",
-      "TVA déclarée sur l'exercice = TVA recalculée",
-      recalcul.aPayer,
-      declared,
-      1,
-      declaredOfYear.length === 0
-        ? "Aucune déclaration TVA sur l'exercice : rien à comparer."
-        : `${declaredOfYear.length} déclaration(s) TVA totalisent ${declared} FCFA ; le recalcul des écritures donne ${recalcul.aPayer} FCFA.`,
-    ),
+  const tvaSomme = check(
+    "tva-somme",
+    "TVA déclarée sur l'exercice = TVA recalculée",
+    recalcul.aPayer,
+    declared,
+    1,
+    declaredOfYear.length === 0
+      ? "Aucune déclaration TVA sur l'exercice : rien à comparer — l'absence de dépôt n'est pas un écart."
+      : `${declaredOfYear.length} déclaration(s) TVA totalisent ${declared} FCFA ; le recalcul des écritures donne ${recalcul.aPayer} FCFA.`,
   );
+  // P51 — ne pas avoir encore déposé n'est pas une incohérence : on informe.
+  if (declaredOfYear.length === 0) tvaSomme.status = "info";
+  checks.push(tvaSomme);
 
   // ---- 2. Aucun mois déclaré deux fois ----
   const coverage = new Map<number, string[]>();
@@ -159,10 +162,13 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
     expected: monthsWithEntries.length,
     actual: coverage.size,
     diff: coverage.size - monthsWithEntries.length,
-    status: missing.length === 0 ? "ok" : "warning",
-    detail: missing.length === 0
-      ? `Les ${monthsWithEntries.length} mois porteurs d'écritures sont déclarés.`
-      : `Mois avec écritures et sans déclaration : ${missing.map((m) => MONTH_LABELS[m]).join(", ")}.`,
+    // P51 — sans aucune déclaration, la couverture n'est pas « en écart ».
+    status: declaredOfYear.length === 0 ? "info" : missing.length === 0 ? "ok" : "warning",
+    detail: declaredOfYear.length === 0
+      ? "Aucune déclaration TVA sur l'exercice : la couverture sera contrôlée dès le premier dépôt."
+      : missing.length === 0
+        ? `Les ${monthsWithEntries.length} mois porteurs d'écritures sont déclarés.`
+        : `Mois avec écritures et sans déclaration : ${missing.map((m) => MONTH_LABELS[m]).join(", ")}.`,
   });
 
   // ---- 4. Chaîne du crédit d'IS ----
@@ -202,7 +208,20 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
   );
 
   // ---- 6. Déclaration IS vs liquidation de la liasse ----
-  if (input.liasseIs) {
+  // P51 — sans déclaration IS, il n'y a rien à rapprocher : on le dit, on ne
+  // fabrique pas trois écarts contre une liasse que personne n'a déposée.
+  if (input.liasseIs && !isOfYear) {
+    checks.push({
+      id: "is-liasse",
+      label: "Déclaration IS rapprochée de la liasse",
+      expected: 0,
+      actual: 0,
+      diff: 0,
+      status: "info",
+      detail: `Aucune déclaration IS ${input.year} : la liasse (impôt dû ${input.liasseIs.impotDu} FCFA) ne peut pas être rapprochée.`,
+    });
+  }
+  if (input.liasseIs && isOfYear) {
     const liasse = input.liasseIs;
     checks.push(
       check(
@@ -244,6 +263,8 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
 export interface FiscalCoherenceSummary {
   checks: FiscalCheck[];
   ok: number;
+  /** P51 — constats informatifs : rien à comparer, ce n'est pas un écart. */
+  infos: number;
   warnings: number;
   criticals: number;
   status: FiscalCheckStatus;
@@ -255,8 +276,85 @@ export function summarizeFiscalChecks(checks: FiscalCheck[]): FiscalCoherenceSum
   return {
     checks,
     ok: checks.filter((c) => c.status === "ok").length,
+    infos: checks.filter((c) => c.status === "info").length,
     warnings,
     criticals,
     status: criticals > 0 ? "critical" : warnings > 0 ? "warning" : "ok",
   };
+}
+
+/** P51 — tout ce qu'un dossier apporte pour être contrôlé. */
+export interface DossierFiscalInput {
+  company: { id: string; name: string; tvaPeriodicity?: "mensuelle" | "trimestrielle" };
+  /** Toutes les écritures du dossier (le module borne l'exercice lui-même). */
+  entries: JournalEntry[];
+  accounts: Account[];
+  declarations: TaxDeclaration[];
+  taxAdjustments: TaxAdjustment[];
+  /** Taux de TVA de la règle applicable. */
+  tvaRate: number;
+  /** Exercice contrôlé (AAAA). */
+  exercise: string;
+}
+
+/**
+ * P51 — contrôles fiscaux d'un dossier, calculés **une seule fois**.
+ *
+ * L'écran du dossier et la vue cabinet appellent cette fonction : sans elle,
+ * deux écrans auraient fini par contrôler deux choses différentes. La
+ * liquidation de la liasse est recomposée depuis la balance, comme sur la page
+ * Liasse (P44), et le crédit/déficit antérieur relus dans les déclarations.
+ */
+export function fiscalChecksPourDossier(input: DossierFiscalInput): FiscalCoherenceSummary {
+  const year = input.exercise;
+  const yearEntries = input.entries.filter((e) => String(e.date ?? "").startsWith(year));
+  const etat = adjustmentsForExercise(input.taxAdjustments, year);
+  const isDecls = input.declarations.filter((d) => d.taxCode === "IS");
+  const deficits = deficitsReportablesAt(isDecls, year);
+  const previous = isDecls.filter((d) => d.periodLabel === `Exercice ${Number(year) - 1}`).at(-1);
+  const creditAnterieur = Math.max(0, previous?.creditReporte ?? 0);
+
+  const liquidation = buildLiasseLiquidation(
+    trialBalance(yearEntries, input.accounts).map((r) => ({ code: r.code, label: r.label, debit: r.debit, credit: r.credit })),
+    { creditAnterieur, adjustments: etat, deficitsReportables: deficits },
+  );
+
+  const checks = runFiscalChecks({
+    declarations: input.declarations,
+    entries: yearEntries,
+    year: Number(year),
+    tvaPeriodicite: input.company.tvaPeriodicity ?? "mensuelle",
+    tvaRate: input.tvaRate,
+    liasseIs: liquidation.available
+      ? { impotDu: liquidation.impotDu, resultatFiscal: liquidation.resultatFiscal, creditReporte: liquidation.creditReporte }
+      : null,
+  });
+  return summarizeFiscalChecks(checks);
+}
+
+export interface DossierControle {
+  companyId: string;
+  companyName: string;
+  summary: FiscalCoherenceSummary;
+  /** Les contrôles qui méritent une phrase à l'écran. */
+  points: FiscalCheck[];
+}
+
+/**
+ * P51 — vue cabinet : un contrôle par dossier, les plus graves d'abord.
+ * Un dossier sans aucune déclaration ressort « information », pas « critique ».
+ */
+export function runCabinetFiscalChecks(dossiers: DossierFiscalInput[]): DossierControle[] {
+  const rang: Record<FiscalCheckStatus, number> = { critical: 0, warning: 1, info: 2, ok: 3 };
+  return dossiers
+    .map((d) => {
+      const summary = fiscalChecksPourDossier(d);
+      return {
+        companyId: d.company.id,
+        companyName: d.company.name,
+        summary,
+        points: summary.checks.filter((c) => c.status === "critical" || c.status === "warning"),
+      };
+    })
+    .sort((a, b) => rang[a.summary.status] - rang[b.summary.status] || b.summary.criticals - a.summary.criticals || a.companyName.localeCompare(b.companyName));
 }

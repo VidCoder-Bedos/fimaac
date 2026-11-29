@@ -71,6 +71,18 @@ export function describeFiscalYears(fiscalYears: FiscalYear[]): string {
 }
 
 /**
+ * P47 — écritures d'un mois civil (mois 0-indexé, comme `Date`).
+ *
+ * Une déclaration TVA porte sur **sa** période : additionner tout l'exercice
+ * faisait déclarer en novembre la TVA des douze mois, et chaque mois suivant
+ * re-déclarait la même chose. Le filtre lit la date comptable de la pièce.
+ */
+export function entriesForMonth<T extends { date: string }>(entries: T[], year: number, month: number): T[] {
+  const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+  return entries.filter((e) => String(e.date ?? "").startsWith(prefix));
+}
+
+/**
  * Résout l'exercice et la période d'une date comptable.
  * Ne modifie rien : retourne un diagnostic que l'appelant applique.
  */

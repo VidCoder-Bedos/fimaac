@@ -17,7 +17,7 @@ import { TEMPLATE_BY_ID, scaleTemplate } from "./entryTemplates";
 import { extractFromDocument, OCR_FIELD_DEFS } from "./ocr";
 import { getDocumentFile, putDocumentFile } from "./documentStore";
 import { nextEntryNumber } from "./entryNumbering";
-import { resolveAccountingDate, isValidIsoDate } from "./periods";
+import { resolveAccountingDate, isValidIsoDate, entriesForMonth } from "./periods";
 import { isThirdPartyAccount } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
@@ -791,13 +791,17 @@ export function generateTvaDeclaration(
   if (!scope.shouldCompute) return { ok: false, error: scope.message };
   // P39 — le crédit du mois précédent s'impute sur ce mois, une seule fois.
   const when = period ?? { year: new Date().getFullYear(), month: new Date().getMonth() };
+  // P47 — la déclaration porte sur SA période. Sans ce filtre, la déclaration
+  // de novembre additionnait les douze mois, et décembre re-déclarait la même
+  // TVA : deux dépôts pour un seul impôt.
+  const periodEntries = entriesForMonth(entries, when.year, when.month);
   const creditAnterieur = tvaCreditReporte(companyId, when.year, when.month);
-  const res = computeTax("TVA", entries, db.taxRules, { creditAnterieur });
+  const res = computeTax("TVA", periodEntries, db.taxRules, { creditAnterieur });
   if (!res) return { ok: false, error: "TVA non calculable sur ce dossier." };
 
   // P11 : la déclaration reprend la ventilation par taux de l'écran (18 / 9 /
   // exonéré), et non un décompte à un seul taux.
-  const vent = ventilateVat(entries, db.accounts, {
+  const vent = ventilateVat(periodEntries, db.accounts, {
     tiers: db.tiers.filter((t) => t.companyId === companyId),
     paysDossier: paysDossierDe(company),
   });
@@ -812,6 +816,10 @@ export function generateTvaDeclaration(
   const breakdown = [
     ...ventilation,
     ...res.breakdown,
+    // P47 — un mois sans écriture est une déclaration « néant », dite comme telle.
+    ...(periodEntries.length === 0
+      ? [{ label: `Aucune écriture comptabilisée sur ${label}`, amount: 0 }]
+      : []),
   ].map((b) => ({ label: b.label, amount: b.amount, rule: rule.code, source: rule.source }));
 
   mutate((s) => {
@@ -830,7 +838,7 @@ export function generateTvaDeclaration(
       creditReporte,
     });
     audit(s, currentUserId() || "", currentOrgId() || "", "GEN_TVA", "TaxDeclaration", companyId,
-      `TVA ${label} générée : ${res.montant} FCFA · échéance ${due} · crédit antérieur imputé ${creditAnterieur} · crédit reportable ${creditReporte}`);
+      `TVA ${label} générée : ${res.montant} FCFA · ${periodEntries.length} écriture(s) de la période · échéance ${due} · crédit antérieur imputé ${creditAnterieur} · crédit reportable ${creditReporte}`);
   });
   return { ok: true };
 }

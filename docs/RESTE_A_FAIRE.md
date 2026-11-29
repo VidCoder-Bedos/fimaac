@@ -211,6 +211,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
 17. **Mono-devise / mono-pays** — la promesse « espace OHADA » n'est pas tenue
     au-delà du Togo (country packs à prévoir). Première brique posée par la
     **PR #53** : le **pays du tiers** et le régime de TVA qui en découle.
+   ~~Déclaration sur la bonne période~~ — **fait (PR #62)** : `entriesForMonth`
+   borne la déclaration à son mois (les douze mois totalisent 2 473 332 au lieu
+   d'être re-déclarés chaque mois) et l'écran Fiscalité choisit le mois affiché.
+   Reste : la **périodicité trimestrielle** n'est pas paramétrée.
     ~~Pays du dossier~~ — **fait (PR #55)** : la société déclare son pays, le
     « national » n'est plus codé en dur sur le Togo, et un **espace fiscal**
     (UEMOA / CEMAC / UE / pays isolé) décide de l'autoliquidation ou de

@@ -4,7 +4,8 @@ import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Tabs, Field, Select } from "../components/ui";
 import { computeTax } from "../lib/tax";
-import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation } from "../lib/actions";
+import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditReporte, tvaPeriodLabel } from "../lib/actions";
+import { entriesForMonth } from "../lib/periods";
 import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
 import { totalAdjustments } from "../lib/fiscalite";
@@ -31,13 +32,23 @@ export default function Tax() {
     return { reintegrations: totalAdjustments(list, "reintegration"), deductions: totalAdjustments(list, "deduction") };
   }, [db.taxAdjustments, companyId, exercise]);
   const exerciseAdjustments = db.taxAdjustments.filter((a) => a.companyId === companyId && a.exercise === exercise);
-  const tva = computeTax("TVA", entries, db.taxRules)!;
+  // P47 — la TVA se calcule sur la période déclarée, pas sur l'exercice entier :
+  // un chiffre annuel sous un libellé mensuel était un contresens fiscal.
+  const [tvaMonth, setTvaMonth] = useState(new Date().getMonth());
+  const monthName = useMemo(() => tvaPeriodLabel(Number(exercise), tvaMonth), [exercise, tvaMonth]);
+  const tvaEntries = useMemo(
+    () => entriesForMonth(entries, Number(exercise), tvaMonth),
+    [entries, exercise, tvaMonth],
+  );
+  const tva = computeTax("TVA", tvaEntries, db.taxRules, {
+    creditAnterieur: tvaCreditReporte(companyId || company?.id || "", Number(exercise), tvaMonth),
+  })!;
   const is = computeTax("IS", entries, db.taxRules, { adjustments })!;
   const deadlines = db.taxDeadlines.filter((d) => d.companyId === companyId);
   const declarations = db.taxDeclarations.filter((d) => d.companyId === companyId);
   const tiers = useMemo(() => db.tiers.filter((t) => t.companyId === companyId), [db.tiers, companyId]);
   const paysDossier = paysDossierDe(company);
-  const vat = useMemo(() => ventilateVat(entries, db.accounts, { tiers, paysDossier }), [entries, db.accounts, tiers, paysDossier]);
+  const vat = useMemo(() => ventilateVat(tvaEntries, db.accounts, { tiers, paysDossier }), [tvaEntries, db.accounts, tiers, paysDossier]);
   // P21 — le régime déclaré et la catégorie décident de la règle applicable.
   const profile = profileOfCompany(company!);
   const scopeIS = resolveTaxRule(db.taxRules, "IS", profile);
@@ -99,11 +110,11 @@ export default function Tax() {
       {tab === "calc" && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card className="p-5">
-            <div className="mb-4 flex items-center justify-between"><h3 className="flex items-center gap-2 font-bold text-slate-800"><Receipt size={17} className="text-indigo-600" /> TVA du mois</h3>{!tva.verified && <Badge tone="amber">À vérifier</Badge>}</div>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-bold text-slate-800"><Receipt size={17} className="text-indigo-600" /> TVA — {monthName}</h3><div className="flex items-center gap-2"><Select value={String(tvaMonth)} onChange={(e) => setTvaMonth(Number(e.target.value))} className="h-8 w-36">{Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{tvaPeriodLabel(Number(exercise), m)}</option>)}</Select>{!tva.verified && <Badge tone="amber">À vérifier</Badge>}</div></div>
             <div className="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-5 text-white"><p className="text-xs uppercase opacity-80">TVA nette à payer</p><p className="mt-1 text-3xl font-black">{scopeTVA.shouldCompute ? fcfa(tva.montant) : "—"}</p><p className="mt-1 text-xs opacity-80">{scopeTVA.shouldCompute ? `Base HT : ${fcfa(tva.base)} · taux ${tva.rule.rate} %` : "Non calculée : régime exonéré déclaré"}</p>{tva.tva && tva.tva.creditAnterieur > 0 && <p className="mt-1 text-xs font-medium text-sky-100">Crédit de la période précédente imputé : {fcfa(tva.tva.creditAnterieur)}</p>}
             {tva.tva && tva.tva.creditReporte > 0 && <p className="mt-1 text-xs font-medium text-sky-100">Crédit de TVA à reporter : {fcfa(tva.tva.creditReporte)}</p>}</div>
             <div className="mt-4 space-y-1.5">{tva.breakdown.map((b, i) => <div key={i} className="flex justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-sm"><span className="text-slate-500">{b.label}</span><span className="font-semibold tabular-nums text-slate-800">{fcfa(b.amount)}</span></div>)}</div>
-            <Button className="mt-4 w-full" onClick={() => { const r = generateTvaDeclaration(company.id); if (!r.ok) toast(r.error); }}><FileDown size={15} /> Générer la déclaration TVA</Button>
+            <Button className="mt-4 w-full" onClick={() => { const r = generateTvaDeclaration(company.id, { year: Number(exercise), month: tvaMonth }); if (!r.ok) toast(r.error); }}><FileDown size={15} /> Générer la déclaration TVA — {monthName}</Button>
           </Card>
           <Card className="p-5">
             <div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-slate-800">Impôt sur les bénéfices (IS)</h3>{!is.verified && <Badge tone="amber">À vérifier</Badge>}</div>
@@ -258,11 +269,11 @@ export default function Tax() {
         </div>
       )}
       {tab === "tva" && (() => {
-        const g = tvaGrid(company.id, entries);
+        const g = tvaGrid(company.id, tvaEntries);
         const net = g.tvaCollectee - g.tvaRecuperable;
         return (
           <Card className="p-5">
-            <SectionHeading title="Grille de TVA" subtitle={`Taux paramétré : ${g.rate}% (à vérifier)`} />
+            <SectionHeading title={`Grille de TVA — ${monthName}`} subtitle={`Taux paramétré : ${g.rate}% (à vérifier) · période ${monthName}`} />
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-slate-100 p-4"><p className="text-xs text-slate-500">Base HT estimée</p><p className="text-xl font-bold text-slate-800">{fcfa(g.baseHT)}</p></div>
               <div className="rounded-xl border border-slate-100 p-4"><p className="text-xs text-slate-500">TVA collectée (443)</p><p className="text-xl font-bold text-emerald-700">{fcfa(g.tvaCollectee)}</p></div>
@@ -360,7 +371,7 @@ export default function Tax() {
                 Taux paramétrés dans le moteur réglementaire ; les codes taxe des lignes priment sur toute déduction.
               </p>
             </div>
-            <Button className="mt-4 w-full" onClick={() => { generateTvaDeclaration(company.id); toast("Déclaration TVA pré-remplie et contrôlée générée (voir onglet Échéances & déclarations)."); }}><FileDown size={15} /> Générer la déclaration TVA pré-remplie</Button>
+            <Button className="mt-4 w-full" onClick={() => { const r = generateTvaDeclaration(company.id, { year: Number(exercise), month: tvaMonth }); toast(r.ok ? `Déclaration TVA de ${monthName} générée (voir Échéances & déclarations).` : r.error); }}><FileDown size={15} /> Générer la déclaration TVA pré-remplie — {monthName}</Button>
           </Card>
         );
       })()}

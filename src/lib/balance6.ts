@@ -17,6 +17,24 @@
 // La grille est passée en argument : aucune dépendance au fichier, donc testable.
 // ============================================================================
 
+import {
+  normalizeHeader as normaliserEntete,
+  parseAmount as montantExact,
+} from "./balanceImport";
+
+/**
+ * P69 — un seul jugement sur un montant.
+ *
+ * Ce module avait sa **propre** normalisation d'en-tête et son **propre**
+ * lecteur de montant, à côté de `balanceImport` : deux `normalizeHeader`
+ * identiques au caractère près, et deux `parseAmount` qui ne jugeaient pas
+ * pareil (`500 000 D` valait 500 000 ici et rien là-bas ; `12,345` valait
+ * 12 345 là-bas et **12** ici). Les primitives sont désormais importées du
+ * noyau ; il ne reste ici qu'un adaptateur, et un test interdit qu'une seconde
+ * implémentation revienne.
+ */
+export const normalizeHeader = normaliserEntete;
+
 export interface Balance6Row {
   code: string;
   label: string;
@@ -63,54 +81,19 @@ const EMPTY_MAPPING: Balance6Mapping = {
   code: -1, label: -1, debitN: -1, creditN: -1, debitN1: -1, creditN1: -1, soldeN: -1, soldeN1: -1,
 };
 
-/** Normalise un en-tête : sans accents, sans ponctuation, minuscule. */
-export function normalizeHeader(value: unknown): string {
-  return String(value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "");
-}
-
 /**
- * Lit un montant tel qu'un cabinet le tape ou l'exporte :
- * « 1 234 567 », « 1.234.567,89 », « (12 000) », « 500,00 D », « -3 000 ».
+ * Adaptateur : `balance6` travaille en francs entiers et sur `{value, ok}`
+ * (une cellule vide n'est pas une erreur), là où le noyau rend un nombre exact
+ * ou `null`. **Aucune règle de lecture ici** — seulement l'arrondi et le
+ * contrat d'appel.
  */
 export function parseAmount(value: unknown): { value: number; ok: boolean } {
-  if (value == null || value === "") return { value: 0, ok: true };
-  if (typeof value === "number") return { value: Number.isFinite(value) ? Math.round(value) : 0, ok: Number.isFinite(value) };
-  let s = String(value).replace(/\u00a0/g, " ").trim();
-  if (!s) return { value: 0, ok: true };
-
-  let negative = false;
-  if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1); }
-  // Suffixes comptables « D » / « C » / « Dr » / « Cr » : ils portent le sens, pas le signe.
-  s = s.replace(/\s*(dr|cr|d|c)$/i, "");
-
-  const digits = (s.match(/\d/g) || []).length;
-  if (digits === 0) return { value: 0, ok: s.trim() === "" || /^-+$/.test(s.trim()) };
-  if (s.includes("-")) { negative = true; s = s.replace(/-/g, ""); }
-
-  const commaAt = s.lastIndexOf(",");
-  const dotAt = s.lastIndexOf(".");
-  let normalized: string;
-  if (commaAt >= 0 && dotAt >= 0) {
-    // Le séparateur décimal est le dernier rencontré ; l'autre sépare les milliers.
-    if (commaAt > dotAt) normalized = s.replace(/\./g, "").replace(",", ".");
-    else normalized = s.replace(/,/g, "");
-  } else if (commaAt >= 0) {
-    normalized = s.replace(/,/g, (_, i) => (i === commaAt ? "." : ""));
-  } else if (dotAt >= 0) {
-    const after = s.length - dotAt - 1;
-    // « 1.234 » = milliers ; « 1234.56 » = décimales.
-    const multipleDots = (s.match(/\./g) || []).length > 1;
-    normalized = multipleDots || after === 3 ? s.replace(/\./g, "") : s;
-  } else {
-    normalized = s;
-  }
-  const parsed = Number.parseFloat(normalized.replace(/[^0-9.]/g, ""));
-  if (!Number.isFinite(parsed)) return { value: 0, ok: false };
-  return { value: Math.round(negative ? -parsed : parsed), ok: true };
+  if (value == null) return { value: 0, ok: true };
+  const brut = String(value).replace(/\s/g, "");
+  if (brut === "" || /^-+$/.test(brut)) return { value: 0, ok: true };
+  const n = montantExact(value);
+  if (n === null) return { value: 0, ok: false };
+  return { value: Math.round(n), ok: true };
 }
 
 /** Un montant « vide » (ni chiffre, ni signe) ne compte pas comme une donnée. */

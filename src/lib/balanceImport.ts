@@ -93,9 +93,16 @@ export function parseDelimited(text: string): string[][] {
 }
 
 /**
- * Convertit une valeur en montant. Tolère : espaces (dont insécables), symboles
- * monétaires, séparateurs de milliers, virgule décimale, négatifs entre
- * parenthèses ou suffixés d'un « - ».
+ * Convertit une valeur en montant — **l'unique jugement porté sur un montant**
+ * dans le produit (P69 : `balance6` s'y branche au lieu de rejuger).
+ *
+ * Tolère : espaces (dont insécables), symboles monétaires, séparateurs de
+ * milliers, virgule décimale, négatifs entre parenthèses ou suffixés d'un « - »,
+ * et le suffixe de **sens** `D` / `C` / `Dr` / `Cr` (`500 000 D` = 500 000).
+ *
+ * Le suffixe porte le sens, pas le signe : la valeur rendue reste positive.
+ * L'ordre des retraits n'est pas cosmétique — la monnaie part **avant** le
+ * suffixe, sinon le `D` de `USD` serait lu comme un débit.
  */
 export function parseAmount(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -105,7 +112,11 @@ export function parseAmount(value: unknown): number | null {
   let negative = false;
   if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1); }
   if (/-\s*$/.test(s)) { negative = true; s = s.replace(/-\s*$/, ""); }
-  s = s.replace(/(fcfa|xof|xaf|eur|usd|€|\$)/gi, "").replace(/\s|\u00a0|\u202f/g, "");
+  s = s.replace(/(fcfa|xof|xaf|eur|usd|€|\$)/gi, "").trim();
+  // Suffixe de sens comptable : « 500 000 D », « 3 000 Cr ». Retiré après la
+  // monnaie (sinon « USD » perdrait son D final) et avant les séparateurs.
+  s = s.replace(/\s*(dr|cr|d|c)$/i, "");
+  s = s.replace(/\s|\u00a0|\u202f/g, "");
   if (s.startsWith("-")) { negative = true; s = s.slice(1); }
   if (s.startsWith("+")) s = s.slice(1);
   if (!/[\d]/.test(s)) return null;
@@ -118,6 +129,9 @@ export function parseAmount(value: unknown): number | null {
     if (lastComma > lastDot) s = s.replace(/\./g, "").replace(",", ".");
     else s = s.replace(/,/g, "");
   } else if (lastComma >= 0) {
+    // Une virgule suivie de trois chiffres dans un nombre plus long est un
+    // séparateur de milliers (« 12,345 » = 12 345) : en FCFA, il n'y a pas de
+    // centimes, et lire 12 perdait 12 333 francs par ligne (P69).
     const decimals = s.length - lastComma - 1;
     s = decimals === 3 && s.length > 4 ? s.replace(/,/g, "") : s.replace(",", ".");
   } else if (lastDot >= 0) {

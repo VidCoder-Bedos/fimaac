@@ -53,6 +53,7 @@
 | P33 | Tri partagé : `SortableTh` extrait, balance et échéances triables, codes comparés comme des codes | #48 |
 | P34 | TVA ventilée **à la ligne** : une facture à deux taux est éclatée, restes répartis et signalés | #49 |
 | P35 | **Autoliquidation** : 4456/4452 déclarées par code, contrôle, action tracée, neutralité mesurée | #50 |
+| P50 | **Contrôles fiscaux** : déclarations relues contre les moteurs (doublon de mois, crédit, déficit, liasse) | #65 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

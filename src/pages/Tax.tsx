@@ -10,6 +10,9 @@ import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
 import { totalAdjustments } from "../lib/fiscalite";
 import { trialBalance } from "../lib/accounting";
+import { buildLiasseLiquidation } from "../lib/liasseLiquidation";
+import { runFiscalChecks, summarizeFiscalChecks } from "../lib/fiscalCoherence";
+import { adjustmentsForExercise, deficitsReportablesAt } from "../lib/fiscalite";
 import { suggestAdjustments, describeSuggestions } from "../lib/taxSuggestions";
 import { missingFor } from "../lib/emptyStates";
 import { resolveTaxRule, profileOfCompany, describeProfile, TAX_REGIME_CODES, TAX_REGIME_LABELS } from "../lib/taxRegime";
@@ -53,6 +56,32 @@ export default function Tax() {
     creditAnterieur: tvaCreditDePeriode(companyId || company?.id || "", periode.previousLabel ?? ""),
   })!;
   const is = computeTax("IS", entries, db.taxRules, { adjustments })!;
+  // P50 — les déclarations déposées contre les moteurs : une déclaration en
+  // double, un mois oublié, un crédit ou un déficit non transmis se voient ici.
+  const declarationsSociete = db.taxDeclarations.filter((d) => d.companyId === companyId);
+  const controleFiscal = useMemo(() => {
+    const yearEntries = entries.filter((e) => String(e.date ?? "").startsWith(exercise));
+    const etat = adjustmentsForExercise(db.taxAdjustments.filter((a) => a.companyId === companyId), exercise);
+    const deficits = deficitsReportablesAt(declarationsSociete.filter((d) => d.taxCode === "IS"), exercise);
+    const creditIsN1 = Math.max(0, db.taxDeclarations
+      .filter((d) => d.companyId === companyId && d.taxCode === "IS" && d.periodLabel === `Exercice ${Number(exercise) - 1}`)
+      .at(-1)?.creditReporte ?? 0);
+    const liquidation = buildLiasseLiquidation(
+      trialBalance(yearEntries, db.accounts).map((r) => ({ code: r.code, label: r.label, debit: r.debit, credit: r.credit })),
+      { creditAnterieur: creditIsN1, adjustments: etat, deficitsReportables: deficits },
+    );
+    const checks = runFiscalChecks({
+      declarations: declarationsSociete,
+      entries: yearEntries,
+      year: Number(exercise),
+      tvaPeriodicite: periodiciteTva,
+      tvaRate: tva.rule.rate,
+      liasseIs: liquidation.available
+        ? { impotDu: liquidation.impotDu, resultatFiscal: liquidation.resultatFiscal, creditReporte: liquidation.creditReporte }
+        : null,
+    });
+    return summarizeFiscalChecks(checks);
+  }, [declarationsSociete, entries, exercise, db.accounts, db.taxAdjustments, db.taxDeclarations, companyId, periodiciteTva, tva.rule.rate]);
   const deadlines = db.taxDeadlines.filter((d) => d.companyId === companyId);
   const declarations = db.taxDeclarations.filter((d) => d.companyId === companyId);
   const tiers = useMemo(() => db.tiers.filter((t) => t.companyId === companyId), [db.tiers, companyId]);
@@ -115,7 +144,7 @@ export default function Tax() {
           </div>
         ) : null}
       </Card>
-      <div className="mb-6"><Tabs active={tab} onChange={setTab} tabs={[{ id: "calc", label: "Calculs", icon: <Receipt size={15} /> }, { id: "tva", label: "Grille TVA", icon: <Receipt size={15} /> }, { id: "rules", label: "Moteur réglementaire", icon: <ShieldAlert size={15} /> }, { id: "deadlines", label: "Échéances & déclarations", icon: <CalendarClock size={15} /> }]} /></div>
+      <div className="mb-6"><Tabs active={tab} onChange={setTab} tabs={[{ id: "calc", label: "Calculs", icon: <Receipt size={15} /> }, { id: "tva", label: "Grille TVA", icon: <Receipt size={15} /> }, { id: "rules", label: "Moteur réglementaire", icon: <ShieldAlert size={15} /> }, { id: "controles", label: "Contrôles fiscaux", icon: <ShieldAlert size={15} /> }, { id: "deadlines", label: "Échéances & déclarations", icon: <CalendarClock size={15} /> }]} /></div>
       {tab === "calc" && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card className="p-5">
@@ -245,6 +274,49 @@ export default function Tax() {
             <p className="mt-3 text-xs text-slate-500">Source : {tva.rule.source}</p>
           </Card>
         </div>
+      )}
+      {tab === "controles" && (
+        <Card className="p-5">
+          <SectionHeading
+            title={`Contrôles fiscaux — exercice ${exercise}`}
+            subtitle="Les déclarations déposées contre les moteurs : une déclaration en double, un mois oublié, un crédit ou un déficit non transmis sont nommés ici."
+            action={<Badge tone={controleFiscal.status === "critical" ? "rose" : controleFiscal.status === "warning" ? "amber" : "emerald"}>
+              {controleFiscal.criticals} critique(s) · {controleFiscal.warnings} avertissement(s) · {controleFiscal.ok} conforme(s)
+            </Badge>}
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                  <th className="px-3 py-2">Contrôle</th>
+                  <th className="px-3 py-2 text-right">Attendu</th>
+                  <th className="px-3 py-2 text-right">Constaté</th>
+                  <th className="px-3 py-2 text-right">Écart</th>
+                  <th className="px-3 py-2">Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                {controleFiscal.checks.map((c) => {
+                  const tone = c.status === "critical" ? "rose" : c.status === "warning" ? "amber" : c.status === "info" ? "sky" : "emerald";
+                  const label = c.status === "critical" ? "Écart" : c.status === "warning" ? "À vérifier" : c.status === "info" ? "Info" : "Conforme";
+                  return (
+                    <tr key={c.id} className="border-b border-slate-100 align-top">
+                      <td className="px-3 py-2.5">
+                        <p className="font-semibold text-slate-800">{c.label}</p>
+                        <p className="mt-0.5 text-xs text-slate-500">{c.detail}</p>
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fcfa(c.expected)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fcfa(c.actual)}</td>
+                      <td className={`px-3 py-2.5 text-right tabular-nums font-semibold ${c.diff === 0 ? "text-slate-500" : "text-rose-700"}`}>{c.diff === 0 ? "—" : fcfa(c.diff)}</td>
+                      <td className="px-3 py-2.5"><Badge tone={tone as never}>{label}</Badge></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-xs text-slate-500">Les montants attendus viennent des moteurs (`computeTvaFiscal`, chaînage des déficits, liquidation de la liasse), jamais d'une saisie parallèle.</p>
+        </Card>
       )}
       {tab === "rules" && (
         <Card className="p-5">

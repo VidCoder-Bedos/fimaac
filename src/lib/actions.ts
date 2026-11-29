@@ -20,7 +20,7 @@ import { nextEntryNumber } from "./entryNumbering";
 import { resolveAccountingDate, isValidIsoDate, entriesForExercise, entriesDeExercice, exerciceDe, entriesForMonth, entriesForQuarter, quarterOf, verrouEcriture } from "./periods";
 import { controlerClotureExercice } from "./clotureExercice";
 import { libelleEcart, verifierScellement, type FigureLiasse } from "./scellementLiasse";
-import { incoherencesTiers, isThirdPartyAccount } from "./thirdParties";
+import { incoherencesTiers, isThirdPartyAccount, missingThirdPartyLines } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
 import { ventilateVat } from "./tvaVentilation";
@@ -363,6 +363,23 @@ export function setEntryStatus(entryId: string, status: "draft" | "in_review" | 
       "Statut inchangé :",
       `${verrou} ${courante.number} reste « ${courante.status} » — réouvrez la période (Comptabilité › Clôture) pour la modifier.`,
     );
+  }
+  // P79 — la politique du dossier : si elle est demandée, une pièce ne se
+  // valide pas avec une ligne de tiers muette. Le refus nomme **les comptes**,
+  // pas un compteur : on doit pouvoir aller corriger sans chercher.
+  if (status === "validated") {
+    const societe = db.companies.find((c) => c.id === courante.companyId);
+    if (societe?.exigerTiersALaValidation) {
+      const muettes = missingThirdPartyLines([courante], courante.companyId);
+      if (muettes.length > 0) {
+        const comptes = [...new Set(muettes.map((l) => l.accountId))].join(", ");
+        return refus(
+          "Validation refusée :",
+          `${courante.number} porte ${muettes.length} ligne(s) de compte de tiers sans auxiliaire (${comptes}). ` +
+            `Ce dossier exige un tiers avant validation — rattachez-les (Comptabilité › Tiers › Tiers manquants) ou détachez le compte.`,
+        );
+      }
+    }
   }
   mutate((s) => {
     const e = s.entries.find((x) => x.id === entryId);
@@ -1838,6 +1855,40 @@ export function assignThirdPartyToLine(entryId: string, lineIndex: number, third
     target.lines[lineIndex].thirdPartyId = thirdPartyId;
     audit(s, currentUserId() || "", currentOrgId() || "", "AFFECT_TIER", "JournalEntry", entry.number,
       `Tiers ${tier.code} affecté à la ligne ${lineIndex + 1} (compte ${line.accountId}, ${line.debit || line.credit} FCFA)`);
+  });
+  return { ok: true };
+}
+
+/**
+ * P79 — La politique de tiers d'un dossier, changée **en le disant**.
+ *
+ * La P75 signalait sans bloquer : c'était juste pour les écritures anciennes,
+ * insuffisant pour un dossier qui veut un auxiliaire sur chaque mouvement de
+ * tiers. Le réglage est donc **par dossier**, explicite, et tracé ; le passage
+ * à `true` est refusé s'il rendrait des pièces validées invalides — une règle
+ * qui ne s'applique qu'aux suivantes se retourne contre le dossier.
+ */
+export function setExigerTiers(companyId: string, valeur: boolean): { ok: boolean; error?: string } {
+  const db = getDB();
+  const societe = db.companies.find((c) => c.id === companyId);
+  if (!societe) return { ok: false, error: "Entreprise introuvable." };
+  if (valeur && !societe.exigerTiersALaValidation) {
+    const validees = db.entries.filter((e) => e.companyId === companyId && e.status === "validated");
+    const fautives = validees.filter((e) => missingThirdPartyLines([e], companyId).length > 0);
+    if (fautives.length > 0) {
+      const exemples = fautives.slice(0, 3).map((e) => e.number).join(", ");
+      return {
+        ok: false,
+        error: `Réglage refusé : ${fautives.length} pièce(s) déjà validée(s) portent une ligne de tiers sans auxiliaire (${exemples}${fautives.length > 3 ? "…" : ""}). Complétez-les d'abord — sinon la règle ne vaudrait que pour les pièces suivantes.`,
+      };
+    }
+  }
+  mutate((s) => {
+    const c = s.companies.find((x) => x.id === companyId);
+    if (!c) return;
+    c.exigerTiersALaValidation = valeur;
+    audit(s, currentUserId() || "", currentOrgId() || "", "POLITIQUE_TIERS", "Company", companyId,
+      valeur ? "Exiger un tiers avant validation des pièces" : "Ne plus exiger de tiers avant validation");
   });
   return { ok: true };
 }

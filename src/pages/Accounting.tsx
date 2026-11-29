@@ -8,7 +8,7 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, GroupedTabs, type TabGroupe, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
-import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne } from "../lib/actions";
+import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne, setExigerTiers } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
 import { CLASS_LABELS } from "../lib/chartOfAccounts";
 import { JOURNAL_TYPE_LABELS } from "../lib/journals";
@@ -729,6 +729,7 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
   const save = () => { const payload = { ...form, creditLimit: parseInt(form.creditLimit || "0", 10) }; if (editId) updateThirdParty(editId, payload); else addThirdParty(companyId, payload); setOpen(false); };
   return (
     <div className="space-y-6">
+    <PolitiqueTiersCard companyId={companyId} />
     <IncoherencesTiersView companyId={companyId} entries={entries} tiers={tiers} />
     <MissingTiersView companyId={companyId} entries={entries} tiers={tiers} />
     <Card className="p-5">
@@ -858,6 +859,43 @@ function BalanceView({ entries, accounts, onOpen }: { entries: JournalEntry[]; a
   );
 }
 
+
+/**
+ * P79 — La politique de tiers du dossier.
+ *
+ * La P75 signalait sans bloquer (juste pour les écritures anciennes). Un dossier
+ * peut vouloir davantage : « pas de validation sans auxiliaire ». Le réglage est
+ * explicite, par dossier, et tracé ; l'activer est refusé si des pièces déjà
+ * validées deviendraient irrégulières — sinon la règle ne vaudrait que pour la
+ * suite, et le dossier se croirait propre.
+ */
+function PolitiqueTiersCard({ companyId }: { companyId: string }) {
+  const db = useDB();
+  const societe = db.companies.find((c) => c.id === companyId);
+  const actif = Boolean(societe?.exigerTiersALaValidation);
+  return (
+    <Card className="p-5">
+      <SectionHeading title="Politique de tiers du dossier" subtitle="Ce que la validation d'une pièce exige, et qui vaut aussi pour les pièces suivantes" />
+      <label className="flex items-start gap-3 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 rounded"
+          checked={actif}
+          onChange={(e) => {
+            const r = setExigerTiers(companyId, e.target.checked);
+            toast(r.ok ? (e.target.checked ? "Un tiers sera exigé avant chaque validation." : "La validation n'exigera plus de tiers.") : r.error, undefined, r.ok ? "success" : "danger");
+          }}
+        />
+        <span>
+          <span className="font-semibold text-slate-800">Exiger un tiers sur les lignes 40x/41x avant validation</span>
+          <span className="block text-xs text-slate-500">
+            Sans ce réglage, une ligne de tiers muette est <em>signalée</em> à la saisie (P75) mais ne bloque rien. Avec lui, la pièce est refusée et les comptes fautifs sont nommés.
+          </span>
+        </span>
+      </label>
+    </Card>
+  );
+}
 
 /**
  * P78 — Les écritures **déjà** incohérentes.

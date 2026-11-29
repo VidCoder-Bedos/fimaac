@@ -24,7 +24,7 @@ import { EntryEditor } from "../components/EntryEditor";
 import { Can } from "../components/Can";
 import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components/DocumentViewer";
 import type { DocumentItem } from "../lib/types";
-import { toast } from "../lib/toast";
+import { toast, toastError, toastSuccess } from "../lib/toast";
 
 export default function Accounting() {
   const db = useDB();
@@ -304,7 +304,7 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
       return;
     }
     const wb = await readWorkbookGrid(file);
-    if (!wb.ok) { toast(wb.error ?? "Classeur illisible.", "danger"); return; }
+    if (!wb.ok) { toastError(wb.error ?? "Classeur illisible."); return; }
     setImportGrid(wb.grid);
     analyse(wb.grid, "");
   };
@@ -314,7 +314,7 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
     const r = importEntries(companyId, importGrid ?? importText);
     setReport(r);
     if (r.ok) toast(`${r.imported} pièce(s) importée(s) en brouillon${r.refused ? `, ${r.refused} refusée(s)` : ""}.`);
-    else toast(r.error ?? "Import refusé.", "danger");
+    else toastError(r.error ?? "Import refusé.");
   };
   const filtered = entries.filter((e) => filter === "all" || e.status === filter);
   // P30 — tri au clavier, état annoncé (`aria-sort`), ordre d'origine restaurable.
@@ -429,9 +429,9 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
                           <button onClick={() => onAttachments(e)} title="Pièces jointes" className="rounded-lg p-1.5 text-indigo-600 hover:bg-indigo-50"><Paperclip size={15} /></button>
                           <button onClick={() => onEdit(e)} title="Modifier l'écriture" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-indigo-600"><Pencil size={15} /></button>
                           {/* M2 — actions sensibles réservées aux rôles autorisés */}
-                          {e.status === "draft" && <Can permission="accounting.validate"><button onClick={() => setEntryStatus(e.id, "validated")} title="Valider" className="rounded-lg p-1.5 text-emerald-700 hover:bg-emerald-50"><Check size={15} /></button></Can>}
-                          {e.status === "draft" && <Can permission="accounting.validate"><button onClick={() => setEntryStatus(e.id, "rejected")} title="Rejeter" className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-50"><X size={15} /></button></Can>}
-                          {e.status === "validated" && <Can permission="accounting.validate"><button onClick={() => counterEntry(e.id)} title="Contrepasser" className="rounded-lg p-1.5 text-amber-700 hover:bg-amber-50"><RotateCcw size={15} /></button></Can>}
+                          {e.status === "draft" && <Can permission="accounting.validate"><button onClick={() => { const r = setEntryStatus(e.id, "validated"); if (!r.ok) toastError(r.error!); }} title="Valider" className="rounded-lg p-1.5 text-emerald-700 hover:bg-emerald-50"><Check size={15} /></button></Can>}
+                          {e.status === "draft" && <Can permission="accounting.validate"><button onClick={() => { const r = setEntryStatus(e.id, "rejected"); if (!r.ok) toastError(r.error!); }} title="Rejeter" className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-50"><X size={15} /></button></Can>}
+                          {e.status === "validated" && <Can permission="accounting.validate"><button onClick={() => { const r = counterEntry(e.id); if (r.ok) toastSuccess(`Contrepassation de ${e.number} créée.`); else toastError(r.error!); }} title="Contrepasser" className="rounded-lg p-1.5 text-amber-700 hover:bg-amber-50"><RotateCcw size={15} /></button></Can>}
                         </div>
                       </td>
                     </tr>
@@ -509,7 +509,7 @@ function ClosingView({ companyId, years, periods, entries }: { companyId: string
         <tbody>{sorted.map((p) => { const cnt = entries.filter((e) => e.periodId === p.id).length; return (
           <tr key={p.id} className="border-b border-slate-50"><td className="px-3 py-2.5 font-medium text-slate-800">{p.label}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{cnt}</td>
             <td className="px-3 py-2.5">{p.status === "closed" ? <Badge tone="rose"><Lock size={11} /> Clôturée</Badge> : <Badge tone="emerald"><Unlock size={11} /> Ouverte</Badge>}</td>
-            <td className="px-3 py-2.5 text-right">{p.status === "closed" ? <Button size="sm" variant="outline" onClick={() => reopenPeriod(p.id)}>Réouvrir</Button> : <Button size="sm" onClick={() => closePeriod(p.id)}>Clôturer</Button>}</td></tr>
+            <td className="px-3 py-2.5 text-right">{p.status === "closed" ? <Button size="sm" variant="outline" onClick={() => reopenPeriod(p.id)}>Réouvrir</Button> : <Button size="sm" onClick={() => { const r = closePeriod(p.id); if (r.ok) toastSuccess(`${p.label} clôturée.`); else toastError(r.error!); }}>Clôturer</Button>}</td></tr>
         ); })}</tbody>
       </table></div>
     </Card>
@@ -568,12 +568,25 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
   const selDebit = selRows.reduce((s, r) => s + r.line.debit, 0);
   const selCredit = selRows.reduce((s, r) => s + r.line.credit, 0);
   const ecart = selDebit - selCredit;
-  const doLetter = () => { const targets = [...sel].map((x) => { const [entryId, lineId] = x.split("|"); return { entryId, lineId }; }); letterLines(targets, letter.toUpperCase() || "A"); setSel(new Set()); setLetter(""); };
-  const unletter = (code: string) => { const targets = lettered.filter((r) => r.line.letter === code).map((r) => ({ entryId: r.entry.id, lineId: r.line.id })); unletterLines(targets); };
+  const doLetter = () => {
+    const targets = [...sel].map((x) => { const [entryId, lineId] = x.split("|"); return { entryId, lineId }; });
+    const r = letterLines(targets, letter.toUpperCase() || "A");
+    if (!r.ok) { toastError(r.error!); return; }
+    setSel(new Set()); setLetter("");
+  };
+  const unletter = (code: string) => {
+    const targets = lettered.filter((r) => r.line.letter === code).map((r) => ({ entryId: r.entry.id, lineId: r.line.id }));
+    const r = unletterLines(targets);
+    if (!r.ok) toastError(r.error!);
+  };
   const solde = unlettered.reduce((s, r) => s + r.line.debit - r.line.credit, 0);
   return (
     <Card className="p-5">
-      <SectionHeading title="Lettrage des comptes de tiers" subtitle="Apparier débit et crédit (clients 411 / fournisseurs 401) — l'écart de lettrage doit être nul." action={<Button size="sm" variant="outline" onClick={() => { const r = autoLetter(companyId, acc); toast(r.lettered ? `${r.lettered} ligne(s) lettrée(s) automatiquement.` : "Aucun appariement trouvé."); }}><Wand2 size={14} /> Lettrage auto</Button>} />
+      <SectionHeading title="Lettrage des comptes de tiers" subtitle="Apparier débit et crédit (clients 411 / fournisseurs 401) — l'écart de lettrage doit être nul." action={<Button size="sm" variant="outline" onClick={() => {
+            const r = autoLetter(companyId, acc);
+            const ecartees = r.ignores ? ` ${r.ignores} ligne(s) de période clôturée écartée(s).` : "";
+            toast(r.lettered ? `${r.lettered} ligne(s) lettrée(s) automatiquement.${ecartees}` : `Aucun appariement trouvé.${ecartees}`, r.lettered ? "success" : "warning");
+          }}><Wand2 size={14} /> Lettrage auto</Button>} />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Field label="Compte de tiers"><Select value={acc} onChange={(e) => { setAcc(e.target.value); setSel(new Set()); }} className="w-56"><option value="4111">4111 — Clients</option><option value="4011">4011 — Fournisseurs</option></Select></Field>
         <div className="rounded-xl bg-slate-50 px-4 py-2 text-sm"><span className="text-slate-500">Solde non lettré : </span><span className={`font-bold tabular-nums ${solde === 0 ? "text-emerald-700" : "text-rose-700"}`}>{fcfa(solde)}</span></div>

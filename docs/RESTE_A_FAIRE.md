@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #85.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #86.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -74,6 +74,7 @@
 | P68 | **Densité des écrans** : `GroupedTabs` à deux niveaux, Liasse 10 → 3 groupes (4/3/3), Comptabilité 8 → 3 groupes (3/3/2), identifiants d'onglets inchangés ; garde-fou qui compte les listes (forme en ligne comprise) | #83 |
 | P69 | **Un seul jugement sur un montant** : `parseAmount`/`normalizeHeader` uniques dans `balanceImport`, `balance6` les importe (adaptateur seul) ; suffixe D/C lu, `12,345` = 12 345, garde anti-duplication | #84 |
 | P70 | **Le montant partout** : `montant.ts` (une règle), quatre lecteurs y délèguent (`importers`, `format`, `entryImport`, `ocr`) ; « 1,250,000 » ne vaut plus 1 FCFA, « 2 500- » garde son signe ; un seul fichier juge un montant | #85 |
+| P71 | **Une date, un seul lecteur** : `date.ts` (série Excel, année à 2 chiffres, ISO non remplie, AAAAMMJJ), `parseImportDate`/`fecDate`/OCR y délèguent ; journal en séries Excel importé, FEC plus jamais daté vide | #86 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -327,7 +328,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     `montant.ts` porte la règle unique, `importers`, `format`, `entryImport` et
     `ocr` y délèguent (« 1,250,000 » valait 1 FCFA dans deux lecteurs,
     « 2 500- » perdait son signe) ; un test interdit une seconde
-    implémentation. Reste : **les dates** (trois lecteurs).
+    implémentation. ~~Les dates~~ — **fait (PR #86)** : `date.ts` lit un numéro
+    de série Excel, une année à deux chiffres, une ISO non remplie et un
+    AAAAMMJJ ; `parseImportDate`, `fecDate` et l'OCR y délèguent. Mesuré : un
+    journal dont les dates sont des séries Excel passait de **0 à 2 écritures**,
+    et `fecDate("2026-6-5")` de `""` à `20260605`. Reste : dates en lettres.
 
 ## 5. Points fiscaux et sociaux à confirmer par un professionnel
 

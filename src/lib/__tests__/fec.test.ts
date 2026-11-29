@@ -50,7 +50,13 @@ describe("FEC — format", () => {
     expect(fecDate("2026-03-05")).toBe("20260305");
     expect(fecDate("2026-03-05T10:00:00Z")).toBe("20260305");
     expect(fecDate("")).toBe("");
-    expect(fecDate("05/03/2026")).toBe("");
+    // P71 — la date est lue par `date.ts`, comme à l'import : une date réelle
+    // écrite en français ou en ISO non remplie ne sort plus vide du FEC. Ce qui
+    // n'existe pas (31 février, texte libre) reste vide.
+    expect(fecDate("2026-3-5")).toBe("20260305");
+    expect(fecDate("05/03/2026")).toBe("20260305");
+    expect(fecDate("31/02/2026")).toBe("");
+    expect(fecDate("pas une date")).toBe("");
   });
 
   it("nomme le fichier selon la convention FEC", () => {

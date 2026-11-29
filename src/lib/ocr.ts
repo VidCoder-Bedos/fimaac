@@ -8,6 +8,7 @@
 //   • Un champ non déterminé vaut null (jamais 0) — cf. §24 du moteur.
 // ============================================================================
 import { parseMontant } from "./montant";
+import { parseDate } from "./date";
 
 import { loadXlsxSafe } from "./xlsx-sanitizer";
 
@@ -119,7 +120,14 @@ function extractFromText(text: string, existing: OcrField[] = []): OcrField[] {
     if (!m) continue;
     const raw = (m[1] ?? "").trim();
     if (!raw) continue;
-    const value = p.amount ? normalizeAmount(raw) : raw.slice(0, 80);
+    // P71 — la date lue sur une pièce prend la forme canonique du dossier, comme
+    // partout ailleurs (`date.ts`). Si elle n'est pas lisible, le texte brut est
+    // conservé tel quel : un humain doit pouvoir la corriger.
+    const value = p.amount
+      ? normalizeAmount(raw)
+      : p.key === "date"
+        ? parseDate(raw) ?? raw.slice(0, 80)
+        : raw.slice(0, 80);
     if (!value) continue;
     out.set(p.key, field(p.key, value, "read", p.conf, `Motif « ${p.re.source.slice(0, 40)}… »`));
   }

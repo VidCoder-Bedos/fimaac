@@ -30,6 +30,8 @@ export interface VatVentilationParams {
   codes?: Record<string, number>;
   /** P38 — fiches de tiers, pour lire le pays d'un fournisseur. */
   tiers?: { id: string; name: string; country?: string | null }[];
+  /** P40 — pays du dossier : il décide de ce qui est « national ». */
+  paysDossier?: string;
 }
 
 export interface VatBand {
@@ -184,7 +186,7 @@ export function ventilateVat(
   const autoliquidation = autoliquidationSummary(entries.filter((e) => e.status === "validated"));
   // P38 — même périmètre : ce que le pays du fournisseur permet de questionner.
   const achatsEtrangers = params.tiers?.length
-    ? achatsEtrangersSansAutoliquidation(entries.filter((e) => e.status === "validated"), params.tiers)
+    ? achatsEtrangersSansAutoliquidation(entries.filter((e) => e.status === "validated"), params.tiers, params.paysDossier)
     : [];
 
   for (const entry of entries) {

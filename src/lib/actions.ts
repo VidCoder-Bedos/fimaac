@@ -22,7 +22,7 @@ import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
 import { ventilateVat } from "./tvaVentilation";
 import { autoliquidationLines, autoliquidationStatus } from "./autoliquidation";
-import { normalizePays, paysDe, paysLabel, regimeTvaTiers, PAYS_DEFAUT } from "./pays";
+import { normalizePays, paysDe, paysDossierDe, paysLabel, regimeTvaTiers, tiersEtranger, PAYS_DEFAUT } from "./pays";
 import { computeMonthlyDueDate, computeAnnualDueDate } from "./obligations";
 import { resolveTaxRule, profileOfCompany, validateCategory } from "./taxRegime";
 
@@ -651,6 +651,31 @@ export function tvaCreditReporte(companyId: string, year: number, month: number)
   return Math.max(0, decl.breakdown.find((b) => b.label === "Crédit de TVA à reporter")?.amount ?? 0);
 }
 
+/**
+ * P40 — le pays du dossier décide de ce qui est « national » : un fournisseur
+ * togolais pour un dossier sénégalais est un fournisseur **étranger**, donc un
+ * achat à autoliquider. Changer ce pays change la lecture fiscale de tout le
+ * portefeuille de tiers : la modification est tracée.
+ */
+export function setCompanyCountry(companyId: string, country: string): { ok: boolean; error?: string } {
+  const next = normalizePays(country);
+  if (!next) return { ok: false, error: "Pays inconnu : choisissez un pays du catalogue." };
+  const db = getDB();
+  const company = db.companies.find((c) => c.id === companyId);
+  if (!company) return { ok: false, error: "Dossier introuvable." };
+  const before = paysDossierDe(company);
+  if (before === next) return { ok: true };
+  const etrangers = db.tiers.filter((t) => t.companyId === companyId && tiersEtranger(t, next)).length;
+  mutate((s) => {
+    const c = s.companies.find((x) => x.id === companyId);
+    if (!c) return;
+    c.country = next;
+    audit(s, currentUserId() || "", c.organizationId, "COMPANY_PAYS", "Company", companyId,
+      `Pays du dossier ${c.name} : ${paysLabel(before)} → ${paysLabel(next)} · ${etrangers} tiers désormais étrangers`);
+  });
+  return { ok: true };
+}
+
 export function generateTvaDeclaration(
   companyId: string,
   period?: { year: number; month: number },
@@ -673,7 +698,10 @@ export function generateTvaDeclaration(
 
   // P11 : la déclaration reprend la ventilation par taux de l'écran (18 / 9 /
   // exonéré), et non un décompte à un seul taux.
-  const vent = ventilateVat(entries, db.accounts, { tiers: db.tiers.filter((t) => t.companyId === companyId) });
+  const vent = ventilateVat(entries, db.accounts, {
+    tiers: db.tiers.filter((t) => t.companyId === companyId),
+    paysDossier: paysDossierDe(company),
+  });
   const ventilation = vent.bands.flatMap((b) => [
     { label: `Base HT ${b.label}`, amount: b.base },
     { label: `TVA ${b.label}`, amount: b.vat },

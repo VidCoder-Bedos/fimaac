@@ -110,6 +110,8 @@ export interface Company {
   activity: string;
   address?: string;
   city?: string;
+  /** P40 — pays du dossier (ISO 3166-1 alpha-2). Absent = Togo. */
+  country?: string;
   region?: string;
   phone?: string;
   email?: string;

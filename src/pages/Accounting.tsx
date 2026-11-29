@@ -5,7 +5,7 @@ import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, Tabs, Modal, Field, Input, Select, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
-import { PAYS, PAYS_DEFAUT, paysDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
+import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
 import { ensureFiscalYear, addJournal, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, assignThirdPartyToAccount, assignThirdPartyToLine } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
 import { CLASS_LABELS } from "../lib/chartOfAccounts";
@@ -74,7 +74,7 @@ export default function Accounting() {
         ]} />
       </div>
       {tab === "chart" && <ChartView accounts={db.accounts} onOpen={(c: string) => setInquiry({ code: c })} />}
-      {tab === "tiers" && <TiersView companyId={company.id} tiers={db.tiers.filter((t) => t.companyId === company.id)} entries={entries} journals={journals} onOpen={(code: string, tierId?: string) => setInquiry({ code, tierId })} />}
+      {tab === "tiers" && <TiersView companyId={company.id} paysDossier={paysDossierDe(company)} tiers={db.tiers.filter((t) => t.companyId === company.id)} entries={entries} journals={journals} onOpen={(code: string, tierId?: string) => setInquiry({ code, tierId })} />}
       {tab === "journals" && <JournalsView journals={journals} companyId={company.id} />}
       {tab === "entries" && (
         <div className="space-y-4">
@@ -530,7 +530,7 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
 }
 
 /* ---------------- Tiers ---------------- */
-function TiersView({ companyId, tiers, entries, journals, onOpen }: { companyId: string; tiers: ThirdParty[]; entries: JournalEntry[]; journals: { id: string; code: string }[]; onOpen: (code: string, tierId?: string) => void }) {
+function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }: { companyId: string; paysDossier: string; tiers: ThirdParty[]; entries: JournalEntry[]; journals: { id: string; code: string }[]; onOpen: (code: string, tierId?: string) => void }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -554,7 +554,7 @@ function TiersView({ companyId, tiers, entries, journals, onOpen }: { companyId:
               <td className="px-3 py-2.5 font-mono font-semibold text-slate-700">{t.code}</td>
               <td className="px-3 py-2.5"><p className="font-semibold text-slate-800">{t.name}</p><p className="text-xs text-slate-500">{t.city}{t.contact ? ` · ${t.contact}` : ""}</p></td>
               <td className="px-3 py-2.5"><Badge tone={t.type === "customer" ? "indigo" : "sky"}>{t.type === "customer" ? "Client" : "Fournisseur"} · {t.collective}</Badge></td>
-              <td className="px-3 py-2.5 text-slate-500"><span>{t.nif || "—"}</span>{tiersEtranger(t) && <span className="ml-1"><Badge tone="amber">{paysLabel(paysDe(t))}</Badge></span>}</td>
+              <td className="px-3 py-2.5 text-slate-500"><span>{t.nif || "—"}</span>{tiersEtranger(t, paysDossier) && <span className="ml-1"><Badge tone="amber">{paysLabel(paysDe(t, paysDossier))}</Badge></span>}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(s.totalDebit)}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(s.totalCredit)}</td>
               <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-indigo-600">{fcfa(s.solde)}</td>
@@ -580,8 +580,8 @@ function TiersView({ companyId, tiers, entries, journals, onOpen }: { companyId:
           <Field label="Conditions de règlement"><Input value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /></Field>
           <Field label="Plafond crédit (FCFA)"><Input value={form.creditLimit} onChange={(e) => setForm({ ...form, creditLimit: e.target.value })} inputMode="numeric" /></Field>
         </div>
-        <p className={`mt-4 rounded-xl px-3 py-2 text-xs font-medium ${regimeTvaTiers({ country: form.country }) === "national" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
-          {paysLabel(form.country)} — {regimeTvaLabel(regimeTvaTiers({ country: form.country }))}
+        <p className={`mt-4 rounded-xl px-3 py-2 text-xs font-medium ${regimeTvaTiers({ country: form.country }, paysDossier) === "national" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+          {paysLabel(form.country)} — {regimeTvaLabel(regimeTvaTiers({ country: form.country }, paysDossier))}
         </p>
         <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button><Button onClick={save}>{editId ? "Enregistrer" : "Créer"}</Button></div>
       </Modal>

@@ -29,6 +29,7 @@ const vide = (over: Partial<FiscalBase> = {}): FiscalBase => ({
   tvaCollectee: 0,
   tvaDeductible: 0,
   tvaDeductibleImmo: 0,
+  acomptesImpot: 0,
   ...over,
 });
 

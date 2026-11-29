@@ -78,10 +78,12 @@ export function computeIS(
   entries: JournalEntry[],
   rule: TaxRuleRef,
   adjustments: FiscalAdjustments = EMPTY_ADJUSTMENTS,
+  options: { creditAnterieur?: number } = {},
 ): TaxResult {
   const base = fiscalBaseFromMoves(movementsByAccount(entries));
   // P10 : les retraitements fiscaux entrent dans le calcul, jamais après.
-  const is = computeIsFiscal(base.resultatComptable, base, { ...IS_PARAMS_DEFAUT, taux: rule.rate }, adjustments);
+  // P36 : les acomptes (441) et le crédit antérieur entrent dans la liquidation.
+  const is = computeIsFiscal(base.resultatComptable, base, { ...IS_PARAMS_DEFAUT, taux: rule.rate }, adjustments, options);
 
   return {
     montant: is.impotDu,
@@ -98,12 +100,21 @@ export function computeIS(
       { label: "Résultat fiscal arrondi au millier inférieur", amount: is.resultatFiscalArrondi },
       { label: `IS au taux de ${rule.rate} % (résultat positif seulement)`, amount: is.impotCalcule },
       { label: "Minimum de perception (assis sur le chiffre d'affaires)", amount: is.minimumPerception },
-      { label: "Impôt dû (le plus élevé des deux)", amount: is.impotDu },
+      { label: IS_LABEL_IMPOT_DU, amount: is.impotDu },
+      { label: "Acomptes versés (compte 441)", amount: -is.acomptes },
+      { label: "Crédit d'impôt reporté de l'exercice précédent", amount: -is.creditAnterieur },
+      { label: IS_LABEL_RESTE, amount: is.resteAPayer },
+      { label: IS_LABEL_CREDIT, amount: is.creditReporte },
     ],
     warning: rule.verified ? undefined : AVERTISSEMENT,
     is,
   };
 }
+
+/** Libellés stables du breakdown IS — réutilisés pour relire un crédit reporté. */
+export const IS_LABEL_IMPOT_DU = "Impôt dû (le plus élevé des deux)";
+export const IS_LABEL_RESTE = "Reste à payer";
+export const IS_LABEL_CREDIT = "Crédit d'impôt reportable sur l'exercice suivant";
 
 export function computeTax(
   taxCode: string,
@@ -114,7 +125,7 @@ export function computeTax(
   const rule = rules.find((r) => r.code === taxCode);
   if (!rule) return null;
   if (taxCode === "TVA") return computeTVA(entries, rule, { creditAnterieur: opts.creditAnterieur });
-  if (taxCode === "IS") return computeIS(entries, rule, opts.adjustments ?? EMPTY_ADJUSTMENTS);
+  if (taxCode === "IS") return computeIS(entries, rule, opts.adjustments ?? EMPTY_ADJUSTMENTS, { creditAnterieur: opts.creditAnterieur });
   return {
     montant: 0,
     base: 0,

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #50.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #51.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -133,8 +133,13 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     fiscal, IS au taux, minimum de perception, impôt dû, échéance 31/03 reportée).
     ~~Réintégrations types~~ — **fait (PR #35)** : les comptes 647, 6582/6583/835
     et 6581 sont proposés avec leur montant et leur raison ; la reprise est
-    tracée (`suggestionId`) et n'est jamais automatique. Reste : le **crédit
-    d'impôt reporté** et les **charges non justifiées** (aucun compte dédié).
+    tracée (`suggestionId`) et n'est jamais automatique. ~~Crédit d'impôt
+    reporté / acomptes~~ — **fait (PR #51)** : les acomptes du compte 441
+    entrent dans la liquidation, la déclaration porte le **reste à payer**
+    (201 900 d'impôt couverts par 520 000 versés → 0 à payer, **318 100** de
+    crédit reportable), et ce crédit s'impute automatiquement sur la
+    déclaration de l'exercice suivant. Reste : les **charges non justifiées**
+    (aucun compte dédié).
 
 ## 3. Qualité produit (audit §D)
 

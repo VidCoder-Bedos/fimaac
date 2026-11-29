@@ -62,16 +62,22 @@ export function computeResultatFiscal(
 export function computeLiquidationIS(
   ctx: EngineContext,
   resultatFiscalArrondi: number,
-  _acomptes: number = 0,
+  acomptes?: number,
   params: IsParams = IS_PARAMS_DEFAUT,
 ): LiquidationISResult {
   const base = fiscalBaseFromCtx(ctx, "N");
-  const is = computeIsFiscal(resultatFiscalArrondi, base, params);
+  // P36 — H24:H27 du classeur : les acomptes versés. Par défaut ils viennent du
+  // grand livre (compte 441) ; un appelant peut les imposer (liasse, simulation).
+  const verse = Math.max(0, acomptes ?? base.acomptesImpot);
+  const is = computeIsFiscal(resultatFiscalArrondi, { ...base, acomptesImpot: verse }, params);
   return {
     chiffreAffaires: base.chiffreAffaires,
     minimumPerception: is.minimumPerception,
     impotCalcule: is.impotCalcule,
     impotDu: is.impotDu,
+    acomptes: is.acomptes,
+    resteAPayer: is.resteAPayer,
+    creditReporte: is.creditReporte,
   };
 }
 

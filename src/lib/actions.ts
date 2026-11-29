@@ -6,7 +6,7 @@ import type {
   ClientRequestStatus, PayrollConfig, DocumentRequest, EntryTemplate, JournalEntry, Payslip,
   DocumentItem, AccountingPeriod,
 } from "./types";
-import { computeTax } from "./tax";
+import { computeTax, IS_LABEL_CREDIT } from "./tax";
 import { computeTvaFiscal, fiscalBaseFromMoves, totalAdjustments } from "./fiscalite";
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
@@ -690,7 +690,15 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
   if (!scope.shouldCompute) return { ok: false, error: scope.message };
 
   const adjustments = fiscalAdjustmentsFor(companyId, exercise);
-  const res = computeTax("IS", entries, db.taxRules, { adjustments });
+  // P36 — chaîne du crédit d'impôt : le crédit constaté sur la déclaration de
+  // l'exercice précédent s'impute ici, une seule fois.
+  const previous = db.taxDeclarations
+    .filter((d) => d.companyId === companyId && d.taxCode === "IS" && d.periodLabel === `Exercice ${Number(exercise) - 1}`)
+    .at(-1);
+  const creditAnterieur = previous
+    ? Math.max(0, previous.breakdown.find((b) => b.label === IS_LABEL_CREDIT)?.amount ?? 0)
+    : 0;
+  const res = computeTax("IS", entries, db.taxRules, { adjustments, creditAnterieur });
   if (!res || !res.is) return { ok: false, error: "IS non calculable sur ce dossier." };
 
   const year = Number.parseInt(exercise, 10);
@@ -705,14 +713,15 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
       taxCode: "IS",
       periodLabel: `Exercice ${exercise}`,
       base: Math.max(0, is.resultatFiscalArrondi),
-      amount: is.impotDu,
+      // P36 — une déclaration dit ce qui reste à payer, pas ce qui a déjà été payé.
+      amount: is.resteAPayer,
       breakdown: res.breakdown.map((b) => ({ label: b.label, amount: b.amount, rule: rule.code, source: rule.source })),
       status: "ready",
       dueDate: due,
       createdAt: new Date().toISOString(),
     });
     audit(s, currentUserId() || "", currentOrgId() || "", "GEN_IS", "TaxDeclaration", companyId,
-      `IS ${exercise} généré : ${is.impotDu} FCFA (résultat fiscal ${is.resultatFiscalArrondi}, minimum ${is.minimumPerception}) · échéance ${due}`);
+      `IS ${exercise} généré : dû ${is.impotDu}, acomptes ${is.acomptes}, reste à payer ${is.resteAPayer}, crédit reportable ${is.creditReporte} (résultat fiscal ${is.resultatFiscalArrondi}, minimum ${is.minimumPerception}) · échéance ${due}`);
   });
   return { ok: true };
 }

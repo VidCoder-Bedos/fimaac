@@ -96,6 +96,18 @@ export default function Tax() {
           <Card className="p-5">
             <div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-slate-800">Impôt sur les bénéfices (IS)</h3>{!is.verified && <Badge tone="amber">À vérifier</Badge>}</div>
             <div className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 p-5 text-white"><p className="text-xs uppercase opacity-80">Impôt estimé</p><p className="mt-1 text-3xl font-black">{scopeIS.shouldCompute ? fcfa(is.montant) : "—"}</p><p className="mt-1 text-xs opacity-80">{scopeIS.shouldCompute ? `Base (résultat) : ${fcfa(is.base)} · taux ${is.rule.rate}%` : "Non calculé : régime exonéré déclaré"}</p></div>
+            {scopeIS.shouldCompute && is.is && is.is.resteAPayer > 0 && (
+              <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                Reste à payer : {fcfa(is.is.resteAPayer)} — impôt dû {fcfa(is.is.impotDu)}, moins {fcfa(is.is.acomptes)} d'acomptes (compte 441)
+                {is.is.creditAnterieur > 0 ? ` et ${fcfa(is.is.creditAnterieur)} de crédit antérieur` : ""}.
+              </p>
+            )}
+            {scopeIS.shouldCompute && is.is && is.is.creditReporte > 0 && (
+              <p className="mt-3 rounded-xl bg-sky-50 px-3 py-2 text-xs font-medium text-sky-800">
+                Impôt couvert par les acomptes : <strong>crédit d'impôt de {fcfa(is.is.creditReporte)}</strong> à imputer sur l'exercice suivant
+                (acomptes {fcfa(is.is.acomptes)}{is.is.creditAnterieur > 0 ? ` + crédit antérieur ${fcfa(is.is.creditAnterieur)}` : ""}, impôt dû {fcfa(is.is.impotDu)}).
+              </p>
+            )}
             <div className="mt-4 space-y-1.5">{is.breakdown.map((b, i) => <div key={i} className="flex justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-sm"><span className="text-slate-500">{b.label}</span><span className="font-semibold tabular-nums text-slate-800">{fcfa(b.amount)}</span></div>)}</div>
             <Button className="mt-4 w-full" variant="outline" onClick={() => { const r = generateIsDeclaration(company.id, exercise); if (!r.ok) toast(r.error); }}><FileDown size={15} /> Générer la déclaration IS {exercise}</Button>
           </Card>

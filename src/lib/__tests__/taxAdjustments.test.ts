@@ -7,7 +7,7 @@ import type { JournalEntry, TaxRuleRef } from "../types";
 
 const base = (o: Partial<FiscalBase> = {}): FiscalBase => ({
   produits: 0, charges: 0, resultatComptable: 0, chiffreAffaires: 0,
-  tvaCollectee: 0, tvaDeductible: 0, tvaDeductibleImmo: 0,
+  tvaCollectee: 0, tvaDeductible: 0, tvaDeductibleImmo: 0, acomptesImpot: 0,
   ...o,
 });
 

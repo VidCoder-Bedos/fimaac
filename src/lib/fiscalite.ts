@@ -35,6 +35,12 @@ export interface FiscalBase {
   tvaDeductible: number;
   /** Part immobilisations de la TVA déductible (4451) — ventilation informative. */
   tvaDeductibleImmo: number;
+  /**
+   * P36 — Acomptes d'IS versés, lus au compte 441 (solde débiteur).
+   * C'est une donnée comptable : l'argent est déjà sorti, la déclaration doit
+   * le savoir sous peine d'annoncer un impôt à payer qui l'est déjà.
+   */
+  acomptesImpot: number;
 }
 
 /**
@@ -48,8 +54,11 @@ export function fiscalBaseFromMoves(moves: Map<string, Mouvement>): FiscalBase {
   let tvaCollectee = 0;
   let tvaDeductible = 0;
   let tvaDeductibleImmo = 0;
+  let acomptesImpot = 0;
 
   for (const [code, m] of moves) {
+    // P36 — acomptes d'IS : 441 débité = impôt déjà versé ; 441 crédité = dette.
+    if (code.startsWith("441")) acomptesImpot += m.debit - m.credit;
     if (code.startsWith("70")) chiffreAffaires += m.credit - m.debit;
     if (code.startsWith("7")) produits += m.credit - m.debit;
     if (code.startsWith("6")) charges += m.debit - m.credit;
@@ -77,6 +86,7 @@ export function fiscalBaseFromMoves(moves: Map<string, Mouvement>): FiscalBase {
     tvaCollectee,
     tvaDeductible,
     tvaDeductibleImmo,
+    acomptesImpot,
   };
 }
 
@@ -226,6 +236,20 @@ export interface IsComputation {
   minimumPerception: number;
   /** IS dû = max(IS calculé, minimum de perception). */
   impotDu: number;
+  /** Acomptes d'IS déjà versés (compte 441), plafonnés à zéro. */
+  acomptes: number;
+  /** Crédit d'impôt venu de l'exercice précédent. */
+  creditAnterieur: number;
+  /** Reste à payer : IS dû − acomptes − crédit antérieur (jamais négatif). */
+  resteAPayer: number;
+  /** Crédit d'impôt reportable sur l'exercice suivant (jamais négatif). */
+  creditReporte: number;
+}
+
+/** Options facultatives de la liquidation IS. */
+export interface IsOptions {
+  /** Crédit d'impôt reporté de l'exercice précédent. */
+  creditAnterieur?: number;
 }
 
 /**
@@ -238,6 +262,7 @@ export function computeIsFiscal(
   base: FiscalBase,
   params: IsParams = IS_PARAMS_DEFAUT,
   adjustments: FiscalAdjustments = EMPTY_ADJUSTMENTS,
+  options: IsOptions = {},
 ): IsComputation {
   // P10 : le résultat transmis est le résultat COMPTABLE ; les réintégrations et
   // déductions sont appliquées ici, une seule fois, pour que tous les écrans
@@ -253,6 +278,14 @@ export function computeIsFiscal(
   const impotCalcule =
     resultatFiscalArrondi > 0 ? roundDown((resultatFiscalArrondi * params.taux) / 100, -1) : 0;
 
+  const impotDu = Math.max(minimumPerception, impotCalcule);
+  // P36 — ce qui est dû, ce qui est déjà payé, ce qui reste, ce qui se reporte.
+  // Aucun de ces quatre montants n'est déduit d'un autre écran : ils viennent
+  // de la même liquidation.
+  const acomptes = Math.max(0, Math.round(base.acomptesImpot || 0));
+  const creditAnterieur = Math.max(0, Math.round(options.creditAnterieur || 0));
+  const disponible = acomptes + creditAnterieur;
+
   return {
     resultatComptable: base.resultatComptable,
     reintegrations: adjusted.reintegrations,
@@ -261,7 +294,11 @@ export function computeIsFiscal(
     resultatFiscalArrondi,
     impotCalcule,
     minimumPerception,
-    impotDu: Math.max(minimumPerception, impotCalcule),
+    impotDu,
+    acomptes,
+    creditAnterieur,
+    resteAPayer: Math.max(0, impotDu - disponible),
+    creditReporte: Math.max(0, disponible - impotDu),
   };
 }
 

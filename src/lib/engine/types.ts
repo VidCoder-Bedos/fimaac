@@ -126,6 +126,12 @@ export interface LiquidationISResult {
   minimumPerception: number;
   impotCalcule: number;
   impotDu: number;
+  /** P36 — acomptes d'IS lus au compte 441 (jamais négatifs). */
+  acomptes: number;
+  /** P36 — H29 : ce qui reste à verser, jamais négatif. */
+  resteAPayer: number;
+  /** P36 — H30 : excédent d'acomptes imputable sur l'exercice suivant. */
+  creditReporte: number;
 }
 
 /** Résultat d'un contrôle de cohérence. */

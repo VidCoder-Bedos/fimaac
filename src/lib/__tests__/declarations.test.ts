@@ -36,12 +36,20 @@ describe("Déclarations — IS", () => {
     expect(r.ok).toBe(true);
     await new Promise((res) => setTimeout(res, 150));
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "IS").at(-1)!;
-    expect(decl.amount).toBe(201_900); // minimum de perception (résultat déficitaire)
+    // P36 — la déclaration dit ce qui RESTE à payer. Le seed a déjà versé
+    // 520 000 d'acompte (écriture « Acompte IS — 1re tranche », compte 441) :
+    // l'impôt liquidé (201 900) est donc couvert, et l'excédent devient un crédit.
+    expect(decl.amount).toBe(0);
     expect(decl.dueDate).toBe(`${year + 1}-03-31`);
     const labels = decl.breakdown.map((b) => b.label);
     expect(labels).toContain("Réintégrations fiscales");
     expect(labels).toContain("Minimum de perception (assis sur le chiffre d'affaires)");
     expect(labels).toContain("Impôt dû (le plus élevé des deux)");
+    const amount = (label: string) => decl.breakdown.find((b) => b.label === label)!.amount;
+    expect(amount("Impôt dû (le plus élevé des deux)")).toBe(201_900);
+    expect(amount("Acomptes versés (compte 441)")).toBe(-520_000);
+    expect(amount("Reste à payer")).toBe(0);
+    expect(amount("Crédit d'impôt reportable sur l'exercice suivant")).toBe(318_100);
   });
 
   it("reprend les réintégrations saisies dans la déclaration suivante", async () => {
@@ -61,8 +69,35 @@ describe("Déclarations — IS", () => {
     expect(reintegration.amount).toBe(1_000_000);
     const fiscal = decl.breakdown.find((b) => b.label === "Résultat fiscal avant arrondi")!;
     expect(fiscal.amount).toBe(520_195);
-    // L'IS calculé (140 400) reste sous le minimum de perception (201 900).
-    expect(decl.amount).toBe(201_900);
+    // L'IS calculé (140 400) reste sous le minimum de perception (201 900),
+    // lui-même couvert par les acomptes : rien à payer, un crédit à reporter.
+    expect(decl.breakdown.find((b) => b.label === "Impôt dû (le plus élevé des deux)")!.amount).toBe(201_900);
+    expect(decl.amount).toBe(0);
+    expect(decl.breakdown.find((b) => b.label === "Crédit d'impôt reportable sur l'exercice suivant")!.amount).toBe(318_100);
+  });
+
+  it("P36 — impute le crédit constaté sur la déclaration de l'exercice précédent", async () => {
+    seedDatabase();
+    const year = new Date().getFullYear();
+
+    expect(generateIsDeclaration(companyId(), String(year)).ok).toBe(true);
+    await new Promise((res) => setTimeout(res, 150));
+    const n = getDB().taxDeclarations.filter((d) => d.taxCode === "IS").at(-1)!;
+    const creditN = n.breakdown.find((b) => b.label === "Crédit d'impôt reportable sur l'exercice suivant")!.amount;
+    expect(creditN).toBe(318_100);
+
+    expect(generateIsDeclaration(companyId(), String(year + 1)).ok).toBe(true);
+    await new Promise((res) => setTimeout(res, 150));
+    const n1 = getDB().taxDeclarations.filter((d) => d.taxCode === "IS").at(-1)!;
+    const amount = (label: string) => n1.breakdown.find((b) => b.label === label)!.amount;
+    expect(amount("Crédit d'impôt reporté de l'exercice précédent")).toBe(-318_100);
+    expect(amount("Impôt dû (le plus élevé des deux)")).toBe(201_900);
+    expect(n1.amount).toBe(0); // 318 100 de crédit couvrent les 201 900 d'impôt
+    // Le jeu de démonstration ne porte qu'un exercice : le grand livre expose
+    // encore les 520 000 d'acomptes, que le crédit de 318 100 vient s'ajouter.
+    // 520 000 + 318 100 − 201 900 = 636 200. Le cas « crédit seul » est couvert
+    // par creditImpot.test.ts (chaîne N → N+1 sur des bases séparées).
+    expect(amount("Crédit d'impôt reportable sur l'exercice suivant")).toBe(636_200);
   });
 
   it("refuse d'émettre une déclaration sans règle paramétrée", () => {

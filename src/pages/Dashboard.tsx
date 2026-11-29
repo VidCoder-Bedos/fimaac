@@ -13,6 +13,7 @@ import { Card, Badge, ProgressBar, SectionHeading, Button } from "../components/
 import { OnboardingCard } from "../components/OnboardingCard";
 import { AreaTrend, GroupedBars, HBars, Gauge, RadialRings, ScatterPlot, Waterfall, StackedComposition, Sparkline, TrendDelta, fmtMoney } from "../components/charts";
 import { computeDashboard } from "../lib/analytics";
+import { SERIE_INK, SEUIL_INK, rampColor } from "../lib/palette";
 import { computeOnboarding } from "../lib/onboarding";
 import { fcfa, fcfaCompact, formatDate, daysUntil } from "../lib/format";
 
@@ -73,10 +74,10 @@ export default function Dashboard() {
       {/* ---------- KPI ROW avec sparklines ---------- */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {/* M4 — la tuile CA affiche le CA strict (70x), cohérent avec le SIG ci-dessous */}
-        <KpiTile title="Chiffre d'affaires" value={fcfaCompact(summary.ca)} icon={<TrendingUp size={20} />} tone="indigo" delta={<TrendDelta current={caNow} previous={caPrev} />} spark={data.caSeries} color="#6366f1" />
-        <KpiTile title="Résultat" value={fcfaCompact(summary.resultat)} icon={<Target size={20} />} tone={summary.resultat >= 0 ? "emerald" : "rose"} delta={<TrendDelta current={resNow} previous={prevIdx >= 0 ? data.resultatSeries[prevIdx] : 0} />} spark={data.resultatSeries} color={summary.resultat >= 0 ? "#059669" : "#ef4444"} />
-        <KpiTile title="Trésorerie" value={fcfaCompact(tresoNow)} icon={<Wallet size={20} />} tone={tresoNow >= 0 ? "sky" : "rose"} spark={data.tresoSeries} color="#0284c7" />
-        <KpiTile title="Charges" value={fcfaCompact(summary.charges)} icon={<TrendingDown size={20} />} tone="amber" delta={<TrendDelta current={data.chargesSeries[lastIdx] ?? 0} previous={prevIdx >= 0 ? data.chargesSeries[prevIdx] : 0} invert />} spark={data.chargesSeries} color="#d97706" />
+        <KpiTile title="Chiffre d'affaires" value={fcfaCompact(summary.ca)} icon={<TrendingUp size={20} />} tone="indigo" delta={<TrendDelta current={caNow} previous={caPrev} />} spark={data.caSeries} color={SERIE_INK.ca} />
+        <KpiTile title="Résultat" value={fcfaCompact(summary.resultat)} icon={<Target size={20} />} tone={summary.resultat >= 0 ? "emerald" : "rose"} delta={<TrendDelta current={resNow} previous={prevIdx >= 0 ? data.resultatSeries[prevIdx] : 0} />} spark={data.resultatSeries} color={summary.resultat >= 0 ? SERIE_INK.resultatPos : SERIE_INK.resultatNeg} />
+        <KpiTile title="Trésorerie" value={fcfaCompact(tresoNow)} icon={<Wallet size={20} />} tone={tresoNow >= 0 ? "sky" : "rose"} spark={data.tresoSeries} color={SERIE_INK.treso} />
+        <KpiTile title="Charges" value={fcfaCompact(summary.charges)} icon={<TrendingDown size={20} />} tone="amber" delta={<TrendDelta current={data.chargesSeries[lastIdx] ?? 0} previous={prevIdx >= 0 ? data.chargesSeries[prevIdx] : 0} invert />} spark={data.chargesSeries} color={SERIE_INK.charges} />
       </div>
 
       {/* ---------- SANTÉ DE L'ENTREPRISE ---------- */}
@@ -107,10 +108,10 @@ export default function Dashboard() {
           </div>
           <div className="flex flex-col items-center justify-center gap-3">
             <RadialRings rings={[
-              { label: "Santé", value: health.global, color: "#6366f1" },
-              { label: "Liqu.", value: health.liquidity, color: "#0284c7" },
-              { label: "Rent.", value: health.profitability, color: "#059669" },
-              { label: "Conf.", value: health.compliance, color: "#d97706" },
+              { label: "Santé", value: health.global, color: SERIE_INK.ca },
+              { label: "Liqu.", value: health.liquidity, color: SERIE_INK.treso },
+              { label: "Rent.", value: health.profitability, color: SERIE_INK.produits },
+              { label: "Conf.", value: health.compliance, color: SEUIL_INK.warn },
             ]} size={160} />
             <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10px] text-slate-500">
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-indigo-500" />Global</span>
@@ -158,8 +159,8 @@ export default function Dashboard() {
           <AreaTrend
             labels={data.labels}
             series={[
-              { name: "CA", data: data.caSeries, color: "#6366f1" },
-              { name: "Résultat", data: data.resultatSeries, color: "#059669" },
+              { name: "CA", data: data.caSeries, color: SERIE_INK.ca },
+              { name: "Résultat", data: data.resultatSeries, color: SERIE_INK.produits },
             ]}
             height={210}
             showValues={data.months.length <= 6}
@@ -174,8 +175,8 @@ export default function Dashboard() {
           <GroupedBars
             labels={data.labels}
             series={[
-              { name: "Produits", data: data.caSeries, color: "#059669" },
-              { name: "Charges", data: data.chargesSeries, color: "#ef4444" },
+              { name: "Produits", data: data.caSeries, color: SERIE_INK.produits },
+              { name: "Charges", data: data.chargesSeries, color: SERIE_INK.charges },
             ]}
             height={210}
           />
@@ -203,7 +204,7 @@ export default function Dashboard() {
               { label: "Résultat net (XI)", value: aggregate.sii.XI },
               { label: "CAF", value: aggregate.caf },
             ]}
-            color="#6366f1"
+            color={SERIE_INK.ca}
             formatter={fmtMoney}
           />
         </Card>
@@ -216,17 +217,17 @@ export default function Dashboard() {
           {data.chargesByCat.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Aucune charge</p> : (
             <>
               <StackedComposition
-                segments={data.chargesByCat.slice(0, 6).map((c) => ({ label: c.label, value: c.amount, color: ["#6366f1", "#8b5cf6", "#a78bfa", "#d97706", "#ef4444", "#ec4899"][Math.min(5, data.chargesByCat.indexOf(c))] }))}
+                segments={data.chargesByCat.slice(0, 6).map((c, i) => ({ label: c.label, value: c.amount, color: rampColor("charges", i) }))}
               />
               <div className="mt-4">
-                <HBars items={data.chargesByCat.slice(0, 6).map((c) => ({ label: c.label, value: c.amount }))} color="#ef4444" formatter={fmtMoney} />
+                <HBars items={data.chargesByCat.slice(0, 6).map((c) => ({ label: c.label, value: c.amount }))} color={SERIE_INK.charges} formatter={fmtMoney} />
               </div>
             </>
           )}
         </Card>
         <Card className="p-5">
           <SectionHeading title="Trésorerie" subtitle="Évolution du solde liquidités (classe 5)" />
-          <AreaTrend labels={data.labels} series={[{ name: "Trésorerie", data: data.tresoSeries, color: "#0284c7" }]} height={180} />
+          <AreaTrend labels={data.labels} series={[{ name: "Trésorerie", data: data.tresoSeries, color: SERIE_INK.treso }]} height={180} />
           <div className="mt-3 flex items-center justify-between rounded-xl bg-sky-50 px-3 py-2">
             <span className="text-xs text-slate-500">Solde actuel</span>
             <span className="font-bold tabular-nums text-sky-700">{fcfa(tresoNow)}</span>
@@ -237,10 +238,10 @@ export default function Dashboard() {
           {data.produitsByCat.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Aucun produit</p> : (
             <>
               <StackedComposition
-                segments={data.produitsByCat.map((c) => ({ label: c.label, value: c.amount, color: ["#059669", "#34d399", "#6ee7b7", "#a3e635", "#84cc16"][Math.min(4, data.produitsByCat.indexOf(c))] }))}
+                segments={data.produitsByCat.map((c, i) => ({ label: c.label, value: c.amount, color: rampColor("produits", i) }))}
               />
               <div className="mt-4">
-                <HBars items={data.produitsByCat.map((c) => ({ label: c.label, value: c.amount }))} color="#059669" formatter={fmtMoney} />
+                <HBars items={data.produitsByCat.map((c) => ({ label: c.label, value: c.amount }))} color={SERIE_INK.produits} formatter={fmtMoney} />
               </div>
             </>
           )}
@@ -251,11 +252,11 @@ export default function Dashboard() {
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="p-5">
           <SectionHeading title="Top clients" subtitle="Encours par tiers (compte 411)" />
-          <HBars items={data.topClients} color="#6366f1" formatter={fmtMoney} />
+          <HBars items={data.topClients} color={SERIE_INK.ca} formatter={fmtMoney} />
         </Card>
         <Card className="p-5">
           <SectionHeading title="Top fournisseurs" subtitle="Dettes par tiers (compte 401)" />
-          <HBars items={data.topFournisseurs} color="#f43f5e" formatter={fmtMoney} />
+          <HBars items={data.topFournisseurs} color={SERIE_INK.charges} formatter={fmtMoney} />
         </Card>
         <Card className="p-5">
           <SectionHeading title="Rentabilité vs CA" subtitle="Positionnement par entreprise (nuage de points)" />

@@ -6,6 +6,7 @@ import { useAuth } from "../lib/auth";
 import { Page } from "../components/Layout";
 import { Card, Badge, EmptyState, StatCard, Tabs } from "../components/ui";
 import { usePortfolioCoherence, useLiveCoherence } from "../lib/liveCoherence";
+import { seuilInk } from "../lib/palette";
 
 export default function ConformityWorkshop() {
   const db = useDB();
@@ -30,7 +31,7 @@ export default function ConformityWorkshop() {
       {!current ? (
         portfolio.length === 0 ? <EmptyState icon={<ShieldCheck />} title="Aucune entreprise" /> : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{portfolio.map((p) => {
-            const tone = p.score >= 80 ? "#059669" : p.score >= 60 ? "#d97706" : "#ef4444";
+            const tone = seuilInk(p.score);
             return (
               <Card key={p.company.id} hover className="cursor-pointer p-5" onClick={() => setSelected(p.company.id)}>
                 <div className="flex items-start justify-between"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white"><ShieldCheck size={18} /></div><div><p className="font-bold text-slate-800">{p.company.name}</p><p className="text-xs text-slate-500">{p.entries} écritures</p></div></div>{p.critical > 0 && <Badge tone="rose">{p.critical} critique</Badge>}</div>

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #51.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #52.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -161,9 +161,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     `sky-700` (5,93:1), `slate-600` (7,58:1) et `rose-700` (6,29:1) pour les puces
     du calendrier et les compteurs ; encre **choisie par la mesure**
     (`bestTextOn`) pour les couleurs venues des données ; libellés SVG et couleurs
-    de seuil corrigés ; garde-fou de quatre balayages. Reste : les **teintes
-    claires des barres de composition** (`#34d399`, `#a78bfa`…), qui demandent une
-    palette séquentielle dédiée.
+    de seuil corrigés ; garde-fou de quatre balayages. ~~Teintes
+    claires des barres de composition~~ — **fait (PR #52)** : palette
+    séquentielle dédiée (`palette.ts`), deux rampes ordonnées par luminance et
+    toutes **≥ 3:1** (testées), les neuf dérogations de la PR #47 supprimées (six
+    au tableau de bord), `analytics.ts` purgé de sa couleur morte et les
+    quatre copies du trio de seuils remplacées par `seuilInk`.
     ~~Extension du tri~~ — **fait (PR #48)** : `SortableTh` extrait en composant
     partagé, **balance** (6 colonnes) et **matrice des obligations** triables,
     avec un **comparateur par colonne** (`compareCodes`) parce qu'un code de

@@ -765,6 +765,8 @@ export interface ThirdParty {
   rc?: string;
   contact?: string;
   phone?: string;
+  /** P38 — pays d'établissement (ISO 3166-1 alpha-2). Absent = pays du dossier. */
+  country?: string;
   vatRegime?: string;
   paymentTerms?: string;
   creditLimit?: number;

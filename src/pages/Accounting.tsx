@@ -5,6 +5,7 @@ import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, Tabs, Modal, Field, Input, Select, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
+import { PAYS, PAYS_DEFAUT, paysDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
 import { ensureFiscalYear, addJournal, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, assignThirdPartyToAccount, assignThirdPartyToLine } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
 import { CLASS_LABELS } from "../lib/chartOfAccounts";
@@ -533,11 +534,11 @@ function TiersView({ companyId, tiers, entries, journals, onOpen }: { companyId:
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const blank: { code: string; collective: string; type: "customer" | "supplier"; name: string; city: string; nif: string; contact: string; phone: string; paymentTerms: string; creditLimit: string } = { code: "", collective: "411", type: "customer", name: "", city: "Lomé", nif: "", contact: "", phone: "", paymentTerms: "30 jours", creditLimit: "" };
+  const blank: { code: string; collective: string; type: "customer" | "supplier"; name: string; city: string; nif: string; contact: string; phone: string; country: string; paymentTerms: string; creditLimit: string } = { code: "", collective: "411", type: "customer", name: "", city: "Lomé", nif: "", contact: "", phone: "", country: PAYS_DEFAUT, paymentTerms: "30 jours", creditLimit: "" };
   const [form, setForm] = useState<typeof blank>(blank);
   const list = tiers.filter((t) => !q || t.name.toLowerCase().includes(q.toLowerCase()) || t.code.toLowerCase().includes(q.toLowerCase()));
   const openNew = () => { setEditId(null); setForm({ ...blank, code: "CLI" + String(tiers.length + 1).padStart(3, "0") }); setOpen(true); };
-  const openEdit = (t: ThirdParty) => { setEditId(t.id); setForm({ code: t.code, collective: t.collective, type: t.type, name: t.name, city: t.city || "", nif: t.nif || "", contact: t.contact || "", phone: t.phone || "", paymentTerms: t.paymentTerms || "", creditLimit: t.creditLimit ? String(t.creditLimit) : "" }); setOpen(true); };
+  const openEdit = (t: ThirdParty) => { setEditId(t.id); setForm({ code: t.code, collective: t.collective, type: t.type, name: t.name, city: t.city || "", nif: t.nif || "", contact: t.contact || "", phone: t.phone || "", country: paysDe(t), paymentTerms: t.paymentTerms || "", creditLimit: t.creditLimit ? String(t.creditLimit) : "" }); setOpen(true); };
   const save = () => { const payload = { ...form, creditLimit: parseInt(form.creditLimit || "0", 10) }; if (editId) updateThirdParty(editId, payload); else addThirdParty(companyId, payload); setOpen(false); };
   return (
     <div className="space-y-6">
@@ -553,7 +554,7 @@ function TiersView({ companyId, tiers, entries, journals, onOpen }: { companyId:
               <td className="px-3 py-2.5 font-mono font-semibold text-slate-700">{t.code}</td>
               <td className="px-3 py-2.5"><p className="font-semibold text-slate-800">{t.name}</p><p className="text-xs text-slate-500">{t.city}{t.contact ? ` · ${t.contact}` : ""}</p></td>
               <td className="px-3 py-2.5"><Badge tone={t.type === "customer" ? "indigo" : "sky"}>{t.type === "customer" ? "Client" : "Fournisseur"} · {t.collective}</Badge></td>
-              <td className="px-3 py-2.5 text-slate-500">{t.nif || "—"}</td>
+              <td className="px-3 py-2.5 text-slate-500"><span>{t.nif || "—"}</span>{tiersEtranger(t) && <span className="ml-1"><Badge tone="amber">{paysLabel(paysDe(t))}</Badge></span>}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(s.totalDebit)}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(s.totalCredit)}</td>
               <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-indigo-600">{fcfa(s.solde)}</td>
@@ -571,9 +572,17 @@ function TiersView({ companyId, tiers, entries, journals, onOpen }: { companyId:
           <Field label="NIF"><Input value={form.nif} onChange={(e) => setForm({ ...form, nif: e.target.value })} /></Field>
           <Field label="Contact"><Input value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>
           <Field label="Téléphone"><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+          <Field label="Pays d'établissement" hint="Décide du régime de TVA : national, UEMOA (autoliquidation) ou import.">
+            <Select value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })}>
+              {PAYS.map((p) => <option key={p.code} value={p.code}>{p.label} ({p.code}) · {p.zone}</option>)}
+            </Select>
+          </Field>
           <Field label="Conditions de règlement"><Input value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /></Field>
           <Field label="Plafond crédit (FCFA)"><Input value={form.creditLimit} onChange={(e) => setForm({ ...form, creditLimit: e.target.value })} inputMode="numeric" /></Field>
         </div>
+        <p className={`mt-4 rounded-xl px-3 py-2 text-xs font-medium ${regimeTvaTiers({ country: form.country }) === "national" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+          {paysLabel(form.country)} — {regimeTvaLabel(regimeTvaTiers({ country: form.country }))}
+        </p>
         <div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button><Button onClick={save}>{editId ? "Enregistrer" : "Créer"}</Button></div>
       </Modal>
     </Card>

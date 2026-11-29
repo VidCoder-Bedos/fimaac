@@ -14,7 +14,12 @@
 //      exonérée et signalée : c'est un fait comptable, pas une hypothèse.
 // ============================================================================
 import type { Account, JournalEntry } from "./types";
-import { autoliquidationSummary, type AutoliquidationSummary } from "./autoliquidation";
+import {
+  achatsEtrangersSansAutoliquidation,
+  autoliquidationSummary,
+  type AchatEtranger,
+  type AutoliquidationSummary,
+} from "./autoliquidation";
 
 export interface VatVentilationParams {
   /** Taux paramétrés, en %. Par défaut 18 et 9 (taux togolais), plus 0. */
@@ -23,6 +28,8 @@ export interface VatVentilationParams {
   tolerance?: number;
   /** Code taxe -> taux, pour les codes explicites. */
   codes?: Record<string, number>;
+  /** P38 — fiches de tiers, pour lire le pays d'un fournisseur. */
+  tiers?: { id: string; name: string; country?: string | null }[];
 }
 
 export interface VatBand {
@@ -65,6 +72,8 @@ export interface VatVentilation {
   };
   /** P35 — achats intracommunautaires déclarés (voir lib/autoliquidation). */
   autoliquidation: AutoliquidationSummary;
+  /** P38 — achats de fournisseurs étrangers restés sans autoliquidation. */
+  achatsEtrangers: AchatEtranger[];
   controls: VatControl[];
   blockingCount: number;
   warningCount: number;
@@ -173,6 +182,10 @@ export function ventilateVat(
 
   // P35 — périmètre identique à celui de la ventilation : les écritures validées.
   const autoliquidation = autoliquidationSummary(entries.filter((e) => e.status === "validated"));
+  // P38 — même périmètre : ce que le pays du fournisseur permet de questionner.
+  const achatsEtrangers = params.tiers?.length
+    ? achatsEtrangersSansAutoliquidation(entries.filter((e) => e.status === "validated"), params.tiers)
+    : [];
 
   for (const entry of entries) {
     if (entry.status !== "validated") continue;
@@ -375,6 +388,16 @@ export function ventilateVat(
           : `${autoliquidation.count} achat(s) autoliquidé(s) pour ${autoliquidation.booked.toFixed(0)} : TVA due (4456) et déductible (4452) du même montant, net nul.`,
     },
     {
+      id: "achatsEtrangers",
+      label: "Achats de fournisseurs étrangers",
+      level: achatsEtrangers.length === 0 ? "ok" : "warning",
+      detail: !params.tiers?.length
+        ? "Pays des tiers non fourni : contrôle non exécuté."
+        : achatsEtrangers.length === 0
+          ? "Aucun achat étranger ne reste sans autoliquidation déclarée."
+          : `${achatsEtrangers.length} achat(s) de fournisseurs établis hors du pays pour ${new Intl.NumberFormat("fr-FR").format(achatsEtrangers.reduce((s, a) => s + a.base, 0))} sans autoliquidation déclarée : ${achatsEtrangers.slice(0, 5).map((a) => `${a.number} (${a.tiersNom}, ${a.paysNom})`).join(", ")}${achatsEtrangers.length > 5 ? "…" : ""}. Vérifier la TVA (autoliquidation ou importation) avant de déposer.`,
+    },
+    {
       id: "deductible",
       label: "TVA déductible et immobilisations",
       level: "ok",
@@ -386,6 +409,7 @@ export function ventilateVat(
     bands: list,
     totals,
     autoliquidation,
+    achatsEtrangers,
     controls,
     blockingCount: controls.filter((c) => c.level === "blocking").length,
     warningCount: controls.filter((c) => c.level === "warning").length,

@@ -34,7 +34,8 @@ export default function Tax() {
   const is = computeTax("IS", entries, db.taxRules, { adjustments })!;
   const deadlines = db.taxDeadlines.filter((d) => d.companyId === companyId);
   const declarations = db.taxDeclarations.filter((d) => d.companyId === companyId);
-  const vat = useMemo(() => ventilateVat(entries, db.accounts), [entries, db.accounts]);
+  const tiers = useMemo(() => db.tiers.filter((t) => t.companyId === companyId), [db.tiers, companyId]);
+  const vat = useMemo(() => ventilateVat(entries, db.accounts, { tiers }), [entries, db.accounts, tiers]);
   // P21 — le régime déclaré et la catégorie décident de la règle applicable.
   const profile = profileOfCompany(company!);
   const scopeIS = resolveTaxRule(db.taxRules, "IS", profile);

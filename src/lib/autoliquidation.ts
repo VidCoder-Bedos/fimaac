@@ -17,6 +17,7 @@
 // autres codes du produit. Sans code, le module ne suppose rien.
 // ============================================================================
 import type { JournalEntry, JournalEntryLine } from "./types";
+import { paysCode, paysLabel, regimeTvaTiers, tiersEtranger, type RegimeTva } from "./pays";
 
 /** Codes taxe qui déclarent une autoliquidation, avec leur taux. */
 export const AUTOLIQ_TAX_CODES: Record<string, number> = {
@@ -178,4 +179,77 @@ export function autoliquidationSummary(entries: Pick<JournalEntry, "id" | "numbe
     missing: round2(missing),
     incomplete,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* P38 — achats étrangers : ce que le pays du tiers permet de voir      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Un achat dont le fournisseur est **établi hors du pays** et dont l'écriture
+ * ne déclare aucune autoliquidation. Ce n'est pas une erreur prouvée : c'est
+ * une **question** posée à l'utilisateur, parce que la TVA d'un tel achat n'a
+ * pas pu être facturée normalement.
+ *
+ * Le contrôle ne s'appuie que sur des données déclarées (pays de la fiche,
+ * code taxe de la ligne). Sans pays renseigné, le tiers est réputé national et
+ * rien n'est signalé : on ne suppose pas qu'un fournisseur est étranger.
+ */
+export interface AchatEtranger {
+  /** Écriture concernée. */
+  id: string;
+  number: string;
+  /** Fournisseur (fiche) et son pays, tel que déclaré. */
+  tiersId: string;
+  tiersNom: string;
+  /** Code pays déclaré (peut être hors catalogue). */
+  pays: string;
+  /** Libellé lisible du pays, pour les messages. */
+  paysNom: string;
+  /** Régime de TVA déduit du pays. */
+  regime: RegimeTva;
+  /** Base HT des lignes d'achat rattachées à ce fournisseur. */
+  base: number;
+}
+
+type TiersLike = { id: string; name: string; country?: string | null };
+
+/**
+ * Achats étrangers sans autoliquidation déclarée, du plus gros au plus petit.
+ * `entries` doit être le périmètre voulu (les écritures validées, en pratique).
+ */
+export function achatsEtrangersSansAutoliquidation(
+  entries: Pick<JournalEntry, "id" | "number" | "lines">[],
+  tiers: TiersLike[],
+): AchatEtranger[] {
+  const byId = new Map(tiers.map((t) => [t.id, t]));
+  const out: AchatEtranger[] = [];
+
+  for (const entry of entries) {
+    if (autoliquidationStatus(entry).required) continue; // déjà déclarée : rien à signaler
+    const parTiers = new Map<string, number>();
+    for (const line of entry.lines) {
+      if (!line.thirdPartyId) continue;
+      if (!isPurchaseAccount(String(line.accountId))) continue;
+      const t = byId.get(line.thirdPartyId);
+      if (!t || !tiersEtranger(t)) continue;
+      parTiers.set(t.id, (parTiers.get(t.id) ?? 0) + (line.debit - line.credit));
+    }
+    for (const [tiersId, base] of parTiers) {
+      if (!(base > 0.5)) continue;
+      const t = byId.get(tiersId)!;
+      out.push({
+        id: entry.id,
+        number: entry.number,
+        tiersId,
+        tiersNom: t.name,
+        pays: paysCode(t),
+        paysNom: paysLabel(t.country),
+        regime: regimeTvaTiers(t),
+        base: round2(base),
+      });
+    }
+  }
+
+  return out.sort((a, b) => b.base - a.base || a.number.localeCompare(b.number));
 }

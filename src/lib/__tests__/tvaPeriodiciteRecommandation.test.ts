@@ -7,7 +7,7 @@
  * an. Le seuil est une source OTR : il reste paramétrable et **non vérifié**,
  * et la recommandation ne modifie jamais le dossier.
  */
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it } from "vitest";
 import { recommanderPeriodiciteTva, SEUIL_TRIMESTRIEL_DEFAUT } from "../tvaPeriodicite";
 import { seedDatabase } from "../seed";
 import { getDB, resetDB } from "../store";

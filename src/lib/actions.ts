@@ -212,6 +212,7 @@ export function addEntry(companyId: string, data: { date: string; journalId: str
     authorId: currentUserId() || "",
     validatorId: data.status === "validated" ? currentUserId() : null,
     status: data.status,
+    validatedAt: data.status === "validated" ? new Date().toISOString() : null,
     attachmentDocIds: data.attachmentDocIds || [],
     lines: data.lines.map((l) => ({ id: uid(), accountId: l.accountId, label: l.label, debit: l.debit, credit: l.credit, taxCode: null, thirdPartyId: l.tierId || null, analytic: null })),
       createdAt: new Date().toISOString(),
@@ -323,7 +324,14 @@ export function setEntryStatus(entryId: string, status: "draft" | "in_review" | 
   mutate((s) => {
     const e = s.entries.find((x) => x.id === entryId);
     if (!e) return;
-    if (status === "validated") e.validatorId = currentUserId();
+    if (status === "validated") {
+      e.validatorId = currentUserId();
+      // P62 — la date de validation est celle du geste, pas de la dernière
+      // modification ; quitter l'état validé efface la date (elle ne vaut plus).
+      e.validatedAt = new Date().toISOString();
+    } else {
+      e.validatedAt = null;
+    }
     e.status = status;
     e.updatedAt = new Date().toISOString();
     audit(s, currentUserId() || "", currentOrgId() || "", "ENTRY_STATUS", "JournalEntry", entryId, `${e.number} → ${status}`);
@@ -346,6 +354,7 @@ export function counterEntry(entryId: string): void {
       label: "Contrepassation : " + src.label,
       status: "validated",
       validatorId: currentUserId(),
+      validatedAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       lines: src.lines.map((l) => ({ ...l, id: uid(), debit: l.credit, credit: l.debit })),
@@ -419,6 +428,11 @@ export function updateEntry(
     entry.label = data.label;
     entry.status = data.status;
     if (data.status === "validated" && !entry.validatorId) entry.validatorId = currentUserId();
+    if (data.status === "validated") {
+      if (!entry.validatedAt) entry.validatedAt = new Date().toISOString();
+    } else {
+      entry.validatedAt = null;
+    }
     entry.lines = data.lines.map((l) => ({
       id: uid(),
       accountId: l.accountId,

@@ -10,7 +10,8 @@
 // référence, avec les contrôles qui vont avec — un export comptable sans
 // contrôle est une bombe à retardement.
 // ============================================================================
-import type { Account, JournalEntry, ThirdParty } from "./types";
+import type { Account, AuditLog, JournalEntry, ThirdParty } from "./types";
+import { resolveLetteringDates, resolveValidationDates } from "./fecDates";
 
 /** Colonnes du fichier, dans l'ordre de référence. */
 export const FEC_COLUMNS = [
@@ -126,14 +127,18 @@ export function buildFec(
   accounts: Account[],
   tiers: ThirdParty[] = [],
   scope: FecScope | null = null,
+  auditLogs: AuditLog[] = [],
 ): FecReport {
   const accountByCode = new Map(accounts.map((a) => [a.code, a]));
   const tierById = new Map(tiers.map((t) => [t.id, t]));
+  // P62 — les deux dates dites « de contrôle » sont relues, pas inventées.
+  const lettres = resolveLetteringDates(auditLogs);
 
   const validatedAll = entries.filter((e) => e.status === "validated");
   const validated = (scope ? entriesInScope(validatedAll, scope) : validatedAll)
     .sort((a, b) => a.date.localeCompare(b.date) || String(a.number).localeCompare(String(b.number)));
   const excludedCount = validatedAll.length - validated.length;
+  const validations = resolveValidationDates(validated, auditLogs);
 
   const rows: string[][] = [];
   const unbalanced: string[] = [];
@@ -142,6 +147,8 @@ export function buildFec(
   const journalSeq = new Map<string, number>();
   let tierAccountLines = 0;
   let tierAccountMissing = 0;
+  let lignesLettrees = 0;
+  let lignesLettreesDatees = 0;
   let totalDebit = 0;
   let totalCredit = 0;
 
@@ -182,6 +189,12 @@ export function buildFec(
       const credit = l.credit || 0;
       totalDebit += debit;
       totalCredit += credit;
+      // P62 — DateLet : seulement si le code de lettrage n'a qu'une trace.
+      const dateLettrage = l.letter ? lettres.dates.get(l.letter) ?? "" : "";
+      if (l.letter) {
+        lignesLettrees += 1;
+        if (dateLettrage) lignesLettreesDatees += 1;
+      }
 
       rows.push([
         clean(journalCode),
@@ -198,8 +211,8 @@ export function buildFec(
         fecAmount(debit),
         fecAmount(credit),
         clean(l.letter || ""),
-        "", // DateLet : date de lettrage, non historisée à ce jour
-        fecDate(e.updatedAt), // ValidDate : dernière validation connue (voir contrôle)
+        fecDate(dateLettrage), // DateLet : trace de lettrage unique, sinon vide
+        fecDate(validations.dates.get(e.id)), // ValidDate : validation tracée, jamais updatedAt
         fecAmount(0), // Montantdevise : montants tenus en XOF, pas de devise étrangère
         "XOF",
       ]);
@@ -268,16 +281,22 @@ export function buildFec(
         : `${tierAccountLines - tierAccountMissing}/${tierAccountLines} ligne(s) de tiers portent un code auxiliaire${tierAccountMissing ? ` ; ${tierAccountMissing} sans tiers identifié — à compléter dans Comptabilité › Tiers › Tiers manquants` : ""}.`,
     },
     {
-      id: "lettrage",
-      label: "Lettrage et date de lettrage",
-      level: "warning",
-      detail: "DateLet non historisée : le code de lettrage est exporté, sa date reste vide.",
-    },
-    {
       id: "validDate",
       label: "Date de validation",
-      level: "warning",
-      detail: "Renseignée avec la dernière mise à jour de l'écriture : aucune date de validation dédiée n'est stockée.",
+      level: validations.sansTrace.length === 0 ? "ok" : "warning",
+      detail: validated.length === 0
+        ? "Aucune écriture validée dans le périmètre : rien à dater."
+        : validations.sansTrace.length === 0
+          ? `${validated.length}/${validated.length} écriture(s) portent une date de validation tracée.`
+          : `${validated.length - validations.sansTrace.length}/${validated.length} écriture(s) portent une date de validation tracée ; ${validations.sansTrace.length} sans trace (historique importé) : la colonne reste vide plutôt que d'exporter la date de dernière modification.`,
+    },
+    {
+      id: "lettrage",
+      label: "Lettrage et date de lettrage",
+      level: lignesLettrees === 0 || lignesLettreesDatees === lignesLettrees ? "ok" : "warning",
+      detail: lignesLettrees === 0
+        ? "Aucune ligne lettrée dans le périmètre : rien à dater."
+        : `${lignesLettrees} ligne(s) lettrée(s) ; ${lignesLettreesDatees} datée(s) par une trace de lettrage unique, ${lignesLettrees - lignesLettreesDatees} sans date (code réutilisé ou historique${lettres.codesAmbigus.length ? ` : ${lettres.codesAmbigus.slice(0, 5).join(", ")}` : ""}) — le code est exporté, la date reste vide.`,
     },
   ];
 

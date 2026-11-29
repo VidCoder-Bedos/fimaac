@@ -387,6 +387,11 @@ export interface JournalEntry {
   authorId: ID;
   validatorId: ID | null;
   status: EntryStatus;
+  /**
+   * P62 — date de validation effective (ISO). Absente de l'historique antérieur
+   * au champ : un FEC ne date pas ce qu'il ne sait pas (voir `fecDates.ts`).
+   */
+  validatedAt?: string | null;
   lines: JournalEntryLine[];
   /** Pièces justificatives rattachées (DocumentItem.id). */
   attachmentDocIds: ID[];

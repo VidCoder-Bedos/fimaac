@@ -14,6 +14,7 @@
 import type { Account, FiscalCheckDecision, JournalEntry, TaxAdjustment, TaxDeclaration } from "./types";
 import { movementsByAccount } from "./accounting";
 import { computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
+import { ventilateVat } from "./tvaVentilation";
 import { trialBalance } from "./accounting";
 import { liquidationDossier } from "./liasseLiquidation";
 import { entriesDeExercice, entriesForExercise } from "./periods";
@@ -188,6 +189,61 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
   // P51 — ne pas avoir encore déposé n'est pas une incohérence : on informe.
   if (declaredOfYear.length === 0) tvaSomme.status = "info";
   checks.push(tvaSomme);
+
+  // ---- 1bis. La ventilation par taux déclarée = celle des écritures ----
+  // P59 — la TVA peut être juste en montant et fausse en base : une facture à
+  // 9 % déclarée à 18 % laisse le total intact et la déclaration inexploitable.
+  // Les bases attendues sont celles des **périodes déclarées** : comparer une
+  // déclaration mensuelle à la ventilation de douze mois serait un faux écart.
+  if (declaredOfYear.length === 0) {
+    checks.push({
+      id: "tva-ventilation",
+      label: "Ventilation par taux déclarée = ventilation des écritures",
+      expected: 0,
+      actual: 0,
+      diff: 0,
+      status: "info",
+      detail: "Aucune déclaration TVA sur l'exercice : rien à rapprocher — l'absence de dépôt n'est pas un écart.",
+    });
+  } else {
+    const DECLARED_BAND = "Base HT ";
+    const declarees = new Map<string, number>();
+    for (const decl of declaredOfYear) {
+      for (const b of decl.breakdown) {
+        if (!b.label.startsWith(DECLARED_BAND)) continue;
+        const label = b.label.slice(DECLARED_BAND.length);
+        declarees.set(label, (declarees.get(label) ?? 0) + b.amount);
+      }
+    }
+    const entriesDeclarees = input.entries.filter((e) => moisDeclares.has(String(e.date ?? "").slice(0, 7)));
+    const ventilation = ventilateVat(entriesDeclarees, [], {
+      rates: [...new Set([input.tvaRate, 18, 9])].sort((a, b) => b - a),
+    });
+    const attendues = new Map(ventilation.bands.map((b) => [b.label, b.base]));
+    const labels = [...new Set([...attendues.keys(), ...declarees.keys()])];
+    const ecarts = labels.map((label) => ({
+      label,
+      declaree: Math.round(declarees.get(label) ?? 0),
+      attendue: Math.round(attendues.get(label) ?? 0),
+    })).map((e) => ({ ...e, diff: e.declaree - e.attendue }))
+      .filter((e) => e.declaree !== 0 || e.attendue !== 0);
+    const totalAttendu = ecarts.reduce((s, e) => s + e.attendue, 0);
+    const totalDeclare = ecarts.reduce((s, e) => s + e.declaree, 0);
+    const faux = ecarts.filter((e) => Math.abs(e.diff) > 1);
+    checks.push({
+      id: "tva-ventilation",
+      label: "Ventilation par taux déclarée = ventilation des écritures",
+      expected: totalAttendu,
+      actual: totalDeclare,
+      diff: totalDeclare - totalAttendu,
+      status: declarees.size === 0 ? "info" : faux.length === 0 ? "ok" : "critical",
+      detail: declarees.size === 0
+        ? "La déclaration ne détaille pas sa ventilation par taux : rien à rapprocher — ce n'est pas un écart."
+        : faux.length === 0
+          ? `Les ${ecarts.length} tranche(s) déclarées correspondent aux bases ventilées (${totalAttendu} FCFA).`
+          : `Tranches fausses : ${faux.map((e) => `${e.label} déclaré ${e.declaree} / ventilé ${e.attendue} (${e.diff > 0 ? "+" : ""}${e.diff})`).join(" ; ")}. Le total reste ${totalDeclare} FCFA : la TVA peut être juste et la base fausse.`,
+    });
+  }
 
   // ---- 2. Aucun mois déclaré deux fois ----
   const doubled = [...moisDeclares.entries()].filter(([, labels]) => labels.length > 1);

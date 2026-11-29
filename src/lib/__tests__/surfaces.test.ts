@@ -188,12 +188,6 @@ describe("Les graphiques : le libellé ne se peint pas de la couleur de la séri
     { file: "src/components/ui.tsx", hex: "#10b981", why: "halo flouté derrière une tuile KPI (décoration)" },
     { file: "src/components/ui.tsx", hex: "#f59e0b", why: "halo flouté derrière une tuile KPI (décoration)" },
     { file: "src/components/ui.tsx", hex: "#0ea5e9", why: "halo flouté derrière une tuile KPI (décoration)" },
-    { file: "src/pages/Dashboard.tsx", hex: "#34d399", why: "2e teinte de la barre de composition, nommée en légende" },
-    { file: "src/pages/Dashboard.tsx", hex: "#6ee7b7", why: "3e teinte de la barre de composition, nommée en légende" },
-    { file: "src/pages/Dashboard.tsx", hex: "#a3e635", why: "4e teinte de la barre de composition, nommée en légende" },
-    { file: "src/pages/Dashboard.tsx", hex: "#84cc16", why: "5e teinte de la barre de composition, nommée en légende" },
-    { file: "src/pages/Dashboard.tsx", hex: "#a78bfa", why: "teinte de la barre de composition des charges, nommée en légende" },
-    { file: "src/pages/Dashboard.tsx", hex: "#ec4899", why: "teinte de la barre de composition des charges, nommée en légende" },
   ];
 
   it("les teintes autrefois trop claires ne reviennent pas hors dérogation motivée", () => {
@@ -210,6 +204,15 @@ describe("Les graphiques : le libellé ne se peint pas de la couleur de la séri
       }
     }
     expect(failures).toEqual([]);
+  });
+
+  it("les séries du tableau de bord ne portent plus aucune couleur en dur", () => {
+    // P37 : la palette est la seule source. Un hex revenu dans un écran serait
+    // une couleur non mesurée — le garde-fou de la rampe ne la verrait pas.
+    const dash = read(join(ROOT, "src/pages/Dashboard.tsx"));
+    expect(dash.match(/#[0-9a-fA-F]{6}/g) ?? []).toEqual([]);
+    expect(dash).toContain("rampColor(");
+    expect(dash).toContain("SERIE_INK.");
   });
 
   it("chaque dérogation est motivée et réellement employée", () => {

@@ -136,29 +136,29 @@ export function monthlySeries(entries: JournalEntry[], months = 12): MonthPoint[
 /* ------------------------------------------------------------------ */
 /* Répartition par catégorie (charges et produits)                     */
 /* ------------------------------------------------------------------ */
-const CHARGE_CATS: { prefix: string; label: string; color: string }[] = [
-  { prefix: "60", label: "Achats", color: "#6366f1" },
-  { prefix: "61", label: "Transports", color: "#8b5cf6" },
-  { prefix: "62", label: "Services ext. A", color: "#a78bfa" },
-  { prefix: "63", label: "Services ext. B", color: "#c084fc" },
-  { prefix: "64", label: "Impôts & taxes", color: "#f59e0b" },
-  { prefix: "65", label: "Autres charges", color: "#f97316" },
-  { prefix: "66", label: "Charges de personnel", color: "#ef4444" },
-  { prefix: "67", label: "Frais financiers", color: "#ec4899" },
-  { prefix: "68", label: "Dotations", color: "#f43f5e" },
-  { prefix: "81", label: "Valeurs cessions", color: "#fb7185" },
+const CHARGE_CATS: { prefix: string; label: string }[] = [
+  { prefix: "60", label: "Achats" },
+  { prefix: "61", label: "Transports" },
+  { prefix: "62", label: "Services ext. A" },
+  { prefix: "63", label: "Services ext. B" },
+  { prefix: "64", label: "Impôts & taxes" },
+  { prefix: "65", label: "Autres charges" },
+  { prefix: "66", label: "Charges de personnel" },
+  { prefix: "67", label: "Frais financiers" },
+  { prefix: "68", label: "Dotations" },
+  { prefix: "81", label: "Valeurs cessions" },
 ];
 
-const PRODUIT_CATS: { prefix: string; label: string; color: string }[] = [
-  { prefix: "70", label: "Ventes & services", color: "#10b981" },
-  { prefix: "71", label: "Subventions", color: "#34d399" },
-  { prefix: "72", label: "Prod. immobilisés", color: "#6ee7b7" },
-  { prefix: "75", label: "Autres produits", color: "#a3e635" },
-  { prefix: "77", label: "Revenus financiers", color: "#84cc16" },
-  { prefix: "82", label: "Produits cessions", color: "#22c55e" },
+const PRODUIT_CATS: { prefix: string; label: string }[] = [
+  { prefix: "70", label: "Ventes & services" },
+  { prefix: "71", label: "Subventions" },
+  { prefix: "72", label: "Prod. immobilisés" },
+  { prefix: "75", label: "Autres produits" },
+  { prefix: "77", label: "Revenus financiers" },
+  { prefix: "82", label: "Produits cessions" },
 ];
 
-function buildSlices(entries: JournalEntry[], cats: { prefix: string; label: string; color: string }[]): CategorySlice[] {
+function buildSlices(entries: JournalEntry[], cats: { prefix: string; label: string }[]): CategorySlice[] {
   const moves = movementsByAccount(entries.filter((e) => e.status === "validated"));
   const out: CategorySlice[] = [];
   for (const cat of cats) {

@@ -3,6 +3,7 @@
 // Tous les graphiques sont responsive (viewBox + w-full) et lisibles.
 // ============================================================================
 import React from "react";
+import { SERIE_INK, SEUIL_INK, seuilInk } from "../lib/palette";
 
 /** Formateur monnaie compact par défaut. */
 const fmt = (n: number) => {
@@ -17,7 +18,7 @@ export const fmtMoney = fmt;
 /* ------------------------------------------------------------------ */
 /* Sparkline — mini-tendance inline pour les tuiles KPI                */
 /* ------------------------------------------------------------------ */
-export function Sparkline({ data, color = "#6366f1", height = 32, fill = true }: { data: number[]; color?: string; height?: number; fill?: boolean }) {
+export function Sparkline({ data, color = SERIE_INK.ca, height = 32, fill = true }: { data: number[]; color?: string; height?: number; fill?: boolean }) {
   if (data.length < 2) return <div style={{ height }} />;
   const max = Math.max(...data, 1);
   const min = Math.min(...data, 0);
@@ -66,7 +67,7 @@ export function TrendDelta({ current, previous, invert = false }: { current: num
 /* AreaTrend — courbe + aire avec grille, points et valeurs            */
 /* ------------------------------------------------------------------ */
 export function AreaTrend({
-  series, labels, color = "#6366f1", height = 220, yFormat = fmt, showValues = false,
+  series, labels, color = SERIE_INK.ca, height = 220, yFormat = fmt, showValues = false,
 }: { series: { name: string; data: number[]; color?: string }[]; labels: string[]; color?: string; height?: number; yFormat?: (n: number) => string; showValues?: boolean }) {
   const W = 700, H = 300, PAD = { l: 60, r: 16, t: 18, b: 32 };
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
@@ -179,7 +180,7 @@ export function GroupedBars({
 /* HBars — barres horizontales triées avec valeurs                     */
 /* ------------------------------------------------------------------ */
 export function HBars({
-  items, color = "#6366f1", formatter = fmt, max: maxProp,
+  items, color = SERIE_INK.ca, formatter = fmt, max: maxProp,
 }: { items: { label: string; value: number }[]; color?: string; formatter?: (n: number) => string; max?: number }) {
   const sorted = [...items].sort((a, b) => b.value - a.value);
   const max = maxProp ?? Math.max(...sorted.map((i) => Math.abs(i.value)), 1);
@@ -198,7 +199,7 @@ export function HBars({
             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
               <div
                 className="h-full rounded-full transition-all duration-700"
-                style={{ width: `${Math.min(100, pct)}%`, background: negative ? "linear-gradient(to right,#f43f5e,#fb7185)" : `linear-gradient(to right,${color},${color}bb)` }}
+                style={{ width: `${Math.min(100, pct)}%`, background: negative ? `linear-gradient(to right,${SEUIL_INK.bad},${SEUIL_INK.bad}bb)` : `linear-gradient(to right,${color},${color}bb)` }}
               />
             </div>
           </div>
@@ -225,7 +226,7 @@ export function Gauge({ value, size = 180, label, sublabel, color }: { value: nu
     const x2 = cx + r * Math.cos(to), y2 = cy - r * Math.sin(to);
     return `M${x1},${y1} A${r},${r} 0 ${Math.abs(from - to) > Math.PI ? 1 : 0} ${from > to ? 1 : 0} ${x2},${y2}`;
   };
-  const c = color ?? (clamped >= 80 ? "#059669" : clamped >= 60 ? "#d97706" : "#ef4444");
+  const c = color ?? seuilInk(clamped);
   return (
     <div className="relative inline-flex flex-col items-center" style={{ width: size }}>
       <svg width={size} height={size / 2 + 12} viewBox={`0 0 ${size} ${size / 2 + 12}`}>
@@ -270,7 +271,7 @@ export function RadialRings({ rings, size = 160 }: { rings: { label: string; val
 /* ScatterPlot — nuage de points avec axes et quadrants                */
 /* ------------------------------------------------------------------ */
 export function ScatterPlot({
-  points, xLabel, yLabel, height = 220, color = "#6366f1",
+  points, xLabel, yLabel, height = 220, color = SERIE_INK.ca,
 }: { points: { x: number; y: number; label: string; size?: number }[]; xLabel: string; yLabel: string; height?: number; color?: string }) {
   const W = 500, H = 300, PAD = { l: 56, r: 20, t: 16, b: 36 };
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
@@ -290,7 +291,7 @@ export function ScatterPlot({
       <text x={PAD.l - 6} y={PAD.t + ih} textAnchor="end" fontSize="9" fill="#64748b">{fmt(-maxY)}</text>
       {points.map((p, i) => (
         <g key={i}>
-          <circle cx={px(p.x)} cy={py(p.y)} r={p.size ?? 10} fill={p.y >= 0 ? color : "#f43f5e"} fillOpacity="0.75" stroke="#fff" strokeWidth="2" />
+          <circle cx={px(p.x)} cy={py(p.y)} r={p.size ?? 10} fill={p.y >= 0 ? color : SEUIL_INK.bad} fillOpacity="0.75" stroke="#fff" strokeWidth="2" />
           <text x={px(p.x)} y={py(p.y) - (p.size ?? 10) - 6} textAnchor="middle" fontSize="9" fontWeight="600" fill="#334155">{p.label}</text>
         </g>
       ))}
@@ -338,7 +339,7 @@ export function Waterfall({ steps, height = 220, formatter = fmt }: { steps: { l
         const x = PAD.l + i * (iw / bars.length) + (iw / bars.length - bw) / 2;
         const top = y(Math.max(b.from, b.to));
         const h = Math.max(2, Math.abs(y(b.from) - y(b.to)));
-        const c = b.type === "start" ? "#6366f1" : b.type === "total" ? (b.to >= 0 ? "#059669" : "#ef4444") : b.value >= 0 ? "#059669" : "#f43f5e";
+        const c = b.type === "start" ? SERIE_INK.ca : (b.type === "total" ? b.to : b.value) >= 0 ? SEUIL_INK.ok : SEUIL_INK.bad;
         return (
           <g key={i}>
             {i > 0 && b.type !== "total" && (
@@ -383,7 +384,7 @@ export function StackedComposition({ segments, height = 28 }: { segments: { labe
 /* ------------------------------------------------------------------ */
 /* MiniBars — petites barres verticales inline                         */
 /* ------------------------------------------------------------------ */
-export function MiniBars({ data, color = "#6366f1", height = 28 }: { data: number[]; color?: string; height?: number }) {
+export function MiniBars({ data, color = SERIE_INK.ca, height = 28 }: { data: number[]; color?: string; height?: number }) {
   const max = Math.max(...data, 1);
   return (
     <div className="flex items-end gap-0.5" style={{ height }}>

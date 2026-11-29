@@ -16,6 +16,7 @@ import { availableTemplates } from "../lib/actions";
 import { fcfa, formatDate, relativeTime } from "../lib/format";
 import type { Journal, Account, DocumentRequest, EntryTemplate, TaxPaymentRequest, ClientRequest, ClientRequestStatus } from "../lib/types";
 import { toast } from "../lib/toast";
+import { useOngletUrl } from "../lib/useOngletUrl";
 
 type Recurring = DocumentRequest["recurring"];
 
@@ -34,10 +35,14 @@ const DOC_REQUEST_STATUS_LABELS: Record<"to_request" | "sent" | "partial" | "rec
   overdue: "En retard",
 };
 
+/** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
+const ONGLETS: string[] = ["docs", "templates", "library", "tax", "client"];
+const ONGLETS_DEFAUT = "docs";
+
 export default function Requests() {
   const db = useDB();
   const { id: companyId } = useCompanyScope();
-  const [tab, setTab] = useState("docs");
+  const [tab, choisirOnglet] = useOngletUrl(ONGLETS, ONGLETS_DEFAUT);
   const company = db.companies.find((c) => c.id === companyId);
   const docReqs = db.documentRequests.filter((r) => r.companyId === companyId);
   // Correction LOT 11 : les modèles partagés (companyId null) sont visibles de toutes les entreprises
@@ -54,7 +59,7 @@ export default function Requests() {
         <StatCard title="Paiements fiscaux" value={String(taxPay.length)} icon={<CreditCard size={18} />} tone="amber" />
         <StatCard title="Demandes clients" value={String(clientReqs.length)} icon={<ClipboardList size={18} />} tone="sky" />
       </div>
-      <div className="mb-6"><Tabs active={tab} onChange={setTab} tabs={[{ id: "docs", label: "Demandes documentaires" }, { id: "templates", label: "Mes modèles" }, { id: "library", label: "Bibliothèque", icon: <Library size={15} /> }, { id: "tax", label: "Paiements fiscaux" }, { id: "client", label: "Demandes clients" }]} /></div>
+      <div className="mb-6"><Tabs active={tab} onChange={choisirOnglet} tabs={[{ id: "docs", label: "Demandes documentaires" }, { id: "templates", label: "Mes modèles" }, { id: "library", label: "Bibliothèque", icon: <Library size={15} /> }, { id: "tax", label: "Paiements fiscaux" }, { id: "client", label: "Demandes clients" }]} /></div>
       {tab === "docs" && <DocRequestsTab companyId={company.id} items={docReqs} journals={db.journals.filter((j) => j.companyId === company.id)} />}
       {tab === "templates" && <TemplatesTab companyId={company.id} items={templates} accounts={db.accounts.filter((a) => a.postable)} journals={db.journals.filter((j) => j.companyId === company.id)} />}
       {tab === "library" && <LibraryTab companyId={company.id} active={templates} all={db.entryTemplates} />}

@@ -12,6 +12,11 @@ import type { FieldDef, ClientRequest } from "../lib/clientCatalogTypes";
 import { financialSummary } from "../lib/accounting";
 import { fcfa, fcfaCompact, formatDate, formatDateTime, relativeTime } from "../lib/format";
 import { toast } from "../lib/toast";
+import { useOngletUrl } from "../lib/useOngletUrl";
+
+/** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
+const ONGLETS: string[] = ["cabinet", "mine", "new"];
+const ONGLETS_DEFAUT = "cabinet";
 
 export function PortalHome() {
   const db = useDB();
@@ -67,7 +72,7 @@ export function PortalRequests() {
   const db = useDB();
   const { user } = useAuth();
   const company = db.companies.find((c) => c.id === user?.companyId);
-  const [tab, setTab] = useState("cabinet");
+  const [tab, choisirOnglet] = useOngletUrl(ONGLETS, ONGLETS_DEFAUT);
   const [detail, setDetail] = useState<string | null>(null);
   const [formActe, setFormActe] = useState<string | null>(null);
   if (!company) return <Page><EmptyState icon={<ClipboardList />} title="Aucune entreprise" /></Page>;
@@ -77,12 +82,12 @@ export function PortalRequests() {
   return (
     <Page>
       <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Centre de demandes</h2><p className="text-sm text-slate-500">{company.name} — demandes du cabinet, mes demandes & formalités</p></div>
-      <div className="mb-6"><Tabs active={tab} onChange={setTab} tabs={[{ id: "cabinet", label: `Demandes du cabinet (${cabinetReqs.length})` }, { id: "mine", label: `Mes demandes (${myReqs.length})` }, { id: "new", label: "Nouvelle demande" }]} /></div>
+      <div className="mb-6"><Tabs active={tab} onChange={choisirOnglet} tabs={[{ id: "cabinet", label: `Demandes du cabinet (${cabinetReqs.length})` }, { id: "mine", label: `Mes demandes (${myReqs.length})` }, { id: "new", label: "Nouvelle demande" }]} /></div>
       {tab === "cabinet" && (<Card className="p-5"><SectionHeading title="Demandes du cabinet" subtitle="Pièces demandées par votre cabinet — téléversez vos documents" />{cabinetReqs.length === 0 ? <EmptyState icon={<FileText />} title="Aucune demande en attente" /> : (<div className="space-y-2">{cabinetReqs.map((r) => (<div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3"><div><div className="flex items-center gap-2"><Badge tone="indigo">{r.category}</Badge><p className="font-semibold text-slate-800">{r.docType}</p></div><p className="text-xs text-slate-500">Période {r.periodLabel} · échéance {formatDate(r.dueDate)}</p><p className="mt-1 text-xs text-slate-500">{r.message}</p></div><div className="flex items-center gap-2"><Badge tone={r.status === "received" ? "emerald" : r.status === "overdue" ? "rose" : "amber"}>{r.status}</Badge>{r.status !== "received" && (<label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"><UploadCloud size={14} /> Fournir<input type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { respondToDocRequest(r.id, company.id, f.name); toast("Pièce transmise au cabinet."); } }} /></label>)}</div></div>))}</div>)}</Card>)}
-      {tab === "mine" && (<Card className="p-5"><SectionHeading title="Mes demandes" subtitle="Formalités et services demandés au cabinet" action={<Button size="sm" onClick={() => setTab("new")}><Plus size={15} /> Nouvelle</Button>} />{myReqs.length === 0 ? <EmptyState icon={<ClipboardList />} title="Aucune demande" description="Créez votre première demande." /> : (<div className="space-y-2">{myReqs.map((r) => (<button key={r.id} onClick={() => setDetail(r.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3 text-left hover:bg-indigo-50/40"><div className="min-w-0"><div className="flex items-center gap-2"><span className="font-mono text-xs text-slate-500">{r.number}</span><p className="truncate font-semibold text-slate-800">{r.title}</p></div><p className="text-xs text-slate-500">{formatDate(r.createdAt)} · {r.messages.length} message(s)</p></div><Badge tone={STATUS_LABELS[r.status]?.tone}>{STATUS_LABELS[r.status]?.label}</Badge></button>))}</div>)}</Card>)}
+      {tab === "mine" && (<Card className="p-5"><SectionHeading title="Mes demandes" subtitle="Formalités et services demandés au cabinet" action={<Button size="sm" onClick={() => choisirOnglet("new")}><Plus size={15} /> Nouvelle</Button>} />{myReqs.length === 0 ? <EmptyState icon={<ClipboardList />} title="Aucune demande" description="Créez votre première demande." /> : (<div className="space-y-2">{myReqs.map((r) => (<button key={r.id} onClick={() => setDetail(r.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3 text-left hover:bg-indigo-50/40"><div className="min-w-0"><div className="flex items-center gap-2"><span className="font-mono text-xs text-slate-500">{r.number}</span><p className="truncate font-semibold text-slate-800">{r.title}</p></div><p className="text-xs text-slate-500">{formatDate(r.createdAt)} · {r.messages.length} message(s)</p></div><Badge tone={STATUS_LABELS[r.status]?.tone}>{STATUS_LABELS[r.status]?.label}</Badge></button>))}</div>)}</Card>)}
       {tab === "new" && (<div className="space-y-6">{FAMILIES.map((fam) => { const items = ACTES.filter((a) => a.family === fam.id); if (!items.length) return null; return (<div key={fam.id}><div className="mb-3 flex items-center gap-2"><span className="text-lg">{fam.icon}</span><h3 className="font-display text-sm font-bold uppercase tracking-wide text-slate-500">{fam.label}</h3></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((a) => (<Card key={a.id} hover className="cursor-pointer p-4" onClick={() => setFormActe(a.id)}><div className="flex items-start gap-3"><span className="text-2xl">{a.icon}</span><div><p className="font-bold text-slate-800">{a.label}</p><p className="mt-0.5 text-xs text-slate-500">{a.desc}</p></div></div></Card>))}</div></div>); })}</div>)}
       {detailReq && <DetailModal req={detailReq} authorId={user?.id || ""} onClose={() => setDetail(null)} />}
-      {formActe && <NewRequestModal acteId={formActe} companyId={company.id} orgId={company.organizationId} onClose={() => setFormActe(null)} onDone={() => { setFormActe(null); setTab("mine"); }} />}
+      {formActe && <NewRequestModal acteId={formActe} companyId={company.id} orgId={company.organizationId} onClose={() => setFormActe(null)} onDone={() => { setFormActe(null); choisirOnglet("mine"); }} />}
     </Page>
   );
 }

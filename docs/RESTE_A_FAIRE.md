@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #96.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #97.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -85,6 +85,7 @@
 | P79 | **Politique de tiers par dossier** : `exigerTiersALaValidation` refuse la validation d'une pièce dont une ligne 40x/41x n'a pas d'auxiliaire (comptes nommés) ; l'activation est refusée si des pièces **déjà** validées deviendraient fautives (62 dans la démonstration) ; réglage tracé | #94 |
 | P80 | **Réparation par compte** : `reparerTiersDuCompte` répare toutes les lignes incohérentes d'un compte d'un geste (tiers conforme ou détachement), sans toucher une ligne saine ; écran groupé par compte avec *Tout corriger* / *Tout détacher* | #95 |
 | P81 | **Réparation par (compte, tiers fautif)** : `reparerGroupeTiers` remplace un mauvais tiers posé sur un compte sans toucher aux autres auxiliaires du même compte ; écran « Tiers posé à tort » par groupe, réparation de compte conservée quand il n'y a qu'un coupable | #96 |
+| P82 | **Onglet partout** : `useOngletUrl` (une seule copie) migre les **huit** écrans à onglets simples et les deux écrans groupés ; la liste affichée est celle qui valide l'URL ; pilule animée par instance (`useId`) | #97 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -236,8 +237,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     absent de l'URL~~ — **fait (PR #92)** : `?onglet=` lu/écrit par les deux
     écrans, défaut non écrit, autres paramètres conservés. ~~ARIA partiel~~ —
     **fait (PR #92)** : `role="tablist"`/`tab`/`tabpanel`, flèches, Début/Fin,
-    focus suiveur. Reste : le sous-niveau coûte toujours un clic ; `Tabs` non
-    groupé hors URL.
+    focus suiveur. ~~`Tabs` non groupé hors URL~~ — **fait (PR #97)** :
+    `useOngletUrl` migre les huit autres écrans, la liste affichée est celle
+    qui valide ; ~~`layoutId` global~~ — **fait (PR #97)** : une pilule par
+    instance (`useId`). Reste : le sous-niveau coûte toujours un clic ; les
+    sous-vues qui ne sont pas des `Tabs` (filtres) restent hors URL.
 14. ~~**Parcours d'amorçage**~~ — **fait (PR #38)** : six étapes **déduites de
     l'état réel** (organisation, NIF, exercice ouvert, écritures, équilibre de la
     balance, liasse), chacune avec sa raison et son lien ; la carte disparaît

@@ -17,6 +17,7 @@ import { toast } from "../lib/toast";
 // P33 — le tri s'étend aux échéances : mêmes en-têtes, même annonce d'état.
 import { sortRows, type SortState } from "../lib/tableSort";
 import { SortableTh } from "../components/SortableTh";
+import { useOngletUrl } from "../lib/useOngletUrl";
 
 const STATUS_META: Record<string, { tone: BadgeTone; label: string; icon: React.ReactNode }> = {
   a_venir: { tone: "slate", label: "À venir", icon: <Clock size={12} /> },
@@ -79,11 +80,15 @@ function normalizeStatus(raw: string): string {
   return "a_venir";
 }
 
+/** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
+const ONGLETS: string[] = ["matrix", "calendar", "legal"];
+const ONGLETS_DEFAUT = "matrix";
+
 export default function Obligations() {
   const db = useDB();
   const { user } = useAuth();
   const { id: scopeCompanyId } = useCompanyScope();
-  const [tab, setTab] = useState("matrix");
+  const [tab, choisirOnglet] = useOngletUrl(ONGLETS, ONGLETS_DEFAUT);
   const [filterCat, setFilterCat] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [sort, setSort] = useState<SortState>(null);
@@ -264,7 +269,7 @@ export default function Obligations() {
         <StatCard title="🟢 Terminées" value={String(stats.terminees)} icon={<CheckCircle2 size={18} />} tone="emerald" />
       </div>
       <div className="mb-6">
-        <Tabs active={tab} onChange={setTab} tabs={[
+        <Tabs active={tab} onChange={choisirOnglet} tabs={[
           { id: "matrix", label: "Matrice des obligations", icon: <LayoutGrid size={15} /> },
           { id: "calendar", label: "Calendrier", icon: <CalendarDays size={15} /> },
           { id: "legal", label: "Calendrier légal", icon: <CalendarClock size={15} /> },

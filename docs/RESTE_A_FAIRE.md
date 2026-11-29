@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #86.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #87.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -75,6 +75,7 @@
 | P69 | **Un seul jugement sur un montant** : `parseAmount`/`normalizeHeader` uniques dans `balanceImport`, `balance6` les importe (adaptateur seul) ; suffixe D/C lu, `12,345` = 12 345, garde anti-duplication | #84 |
 | P70 | **Le montant partout** : `montant.ts` (une règle), quatre lecteurs y délèguent (`importers`, `format`, `entryImport`, `ocr`) ; « 1,250,000 » ne vaut plus 1 FCFA, « 2 500- » garde son signe ; un seul fichier juge un montant | #85 |
 | P71 | **Une date, un seul lecteur** : `date.ts` (série Excel, année à 2 chiffres, ISO non remplie, AAAAMMJJ), `parseImportDate`/`fecDate`/OCR y délèguent ; journal en séries Excel importé, FEC plus jamais daté vide | #86 |
+| P72 | **En-têtes de balance** : `balanceEntetes.ts` (vocabulaire français/anglais, SD/SC, colonnes signées, période N/N-1) ; `balanceImport` et `balance6` projettent — plus de position supposée quand un en-tête est reconnu | #87 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -323,8 +324,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     **jugement sur un montant** et la normalisation d'en-tête sont uniques
     (`balanceImport`), `balance6` les importe ; deux bugs réels corrigés
     (`500 000 D` refusé d'un côté et lu de l'autre, `12,345` lu 12) ; garde
-    anti-duplication sur le source. Reste : la **détection** de colonnes est
-    encore double. ~~Cinq fichiers jugeaient un montant~~ — **fait (PR #85)** :
+    anti-duplication sur le source. ~~La détection de colonnes~~ — **fait
+    (PR #87)** : `balanceEntetes.ts` porte l'unique lecture d'en-têtes (français,
+    anglais, `SD`/`SC`, colonnes signées, période N/N-1) ; `balanceImport` et
+    `balance6` n'en gardent que leur projection. Mesuré : une balance
+    « Compte · Libellé · Montant » passait de **0 ligne lue** à 2 lignes, et
+    `Débit N-1` n'est plus lu comme l'exercice courant. ~~Cinq fichiers jugeaient un montant~~ — **fait (PR #85)** :
     `montant.ts` porte la règle unique, `importers`, `format`, `entryImport` et
     `ocr` y délèguent (« 1,250,000 » valait 1 FCFA dans deux lecteurs,
     « 2 500- » perdait son signe) ; un test interdit une seconde

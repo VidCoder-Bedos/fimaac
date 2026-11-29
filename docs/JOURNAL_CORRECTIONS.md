@@ -838,3 +838,13 @@
 | Mesures | `46188` = **2026-06-15**, `45658` = 2025-01-01 · `15/06/26` = 2026-06-15, `15/06/99` = 1999-06-15 · `2026-6-5` → **20260605** au FEC (vide avant) · 13 formes reconnues, 11 refus vérifiés (`31/02/2026`, `2026-13-01`, série 60, texte) · journal en séries Excel : **2 écritures** importées, **0** date refusée (avant : 0 écriture, 3 refus) |
 | Vérifications | `tsc` 0 erreur · `vitest` **743/743** (73 fichiers, 5 nouveaux ; un test ajusté, justifié) · build 10,74 s · `check:conflicts` propre · démonstration inchangée (TVA 2 473 332, IS dû 201 900, actif = passif 27 960 921) |
 | Reste | Dates en lettres (`15 juin 2026`) non lues · pivot 69/70 conventionnel · l'OCR garde le texte brut sans dire pourquoi · détection de colonnes de balance encore double. |
+
+## P72 — Les en-têtes d'une balance : une seule détection (PR #87)
+| Point | Détail |
+|---|---|
+| Symptôme | Trois lots de suite avaient laissé la même limite écrite. Mesuré : `balance6` ne reconnaissait pas `Compte · Libellé · Montant`, `Balance`, ni `Account · Name · Debit · Credit` — il retombait sur une **position supposée** (SD 2, SC 3, SD N-1 4, SC N-1 5) et lisait **0 ligne** d'une balance pourtant lisible ; et `balanceImport` lisait `Débit N-1` **comme l'exercice courant**. |
+| Décision | **Une lecture d'en-tête, deux projections** : `balanceEntetes.ts` réunit le vocabulaire (français, anglais, `SD`/`SC`, soldes par côté, mouvements, colonnes signées) et attache une **période** à chaque colonne ; `balanceImport` projette sur cinq colonnes, `balance6` sur huit (soldes par côté → mouvements → colonne signée), sans jamais revenir à une position supposée quand un en-tête est reconnu. `normalizeHeader` devient unique et ré-exporté par les deux. |
+| Livré | `balanceEntetes.ts` · `balanceImport.ts` (projection + ré-export) · `balance6.ts` (projection, `mappingDepuisEntetes`) · `balanceEntetes.test.ts` (6 tests) |
+| Mesures | `Montant` : **0 ligne** lue avant → `layout = "solde"`, **2 lignes**, signe respecté · en-têtes anglais : position supposée → `code 0, label 1, débit 2, crédit 3` · `Débit N-1` seul : lecture muette → **refus explicite** (`ok: false`, 0 ligne) · `Montant N-1` : non lu → **2 lignes N-1** · totaux N identiques entre les deux lecteurs sur la même grille |
+| Vérifications | `tsc` 0 erreur · `vitest` **749/749** (74 fichiers, 6 nouveaux ; les 743 antérieurs passent sans retouche) · build 11,49 s · `check:conflicts` propre · démonstration inchangée (TVA 2 473 332, IS dû 201 900, actif = passif 27 960 921) |
+| Reste | Repli positionnel conservé (annoncé) pour les balances sans en-tête · une seule période N/N-1 · le vocabulaire reste une liste extensible, désormais dans un seul fichier. |

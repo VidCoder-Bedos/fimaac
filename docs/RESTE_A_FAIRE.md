@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #79.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #80.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -68,6 +68,7 @@
 | P62 | **Dates du FEC** : `validatedAt` au geste, relu dans l'audit à défaut, **vide** sans trace ; `DateLet` seulement si le code de lettrage a une trace unique ; 2 avertissements → 0 | #77 |
 | P63 | **Déficits fiscaux expirés** : fenêtre de report appliquée **pendant** le chaînage (5 ans, paramétrable et non vérifié), contrôle `deficit-expire` informatif et chiffré | #78 |
 | P64 | **Clôture étanche** : validation, contrepassation et lettrage refusés sur une période close ; clôture impossible sur des brouillons ; refus toujours motivés et affichés | #79 |
+| P65 | **Clôture d'exercice** : contrôle des prérequis (périodes closes, zéro brouillon), avertissements (aucune déclaration IS, dossier vide), geste tracé, réouverture qui ne déverrouille pas douze mois | #80 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

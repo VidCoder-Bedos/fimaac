@@ -143,3 +143,57 @@ export function describeAssignment(group: MissingTierGroup, tier: ThirdParty): s
   const n = group.lines.length;
   return `${n} ligne${n > 1 ? "s" : ""} du compte ${group.accountId} seront rattachées à ${tier.code} — ${tier.name}.`;
 }
+
+// ============================================================================
+// P76 — Un tiers et un compte doivent s'accorder
+//
+// La P75 a retiré le client de la liste d'un compte fournisseur — à l'écran.
+// L'action, elle, acceptait encore n'importe quel tiers sur n'importe quel
+// compte : c'était une règle d'interface, pas une règle de dossier. Ici la
+// règle est vérifiée là où l'écriture naît (`addEntry`, `updateEntry`), et le
+// refus est **motivé** : il nomme la ligne, le tiers et le compte.
+//
+// Ce qui reste permis, volontairement : une ligne de tiers **sans** tiers
+// (les écritures anciennes doivent rester modifiables — c'est la P75), et
+// l'affectation en masse d'un tiers d'un autre collectif depuis l'écran
+// Comptabilité (un dossier repris doit pouvoir rattacher un auxiliaire
+// historique). La compatibilité, elle, ne se négocie pas dans la saisie.
+// ============================================================================
+
+/** Une ligne d'écriture telle qu'elle arrive à l'action. */
+export interface LigneTiers {
+  accountId: string;
+  tierId?: string | null;
+}
+
+/**
+ * Motifs d'incohérence entre comptes et tiers, un par ligne fautive.
+ * Liste vide = tout s'accorde.
+ */
+export function incoherencesTiers(lignes: LigneTiers[], tiers: ThirdParty[]): string[] {
+  const motifs: string[] = [];
+  lignes.forEach((l, i) => {
+    const tierId = (l.tierId ?? "").trim();
+    if (!tierId) return;
+    const numero = i + 1;
+    const tiersTrouve = tiers.find((t) => t.id === tierId);
+    if (!tiersTrouve) {
+      motifs.push(`Ligne ${numero} : tiers inconnu du dossier (${tierId}).`);
+      return;
+    }
+    if (!isThirdPartyAccount(l.accountId)) {
+      motifs.push(
+        `Ligne ${numero} : le compte ${l.accountId} n'est pas un compte de tiers — un tiers ne se rattache qu'à un compte 40x ou 41x.`,
+      );
+      return;
+    }
+    if (!tierCompatibleAvecCompte(tiersTrouve, l.accountId)) {
+      const nature = tiersTrouve.type === "supplier" ? "fournisseur" : "client";
+      const attendu = expectedTierType(l.accountId) === "supplier" ? "fournisseur" : "client";
+      motifs.push(
+        `Ligne ${numero} : le tiers ${tiersTrouve.code} (${nature}) ne peut pas être rattaché au compte ${l.accountId} (compte ${attendu}).`,
+      );
+    }
+  });
+  return motifs;
+}

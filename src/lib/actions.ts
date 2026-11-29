@@ -20,7 +20,7 @@ import { nextEntryNumber } from "./entryNumbering";
 import { resolveAccountingDate, isValidIsoDate, entriesForExercise, entriesDeExercice, exerciceDe, entriesForMonth, entriesForQuarter, quarterOf, verrouEcriture } from "./periods";
 import { controlerClotureExercice } from "./clotureExercice";
 import { libelleEcart, verifierScellement, type FigureLiasse } from "./scellementLiasse";
-import { isThirdPartyAccount } from "./thirdParties";
+import { incoherencesTiers, isThirdPartyAccount } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
 import { ventilateVat } from "./tvaVentilation";
@@ -189,6 +189,13 @@ export function addEntry(companyId: string, data: { date: string; journalId: str
   const placement = resolveAccountingDate(data.date, db.fiscalYears, db.periods, { companyId });
   if (!placement.ok) {
     notify(currentOrgId() || "", "Saisie refusée", placement.message, "danger");
+    return "";
+  }
+  // P76 — la cohérence tiers/compte est une règle de dossier, pas d'écran :
+  // elle est vérifiée ici, et le refus nomme la ligne, le tiers et le compte.
+  const incoherences = incoherencesTiers(data.lines, db.tiers);
+  if (incoherences.length > 0) {
+    notify(currentOrgId() || "", "Écriture refusée", incoherences[0], "danger");
     return "";
   }
   const fy = placement.fiscalYear;
@@ -440,6 +447,12 @@ export function updateEntry(
   const placement = resolveAccountingDate(data.date, db.fiscalYears, db.periods, { companyId: e.companyId });
   if (!placement.ok) {
     return { ok: false, error: placement.message };
+  }
+
+  // P76 — même règle à la modification : un tiers incompatible se refuse ici.
+  const incoherences = incoherencesTiers(data.lines, db.tiers);
+  if (incoherences.length > 0) {
+    return { ok: false, error: incoherences[0] };
   }
 
   // Équilibre

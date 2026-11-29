@@ -13,7 +13,7 @@
  */
 import type { Account, FiscalCheckDecision, JournalEntry, TaxAdjustment, TaxDeclaration } from "./types";
 import { movementsByAccount } from "./accounting";
-import { computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
+import { analyserDeficitsReportables, computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
 import { ventilateVat } from "./tvaVentilation";
 import { trialBalance } from "./accounting";
 import { liquidationDossier } from "./liasseLiquidation";
@@ -315,6 +315,26 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
       "warning",
     ),
   );
+
+  // ---- 5 bis. Déficits expirés : la perte doit être dite, pas seulement subie ----
+  // P63 — un déficit dont la fenêtre de report est close ne réduit plus rien ;
+  // l'ignorer en silence donnerait un impôt juste sans que personne ne sache
+  // qu'un montant a été perdu en route.
+  const deficits = analyserDeficitsReportables(is, String(input.year));
+  if (deficits.expire > 0) {
+    const perimes = deficits.detail.filter((d) => d.expire);
+    checks.push({
+      id: "deficit-expire",
+      label: "Déficits fiscaux expirés",
+      expected: deficits.expire,
+      actual: 0,
+      diff: deficits.expire,
+      status: "info",
+      detail: `${deficits.expire} FCFA de déficit ne sont plus imputables (report limité à ${deficits.limiteAnnees} an(s), à confirmer) : ${perimes
+        .map((d) => `né en ${d.annee}, imputable jusqu'en ${d.derniereAnnee}, ${d.montant} FCFA`)
+        .join(" ; ")}. Le total encore reportable est de ${deficits.total} FCFA.`,
+    });
+  }
 
   // ---- 6. Déclaration IS vs liquidation de la liasse ----
   // P51 — sans déclaration IS, il n'y a rien à rapprocher : on le dit, on ne

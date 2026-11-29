@@ -84,7 +84,8 @@ describe("FEC — construction", () => {
   });
 
   it("renseigne les libellés de journal, la devise et la date de validation", () => {
-    const r = buildFec([entry({})], journals, accounts, tiers);
+    // P62 — la date de validation vient de la validation, jamais d'updatedAt.
+    const r = buildFec([entry({ validatedAt: "2026-03-06T10:00:00.000Z" })], journals, accounts, tiers);
     expect(r.rows[0][0]).toBe("VE");
     expect(r.rows[0][1]).toBe("Journal des ventes");
     expect(r.rows[0][17]).toBe("XOF");

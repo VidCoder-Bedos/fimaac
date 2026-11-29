@@ -1,4 +1,4 @@
-import type { JournalEntry, Account, ThirdParty } from "./types";
+import type { JournalEntry, Account, ThirdParty, AuditLog } from "./types";
 import { accountSituation } from "./accounting";
 import { daysUntil } from "./format";
 import { buildFec, fecFileName, type FecScope } from "./fec";
@@ -90,8 +90,10 @@ export function exportFEC(
   companyName: string,
   tiers: ThirdParty[] = [],
   scope: FecScope | null = null,
+  /** P62 — sans journal d'audit, les dates de validation et de lettrage restent vides. */
+  auditLogs: AuditLog[] = [],
 ) {
-  const report = buildFec(entries, journals, accounts, tiers, scope);
+  const report = buildFec(entries, journals, accounts, tiers, scope, auditLogs);
   dl(fecFileName(companyName, new Date(), scope?.label), report.content, "text/plain;charset=utf-8");
   return report;
 }

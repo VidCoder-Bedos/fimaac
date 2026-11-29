@@ -148,7 +148,9 @@ export function Reports() {
   const companyYears = db.fiscalYears.filter((fy) => fy.companyId === companyId);
   const activeYear = companyYears.find((fy) => fy.label === fecYear) || companyYears[0];
   const fecScope: FecScope | null = activeYear ? fecScopeFromFiscalYear(activeYear) : null;
-  const fec = buildFec(entries, db.journals, db.accounts, tiers, fecScope);
+  // P62 — le FEC lit les dates de validation et de lettrage dans l'audit.
+  const fecAudit = db.auditLogs.filter((l) => l.organizationId === company.organizationId);
+  const fec = buildFec(entries, db.journals, db.accounts, tiers, fecScope, fecAudit);
   const aPayer = eche.filter((e) => e.type === "supplier");
   const aRecevoir = eche.filter((e) => e.type === "customer");
   const exportBalance = () => downloadCSV(`balance_${company.name}.csv`, [["Compte", "Libellé", "Débit", "Crédit", "Solde D", "Solde C"], ...tb.map((r) => [r.code, r.label, r.debit, r.credit, r.soldeDebit, r.soldeCredit])]);
@@ -182,7 +184,7 @@ export function Reports() {
                       {companyYears.map((fy) => <option key={fy.id} value={fy.label}>{fy.label}{fy.status === "closed" ? " (clôturé)" : ""}</option>)}
                     </Select>
                   )}
-                  <Button size="sm" onClick={() => exportFEC(entries, db.journals, db.accounts, company.name, tiers, fecScope)}><Download size={14} /> Générer le FEC (.txt)</Button>
+                  <Button size="sm" onClick={() => exportFEC(entries, db.journals, db.accounts, company.name, tiers, fecScope, fecAudit)}><Download size={14} /> Générer le FEC (.txt)</Button>
                 </div>
               }
             />

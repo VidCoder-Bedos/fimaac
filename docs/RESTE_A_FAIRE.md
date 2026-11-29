@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #76.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #77.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -65,6 +65,7 @@
 | P59 | **Contrôle de ventilation TVA** : base déclarée par taux = ventilation des écritures des périodes déclarées (une répartition fausse à total juste est critique) | #74 |
 | P60 | **Aucun écran muet** : états financiers, paie, banque et notes annexes branchés sur le parcours d'amorçage (`missingFor`), avec garde-fou de test | #75 |
 | P61 | **Périodicité TVA vs CA** : recommandation chiffrée (CA, seuil, écart), bascule jamais automatique ; seuil 50 000 000 **non vérifié**, paramétrable | #76 |
+| P62 | **Dates du FEC** : `validatedAt` au geste, relu dans l'audit à défaut, **vide** sans trace ; `DateLet` seulement si le code de lettrage a une trace unique ; 2 avertissements → 0 | #77 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -100,8 +101,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    `CompAuxNum` alimenté, numérotation continue par journal, contrôles statués.
    ~~Reste : filtrer par **exercice**~~ — **fait (PR #28)** : périmètre
    d'exercice bornes incluses, nombre d'écritures écartées affiché, nom de
-   dépôt suffixé. Reste : historiser une **date de validation** et une **date
-   de lettrage** réelles, et ~~renseigner les tiers~~ — **outil livré (PR #29)** :
+   dépôt suffixé. ~~Historiser une date de validation et une date de lettrage
+   réelles~~ — **fait (PR #77)** : `validatedAt` écrit au geste, relu dans
+   l'audit chaîné pour l'historique, **vide** quand aucune trace n'existe (jamais
+   `updatedAt`) ; `DateLet` seulement si le code de lettrage a une trace unique.
+   Reste : porter les **identifiants de ligne** dans la trace de lettrage, et
+   ~~renseigner les tiers~~ — **outil livré (PR #29)** :
    l'écran « Tiers manquants » liste les **62 lignes sur 67**, propose les tiers
    du bon collectif et affecte par compte ou ligne à ligne, avec audit. Reste :
    **affecter effectivement** le dossier de démonstration (c'est une décision de

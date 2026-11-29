@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #94.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #95.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -83,6 +83,7 @@
 | P77 | **Onglet dans l'URL** : `ongletUrl.ts` (`lireOnglet` valide, `ecrireOnglet` conserve les autres paramètres et retire le défaut, `urlAvecOnglet`) ; Comptabilité et Liasse lisent/écrivent `?onglet=`, changement d'onglet après import compris ; `Tabs` devient un vrai `tablist` (flèches, Début/Fin, focus suiveur) | #92 |
 | P78 | **Balayage des tiers** : `lignesIncoherentes` nomme les lignes **déjà** enregistrées dont le tiers ne s'accorde pas avec le compte (pièce, ligne, compte, motif) ; `corrigerTiersLigne` (tiers conforme obligatoire) et `detacherTiersLigne` réparent ; bloc « Rattachements incohérents » dans l'onglet Tiers | #93 |
 | P79 | **Politique de tiers par dossier** : `exigerTiersALaValidation` refuse la validation d'une pièce dont une ligne 40x/41x n'a pas d'auxiliaire (comptes nommés) ; l'activation est refusée si des pièces **déjà** validées deviendraient fautives (62 dans la démonstration) ; réglage tracé | #94 |
+| P80 | **Réparation par compte** : `reparerTiersDuCompte` répare toutes les lignes incohérentes d'un compte d'un geste (tiers conforme ou détachement), sans toucher une ligne saine ; écran groupé par compte avec *Tout corriger* / *Tout détacher* | #95 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -273,7 +274,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     ~~Bloquer les lignes de tiers sans auxiliaire à la validation~~ — **fait
     (PR #94)** : `exigerTiersALaValidation` (par dossier, tracé) refuse la
     validation en nommant les comptes, et refuse de s'activer si les pièces
-    déjà validées deviendraient fautives.
+    déjà validées deviendraient fautives. ~~Correction en masse du balayage~~ —
+    **fait (PR #95)** : `reparerTiersDuCompte` répare un compte entier, écran
+    groupé. Reste : réparation à la carte et comptes à **plusieurs**
+    auxiliaires (tiers commun impossible) — le détail ligne à ligne reste le
+    chemin sûr.
 17. **Mono-devise / mono-pays** — la promesse « espace OHADA » n'est pas tenue
     au-delà du Togo (country packs à prévoir). Première brique posée par la
     **PR #53** : le **pays du tiers** et le régime de TVA qui en découle.

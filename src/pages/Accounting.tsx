@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Search, BookOpen, FileText, ListTree, Scale, Trash2, Check, X, Eye, RotateCcw, AlertTriangle, Download, Link2, Wand2, Users, ArrowLeftRight, Lock, Unlock, Paperclip, Pencil, Upload, Info } from "lucide-react";
 import { useDB } from "../lib/store";
@@ -27,7 +26,7 @@ import { Can } from "../components/Can";
 import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components/DocumentViewer";
 import type { DocumentItem } from "../lib/types";
 import { toast, toastError, toastSuccess } from "../lib/toast";
-import { ecrireOnglet, lireOnglet } from "../lib/ongletUrl";
+import { useOngletUrl } from "../lib/useOngletUrl";
 
 /** P77 — les onglets vivent aussi dans l'URL : `#/accounting?onglet=balance`. */
 const GROUPES_ONGLETS: TabGroupe[] = [
@@ -54,12 +53,7 @@ export default function Accounting() {
   const { id: companyId } = useCompanyScope();
   // P77 — l'onglet actif est dans l'URL : un rechargement le retrouve, un lien
   // le partage. Les identifiants restent ceux de P68.
-  const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState(() => lireOnglet(params.toString(), ONGLETS_IDS, ONGLET_DEFAUT));
-  const choisirOnglet = (id: string) => {
-    setTab(id);
-    setParams(new URLSearchParams(ecrireOnglet(id, ONGLETS_IDS, ONGLET_DEFAUT, params.toString()).slice(1)), { replace: true });
-  };
+  const [tab, choisirOnglet] = useOngletUrl(ONGLETS_IDS, ONGLET_DEFAUT);
   /** Écriture en cours d'édition (null = création). */
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);

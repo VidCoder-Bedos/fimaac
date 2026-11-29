@@ -24,8 +24,7 @@ import PrintSheet from "../components/PrintSheet";
 import LiassePrint from "../components/LiassePrint";
 import { fcfa, fcfaCompact } from "../lib/format";
 import { toast } from "../lib/toast";
-import { ecrireOnglet, lireOnglet } from "../lib/ongletUrl";
-import { useSearchParams } from "react-router-dom";
+import { useOngletUrl } from "../lib/useOngletUrl";
 
 /** P77 — les onglets vivent aussi dans l'URL : `#/liasse?onglet=checks`. */
 const GROUPES_ONGLETS: TabGroupe[] = [
@@ -53,13 +52,8 @@ export default function Liasse() {
   const db = useDB();
   const { id: companyId } = useCompanyScope();
   // P77 — l'onglet actif est dans l'URL (y compris quand le code change d'onglet
-  // après un import : `choisirOnglet` remplace `setTab`).
-  const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState(() => lireOnglet(params.toString(), ONGLETS_IDS, ONGLET_DEFAUT));
-  const choisirOnglet = (id: string) => {
-    setTab(id);
-    setParams(new URLSearchParams(ecrireOnglet(id, ONGLETS_IDS, ONGLET_DEFAUT, params.toString()).slice(1)), { replace: true });
-  };
+  // après un import : `choisirOnglet` remplace aussi l'ancien état local).
+  const [tab, choisirOnglet] = useOngletUrl(ONGLETS_IDS, ONGLET_DEFAUT);
   const [prev, setPrev] = useState<BalanceRow[] | null>(null);
   const [cur, setCur] = useState<BalanceRow[] | null>(null);
   const [loading, setLoading] = useState("");

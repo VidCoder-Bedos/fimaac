@@ -16,7 +16,7 @@
 export const CLE_ONGLET = "onglet";
 
 /** Lit l'onglet demandé ; un onglet inconnu retombe sur le défaut, sans erreur. */
-export function lireOnglet(recherche: string, valides: string[], defaut: string): string {
+export function lireOnglet(recherche: string, valides: readonly string[], defaut: string): string {
   const params = new URLSearchParams(recherche.startsWith("?") ? recherche.slice(1) : recherche);
   const demande = (params.get(CLE_ONGLET) || "").trim();
   return valides.includes(demande) ? demande : defaut;
@@ -27,7 +27,7 @@ export function lireOnglet(recherche: string, valides: string[], defaut: string)
  * paramètres. L'onglet par défaut est retiré (pas de `?onglet=chart` inutile).
  * Rend `""` (et non `"?"`) quand il ne reste rien.
  */
-export function ecrireOnglet(onglet: string, valides: string[], defaut: string, recherche = ""): string {
+export function ecrireOnglet(onglet: string, valides: readonly string[], defaut: string, recherche = ""): string {
   const params = new URLSearchParams(recherche.startsWith("?") ? recherche.slice(1) : recherche);
   const retenu = valides.includes(onglet) ? onglet : defaut;
   if (retenu === defaut) params.delete(CLE_ONGLET);
@@ -37,6 +37,6 @@ export function ecrireOnglet(onglet: string, valides: string[], defaut: string, 
 }
 
 /** L'URL complète à réécrire (chemin + recherche + ancre), sans rechargement. */
-export function urlAvecOnglet(chemin: string, recherche: string, hash: string, onglet: string, valides: string[], defaut: string): string {
+export function urlAvecOnglet(chemin: string, recherche: string, hash: string, onglet: string, valides: readonly string[], defaut: string): string {
   return `${chemin}${ecrireOnglet(onglet, valides, defaut, recherche)}${hash}`;
 }

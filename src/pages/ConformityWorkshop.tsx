@@ -7,6 +7,11 @@ import { Page } from "../components/Layout";
 import { Card, Badge, EmptyState, StatCard, Tabs } from "../components/ui";
 import { usePortfolioCoherence, useLiveCoherence } from "../lib/liveCoherence";
 import { seuilInk } from "../lib/palette";
+import { useOngletUrl } from "../lib/useOngletUrl";
+
+/** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
+const ONGLETS: string[] = ["coherence", "normatif", "anomalies"];
+const ONGLETS_DEFAUT = "coherence";
 
 export default function ConformityWorkshop() {
   const db = useDB();
@@ -54,7 +59,7 @@ export default function ConformityWorkshop() {
 function SessionDetail({ companyId, companyName, onBack }: { companyId: string; companyName: string; onBack: () => void }) {
   const db = useDB();
   const live = useLiveCoherence(companyId);
-  const [tab, setTab] = useState("coherence");
+  const [tab, choisirOnglet] = useOngletUrl(ONGLETS, ONGLETS_DEFAUT);
   const cats = useMemo(() => [...new Set(live.coherence.lines.map((l) => l.cat))], [live.coherence.lines]);
   return (
     <div>
@@ -63,7 +68,7 @@ function SessionDetail({ companyId, companyName, onBack }: { companyId: string; 
         <div><h2 className="text-xl font-black tracking-tight text-slate-900">{companyName}</h2><p className="flex items-center gap-1.5 text-sm text-slate-500"><span className="live-dot h-2 w-2 rounded-full bg-emerald-600" /> Cohérence en direct · recalculée à chaque modification</p></div>
         <div className="ml-auto flex items-center gap-2"><Badge tone={live.score >= 80 ? "emerald" : live.score >= 60 ? "amber" : "rose"}>Score {live.score}%</Badge><Badge tone="sky">Cohérence {live.coherence.score}%</Badge><Badge tone="violet">Normatif {live.normative.score}%</Badge></div>
       </div>
-      <div className="mb-6"><Tabs active={tab} onChange={setTab} tabs={[{ id: "coherence", label: `Contrôles C1…C9 (${live.coherence.lines.length})` }, { id: "normatif", label: `Plan normatif (${live.normative.checks.length})` }, { id: "anomalies", label: `Anomalies (${live.openIssues})` }]} /></div>
+      <div className="mb-6"><Tabs active={tab} onChange={choisirOnglet} tabs={[{ id: "coherence", label: `Contrôles C1…C9 (${live.coherence.lines.length})` }, { id: "normatif", label: `Plan normatif (${live.normative.checks.length})` }, { id: "anomalies", label: `Anomalies (${live.openIssues})` }]} /></div>
       {tab === "coherence" && (
         <Card className="p-5">
           <div className="mb-3 flex flex-wrap gap-2"><Badge tone="emerald">OK! {live.coherence.okCount}</Badge><Badge tone="rose">Déséquilibrés {live.coherence.koCount}</Badge><Badge tone="amber">Avertissements {live.coherence.warnCount}</Badge></div>

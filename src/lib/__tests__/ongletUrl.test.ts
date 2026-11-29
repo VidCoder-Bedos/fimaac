@@ -50,11 +50,11 @@ describe("P77 — l'onglet dans l'URL", () => {
   });
 
   it("les deux écrans lisent et écrivent l'onglet, et les onglets sont de vrais onglets", () => {
+    // P82 — la mécanique est désormais dans `useOngletUrl` (une seule copie) ;
+    // le garde-fou exige donc le hook, pas les deux fonctions recopiées.
     for (const page of ["src/pages/Accounting.tsx", "src/pages/Liasse.tsx"]) {
       const src = lire(page);
-      expect(src).toContain("lireOnglet(");
-      expect(src).toContain("ecrireOnglet(");
-      expect(src).toContain("useSearchParams");
+      expect(src).toContain("useOngletUrl(");
       expect(src).toContain("choisirOnglet");
       // Le tableau d'onglets est une constante : ses identifiants servent à valider l'URL.
       expect(src).toContain("ONGLETS_IDS");

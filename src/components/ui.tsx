@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -296,6 +296,10 @@ export function Tabs({ tabs, active, onChange }: { tabs: { id: string; label: st
   // P77 — un vrai jeu d'onglets : `role="tablist"`, flèches gauche/droite,
   // Début/Fin, et le focus qui suit la sélection (le clavier ne reste pas
   // coincé sur l'onglet quitté).
+  // P82 — le « pilule » animée ne se partage plus entre deux jeux d'onglets :
+  // avec un `layoutId` global, elle glissait d'une barre à l'autre quand un
+  // second `Tabs` apparaissait sur l'écran.
+  const idPilule = `tab-bg-${useId()}`;
   const deplacer = (e: React.KeyboardEvent) => {
     const index = tabs.findIndex((t) => t.id === active);
     if (index < 0) return;
@@ -322,7 +326,7 @@ export function Tabs({ tabs, active, onChange }: { tabs: { id: string; label: st
           onClick={() => onChange(t.id)}
           className={cn("relative flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-all", active === t.id ? "text-indigo-700" : "text-slate-500 hover:text-slate-800")}
         >
-          {active === t.id && <motion.span layoutId="tab-bg" className="absolute inset-0 rounded-lg bg-white shadow-sm" transition={{ type: "spring", duration: 0.4 }} />}
+          {active === t.id && <motion.span layoutId={idPilule} className="absolute inset-0 rounded-lg bg-white shadow-sm" transition={{ type: "spring", duration: 0.4 }} />}
           <span className="relative z-10 flex items-center gap-1.5">{t.icon}{t.label}</span>
         </button>
       ))}

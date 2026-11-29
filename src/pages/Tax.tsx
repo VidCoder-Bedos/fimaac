@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { Receipt, AlertTriangle, Check, FileDown, CalendarClock, ShieldAlert, Info } from "lucide-react";
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
@@ -24,14 +23,20 @@ import { PAYS, paysDossierDe, paysLabel } from "../lib/pays";
 import type { TaxRegime } from "../lib/types";
 import type { TaxRuleRef, DeclarationStatus } from "../lib/types";
 import { toast } from "../lib/toast";
+import { useOngletUrl } from "../lib/useOngletUrl";
+
+/** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante).
+ *  P56 — la vue cabinet ouvrait `?onglet=controles` : le comportement est
+ *  conservé, et les quatre autres onglets deviennent partageables aussi. */
+const ONGLETS: string[] = ["calc", "tva", "rules", "controles", "deadlines"];
+const ONGLETS_DEFAUT = "calc";
 
 export default function Tax() {
   const db = useDB();
   const { id: companyId } = useCompanyScope();
-  // P56 — la vue cabinet peut ouvrir directement un dossier sur ses contrôles
-  // fiscaux (`?onglet=controles`) ; l'onglet reste pilotable à la main ensuite.
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get("onglet") === "controles" ? "controles" : "calc");
+  // P82 — l'onglet est dans l'URL (et validé) : `?onglet=controles` continue
+  // d'ouvrir les contrôles fiscaux, et les autres onglets se partagent aussi.
+  const [tab, choisirOnglet] = useOngletUrl(ONGLETS, ONGLETS_DEFAUT);
   // P52 — décision en cours de saisie sur un contrôle (note obligatoire).
   const [decision, setDecision] = useState<{ checkId: string; status: "justifie" | "corrige"; note: string } | null>(null);
   // P54 — la déclaration générée montre son détail (les trois mois d'un trimestre).
@@ -214,7 +219,7 @@ export default function Tax() {
           </div>
         ) : null}
       </Card>
-      <div className="mb-6"><Tabs active={tab} onChange={setTab} tabs={[{ id: "calc", label: "Calculs", icon: <Receipt size={15} /> }, { id: "tva", label: "Grille TVA", icon: <Receipt size={15} /> }, { id: "rules", label: "Moteur réglementaire", icon: <ShieldAlert size={15} /> }, { id: "controles", label: "Contrôles fiscaux", icon: <ShieldAlert size={15} /> }, { id: "deadlines", label: "Échéances & déclarations", icon: <CalendarClock size={15} /> }]} /></div>
+      <div className="mb-6"><Tabs active={tab} onChange={choisirOnglet} tabs={[{ id: "calc", label: "Calculs", icon: <Receipt size={15} /> }, { id: "tva", label: "Grille TVA", icon: <Receipt size={15} /> }, { id: "rules", label: "Moteur réglementaire", icon: <ShieldAlert size={15} /> }, { id: "controles", label: "Contrôles fiscaux", icon: <ShieldAlert size={15} /> }, { id: "deadlines", label: "Échéances & déclarations", icon: <CalendarClock size={15} /> }]} /></div>
       {tab === "calc" && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card className="p-5">

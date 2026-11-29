@@ -9,6 +9,7 @@ import { changePlan, payInvoice, changeOwnPassword, changeOwnEmail } from "../li
 import { ROLE_LABELS } from "../lib/permissions";
 import { fcfa, formatDate } from "../lib/format";
 import { toast } from "../lib/toast";
+import { useOngletUrl } from "../lib/useOngletUrl";
 
 const PLANS = [
   { id: "trial", name: "Essai", price: 0, features: ["1 cabinet", "3 utilisateurs", "Tous les modules"] },
@@ -17,10 +18,14 @@ const PLANS = [
   { id: "enterprise", name: "Enterprise", price: 250000, features: ["Illimité", "Multi-pays OHADA", "API & support"] },
 ] as const;
 
+/** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
+const ONGLETS: string[] = ["profile", "security", "org", "data"];
+const ONGLETS_DEFAUT = "profile";
+
 export function Settings() {
   const db = useDB();
   const { user } = useAuth();
-  const [tab, setTab] = useState("profile");
+  const [tab, choisirOnglet] = useOngletUrl(ONGLETS, ONGLETS_DEFAUT);
   // P12 — une réinitialisation ne se demande pas dans un `confirm()` natif, qui
   // ne dit ni ce qui est effacé ni ce qui est conservé.
   const [confirmReset, setConfirmReset] = useState(false);
@@ -31,7 +36,7 @@ export function Settings() {
     <Page>
       <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Paramètres</h2><p className="text-sm text-slate-500">Compte, organisation & données</p></div>
       {/* LOT 5 — l'entreprise peut changer ses coordonnées de connexion elle-même */}
-      <div className="mb-6"><Tabs active={tab} onChange={setTab} tabs={[{ id: "profile", label: "Profil" }, { id: "security", label: "Sécurité", icon: <KeyRound size={15} /> }, { id: "org", label: "Organisation" }, { id: "data", label: "Données" }]} /></div>
+      <div className="mb-6"><Tabs active={tab} onChange={choisirOnglet} tabs={[{ id: "profile", label: "Profil" }, { id: "security", label: "Sécurité", icon: <KeyRound size={15} /> }, { id: "org", label: "Organisation" }, { id: "data", label: "Données" }]} /></div>
       {tab === "profile" && (
         <Card className="p-6"><SectionHeading title="Profil utilisateur" />
           <div className="flex items-center gap-4"><Avatar name={`${user.firstName} ${user.lastName}`} color={user.avatarColor} size={64} /><div><p className="text-lg font-bold text-slate-900">{user.firstName} {user.lastName}</p><p className="text-sm text-slate-500">{user.email}</p><Badge tone="indigo">{ROLE_LABELS[user.role]}</Badge></div></div>

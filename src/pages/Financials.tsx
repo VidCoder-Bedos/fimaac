@@ -12,7 +12,7 @@ import { fcfa, fcfaCompact, formatDate } from "../lib/format";
 import { buildStatements, runChecks } from "../lib/liasse";
 import { runCrossChecks } from "../lib/crossCheck";
 import { runCabinetFiscalChecks } from "../lib/fiscalCoherence";
-import { exerciceOuvert } from "../lib/periods";
+import { exerciceDe, exerciceOuvert } from "../lib/periods";
 import PrintSheet from "../components/PrintSheet";
 import StatementsPrint from "../components/StatementsPrint";
 import { buildFec, fecScopeFromFiscalYear, type FecScope } from "../lib/fec";
@@ -253,6 +253,7 @@ export function Compliance() {
   const tauxTva = db.taxRules.find((r) => r.code === "TVA")?.rate ?? 18;
   const cabinet = runCabinetFiscalChecks(db.companies.map((c) => {
     const exercice = exerciceDuDossier(c.id);
+    const bornesExercice = exerciceDe(db.fiscalYears, c.id, exercice);
     return {
       company: { id: c.id, name: c.tradeName || c.name, tvaPeriodicity: c.tvaPeriodicity },
       entries: db.entries.filter((e) => e.companyId === c.id),
@@ -261,6 +262,8 @@ export function Compliance() {
       taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === c.id),
       tvaRate: tauxTva,
       exercise: exercice,
+      // P58 — et sur ses dates : un exercice décalé n'est pas une année civile.
+      bornes: bornesExercice ? { startDate: bornesExercice.startDate, endDate: bornesExercice.endDate } : undefined,
       // P52 — une décision prise dans le dossier se voit aussi côté cabinet.
       decisions: db.fiscalCheckDecisions.filter((d) => d.companyId === c.id && d.exercise === exercice),
     };

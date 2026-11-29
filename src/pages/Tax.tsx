@@ -6,7 +6,7 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Tabs, Field, Select, Textarea } from "../components/ui";
 import { computeTax } from "../lib/tax";
 import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
-import { entriesForExercise, entriesForMonth, entriesForQuarter, exerciceOuvert, quarterOf } from "../lib/periods";
+import { entriesDeExercice, entriesForExercise, entriesForMonth, entriesForQuarter, exerciceDe, exerciceOuvert, libelleExercice, quarterOf } from "../lib/periods";
 import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
 import { totalAdjustments } from "../lib/fiscalite";
@@ -39,12 +39,19 @@ export default function Tax() {
   // P56 — l'exercice par défaut est celui que le dossier tient réellement
   // (exercice ouvert), plus l'année civile du jour.
   const [exercise, setExercise] = useState(() => exerciceOuvert(db.fiscalYears, companyId || ""));
+  // P58 — la liste porte le libellé réel de l'exercice (décalé ou non), et la
+  // valeur transmise reste sa clef (année de début), comme partout ailleurs.
   const exercicesDisponibles = useMemo(() => {
-    const ouverts = db.fiscalYears.filter((f) => f.companyId === companyId);
-    const liste = new Set(ouverts.map((f) => f.startDate.slice(0, 4)));
-    liste.add(exercise);
-    return [...liste].sort().reverse();
+    const duDossier = db.fiscalYears.filter((f) => f.companyId === companyId);
+    const liste = new Map(duDossier.map((f) => [f.startDate.slice(0, 4), libelleExercice(f)]));
+    if (!liste.has(exercise)) liste.set(exercise, `Exercice ${exercise}`);
+    return [...liste.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [db.fiscalYears, companyId, exercise]);
+  // P58 — les dates de l'exercice choisi : écritures bornées, contrôles bornés.
+  const exerciceChoisi = useMemo(
+    () => exerciceDe(db.fiscalYears, companyId || "", exercise),
+    [db.fiscalYears, companyId, exercise],
+  );
   const [adj, setAdj] = useState({ type: "reintegration" as "reintegration" | "deduction", label: "", amount: "", reference: "" });
   const adjustments = useMemo(() => {
     const list = db.taxAdjustments.filter((a) => a.companyId === companyId && a.exercise === exercise);
@@ -73,7 +80,10 @@ export default function Tax() {
   })!;
   // P55 — l'IS de l'écran porte sur l'exercice sélectionné, jamais sur tout
   // l'historique : deux exercices ne se cumulent pas dans un même impôt.
-  const entriesExercice = useMemo(() => entriesForExercise(entries, exercise), [entries, exercise]);
+  const entriesExercice = useMemo(
+    () => (exerciceChoisi ? entriesDeExercice(entries, exerciceChoisi) : entriesForExercise(entries, exercise)),
+    [entries, exercise, exerciceChoisi],
+  );
   const declarationsSociete = useMemo(
     () => db.taxDeclarations.filter((d) => d.companyId === companyId),
     [db.taxDeclarations, companyId],
@@ -109,9 +119,10 @@ export default function Tax() {
       taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === companyId),
       tvaRate: tva.rule.rate,
       exercise,
+      bornes: exerciceChoisi ? { startDate: exerciceChoisi.startDate, endDate: exerciceChoisi.endDate } : undefined,
       decisions: db.fiscalCheckDecisions.filter((d) => d.companyId === companyId && d.exercise === exercise),
     }),
-    [company, companyId, entries, db.accounts, declarationsSociete, db.taxAdjustments, tva.rule.rate, exercise, db.fiscalCheckDecisions],
+    [company, companyId, entries, db.accounts, declarationsSociete, db.taxAdjustments, tva.rule.rate, exercise, exerciceChoisi, db.fiscalCheckDecisions],
   );
   const deadlines = db.taxDeadlines.filter((d) => d.companyId === companyId);
   const declarations = db.taxDeclarations.filter((d) => d.companyId === companyId);
@@ -222,7 +233,7 @@ export default function Tax() {
               subtitle="Amendes et pénalités, dons sans reçu, charges non justifiées (réintégrations) · produits non imposables (déductions)"
               action={
                 <Select value={exercise} onChange={(e) => setExercise(e.target.value)} className="h-9 w-32">
-                  {exercicesDisponibles.map((y) => <option key={y} value={y}>Exercice {y}</option>)}
+                  {exercicesDisponibles.map(([clef, libelle]) => <option key={clef} value={clef}>{libelle}</option>)}
                 </Select>
               }
             />
@@ -314,7 +325,7 @@ export default function Tax() {
       {tab === "controles" && (
         <Card className="p-5">
           <SectionHeading
-            title={`Contrôles fiscaux — exercice ${exercise}`}
+            title={`Contrôles fiscaux — ${exerciceChoisi ? libelleExercice(exerciceChoisi) : `exercice ${exercise}`}`}
             subtitle="Les déclarations déposées contre les moteurs : une déclaration en double, un mois oublié, un crédit ou un déficit non transmis sont nommés ici."
             action={<Badge tone={controleFiscal.status === "critical" ? "rose" : controleFiscal.status === "warning" ? "amber" : "emerald"}>
               {controleFiscal.criticals} critique(s) · {controleFiscal.warnings} avertissement(s) · {controleFiscal.ok} conforme(s){controleFiscal.infos > 0 ? ` · ${controleFiscal.infos} info` : ""}{controleFiscal.traites > 0 ? ` · ${controleFiscal.traites} traité(s)` : ""}

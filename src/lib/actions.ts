@@ -17,7 +17,7 @@ import { TEMPLATE_BY_ID, scaleTemplate } from "./entryTemplates";
 import { extractFromDocument, OCR_FIELD_DEFS } from "./ocr";
 import { getDocumentFile, putDocumentFile } from "./documentStore";
 import { nextEntryNumber } from "./entryNumbering";
-import { resolveAccountingDate, isValidIsoDate, entriesForExercise, entriesForMonth, entriesForQuarter, quarterOf } from "./periods";
+import { resolveAccountingDate, isValidIsoDate, entriesForExercise, entriesDeExercice, exerciceDe, entriesForMonth, entriesForQuarter, quarterOf } from "./periods";
 import { isThirdPartyAccount } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
@@ -1019,11 +1019,16 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
   // toutes les écritures du dossier : une déclaration 2025 aurait repris le
   // chiffre d'affaires de 2026. Un exercice vide est refusé, jamais complété
   // par le forfait du minimum de perception sur un CA inexistant.
-  const entriesExercice = entriesForExercise(entries, exercise);
+  // P58 — et quand l'exercice est **décalé** (1er juillet → 30 juin), il est
+  // borné par ses dates : le préfixe d'année ne suffit plus.
+  const fiscalYear = exerciceDe(db.fiscalYears, companyId, exercise);
+  const entriesExercice = fiscalYear
+    ? entriesDeExercice(entries, fiscalYear)
+    : entriesForExercise(entries, exercise);
   if (entriesExercice.length === 0) {
     return {
       ok: false,
-      error: `Aucune écriture sur l'exercice ${exercise} : la déclaration IS ne peut pas être établie. Aucun montant n'est inventé.`,
+      error: `Aucune écriture sur l'exercice ${exercise}${fiscalYear ? ` (${fiscalYear.startDate} → ${fiscalYear.endDate})` : ""} : la déclaration IS ne peut pas être établie. Aucun montant n'est inventé.`,
     };
   }
   const res = computeTax("IS", entriesExercice, db.taxRules, { adjustments, creditAnterieur, deficitsReportables });
@@ -1054,7 +1059,7 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
       deficitsReportables: is.deficitRestant,
     });
     audit(s, currentUserId() || "", currentOrgId() || "", "GEN_IS", "TaxDeclaration", companyId,
-      `IS ${exercise} généré sur ${entriesExercice.length} écriture(s) de l'exercice : dû ${is.impotDu}, acomptes ${is.acomptes}, reste à payer ${is.resteAPayer}, crédit reportable ${is.creditReporte} (résultat fiscal ${is.resultatFiscalArrondi}, minimum ${is.minimumPerception}, déficit imputé ${is.deficitImpute}, déficit restant ${is.deficitRestant}) · échéance ${due}`);
+      `IS ${exercise} généré sur ${entriesExercice.length} écriture(s) de l'exercice${fiscalYear ? ` (${fiscalYear.startDate} → ${fiscalYear.endDate})` : ""} : dû ${is.impotDu}, acomptes ${is.acomptes}, reste à payer ${is.resteAPayer}, crédit reportable ${is.creditReporte} (résultat fiscal ${is.resultatFiscalArrondi}, minimum ${is.minimumPerception}, déficit imputé ${is.deficitImpute}, déficit restant ${is.deficitRestant}) · échéance ${due}`);
   });
   return { ok: true };
 }

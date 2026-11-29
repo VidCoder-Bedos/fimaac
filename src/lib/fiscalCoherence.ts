@@ -16,7 +16,7 @@ import { movementsByAccount } from "./accounting";
 import { computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
 import { trialBalance } from "./accounting";
 import { liquidationDossier } from "./liasseLiquidation";
-import { entriesForExercise, entriesForMonth, entriesForQuarter, quarterOf } from "./periods";
+import { entriesDeExercice, entriesForExercise } from "./periods";
 import type { TvaPeriodicite } from "./actions";
 
 export type FiscalCheckStatus = "ok" | "info" | "warning" | "critical";
@@ -46,8 +46,13 @@ export interface FiscalCoherenceInput {
   declarations: TaxDeclaration[];
   /** Écritures du dossier, déjà bornées à l'exercice contrôlé. */
   entries: JournalEntry[];
-  /** Année civile contrôlée. */
+  /** Année de rattachement de l'exercice contrôlé (année de début). */
   year: number;
+  /**
+   * P58 — dates réelles de l'exercice. Quand il est décalé (1er juillet →
+   * 30 juin), les mois de TVA se lisent sur ces bornes, pas sur l'année civile.
+   */
+  bornes?: { startDate: string; endDate: string };
   /** Périodicité TVA déclarée par le dossier. */
   tvaPeriodicite?: TvaPeriodicite;
   /** Taux de TVA appliqué pour recalculer l'année. */
@@ -85,6 +90,29 @@ export function yearOfTvaLabel(label: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** Clef « AAAA-MM » d'un mois (0-indexé). */
+const monthKey = (year: number, month: number) => `${year}-${String(month + 1).padStart(2, "0")}`;
+
+/**
+ * P58 — les mois d'un exercice, en clefs « AAAA-MM ».
+ * Calendaire : les douze mois de l'année. Décalé : les douze mois des bornes.
+ */
+export function exerciseMonths(year: number, bornes?: { startDate: string; endDate: string }): { key: string; year: number; month: number }[] {
+  const debut = bornes ? bornes.startDate : `${year}-01-01`;
+  const fin = bornes ? bornes.endDate : `${year}-12-31`;
+  const [y0, m0] = debut.split("-").map(Number);
+  const [y1, m1] = fin.split("-").map(Number);
+  const months: { key: string; year: number; month: number }[] = [];
+  let y = y0;
+  let m = m0 - 1;
+  while (y < y1 || (y === y1 && m <= m1 - 1)) {
+    months.push({ key: monthKey(y, m), year: y, month: m });
+    m += 1;
+    if (m === 12) { m = 0; y += 1; }
+  }
+  return months;
+}
+
 function check(
   id: string,
   label: string,
@@ -120,10 +148,32 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
   const tva = input.declarations.filter((d) => d.taxCode === "TVA");
   const is = input.declarations.filter((d) => d.taxCode === "IS");
 
-  // ---- 1. TVA déclarée vs TVA recalculée sur l'année ----
+  // ---- 1. TVA déclarée vs TVA recalculée sur l'exercice ----
+  // P58 — les mois se lisent sur les **bornes** de l'exercice : un exercice
+  // décalé (1er juillet → 30 juin) ne se contrôle plus sur l'année civile, qui
+  // ne contient que la moitié de ses déclarations.
+  const moisExercice = exerciseMonths(input.year, input.bornes);
+  const moisSet = new Set(moisExercice.map((m) => m.key));
+  const labelMois = (clef: string) => {
+    const [y, m] = clef.split("-").map(Number);
+    return moisExercice.length === 12 && moisExercice[0].year === moisExercice[11].year
+      ? MONTH_LABELS[m - 1]
+      : `${MONTH_LABELS[m - 1]} ${y}`;
+  };
+  /** Mois de l'exercice couverts par chaque déclaration TVA. */
+  const moisDeclares = new Map<string, string[]>();
+  const declaredOfYear: TaxDeclaration[] = [];
+  for (const decl of tva) {
+    const months = monthsOfTvaLabel(decl.periodLabel);
+    const year = yearOfTvaLabel(decl.periodLabel);
+    if (months === null || year === null) continue;
+    const clefs = months.map((m) => monthKey(year, m)).filter((k) => moisSet.has(k));
+    if (clefs.length === 0) continue;
+    declaredOfYear.push(decl);
+    for (const k of clefs) moisDeclares.set(k, [...(moisDeclares.get(k) ?? []), decl.periodLabel]);
+  }
   const base = fiscalBaseFromMoves(movementsByAccount(input.entries));
   const recalcul = computeTvaFiscal(base, { rate: input.tvaRate });
-  const declaredOfYear = tva.filter((d) => yearOfTvaLabel(d.periodLabel) === input.year);
   const declared = declaredOfYear.reduce((s, d) => s + d.amount, 0);
   const tvaSomme = check(
     "tva-somme",
@@ -140,13 +190,7 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
   checks.push(tvaSomme);
 
   // ---- 2. Aucun mois déclaré deux fois ----
-  const coverage = new Map<number, string[]>();
-  for (const decl of declaredOfYear) {
-    const months = monthsOfTvaLabel(decl.periodLabel);
-    if (!months) continue;
-    for (const m of months) coverage.set(m, [...(coverage.get(m) ?? []), decl.periodLabel]);
-  }
-  const doubled = [...coverage.entries()].filter(([, labels]) => labels.length > 1);
+  const doubled = [...moisDeclares.entries()].filter(([, labels]) => labels.length > 1);
   checks.push(
     check(
       "tva-doublon",
@@ -156,31 +200,28 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
       0,
       doubled.length === 0
         ? "Chaque mois de l'exercice est couvert par une seule déclaration."
-        : `Mois déclarés deux fois : ${doubled.map(([m, labels]) => `${MONTH_LABELS[m]} (${labels.join(" + ")})`).join(" ; ")}.`,
+        : `Mois déclarés deux fois : ${doubled.map(([k, labels]) => `${labelMois(k)} (${labels.join(" + ")})`).join(" ; ")}.`,
     ),
   );
 
   // ---- 3. Aucun mois avec écritures laissé sans déclaration ----
-  const periodicite = input.tvaPeriodicite ?? "mensuelle";
-  const monthsWithEntries = MONTH_LABELS
-    .map((_, m) => m)
-    .filter((m) => (periodicite === "trimestrielle"
-      ? entriesForQuarter(input.entries, input.year, quarterOf(m)).length > 0
-      : entriesForMonth(input.entries, input.year, m).length > 0));
-  const missing = monthsWithEntries.filter((m) => !coverage.has(m));
+  const moisAvecEcritures = moisExercice
+    .filter((m) => input.entries.some((e) => String(e.date ?? "").slice(0, 7) === m.key))
+    .map((m) => m.key);
+  const missing = moisAvecEcritures.filter((k) => !moisDeclares.has(k));
   checks.push({
     id: "tva-manquant",
     label: "Aucun mois avec écritures sans déclaration",
-    expected: monthsWithEntries.length,
-    actual: coverage.size,
-    diff: coverage.size - monthsWithEntries.length,
+    expected: moisAvecEcritures.length,
+    actual: [...moisDeclares.keys()].filter((k) => moisSet.has(k)).length,
+    diff: [...moisDeclares.keys()].filter((k) => moisSet.has(k)).length - moisAvecEcritures.length,
     // P51 — sans aucune déclaration, la couverture n'est pas « en écart ».
     status: declaredOfYear.length === 0 ? "info" : missing.length === 0 ? "ok" : "warning",
     detail: declaredOfYear.length === 0
       ? "Aucune déclaration TVA sur l'exercice : la couverture sera contrôlée dès le premier dépôt."
       : missing.length === 0
-        ? `Les ${monthsWithEntries.length} mois porteurs d'écritures sont déclarés.`
-        : `Mois avec écritures et sans déclaration : ${missing.map((m) => MONTH_LABELS[m]).join(", ")}.`,
+        ? `Les ${moisAvecEcritures.length} mois porteurs d'écritures sont déclarés.`
+        : `Mois avec écritures et sans déclaration : ${missing.map(labelMois).join(", ")}.`,
   });
 
   // ---- 4. Chaîne du crédit d'IS ----
@@ -334,8 +375,14 @@ export interface DossierFiscalInput {
   taxAdjustments: TaxAdjustment[];
   /** Taux de TVA de la règle applicable. */
   tvaRate: number;
-  /** Exercice contrôlé (AAAA). */
+  /** Exercice contrôlé (AAAA, année de début de l'exercice). */
   exercise: string;
+  /**
+   * P58 — bornes réelles de l'exercice, quand il n'est pas calendaire
+   * (1er juillet → 30 juin). Sans elles, le contrôle borne sur le préfixe
+   * d'année et rate six mois de l'exercice.
+   */
+  bornes?: { startDate: string; endDate: string };
   /** P52 — décisions déjà prises sur cet exercice. */
   decisions?: FiscalCheckDecision[];
 }
@@ -350,7 +397,7 @@ export interface DossierFiscalInput {
  */
 export function fiscalChecksPourDossier(input: DossierFiscalInput): FiscalCoherenceSummary {
   const year = input.exercise;
-  const yearEntries = entriesForExercise(input.entries, year);
+  const yearEntries = input.bornes ? entriesDeExercice(input.entries, input.bornes) : entriesForExercise(input.entries, year);
   // P53 — la liquidation vient de la même composition que la page Liasse et
   // l'atelier d'états (`liquidationDossier`) : crédit N-1, retraitements et
   // déficits ne peuvent plus être lus deux fois de deux façons.
@@ -363,6 +410,8 @@ export function fiscalChecksPourDossier(input: DossierFiscalInput): FiscalCohere
     declarations: input.declarations,
     entries: yearEntries,
     year: Number(year),
+    // P58 — les mois de TVA se lisent sur les bornes de l'exercice.
+    bornes: input.bornes,
     tvaPeriodicite: input.company.tvaPeriodicity ?? "mensuelle",
     tvaRate: input.tvaRate,
     liasseIs: liquidation.available

@@ -267,3 +267,55 @@ export function exerciceOuvert(
   const choisi = contenant ?? ouverts.at(-1);
   return choisi ? choisi.startDate.slice(0, 4) : String(today.getFullYear());
 }
+
+/**
+ * P58 — un exercice comptable n'est pas forcément l'année civile.
+ *
+ * Tout le produit identifie un exercice par une **année de rattachement** (celle
+ * de son `startDate`), convention qui tient pour un exercice calendaire comme
+ * pour un exercice décalé (1er juillet → 30 juin). Mais les écritures, elles,
+ * doivent être bornées par les **dates** de l'exercice, pas par le préfixe de
+ * l'année : un exercice 2025-07-01 → 2026-06-30 porte des pièces datées 2025
+ * *et* 2026, et ignore les pièces de 2025 antérieures à son ouverture.
+ */
+
+/** Clef d'exercice = année de début (`startDate`), ex. « 2025 ». */
+export function anneeExercice(fiscalYear: FiscalYear): string {
+  return fiscalYear.startDate.slice(0, 4);
+}
+
+/** Libellé d'exercice : « Exercice 2026 » ou, s'il est décalé, ses deux bornes. */
+export function libelleExercice(fiscalYear: FiscalYear): string {
+  const debut = fiscalYear.startDate.slice(0, 4);
+  const fin = fiscalYear.endDate.slice(0, 4);
+  return debut === fin ? `Exercice ${debut}` : `Exercice ${debut}-${fin}`;
+}
+
+/** Exercice du dossier dont la clef est `annee` (année de début). */
+export function exerciceDe(
+  fiscalYears: FiscalYear[],
+  companyId: string,
+  annee: string | number,
+): FiscalYear | undefined {
+  const clef = String(annee);
+  return fiscalYears
+    .filter((f) => f.companyId === companyId && anneeExercice(f) === clef)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate))
+    .at(-1);
+}
+
+/** Exercice qui contient la date, toutes sociétés confondues (l'appelant filtre). */
+export function exerciceDeDate(fiscalYears: FiscalYear[], date: string): FiscalYear | null {
+  return fiscalYearFor(date, fiscalYears);
+}
+
+/** Écritures d'un exercice, **bornes incluses** (dates `AAAA-MM-JJ`). */
+export function entriesDeExercice<T extends { date: string }>(
+  entries: T[],
+  bornes: { startDate: string; endDate: string },
+): T[] {
+  return entries.filter((e) => {
+    const d = String(e.date ?? "").slice(0, 10);
+    return d >= bornes.startDate && d <= bornes.endDate;
+  });
+}

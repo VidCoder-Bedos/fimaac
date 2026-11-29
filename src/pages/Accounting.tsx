@@ -8,11 +8,11 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, GroupedTabs, type TabGroupe, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
-import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine } from "../lib/actions";
+import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
 import { CLASS_LABELS } from "../lib/chartOfAccounts";
 import { JOURNAL_TYPE_LABELS } from "../lib/journals";
-import { missingThirdPartyLines, groupMissingTiers, tiersForAccount, describeAssignment } from "../lib/thirdParties";
+import { missingThirdPartyLines, groupMissingTiers, tiersForAccount, tiersEligibles, describeAssignment, lignesIncoherentes } from "../lib/thirdParties";
 import type { Account, Journal, JournalEntry, JournalEntryLine, ThirdParty, AccountingPeriod, DBState } from "../lib/types";
 import { auditNumbering } from "../lib/entryNumbering";
 import { auditFiscalYearPlacement } from "../lib/periods";
@@ -729,6 +729,7 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
   const save = () => { const payload = { ...form, creditLimit: parseInt(form.creditLimit || "0", 10) }; if (editId) updateThirdParty(editId, payload); else addThirdParty(companyId, payload); setOpen(false); };
   return (
     <div className="space-y-6">
+    <IncoherencesTiersView companyId={companyId} entries={entries} tiers={tiers} />
     <MissingTiersView companyId={companyId} entries={entries} tiers={tiers} />
     <Card className="p-5">
       <SectionHeading title="Plan des tiers" subtitle="Clients (411) et fournisseurs (401) — fiches auxiliaires rattachées aux comptes collectifs" action={<Button size="sm" onClick={openNew}><Plus size={15} /> Nouveau tiers</Button>} />
@@ -857,6 +858,86 @@ function BalanceView({ entries, accounts, onOpen }: { entries: JournalEntry[]; a
   );
 }
 
+
+/**
+ * P78 — Les écritures **déjà** incohérentes.
+ *
+ * La P76 refuse les nouvelles fautes de rattachement ; elle ne dit rien de
+ * celles qui sont déjà au journal (imports, reprises, saisies antérieures). Ce
+ * bloc les nomme : la pièce, la ligne, le compte, le tiers et le motif. La
+ * correction applique la règle de la P76 (donc ne peut pas créer une nouvelle
+ * faute) ; le détachement est là pour les cas où aucun tiers ne peut convenir —
+ * la ligne retombe alors dans « Tiers manquants ».
+ */
+function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: string; entries: JournalEntry[]; tiers: ThirdParty[] }) {
+  const lignes = useMemo(() => lignesIncoherentes(entries, tiers, companyId), [entries, tiers, companyId]);
+  const [choix, setChoix] = useState<Record<string, string>>({});
+
+  if (lignes.length === 0) {
+    return (
+      <Card className="p-5">
+        <SectionHeading title="Rattachements incohérents" subtitle="Tiers et comptes du journal s'accordent, y compris sur les écritures antérieures à la règle" />
+        <div className="flex items-start gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <Check size={16} className="mt-0.5 shrink-0" />
+          Aucune ligne à corriger : chaque tiers du journal est rattaché à un compte de sa nature.
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="p-5">
+      <SectionHeading
+        title="Rattachements incohérents"
+        subtitle={`${lignes.length} ligne(s) déjà enregistrée(s) dont le tiers ne s'accorde pas avec le compte — la balance auxiliaire et le FEC les portent tels quels`}
+        action={<Badge tone="rose">{lignes.length} ligne(s)</Badge>}
+      />
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead><tr className="border-b border-slate-100 text-left uppercase text-slate-500"><th className="px-2 py-2">Pièce</th><th className="px-2 py-2">Date</th><th className="px-2 py-2">Libellé</th><th className="px-2 py-2">Compte</th><th className="px-2 py-2 text-right">Montant</th><th className="px-2 py-2">Tiers</th><th className="px-2 py-2">Motif</th><th className="px-2 py-2 text-right">Réparer</th></tr></thead>
+          <tbody>
+            {lignes.map((l) => {
+              const cle = `${l.entryId}-${l.lineIndex}`;
+              const eligibles = tiersEligibles(tiers, l.accountId, companyId);
+              const choisi = choix[cle] || "";
+              return (
+                <tr key={cle} className="border-b border-slate-50 align-top">
+                  <td className="px-2 py-2 font-mono text-slate-600">{l.entryNumber}<span className="ml-1 text-slate-500">L{l.lineIndex + 1}</span></td>
+                  <td className="px-2 py-2 text-slate-500">{formatDate(l.date)}</td>
+                  <td className="px-2 py-2 text-slate-700">{l.label}</td>
+                  <td className="px-2 py-2 font-mono font-semibold text-slate-700">{l.accountId}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{fcfa(Math.abs(l.amount))}</td>
+                  <td className="px-2 py-2"><span className="font-mono">{l.tierCode}</span> <span className="text-slate-500">{l.tierName}</span></td>
+                  <td className="px-2 py-2 text-rose-700" role="status">{l.motif}</td>
+                  <td className="px-2 py-2">
+                    <div className="flex flex-wrap items-center justify-end gap-1">
+                      {eligibles.length > 0 && (
+                        <>
+                          <Select className="h-8 w-40 text-xs" aria-label={`Tiers de remplacement pour la pièce ${l.entryNumber}`} value={choisi} onChange={(e) => setChoix({ ...choix, [cle]: e.target.value })}>
+                            <option value="">Choisir…</option>
+                            {eligibles.map((t) => <option key={t.id} value={t.id}>{t.code} — {t.name}</option>)}
+                          </Select>
+                          <Button size="sm" disabled={!choisi} onClick={() => {
+                            const r = corrigerTiersLigne(l.entryId, l.lineIndex, choisi);
+                            toast(r.ok ? `Pièce ${l.entryNumber} : tiers corrigé.` : r.error, undefined, r.ok ? "success" : "danger");
+                          }}>Corriger</Button>
+                        </>
+                      )}
+                      <Button size="sm" variant="ghost" onClick={() => {
+                        const r = detacherTiersLigne(l.entryId, l.lineIndex);
+                        toast(r.ok ? `Pièce ${l.entryNumber} : tiers détaché — la ligne rejoint « Tiers manquants ».` : r.error, undefined, r.ok ? "info" : "danger");
+                      }}>Détacher</Button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
 
 /**
  * P14 — Lignes de comptes 40x/41x sans tiers.

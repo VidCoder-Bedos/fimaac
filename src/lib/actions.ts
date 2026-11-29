@@ -1843,6 +1843,70 @@ export function assignThirdPartyToLine(entryId: string, lineIndex: number, third
 }
 
 /**
+ * P78 — Réparer une ligne incohérente **sans en créer une autre**.
+ *
+ * Le balayage nomme les lignes déjà fausses. La réparation ne pouvait pas se
+ * faire avec `assignThirdPartyToLine`, qui accepte n'importe quel tiers (la
+ * permissivité voulue en P76 pour les dossiers repris) : elle remplacerait une
+ * incohérence par une autre. Ici la règle de la P76 est appliquée — la même
+ * fonction, pas une copie — donc corriger, c'est forcément rendre cohérent.
+ */
+export function corrigerTiersLigne(entryId: string, lineIndex: number, thirdPartyId: string): { ok: boolean; error?: string } {
+  const db = getDB();
+  const entry = db.entries.find((e) => e.id === entryId);
+  if (!entry) return { ok: false, error: "Écriture introuvable." };
+  const line = entry.lines[lineIndex];
+  if (!line) return { ok: false, error: "Ligne d'écriture introuvable." };
+  if (!isThirdPartyAccount(line.accountId)) {
+    return { ok: false, error: `Le compte ${line.accountId} n'est pas un compte de tiers : détachez le tiers au lieu de le remplacer.` };
+  }
+  const tier = db.tiers.find((t) => t.id === thirdPartyId);
+  if (!tier) return { ok: false, error: "Tiers introuvable." };
+  if (tier.companyId !== entry.companyId) return { ok: false, error: "Ce tiers appartient à une autre société." };
+  const motifs = incoherencesTiers([{ accountId: line.accountId, tierId: thirdPartyId }], db.tiers);
+  if (motifs.length > 0) {
+    return { ok: false, error: `Rattachement refusé : ${motifs[0].replace(/^Ligne 1 : /, "")}` };
+  }
+
+  mutate((s) => {
+    const target = s.entries.find((e) => e.id === entryId);
+    const l = target?.lines[lineIndex];
+    if (!target || !l) return;
+    const ancien = db.tiers.find((t) => t.id === l.thirdPartyId);
+    l.thirdPartyId = thirdPartyId;
+    audit(s, currentUserId() || "", currentOrgId() || "", "CORRIGE_TIER", "JournalEntry", entry.number,
+      `Tiers de la ligne ${lineIndex + 1} (compte ${line.accountId}) : ${ancien?.code || "aucun"} → ${tier.code}`);
+  });
+  return { ok: true };
+}
+
+/**
+ * P78 — Détacher un tiers faux quand aucun tiers ne peut convenir
+ * (tiers inconnu du dossier, tiers posé sur un compte qui n'est pas un compte
+ * de tiers). La ligne retombe alors dans « Tiers manquants », où elle se
+ * rattache proprement — on ne laisse pas une ligne muette.
+ */
+export function detacherTiersLigne(entryId: string, lineIndex: number): { ok: boolean; error?: string } {
+  const db = getDB();
+  const entry = db.entries.find((e) => e.id === entryId);
+  if (!entry) return { ok: false, error: "Écriture introuvable." };
+  const line = entry.lines[lineIndex];
+  if (!line) return { ok: false, error: "Ligne d'écriture introuvable." };
+  if (!line.thirdPartyId) return { ok: false, error: "Cette ligne ne porte aucun tiers." };
+
+  mutate((s) => {
+    const target = s.entries.find((e) => e.id === entryId);
+    const l = target?.lines[lineIndex];
+    if (!target || !l) return;
+    const ancien = db.tiers.find((t) => t.id === l.thirdPartyId);
+    l.thirdPartyId = null;
+    audit(s, currentUserId() || "", currentOrgId() || "", "DETACHE_TIER", "JournalEntry", entry.number,
+      `Tiers ${ancien?.code || "?"} détaché de la ligne ${lineIndex + 1} (compte ${line.accountId})`);
+  });
+  return { ok: true };
+}
+
+/**
  * Affectation en masse : toutes les lignes **encore sans tiers** d'un compte.
  * Les lignes déjà rattachées ne sont jamais écrasées — une réaffectation
  * silencieuse changerait la balance âgée sans que personne ne l'ait demandé.

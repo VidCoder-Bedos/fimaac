@@ -59,6 +59,7 @@ describe("P78 — le balayage", () => {
     const { accountId } = await poserTiers("6", "tier-fourn-1");
     const lignes = lignesIncoherentes(getDB().entries, getDB().tiers, getDB().companies[0].id);
     expect(lignes).toHaveLength(1);
+    expect(lignes[0].accountId).toBe(accountId);
     expect(lignes[0].motif).toContain("n'est pas un compte de tiers");
     expect(lignes[0].attendu).toBeNull();
     expect(lignes[0].tierCode).toBe("FOU001");

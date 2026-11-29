@@ -122,6 +122,9 @@ export interface Company {
   taxCategory?: string;
   /** P48 — périodicité déclarative de la TVA. Absent = mensuelle. */
   tvaPeriodicity?: "mensuelle" | "trimestrielle";
+  /** P79 — politique du dossier : refuser la validation d'une pièce qui porte
+   *  une ligne de compte 40x/41x sans auxiliaire. Absent = permissif (P75). */
+  exigerTiersALaValidation?: boolean;
   vatPayer: boolean;
   currency: "XOF";
   fiscalYearStartMonth: number;

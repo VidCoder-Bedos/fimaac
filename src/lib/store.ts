@@ -9,7 +9,7 @@ import { measureSerialized, type StorageUsage } from "./storage";
  * DB_VERSION et être traitée dans migrate(). Sinon, le visiteur récurrent charge
  * un état partiel et l'UI crashe (TypeError sur champ manquant).
  */
-const DB_VERSION = 6;
+export const DB_VERSION = 7;
 const KEY = "fimaac_db_v1";
 
 /** Lot 1 — DB_VERSION 3 : liaison cabinet ↔ entreprise.
@@ -17,8 +17,11 @@ const KEY = "fimaac_db_v1";
 /** P10 — DB_VERSION 4 : retraitements fiscaux persistés (réintégrations /
  *  déductions). Collection `taxAdjustments`, initialisée à vide ; aucune valeur
  *  n'est déduite d'un état antérieur. */
+/** P52 — DB_VERSION 7 : décisions sur les contrôles fiscaux (constat → justifié
+ *  ou corrigé). Collection initialisée à vide : aucun écart n'est « traité » par
+ *  une migration. */
 /** Collections ajoutées après le premier seed — initialisées à vide si absentes. */
-const COLLECTION_KEYS = [
+export const COLLECTION_KEYS = [
   "documents", "bankAccounts", "bankTransactions", "fixedAssets", "taxProfiles",
   "taxRules", "taxDeclarations", "taxDeadlines", "employees", "missions", "tasks",
   "notifications", "auditLogs", "conversations", "subscriptions", "invoices",
@@ -26,7 +29,7 @@ const COLLECTION_KEYS = [
   "entryTemplates", "stockItems", "payslips", "reconRules", "permanentDocs",
   "tiers", "fsSessions", "regulatoryVersions", "taxRulesV2", "taxBrackets",
   "socialRules", "declarationTemplates", "payrollComponents", "declarationWorkflows",
-  "taxAdjustments", "manualNotes", "holidays",
+  "taxAdjustments", "manualNotes", "holidays", "fiscalCheckDecisions",
 ] as const;
 
 /**

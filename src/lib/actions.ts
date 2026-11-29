@@ -2394,3 +2394,60 @@ export function publishAnnouncement(title: string, body: string, audience: "all"
     audit(s, currentUserId() || "", "org-platform", "ANNOUNCEMENT", "PlatformAnnouncement", title, `Annonce publiée à ${targets.length} organisation(s) — audience : ${audience}`);
   });
 }
+
+// ---------------- Contrôles fiscaux : suivi des écarts (P52) ----------------
+/**
+ * P52 — une décision humaine sur un contrôle fiscal : « justifié » ou
+ * « corrigé », avec une note obligatoire. Le montant constaté n'est jamais
+ * modifié : seule la décision est enregistrée, horodatée et auditée.
+ */
+export function decideFiscalCheck(
+  companyId: string,
+  checkId: string,
+  exercise: string,
+  decision: { status: "justifie" | "corrige"; note: string },
+): { ok: boolean; error?: string } {
+  const note = decision.note.trim();
+  if (note.length < 5) return { ok: false, error: "La note est obligatoire (5 caractères minimum)." };
+  const now = new Date().toISOString();
+  const authorId = currentUserId() || "";
+  mutate((s) => {
+    const existing = s.fiscalCheckDecisions.find(
+      (d) => d.companyId === companyId && d.checkId === checkId && d.exercise === exercise,
+    );
+    if (existing) {
+      existing.status = decision.status;
+      existing.note = note;
+      existing.authorId = authorId;
+      existing.updatedAt = now;
+    } else {
+      s.fiscalCheckDecisions.push({
+        id: uid(), companyId, checkId, exercise,
+        status: decision.status, note, authorId, updatedAt: now,
+      });
+    }
+    audit(
+      s, authorId, currentOrgId() || "", "FISCAL_CHECK_DECISION", "FiscalCheck", `${checkId}@${exercise}`,
+      `${decision.status === "justifie" ? "Justifié" : "Corrigé"} — ${note}`,
+    );
+  });
+  return { ok: true };
+}
+
+/** Retire une décision : le constat redevient un écart à traiter. */
+export function resetFiscalCheckDecision(companyId: string, checkId: string, exercise: string): void {
+  mutate((s) => {
+    const before = s.fiscalCheckDecisions.length;
+    s.fiscalCheckDecisions = s.fiscalCheckDecisions.filter(
+      (d) => !(d.companyId === companyId && d.checkId === checkId && d.exercise === exercise),
+    );
+    if (s.fiscalCheckDecisions.length !== before) {
+      audit(s, currentUserId() || "", currentOrgId() || "", "FISCAL_CHECK_DECISION_RESET", "FiscalCheck", `${checkId}@${exercise}`, "Décision annulée — écart de nouveau à traiter");
+    }
+  });
+}
+
+/** Décisions d'un dossier pour un exercice donné (lecture seule). */
+export function fiscalCheckDecisionsFor(companyId: string, exercise: string) {
+  return getDB().fiscalCheckDecisions.filter((d) => d.companyId === companyId && d.exercise === exercise);
+}

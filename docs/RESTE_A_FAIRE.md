@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #57.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #67.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -55,6 +55,7 @@
 | P35 | **Autoliquidation** : 4456/4452 déclarées par code, contrôle, action tracée, neutralité mesurée | #50 |
 | P50 | **Contrôles fiscaux** : déclarations relues contre les moteurs (doublon de mois, crédit, déficit, liasse) | #65 |
 | P51 | **Vue cabinet** des contrôles fiscaux, une seule fonction par dossier, absence ≠ écart | #66 |
+| P52 | **Suivi des écarts** : constat → justifié / corrigé (note obligatoire, auteur, audit, « corrigé » non constaté redevient critique) | #67 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

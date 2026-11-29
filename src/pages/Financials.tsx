@@ -254,6 +254,8 @@ export function Compliance() {
     taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === c.id),
     tvaRate: tauxTva,
     exercise: exerciceControle,
+    // P52 — une décision prise dans le dossier se voit aussi côté cabinet.
+    decisions: db.fiscalCheckDecisions.filter((d) => d.companyId === c.id && d.exercise === exerciceControle),
   })));
   if (!company) return <Page><EmptyState icon={<ShieldCheck />} title="Sélectionnez une entreprise" /></Page>;
   const score = Math.max(20, 100 - issues.reduce((s, i) => s + (i.severity === "critical" ? 15 : i.severity === "warning" ? 7 : 3), 0));
@@ -301,6 +303,7 @@ export function Compliance() {
                   <th className="px-3 py-2 text-right">Critiques</th>
                   <th className="px-3 py-2 text-right">Avertissements</th>
                   <th className="px-3 py-2 text-right">Conformes</th>
+                  <th className="px-3 py-2 text-right">Traités</th>
                   <th className="px-3 py-2">Statut</th>
                   <th className="px-3 py-2">Points à traiter</th>
                 </tr>
@@ -315,6 +318,7 @@ export function Compliance() {
                       <td className="px-3 py-2.5 text-right tabular-nums">{d.summary.criticals}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{d.summary.warnings}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{d.summary.ok}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{d.summary.traites > 0 ? d.summary.traites : "—"}</td>
                       <td className="px-3 py-2.5"><Badge tone={tone as never}>{label}</Badge></td>
                       <td className="px-3 py-2.5 text-xs text-slate-600">
                         {d.points.length === 0 ? "Aucun" : d.points.slice(0, 2).map((p) => p.label).join(" · ") + (d.points.length > 2 ? ` · +${d.points.length - 2}` : "")}

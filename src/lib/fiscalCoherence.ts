@@ -11,7 +11,7 @@
  * recompose avec les mêmes fonctions que la production (`computeTvaFiscal`,
  * `deficitsReportablesAt`) et **nomme** chaque écart.
  */
-import type { Account, JournalEntry, TaxAdjustment, TaxDeclaration } from "./types";
+import type { Account, FiscalCheckDecision, JournalEntry, TaxAdjustment, TaxDeclaration } from "./types";
 import { movementsByAccount } from "./accounting";
 import { adjustmentsForExercise, computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
 import { trialBalance } from "./accounting";
@@ -21,6 +21,14 @@ import type { TvaPeriodicite } from "./actions";
 
 export type FiscalCheckStatus = "ok" | "info" | "warning" | "critical";
 
+export interface FiscalCheckDecisionView {
+  status: "justifie" | "corrige";
+  note: string;
+  updatedAt: string;
+  /** P52 — « corrigé » alors que l'écart est toujours là : la décision est à revoir. */
+  stale: boolean;
+}
+
 export interface FiscalCheck {
   id: string;
   label: string;
@@ -29,6 +37,8 @@ export interface FiscalCheck {
   diff: number;
   status: FiscalCheckStatus;
   detail: string;
+  /** P52 — décision humaine : justifié ou corrigé, motivée et datée. */
+  decision?: FiscalCheckDecisionView;
 }
 
 export interface FiscalCoherenceInput {
@@ -44,6 +54,8 @@ export interface FiscalCoherenceInput {
   tvaRate: number;
   /** Liquidation IS de la liasse, quand elle est connue (P44). */
   liasseIs?: { impotDu: number; resultatFiscal: number; creditReporte: number } | null;
+  /** P52 — décisions déjà prises sur les contrôles de cet exercice. */
+  decisions?: FiscalCheckDecision[];
 }
 
 const MONTH_LABELS = [
@@ -257,7 +269,31 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
     );
   }
 
-  return checks;
+  return applyDecisions(checks, input.decisions ?? []);
+}
+
+/**
+ * P52 — une décision ne modifie **jamais** le montant constaté : elle s'ajoute
+ * au contrôle. Un écart justifié reste visible, avec sa raison et sa date.
+ */
+export function applyDecisions(checks: FiscalCheck[], decisions: FiscalCheckDecision[]): FiscalCheck[] {
+  if (decisions.length === 0) return checks;
+  const byCheck = new Map<string, FiscalCheckDecision>();
+  for (const d of decisions) byCheck.set(d.checkId, d); // la dernière décision gagne
+  return checks.map((c) => {
+    const d = byCheck.get(c.id);
+    if (!d) return c;
+    const stale = d.status === "corrige" && c.status !== "ok";
+    return { ...c, decision: { status: d.status, note: d.note, updatedAt: d.updatedAt, stale } };
+  });
+}
+
+/**
+ * P52 — une décision n'éteint un écart que si elle tient encore :
+ * « justifié » l'assume, « corrigé » ne vaut que si l'écart a effectivement disparu.
+ */
+export function isCheckResolved(c: FiscalCheck): boolean {
+  return !!c.decision && (c.decision.status === "justifie" || !c.decision.stale);
 }
 
 export interface FiscalCoherenceSummary {
@@ -267,18 +303,23 @@ export interface FiscalCoherenceSummary {
   infos: number;
   warnings: number;
   criticals: number;
+  /** P52 — contrôles traités (justifiés ou corrigés) : comptés à part. */
+  traites: number;
   status: FiscalCheckStatus;
 }
 
 export function summarizeFiscalChecks(checks: FiscalCheck[]): FiscalCoherenceSummary {
-  const warnings = checks.filter((c) => c.status === "warning").length;
-  const criticals = checks.filter((c) => c.status === "critical").length;
+  // P52 — un écart traité ne bloque plus la synthèse, mais il reste affiché.
+  const restants = checks.filter((c) => !isCheckResolved(c));
+  const warnings = restants.filter((c) => c.status === "warning").length;
+  const criticals = restants.filter((c) => c.status === "critical").length;
   return {
     checks,
     ok: checks.filter((c) => c.status === "ok").length,
     infos: checks.filter((c) => c.status === "info").length,
     warnings,
     criticals,
+    traites: checks.filter((c) => isCheckResolved(c)).length,
     status: criticals > 0 ? "critical" : warnings > 0 ? "warning" : "ok",
   };
 }
@@ -295,6 +336,8 @@ export interface DossierFiscalInput {
   tvaRate: number;
   /** Exercice contrôlé (AAAA). */
   exercise: string;
+  /** P52 — décisions déjà prises sur cet exercice. */
+  decisions?: FiscalCheckDecision[];
 }
 
 /**
@@ -328,6 +371,7 @@ export function fiscalChecksPourDossier(input: DossierFiscalInput): FiscalCohere
     liasseIs: liquidation.available
       ? { impotDu: liquidation.impotDu, resultatFiscal: liquidation.resultatFiscal, creditReporte: liquidation.creditReporte }
       : null,
+    decisions: input.decisions ?? [],
   });
   return summarizeFiscalChecks(checks);
 }
@@ -353,7 +397,7 @@ export function runCabinetFiscalChecks(dossiers: DossierFiscalInput[]): DossierC
         companyId: d.company.id,
         companyName: d.company.name,
         summary,
-        points: summary.checks.filter((c) => c.status === "critical" || c.status === "warning"),
+        points: summary.checks.filter((c) => !isCheckResolved(c) && (c.status === "critical" || c.status === "warning")),
       };
     })
     .sort((a, b) => rang[a.summary.status] - rang[b.summary.status] || b.summary.criticals - a.summary.criticals || a.companyName.localeCompare(b.companyName));

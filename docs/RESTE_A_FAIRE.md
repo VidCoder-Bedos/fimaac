@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #75.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #76.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -64,6 +64,7 @@
 | P58 | **Exercice décalé** (1er juillet → 30 juin) : écritures et mois de TVA bornés par les dates, libellés « Exercice 2025-2026 », déclaration IS et contrôles alignés | #73 |
 | P59 | **Contrôle de ventilation TVA** : base déclarée par taux = ventilation des écritures des périodes déclarées (une répartition fausse à total juste est critique) | #74 |
 | P60 | **Aucun écran muet** : états financiers, paie, banque et notes annexes branchés sur le parcours d'amorçage (`missingFor`), avec garde-fou de test | #75 |
+| P61 | **Périodicité TVA vs CA** : recommandation chiffrée (CA, seuil, écart), bascule jamais automatique ; seuil 50 000 000 **non vérifié**, paramétrable | #76 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -307,6 +308,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
 26. **Charges de famille et abattements IRPP** — non implémentés.
 27. **Congés payés, primes, heures supplémentaires** — le brut est saisi, non
     composé ; `payrollComponents` existe et n'est pas branché.
+27 bis. **Seuil de trimestrialité TVA** (50 000 000 FCFA par défaut) — **valeur
+    de travail, non vérifiée** : à confirmer sur le CGI / auprès de l'OTR, puis à
+    brancher sur le Regulatory Engine plutôt que sur une constante. La
+    recommandation P61 l'annonce « à confirmer » dans son message.
 
 ## 6. Ce qui n'existe pas du tout
 

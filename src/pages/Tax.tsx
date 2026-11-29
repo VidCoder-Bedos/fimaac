@@ -10,9 +10,11 @@ import { entriesDeExercice, entriesForExercise, entriesForMonth, entriesForQuart
 import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
 import { totalAdjustments } from "../lib/fiscalite";
-import { trialBalance } from "../lib/accounting";
+import { movementsByAccount, trialBalance } from "../lib/accounting";
+import { fiscalBaseFromMoves } from "../lib/fiscalite";
 import { fiscalChecksPourDossier } from "../lib/fiscalCoherence";
 import { liquidationOptionsDossier } from "../lib/liasseLiquidation";
+import { recommanderPeriodiciteTva } from "../lib/tvaPeriodicite";
 import { decideFiscalCheck, resetFiscalCheckDecision } from "../lib/actions";
 import { suggestAdjustments, describeSuggestions } from "../lib/taxSuggestions";
 import { missingFor } from "../lib/emptyStates";
@@ -101,6 +103,13 @@ export default function Tax() {
     }),
     [exercise, declarationsSociete, db.taxAdjustments, companyId],
   );
+  // P61 — la périodicité se compare au CA de l'exercice : on propose, on ne
+  // bascule jamais tout seul (seuil paramétrable et non vérifié).
+  const caExercice = useMemo(() => fiscalBaseFromMoves(movementsByAccount(entriesExercice)).chiffreAffaires, [entriesExercice]);
+  const recommandationPeriodicite = useMemo(
+    () => recommanderPeriodiciteTva({ periodicite: periodiciteTva, caAnnuel: caExercice }),
+    [periodiciteTva, caExercice],
+  );
   const is = computeTax("IS", entriesExercice, db.taxRules, {
     adjustments: optionsIs.adjustments,
     creditAnterieur: optionsIs.creditAnterieur,
@@ -147,6 +156,25 @@ export default function Tax() {
     <Page>
       <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Fiscalité — {company.tradeName || company.name}</h2><p className="text-sm text-slate-500">Moteur fiscal Togo · calculs explicables · GUDEF/OTR</p></div>
       <div className="mb-5 flex flex-wrap items-center gap-2">
+        {recommandationPeriodicite.action === "passer_mensuelle" && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            <AlertTriangle size={14} /> {recommandationPeriodicite.message}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const r = setCompanyTvaPeriodicite(company.id, "mensuelle");
+                if (!r.ok) { toast(r.error || "Périodicité non modifiée"); return; }
+                toast("Périodicité TVA passée en mensuelle (tracée dans l'audit)");
+              }}
+            >Passer en mensuelle</Button>
+          </div>
+        )}
+        {recommandationPeriodicite.action === "verifier_trimestrielle" && (
+          <div className="flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs font-medium text-sky-700">
+            <Info size={14} /> {recommandationPeriodicite.message}
+          </div>
+        )}
         <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700"><AlertTriangle size={14} /> Taux paramétrables — à vérifier dans le Regulatory Engine</div>
         <div className="flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs font-medium text-sky-700"><Info size={14} /> Dépôt GUDEF/OTR : mode préparation (aucune API officielle connectée)</div>
       </div>

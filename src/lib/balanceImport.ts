@@ -15,6 +15,7 @@
 // ============================================================================
 
 import { parseMontant } from "./montant";
+import { chercherEntetesBalance, type EntetesBalance } from "./balanceEntetes";
 
 export interface BalanceRow {
   code: string;
@@ -50,14 +51,8 @@ export interface BalanceImportResult {
 
 const EMPTY_MAP: BalanceColumnMap = { code: -1, label: -1, debit: -1, credit: -1, solde: -1, soldeDebit: -1, soldeCredit: -1 };
 
-/** Normalise un intitulé de colonne : sans accents, sans ponctuation, minuscule. */
-export function normalizeHeader(value: unknown): string {
-  return String(value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "");
-}
+/** P72 — la normalisation d'en-tête est unique (`balanceEntetes.ts`). */
+export { normalizeHeader } from "./balanceEntetes";
 
 /** Découpe un texte délimité en grille, en respectant les guillemets. */
 export function parseDelimited(text: string): string[][] {
@@ -107,42 +102,27 @@ export function isAccountCode(value: unknown): boolean {
   return /^\d{2,12}$/.test(s);
 }
 
-const HEADER_KEYS = {
-  code: ["code", "codecompte", "compte", "ncompte", "nocompte", "numerocompte", "numcompte", "n", "no", "numero", "account", "accountcode", "codification"],
-  label: ["libelle", "libellecompte", "intitule", "intitulecompte", "designation", "nom", "nomcompte", "label", "accountname", "description"],
-  soldeDebit: ["soldeDebit", "soldeDebiteur", "sd", "soldeDebitN", "debitSolde"].map((k) => k.toLowerCase()),
-  soldeCredit: ["soldeCredit", "soldeCrediteur", "sc", "soldeCreditN", "creditSolde"].map((k) => k.toLowerCase()),
-  debit: ["debit", "mouvementdebit", "mvdebit", "cumuldebit", "totaldebit", "debitcumul", "debits"],
-  credit: ["credit", "mouvementcredit", "mvcredit", "cumulcredit", "totalcredit", "creditcumul", "credits"],
-  solde: ["solde", "balance", "montant", "net", "soldegeneral", "soldeperiodique"],
-};
-
-function matchHeader(normalized: string, keys: string[]): boolean {
-  return keys.some((k) => normalized === normalizeHeader(k));
+/**
+ * P72 — la lecture des en-têtes est unique (`balanceEntetes.ts`), partagée avec
+ * `balance6`. Ce module-ci projette sur sa forme à cinq colonnes : une balance
+ * d'un seul exercice ne connaît que N, les colonnes N-1 ne sont donc pas
+ * reprises ici (elles le sont dans `balance6`).
+ */
+function mapDepuisEntetes(e: EntetesBalance): BalanceColumnMap {
+  return {
+    code: e.code,
+    label: e.label,
+    debit: e.mouvementDebitN >= 0 ? e.mouvementDebitN : e.soldeDebitN,
+    credit: e.mouvementCreditN >= 0 ? e.mouvementCreditN : e.soldeCreditN,
+    solde: e.soldeSigneN,
+    soldeDebit: e.soldeDebitN,
+    soldeCredit: e.soldeCreditN,
+  };
 }
 
 function detectHeaderRow(grid: unknown[][]): { index: number; map: BalanceColumnMap } | null {
-  const limit = Math.min(grid.length, 15);
-  for (let r = 0; r < limit; r++) {
-    const cells = grid[r] || [];
-    const map: BalanceColumnMap = { ...EMPTY_MAP };
-    cells.forEach((cell, c) => {
-      const key = normalizeHeader(cell);
-      if (!key) return;
-      // « solde débit » doit être testé avant « débit ».
-      if (map.soldeDebit < 0 && matchHeader(key, HEADER_KEYS.soldeDebit)) { map.soldeDebit = c; return; }
-      if (map.soldeCredit < 0 && matchHeader(key, HEADER_KEYS.soldeCredit)) { map.soldeCredit = c; return; }
-      if (map.code < 0 && matchHeader(key, HEADER_KEYS.code)) { map.code = c; return; }
-      if (map.label < 0 && matchHeader(key, HEADER_KEYS.label)) { map.label = c; return; }
-      if (map.debit < 0 && matchHeader(key, HEADER_KEYS.debit)) { map.debit = c; return; }
-      if (map.credit < 0 && matchHeader(key, HEADER_KEYS.credit)) { map.credit = c; return; }
-      if (map.solde < 0 && matchHeader(key, HEADER_KEYS.solde)) { map.solde = c; }
-    });
-    if (map.code >= 0 || map.label >= 0) {
-      return { index: r, map };
-    }
-  }
-  return null;
+  const trouve = chercherEntetesBalance(grid);
+  return trouve ? { index: trouve.index, map: mapDepuisEntetes(trouve.entetes) } : null;
 }
 
 interface ColumnStat {

@@ -17,10 +17,8 @@
 // La grille est passée en argument : aucune dépendance au fichier, donc testable.
 // ============================================================================
 
-import {
-  normalizeHeader as normaliserEntete,
-  parseAmount as montantExact,
-} from "./balanceImport";
+import { parseAmount as montantExact } from "./balanceImport";
+import { chercherEntetesBalance, normalizeHeader as normaliserEnteteBrut, type EntetesBalance } from "./balanceEntetes";
 
 /**
  * P69 — un seul jugement sur un montant.
@@ -33,7 +31,7 @@ import {
  * noyau ; il ne reste ici qu'un adaptateur, et un test interdit qu'une seconde
  * implémentation revienne.
  */
-export const normalizeHeader = normaliserEntete;
+export const normalizeHeader = normaliserEnteteBrut;
 
 export interface Balance6Row {
   code: string;
@@ -103,78 +101,25 @@ function blank(value: unknown): boolean {
 
 const isTotalLabel = (label: string) => /total|sous.?total|classe|report|cumul|^sous total/i.test(label);
 
-interface HeaderHints {
-  code: number;
-  label: number;
-  /** Colonnes porteuses d'un sens et d'une période. */
-  cols: { index: number; side: "debit" | "credit"; solde: boolean; period: "n" | "n1" | "unknown" }[];
-}
-
 /**
- * Classe une colonne de montant.
- * `solde` distingue la **balance des soldes** (débiteur/créditeur, ou « solde »)
- * de la **balance des mouvements** (débit/crédit de la période) : ce ne sont pas
- * les mêmes chiffres, et confondre les deux fausse tout le bilan.
+ * P72 — la lecture des en-têtes est unique (`balanceEntetes.ts`). Ce module-ci
+ * projette sur sa forme à huit colonnes : soldes par côté d'abord (une balance
+ * de soldes ne donne pas les mêmes chiffres qu'une balance de mouvements), puis
+ * mouvements, puis colonne signée — et **jamais** une position supposée quand
+ * un en-tête a été reconnu.
  */
-function classifyAmountHeader(header: string): { side: "debit" | "credit"; solde: boolean; period: "n" | "n1" | "unknown" } | null {
-  const h = normalizeHeader(header);
-  if (!/debit|credit|solde|debiteur|crediteur/.test(h)) return null;
-  const side: "debit" | "credit" = /debit|debiteur/.test(h) ? "debit" : "credit";
-  const solde = /solde|debiteur|crediteur/.test(h);
-  const period: "n" | "n1" | "unknown" =
-    /n1|nmoins1|anterieur|precedente?s?|passe|n1$|exerciceprecedent/.test(h)
-      ? "n1"
-      : /n0|exercice|encours|cloture|actuel|^n$|n$/.test(h)
-        ? "n"
-        : "unknown";
-  return { side, solde, period };
-}
-
-function readHeader(row: string[]): HeaderHints | null {
-  let code = -1;
-  let label = -1;
-  const cols: HeaderHints["cols"] = [];
-  row.forEach((cell, i) => {
-    const h = normalizeHeader(cell);
-    if (!h) return;
-    if (code < 0 && /^(n?compte|comptegeneral|comptes|n?comptegeneral|numero|numerodecompte|numerocompte|num|code|n)$/.test(h)) code = i;
-    else if (label < 0 && /^(libelle|intitule|designation|libellecompte|nom|libelles)$/.test(h)) label = i;
-    else {
-      const a = classifyAmountHeader(cell);
-      if (a) cols.push({ index: i, ...a });
-    }
-  });
-  if (cols.length === 0) return null;
-  if (code < 0 && label < 0) return null;
-  return { code, label, cols };
-}
-
-/** Construit le mapping à partir des en-têtes reconnus, en préférant les soldes. */
-function mappingFromHints(hints: HeaderHints): { mapping: Balance6Mapping; layout: Balance6GridResult["layout"]; period: string } {
-  const pickPeriod = (want: "n" | "n1", solde: boolean, side: "debit" | "credit") => {
-    const exact = hints.cols.find((c) => c.period === want && c.solde === solde && c.side === side);
-    if (exact) return exact.index;
-    if (want === "n") {
-      const unknown = hints.cols.find((c) => c.period === "unknown" && c.solde === solde && c.side === side);
-      if (unknown) return unknown.index;
-    }
-    return -1;
-  };
-
-  const hasStandaloneSolde = hints.cols.some((c) => c.solde);
-  const sdN = pickPeriod("n", true, "debit");
-  const scN = pickPeriod("n", true, "credit");
-  const sdN1 = pickPeriod("n1", true, "debit");
-  const scN1 = pickPeriod("n1", true, "credit");
-  const mdN = pickPeriod("n", false, "debit");
-  const mcN = pickPeriod("n", false, "credit");
-  const mdN1 = pickPeriod("n1", false, "debit");
-  const mcN1 = pickPeriod("n1", false, "credit");
+function mappingDepuisEntetes(e: EntetesBalance): {
+  mapping: Balance6Mapping;
+  layout: Balance6GridResult["layout"];
+  period: string;
+} {
+  const { soldeDebitN: sdN, soldeCreditN: scN, soldeDebitN1: sdN1, soldeCreditN1: scN1 } = e;
+  const { mouvementDebitN: mdN, mouvementCreditN: mcN, mouvementDebitN1: mdN1, mouvementCreditN1: mcN1 } = e;
 
   if (sdN >= 0 || scN >= 0) {
     return {
       mapping: {
-        code: hints.code, label: hints.label,
+        code: e.code, label: e.label,
         debitN: sdN, creditN: scN, debitN1: sdN1, creditN1: scN1,
         // Colonne signée unique : `debitN` reste vide et le signe décide.
         soldeN: sdN >= 0 ? sdN : scN,
@@ -186,12 +131,25 @@ function mappingFromHints(hints: HeaderHints): { mapping: Balance6Mapping; layou
   }
   if (mdN >= 0 || mcN >= 0) {
     return {
-      mapping: { code: hints.code, label: hints.label, debitN: mdN, creditN: mcN, debitN1: mdN1, creditN1: mcN1, soldeN: -1, soldeN1: -1 },
+      mapping: { code: e.code, label: e.label, debitN: mdN, creditN: mcN, debitN1: mdN1, creditN1: mcN1, soldeN: -1, soldeN1: -1 },
       layout: "entetes",
-      period: hasStandaloneSolde ? "mouvements N" : "mouvements N",
+      period: "mouvements N",
     };
   }
-  return { mapping: { ...EMPTY_MAPPING, code: hints.code, label: hints.label }, layout: "entetes", period: "aucune" };
+  // « Montant », « Balance », « Solde » : une colonne signée, que les deux
+  // lecteurs ignorent aujourd'hui — ils retombaient sur une position supposée.
+  if (e.soldeSigneN >= 0) {
+    return {
+      mapping: {
+        code: e.code, label: e.label,
+        debitN: -1, creditN: e.soldeSigneN, debitN1: -1, creditN1: e.soldeSigneN1,
+        soldeN: e.soldeSigneN, soldeN1: e.soldeSigneN1,
+      },
+      layout: "solde",
+      period: e.soldeSigneN1 >= 0 ? "soldes signés N et N-1" : "solde signé N",
+    };
+  }
+  return { mapping: { ...EMPTY_MAPPING, code: e.code, label: e.label }, layout: "entetes", period: "aucune" };
 }
 
 export function parseBalance6Grid(grid: string[][]): Balance6GridResult {
@@ -200,24 +158,22 @@ export function parseBalance6Grid(grid: string[][]): Balance6GridResult {
   const errors: string[] = [];
   const rejected: { row: number; reason: string; values: string[] }[] = [];
 
-  // 1) Chercher une ligne d'en-têtes dans les quinze premières lignes.
-  let headerRow: number | null = null;
-  let hints: HeaderHints | null = null;
-  for (let r = 0; r < Math.min(grid.length, 15); r++) {
-    const h = readHeader(grid[r] || []);
-    if (h && (h.code >= 0 || h.label >= 0)) { headerRow = r; hints = h; break; }
-  }
+  // 1) Chercher une ligne d'en-têtes dans les quinze premières lignes — même
+  //    lecture que `balanceImport`, avec au moins une colonne de montants.
+  const trouve = chercherEntetesBalance(grid, (e) => e.montants > 0);
+  const headerRow: number | null = trouve ? trouve.index : null;
+  const hints = trouve ? trouve.entetes : null;
 
   let mapping: Balance6Mapping = { ...EMPTY_MAPPING };
   let layout: Balance6GridResult["layout"] = "positionnel";
   let described = "";
 
   if (hints) {
-    const built = mappingFromHints(hints);
+    const built = mappingDepuisEntetes(hints);
     mapping = built.mapping;
     layout = built.layout;
     described = built.period;
-    signals.push(`En-têtes reconnus ligne ${headerRow! + 1} (${hints.cols.length} colonne(s) de montants).`);
+    signals.push(`En-têtes reconnus ligne ${headerRow! + 1} (${hints.montants} colonne(s) de montants).`);
     if (layout === "solde") {
       warnings.length === 0 && signals.push(`Balance des soldes lue (${described}).`);
     } else if (layout === "entetes") {

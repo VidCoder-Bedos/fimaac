@@ -10,6 +10,8 @@
 // référence, avec les contrôles qui vont avec — un export comptable sans
 // contrôle est une bombe à retardement.
 // ============================================================================
+import { parseDate } from "./date";
+
 import type { Account, AuditLog, JournalEntry, ThirdParty } from "./types";
 import { resolveLetteringDates, resolveValidationDates } from "./fecDates";
 
@@ -94,11 +96,16 @@ export function fecScopeFromFiscalYear(fy: { label?: string; startDate: string; 
   return { label, startDate: String(fy.startDate).slice(0, 10), endDate: String(fy.endDate).slice(0, 10) };
 }
 
-/** Date comptable au format AAAAMMJJ ; vide si la date est inexploitable. */
+/**
+ * Date comptable au format AAAAMMJJ ; vide si la date est inexploitable.
+ *
+ * P71 — la date est lue par `date.ts`, comme partout : une date `2026-6-5` ou
+ * `15/06/2026` sortait **vide** du FEC alors qu'elle désignait un jour réel.
+ * Le refus reste explicite (chaîne vide), il ne devine pas.
+ */
 export function fecDate(value: unknown): string {
-  const s = String(value ?? "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
-  return s.replace(/-/g, "");
+  const iso = parseDate(value);
+  return iso ? iso.replace(/-/g, "") : "";
 }
 
 /**

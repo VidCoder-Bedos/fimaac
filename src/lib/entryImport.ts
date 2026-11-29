@@ -20,6 +20,7 @@
 // ============================================================================
 
 import { parseMontant } from "./montant";
+import { parseDate } from "./date";
 
 export interface EntryImportLine {
   accountId: string;
@@ -62,7 +63,9 @@ export interface EntryImportResult {
 /** Colonnes attendues, dans n'importe quel ordre (en-têtes reconnus). */
 const HEADERS: Record<string, string[]> = {
   date: ["date", "dateecriture", "datepiece", "dateoperation"],
-  piece: ["piece", "numeropiece", "nopiece", "ndepiece", "numero", "ecriture"],
+  // « N° pièce » se normalise en « npiece » : sans cette forme, un export dont
+  // l'en-tête dit « N° pièce » perdait le regroupement par pièce (P71).
+  piece: ["piece", "numeropiece", "nopiece", "ndepiece", "npiece", "numero", "ecriture"],
   journal: ["journal", "codejournal", "jrn"],
   account: ["compte", "comptegeneral", "numero compte".replace(" ", ""), "codecompte", "account", "comptenumero"],
   label: ["libelle", "libelleligne", "intitule", "designation"],
@@ -123,26 +126,14 @@ export function parseImportAmount(raw: unknown): number | null {
   return parseMontant(texte);
 }
 
-/** Date : objet `Date` (cellule Excel), AAAA-MM-JJ, JJ/MM/AAAA ou JJ-MM-AAAA. */
+/**
+ * P71 — plus de règle locale : la date est lue une seule fois, dans `date.ts`
+ * (série Excel, année à 2 chiffres, ISO non remplie, AAAAMMJJ). Le contrat de
+ * l'import ne change pas : `null` si la date n'existe pas, et la ligne est
+ * refusée avec son motif — jamais une date devinée.
+ */
 export function parseImportDate(raw: unknown): string | null {
-  if (raw instanceof Date) {
-    if (Number.isNaN(raw.getTime())) return null;
-    return iso(raw.getUTCFullYear(), raw.getUTCMonth() + 1, raw.getUTCDate());
-  }
-  const text = String(raw ?? "").trim();
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
-  if (m) return iso(Number(m[1]), Number(m[2]), Number(m[3]));
-  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
-  if (m) return iso(Number(m[3]), Number(m[2]), Number(m[1]));
-  return null;
-}
-
-function iso(year: number, month: number, day: number): string | null {
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  const d = new Date(Date.UTC(year, month - 1, day));
-  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null; // 31 février
-  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return parseDate(raw);
 }
 
 export interface EntryImportOptions {

@@ -868,3 +868,13 @@
 | Mesures | 4 lignes dont 3 fautives → **3** messages nommés (lignes 2, 3, 4) au lieu d'un compteur · ligne vierge muette · `abc` signalé « n'est pas un montant lisible » au lieu d'être lu 0 · ordre : numéro de ligne puis compte/montant · focus sur la ligne avant les champs d'en-tête (vérifié sur le source) |
 | Vérifications | `tsc` 0 erreur · `vitest` **759/759** (75 fichiers, 4 nouveaux ; les 755 antérieurs passent sans retouche) · build 12,79 s · `check:conflicts` propre · démonstration inchangée (TVA 2 473 332, IS dû 201 900, actif = passif 27 960 921) |
 | Reste | Pas d'erreur au niveau du **tiers** (401/411 sans tiers) · pas de DOM de test, focus vérifié par le source · `Auth` et `WorkbookExtractor` en message global (assumé P73). |
+
+## P75 — Le tiers ne se choisissait pas (PR #90)
+| Point | Détail |
+|---|---|
+| Symptôme | La saisie testait `accountId === "411" \|\| "401"` alors que le plan porte **4011**/**4111** : le sélecteur de tiers ne s'affichait **jamais**. Mesuré : **62** lignes de tiers sans auxiliaire dans la démonstration (38 en 4011, 24 en 4111), aucun moyen de les rattacher depuis la saisie ; et la correction naïve (`tiersForAccount`) proposait **3** tiers sur un compte fournisseur, dont le client CLI001. |
+| Décision | Reconnaître un compte de tiers par sa **règle** (`isThirdPartyAccount`, 40x/41x) ; proposer les **tiers compatibles** (`tierCompatibleAvecCompte` : même collectif, sinon même nature ; `tiersEligibles`), tout en gardant `tiersForAccount` complet et classé pour l'affectation en masse. Une ligne de tiers sans tiers est **signalée** (`avertissementsLignes`, ambre, `role="status"`) et non refusée : refuser bloquerait la correction des écritures anciennes. |
+| Livré | `thirdParties.ts` (`tierCompatibleAvecCompte`, `tiersEligibles`) · `erreursChamps.ts` (`avertissementsLignes`, champ `tiers`, ordre compte → tiers → montant) · `EntryEditor.tsx` (sélecteur rendu, options filtrées, avertissement) · tests (2 + 1) |
+| Mesures | 4011 → **2** fournisseurs (FOU001, FOU002) au lieu de 3 ; 4111 → **1** client (CLI001) ; ligne 4011 sans tiers → 1 avertissement, **0** erreur bloquante ; compte sans tiers au collectif → mention explicite au lieu d'un menu vide |
+| Vérifications | `tsc` 0 erreur · `vitest` **762/762** (75 fichiers, 3 nouveaux ; les 759 antérieurs passent sans retouche) · build 12,41 s · `check:conflicts` propre · démonstration inchangée (TVA 2 473 332, IS dû 201 900, actif = passif 27 960 921) |
+| Reste | Les 62 lignes existantes restent à traiter par l'écran Comptabilité · `addEntry` n'oppose aucun contrôle type/compte · sélecteur vérifié par le source, pas par un rendu. |

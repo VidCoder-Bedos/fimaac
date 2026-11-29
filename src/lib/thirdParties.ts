@@ -95,9 +95,36 @@ export function groupMissingTiers(lines: MissingTierLine[]): MissingTierGroup[] 
 }
 
 /**
- * Tiers proposables pour une ligne : ceux du bon collectif d'abord, puis ceux du
- * bon type. Un fournisseur n'a rien à faire sur un compte client — mais la liste
- * reste complète pour ne pas bloquer un cas limite.
+ * P75 — un tiers est-il **compatible** avec ce compte ?
+ *
+ * Même collectif (4011 avec 4011), ou à défaut même nature (un fournisseur sur
+ * un compte fournisseur). C'est la seule définition de la compatibilité : elle
+ * sert à l'écran de saisie (options proposées) et au classement ci-dessous.
+ */
+export function tierCompatibleAvecCompte(tiers: ThirdParty, accountCode: string): boolean {
+  if (collectiveOf(tiers.collective || "") === collectiveOf(accountCode)) return true;
+  const attendu = expectedTierType(accountCode);
+  return Boolean(attendu && tiers.type === attendu);
+}
+
+/**
+ * Options réellement proposables dans la saisie d'écriture : les tiers
+ * compatibles seulement. Un client n'a rien à faire sur un compte fournisseur ;
+ * proposer les trois et compter sur le classement laissait le choix d'un
+ * rattachement faux.
+ */
+export function tiersEligibles(tiers: ThirdParty[], accountCode: string, companyId?: string): ThirdParty[] {
+  const scoped = companyId ? tiers.filter((t) => t.companyId === companyId) : tiers;
+  return scoped
+    .filter((t) => tierCompatibleAvecCompte(t, accountCode))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Tiers proposables pour une affectation en masse : ceux du bon collectif
+ * d'abord, puis ceux du bon type — la liste reste **complète**, parce qu'un
+ * dossier ancien peut avoir rattaché un tiers d'un autre collectif et qu'il faut
+ * pouvoir le refaire.
  */
 export function tiersForAccount(tiers: ThirdParty[], accountCode: string, companyId?: string): ThirdParty[] {
   const scoped = companyId ? tiers.filter((t) => t.companyId === companyId) : tiers;

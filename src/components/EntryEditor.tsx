@@ -5,7 +5,8 @@ import { addEntry, updateEntry } from "../lib/actions";
 import { resolveAccountingDate, describeFiscalYears } from "../lib/periods";
 import { useDB } from "../lib/store";
 import { isEntryValidatable } from "../lib/accounting";
-import { erreursEcriture, erreursLignes, type ChampEcriture, type ChampLigne, type ErreurChamp, type ErreurLigne } from "../lib/erreursChamps";
+import { avertissementsLignes, erreursEcriture, erreursLignes, type ChampEcriture, type ChampLigne, type ErreurChamp, type ErreurLigne } from "../lib/erreursChamps";
+import { isThirdPartyAccount, tiersEligibles } from "../lib/thirdParties";
 import { fcfa, parseFcfa } from "../lib/format";
 import type { Account, Journal, JournalEntry, ThirdParty } from "../lib/types";
 
@@ -59,6 +60,7 @@ export function EntryEditor({
   const lignesBrutes = useMemo(
     () => lines.map((l) => ({
       accountId: l.accountId,
+      tierId: l.tierId,
       debitTexte: l.debit,
       creditTexte: l.credit,
       debit: parseFcfa(l.debit),
@@ -74,6 +76,12 @@ export function EntryEditor({
   );
   const erreurLigne = (numero: number, champ: ChampLigne): ErreurLigne | undefined =>
     erreursDesLignes.find((e) => e.ligne === numero && e.champ === champ);
+  // P75 — un avertissement de ligne se voit sans bloquer : la saisie d'une ligne
+  // 4011 sans tiers reste possible (les écritures anciennes doivent rester
+  // modifiables), mais l'écran dit ce que le FEC reprochera.
+  const avertissementsDesLignes: ErreurLigne[] = useMemo(() => avertissementsLignes(lignesBrutes), [lignesBrutes]);
+  const avertissementLigne = (numero: number, champ: ChampLigne): ErreurLigne | undefined =>
+    avertissementsDesLignes.find((e) => e.ligne === numero && e.champ === champ);
 
   // Pré-chargement en mode modification
   useEffect(() => {
@@ -275,7 +283,11 @@ export function EntryEditor({
             </thead>
             <tbody>
               {lines.map((l, i) => {
-                const isTier = l.accountId === "411" || l.accountId === "401";
+                // P75 : 4011/4111/401x/41x sont des comptes de tiers — l'égalité
+                // stricte à « 401 » ou « 411 » ne matchait jamais le plan réel.
+                const isTier = isThirdPartyAccount(l.accountId);
+                const tiersDisponibles = isTier ? tiersEligibles(tiers, l.accountId, companyId) : [];
+                const avertissementTiers = avertissementLigne(i + 1, "tiers");
                 return (
                   <tr key={i} className="border-t border-slate-100">
                     <td className="px-2 py-1.5">
@@ -289,12 +301,23 @@ export function EntryEditor({
                         <p role="alert" className="mt-1 text-[11px] font-medium text-rose-700">{erreurLigne(i + 1, "compte")!.message}</p>
                       )}
                       {isTier && (
-                        <Select value={l.tierId} onChange={(e) => setLine(i, { tierId: e.target.value })} className="mt-1 h-8 text-xs">
+                        <Select value={l.tierId} data-ligne={`${i + 1}-tiers`}
+                          aria-label={`Tiers de la ligne ${i + 1}`}
+                          aria-invalid={avertissementTiers ? true : undefined}
+                          onChange={(e) => setLine(i, { tierId: e.target.value })} className="mt-1 h-8 text-xs">
                           <option value="">— Tiers —</option>
-                          {tiers.filter((t) => t.collective === l.accountId).map((t) => (
+                          {tiersDisponibles.map((t) => (
                             <option key={t.id} value={t.id}>{t.code} · {t.name}</option>
                           ))}
                         </Select>
+                      )}
+                      {isTier && tiersDisponibles.length === 0 && (
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Aucun tiers au collectif {l.accountId} dans ce dossier.
+                        </p>
+                      )}
+                      {avertissementTiers && (
+                        <p role="status" className="mt-1 text-[11px] font-medium text-amber-700">{avertissementTiers.message}</p>
                       )}
                     </td>
                     <td className="px-2 py-1.5"><Input value={l.label} onChange={(e) => setLine(i, { label: e.target.value })} placeholder="—" className="h-9" /></td>

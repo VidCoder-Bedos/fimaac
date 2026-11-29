@@ -203,7 +203,9 @@ describe("suivi des écarts dans la vue cabinet (P52)", () => {
 
   it("expose la collection dans le store et la version de base incrémentée", () => {
     expect(COLLECTION_KEYS).toContain("fiscalCheckDecisions");
-    expect(DB_VERSION).toBe(7);
+    // La version ne fait que croître : ce test vérifie qu'elle a bien été
+    // incrémentée à la P52, pas qu'elle s'est arrêtée là (P66 l'a portée à 8).
+    expect(DB_VERSION).toBeGreaterThanOrEqual(7);
     expect(Array.isArray(getDB().fiscalCheckDecisions)).toBe(true);
   });
 });

@@ -171,6 +171,27 @@ export interface FiscalYear {
   status: "open" | "closed";
 }
 
+/**
+ * P66 — scellement d'une liasse : l'empreinte des chiffres engagés au moment où
+ * on l'a arrêtée. Ce n'est pas une preuve (pas d'ancrage externe), c'est un
+ * contrôle : si la liasse bouge, l'écart est nommé au lieu d'être invisible.
+ */
+export interface LiasseSeal {
+  id: ID;
+  companyId: ID;
+  fiscalYearId: ID | null;
+  /** Exercice de la liasse (AAAA, ou libellé si l'exercice est décalé). */
+  exercise: string;
+  /** SHA-256 des figures canoniques. */
+  empreinte: string;
+  /** Les figures telles qu'elles étaient : c'est ce qui permet de dire *quoi* a bougé. */
+  figures: { code: string; label: string; montant: number }[];
+  createdAt: string;
+  userId: ID;
+  /** Motif du re-scellement, quand la liasse avait changé. */
+  motif?: string | null;
+}
+
 export interface AccountingPeriod {
   id: ID;
   fiscalYearId: ID;
@@ -951,6 +972,8 @@ export interface DBState {
   manualNotes: ManualNote[];
   /** P52 — décisions prises sur les contrôles fiscaux (justifié / corrigé). */
   fiscalCheckDecisions: FiscalCheckDecision[];
+  /** P66 — scellements de liasses (un par société × exercice). */
+  liasseSeals: LiasseSeal[];
   holidays: Holiday[];
   regulatoryVersions: RegulatoryVersion[];
   taxRulesV2: TaxRuleV2[];

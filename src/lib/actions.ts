@@ -19,6 +19,7 @@ import { getDocumentFile, putDocumentFile } from "./documentStore";
 import { nextEntryNumber } from "./entryNumbering";
 import { resolveAccountingDate, isValidIsoDate, entriesForExercise, entriesDeExercice, exerciceDe, entriesForMonth, entriesForQuarter, quarterOf, verrouEcriture } from "./periods";
 import { controlerClotureExercice } from "./clotureExercice";
+import { libelleEcart, verifierScellement, type FigureLiasse } from "./scellementLiasse";
 import { isThirdPartyAccount } from "./thirdParties";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
@@ -2018,6 +2019,79 @@ export function closeFiscalYear(fiscalYearId: string): ActionIssue & { avertisse
     );
   });
   return { ok: true, avertissements: controle.avertissements };
+}
+
+/**
+ * P66 — sceller la liasse d'un exercice.
+ *
+ * - pas encore scellée → on scelle, une trace d'audit porte l'empreinte ;
+ * - scellée à l'identique → **idempotent**, rien n'est écrit ;
+ * - scellée et **modifiée** → refus, avec la liste des postes qui ont bougé ;
+ *   re-sceller exige un **motif** (le livrable change, mais pas en silence).
+ */
+export function sealLiasse(input: {
+  companyId: string;
+  fiscalYearId?: string | null;
+  exercise: string;
+  figures: FigureLiasse[];
+  motif?: string;
+}): ActionIssue & { etat?: "absent" | "intact" | "modifie"; empreinte?: string } {
+  const db = getDB();
+  const figures = (input.figures ?? []).filter((f) => f && f.code);
+  if (figures.length === 0) {
+    return { ok: false, error: "Rien à sceller : la liasse ne porte aucune figure. Importez la balance N avant de sceller." };
+  }
+  const exercice = String(input.exercise ?? "").trim();
+  if (!exercice) return { ok: false, error: "Exercice manquant : un scellement se rattache à un exercice." };
+
+  const existant = db.liasseSeals.find((x) => x.companyId === input.companyId && x.exercise === exercice);
+  const verdict = verifierScellement(existant, figures);
+
+  if (verdict.etat === "intact") {
+    return { ok: true, etat: "intact", empreinte: verdict.empreinteScellee ?? verdict.empreinteActuelle };
+  }
+
+  if (verdict.etat === "modifie") {
+    const motif = String(input.motif ?? "").trim();
+    if (motif.length < 5) {
+      return {
+        ok: false,
+        error: `La liasse a changé depuis le scellement du ${existant!.createdAt.slice(0, 10)} : ${verdict.ecarts.slice(0, 4).map(libelleEcart).join(" ; ")}${verdict.ecarts.length > 4 ? ` et ${verdict.ecarts.length - 4} autre(s)` : ""}. Un re-scellement exige un motif (5 caractères minimum).`,
+      };
+    }
+    mutate((s) => {
+      const seal = s.liasseSeals.find((x) => x.companyId === input.companyId && x.exercise === exercice);
+      if (!seal) return;
+      const avant = seal.empreinte;
+      seal.empreinte = verdict.empreinteActuelle;
+      seal.figures = figures.map((f) => ({ code: f.code, label: f.label, montant: f.montant }));
+      seal.createdAt = new Date().toISOString();
+      seal.userId = currentUserId() || seal.userId;
+      seal.motif = motif;
+      if (input.fiscalYearId) seal.fiscalYearId = input.fiscalYearId;
+      audit(s, currentUserId() || "", currentOrgId() || "", "RESEAL_LIASSE", "LiasseSeal", seal.id,
+        `Liasse ${exercice} re-scellée (${avant.slice(0, 12)} → ${verdict.empreinteActuelle.slice(0, 12)}) — motif : ${motif}. Écarts : ${verdict.ecarts.map(libelleEcart).join(" ; ")}`);
+    });
+    return { ok: true, etat: "modifie", empreinte: verdict.empreinteActuelle };
+  }
+
+  const id = uid();
+  mutate((s) => {
+    s.liasseSeals.push({
+      id,
+      companyId: input.companyId,
+      fiscalYearId: input.fiscalYearId ?? null,
+      exercise: exercice,
+      empreinte: verdict.empreinteActuelle,
+      figures: figures.map((f) => ({ code: f.code, label: f.label, montant: f.montant })),
+      createdAt: new Date().toISOString(),
+      userId: currentUserId() || "system",
+      motif: null,
+    });
+    audit(s, currentUserId() || "", currentOrgId() || "", "SEAL_LIASSE", "LiasseSeal", id,
+      `Liasse ${exercice} scellée — empreinte ${verdict.empreinteActuelle.slice(0, 12)} sur ${figures.length} figure(s)`);
+  });
+  return { ok: true, etat: "absent", empreinte: verdict.empreinteActuelle };
 }
 
 /** P65 — rouvrir un exercice : les périodes restent dans leur état. */

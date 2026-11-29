@@ -17,7 +17,8 @@ import type { BalanceRow } from "../lib/liasse";
 import { buildTafire } from "../lib/tafire";
 import { buildNotesAnnex } from "../lib/notesAnnex";
 import { manualNotesFor } from "../lib/manualNotes";
-import { saveManualNote, clearManualNote } from "../lib/actions";
+import { saveManualNote, clearManualNote, sealLiasse } from "../lib/actions";
+import { figuresDeLiasse, verifierScellement, empreinteCourte, libelleEcart } from "../lib/scellementLiasse";
 import type { AnnexNote } from "../lib/notesAnnex";
 import PrintSheet from "../components/PrintSheet";
 import LiassePrint from "../components/LiassePrint";
@@ -72,6 +73,28 @@ export default function Liasse() {
     () => (cur ? buildLiasseLiquidation(cur, { ...liquidationOptions, resultatComptable: stmt?.result.resultat }) : null),
     [cur, stmt, liquidationOptions],
   );
+  // P66 — les figures qui engagent la liasse, et l'écart éventuel depuis le scellement.
+  const figures = useMemo(
+    () => (stmt ? figuresDeLiasse({ statements: stmt, liquidation }) : []),
+    [stmt, liquidation],
+  );
+  const scellement = db.liasseSeals.find((x) => x.companyId === (companyId || company?.id) && x.exercise === exercise);
+  const verdictScellement = useMemo(() => verifierScellement(scellement, figures), [scellement, figures]);
+  const [motifScellement, setMotifScellement] = useState("");
+
+  const sceller = (motif?: string) => {
+    const r = sealLiasse({
+      companyId: companyId || company?.id || "",
+      fiscalYearId: db.fiscalYears.find((f) => f.companyId === (companyId || company?.id) && f.startDate.startsWith(exercise))?.id ?? null,
+      exercise,
+      figures,
+      motif,
+    });
+    if (!r.ok) { toast(r.error!); return; }
+    if (r.etat === "intact") toast("Liasse inchangée depuis le scellement.", undefined, "info");
+    else toast("Liasse scellée.", `Empreinte ${empreinteCourte(r.empreinte ?? "")} — elle sera comparée à chaque affichage.`, "success");
+    setMotifScellement("");
+  };
 
   const onFile = async (which: string, file: File | null) => {
     if (!file || !company) return;
@@ -175,6 +198,47 @@ export default function Liasse() {
         <div className="flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs font-medium text-sky-700"><Info size={14} /> Aucune API GUDEF connectée : export fidèle au modèle, prêt pour dépôt. Le mapping officiel se règle par import du modèle (Mode B).</div>
       </div>
       <div className="mb-6"><Tabs active={tab} onChange={setTab} tabs={[{ id: "univ", label: "Import universel", icon: <Upload size={15} /> }, { id: "reconst", label: "Audit & reconstitution", icon: <FileSpreadsheet size={15} /> }, { id: "edit", label: "Génération (mode A)", icon: <FileSpreadsheet size={15} /> }, { id: "bal6", label: "Balance 6 colonnes", icon: <FileSpreadsheet size={15} /> }, { id: "fourni", label: "État fourni (mode B)", icon: <Wand2 size={15} /> }, { id: "checks", label: "Contrôles de base", icon: <ShieldCheck size={15} /> }, { id: "coherence", label: "Cohérence SYSCOHADA", icon: <ShieldCheck size={15} /> }, { id: "tafire", label: "TAFIRE", icon: <FileSpreadsheet size={15} /> }, { id: "notes", label: "Notes annexes", icon: <FileSpreadsheet size={15} /> }, { id: "plan", label: "Plan & écritures", icon: <ShieldCheck size={15} /> }]} /></div>
+
+      {/* P66 — scellement : la liasse doit pouvoir dire qu'elle n'a pas bougé. */}
+      <Card className="mb-6 p-4">
+        <SectionHeading
+          title="Scellement de la liasse"
+          subtitle="Empreinte des chiffres arrêtés : si la liasse change, l'écart est nommé. Contrôle local, pas une preuve."
+          action={!stmt ? undefined : verdictScellement.etat === "absent" ? (
+            <Button size="sm" onClick={() => sceller()}><ShieldCheck size={14} /> Sceller la liasse</Button>
+          ) : verdictScellement.etat === "intact" ? (
+            <Badge tone="emerald"><ShieldCheck size={11} /> Intacte</Badge>
+          ) : (
+            <Badge tone="rose"><AlertTriangle size={11} /> Modifiée depuis le scellement</Badge>
+          )}
+        />
+        {!stmt ? (
+          <p className="text-sm text-slate-500">Importez la balance N (onglet « Génération (mode A) ») : une liasse sans figure n'a rien à sceller.</p>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-xs text-slate-500">
+              {verdictScellement.etat === "absent"
+                ? `${figures.length} figure(s) à sceller — aucune empreinte enregistrée pour l'exercice ${exercise}.`
+                : `Empreinte ${empreinteCourte(scellement!.empreinte)} du ${scellement!.createdAt.slice(0, 10)}${scellement!.motif ? ` · re-scellée : ${scellement!.motif}` : ""}${verdictScellement.etat === "intact" ? " · chiffres identiques" : ""}.`}
+            </p>
+            {verdictScellement.etat === "modifie" && (
+              <>
+                <ul className="space-y-1">
+                  {verdictScellement.ecarts.map((e) => (
+                    <li key={e.code} className="flex items-start gap-2 text-xs text-rose-700"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> <span>{libelleEcart(e)}</span></li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field label="Motif du re-scellement">
+                    <Input value={motifScellement} onChange={(e) => setMotifScellement(e.target.value)} placeholder="Correction de la balance, dépôt rectificatif…" className="w-96" />
+                  </Field>
+                  <Button size="sm" variant="outline" onClick={() => sceller(motifScellement)} disabled={motifScellement.trim().length < 5}>Re-sceller avec motif</Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </Card>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {(prev || cur) && <Button onClick={onRunChecks}><ShieldCheck size={15} /> Lancer les contrôles de cohérence</Button>}
         <Button variant="outline" disabled={!cur} onClick={() => setPrinting(true)}>

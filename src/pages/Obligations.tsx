@@ -227,6 +227,8 @@ export default function Obligations() {
         until: until.toISOString().slice(0, 10),
         today: today.toISOString().slice(0, 10),
         holidays: holidayMap,
+        // P49 — les échéances TVA suivent la périodicité déclarée du dossier.
+        tvaPeriodicite: c.tvaPeriodicity ?? "mensuelle",
       });
     });
     const summary = summarizeObligations(instances, {

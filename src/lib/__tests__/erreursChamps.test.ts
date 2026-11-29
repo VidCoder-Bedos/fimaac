@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { erreursEcriture, erreursLignes, ligneRenseignee, ligneUtile, ORDRE_CHAMPS, type LigneSaisieBrute } from "../erreursChamps";
+import { erreursEcriture, erreursLignes, avertissementsLignes, ligneRenseignee, ligneUtile, ORDRE_CHAMPS, type LigneSaisieBrute } from "../erreursChamps";
 
 const racine = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 const vide = { date: "2026-06-15", journalId: "", label: "", lignes: [] };
@@ -123,5 +123,34 @@ describe("P73 — erreurs de champ d'une écriture", () => {
     expect(edition).toContain("erreurLigne(i + 1, \"montant\")");
     // Le focus va d'abord à la ligne fautive, avant les erreurs d'en-tête.
     expect(edition.indexOf("lignesFautives[0]")).toBeLessThan(edition.indexOf("champsInvalides()"));
+  });
+
+  it("une ligne de tiers sans tiers est signalée, pas refusée", () => {
+    const sansTiers: LigneSaisieBrute = { accountId: "4011", debitTexte: "1000", creditTexte: "", debit: 1000, credit: 0 };
+    const avecTiers: LigneSaisieBrute = { ...sansTiers, tierId: "tier-1" };
+    const autresComptes: LigneSaisieBrute = { accountId: "6051", debitTexte: "1000", creditTexte: "", debit: 1000, credit: 0 };
+    const sansMontant: LigneSaisieBrute = { accountId: "4011", tierId: "", debitTexte: "", creditTexte: "", debit: 0, credit: 0 };
+
+    const a = avertissementsLignes([sansTiers, avecTiers, autresComptes, sansMontant]);
+    expect(a).toHaveLength(1);
+    expect(a[0]).toMatchObject({ ligne: 1, champ: "tiers" });
+    expect(a[0].message).toContain("compte de tiers");
+    expect(a[0].message).toContain("FEC");
+
+    // Ce n'est pas une erreur : l'écriture reste enregistrable (écritures anciennes).
+    expect(erreursLignes([sansTiers, avecTiers]).filter((e) => e.champ === "tiers")).toEqual([]);
+  });
+
+  it("le sélecteur de tiers du plan réel n'est plus conditionné à « 401 » ou « 411 »", () => {
+    const edition = racine("src/components/EntryEditor.tsx");
+    expect(edition).toContain("isThirdPartyAccount(l.accountId)");
+    expect(edition).toContain("tiersEligibles(tiers, l.accountId, companyId)");
+    expect(edition).toContain('data-ligne={`${i + 1}-tiers`}');
+    // L'égalité stricte qui ne matchait jamais le plan (4011/4111).
+    expect(edition).not.toContain('l.accountId === "411"');
+    expect(edition).not.toContain('l.accountId === "401"');
+    // L'avertissement s'affiche sans bloquer.
+    expect(edition).toContain("avertissementsLignes");
+    expect(edition).not.toContain('role="alert" className="mt-1 text-[11px] font-medium text-amber-700"');
   });
 });

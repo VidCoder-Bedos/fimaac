@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #89.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #90.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -78,6 +78,7 @@
 | P72 | **En-têtes de balance** : `balanceEntetes.ts` (vocabulaire français/anglais, SD/SC, colonnes signées, période N/N-1) ; `balanceImport` et `balance6` projettent — plus de position supposée quand un en-tête est reconnu | #87 |
 | P73 | **Erreurs au niveau du champ** : `erreursChamps.ts` (toutes les erreurs, ordre de lecture), `Field` porte `aria-invalid`/`role="alert"`, focus au premier champ invalide ; la saisie d'écriture passe de 1 message en bas à 3 messages sous leurs champs | #88 |
 | P74 | **Erreur de ligne** : `erreursLignes` nomme la ligne fautive (montant sans compte, compte sans montant, négatif, illisible, débit+crédit), message sous la cellule, focus sur la première ; le compteur du tableau ne parle plus seul | #89 |
+| P75 | **Tiers dans la saisie** : le sélecteur ne s'affichait jamais (`=== "401"` contre un plan en 4011) ; options limitées aux tiers compatibles (2 fournisseurs sur 4011, 1 client sur 4111), ligne de tiers sans tiers signalée sans être refusée | #90 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -248,9 +249,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     `aria-invalid` et `role="alert"`, le premier champ invalide reçoit le focus.
     ~~Erreur au niveau de la ligne~~ — **fait (PR #89)** : `erreursLignes`
     nomme la ligne et le champ (compte, montant, sens, lisibilité), message
-    sous la cellule, focus sur la première ligne fautive. Reste : `Auth` et
-    `WorkbookExtractor` (message global assumé) et le **tiers** manquant sur
-    une ligne 401/411.
+    sous la cellule, focus sur la première ligne fautive. ~~Tiers manquant sur
+    une ligne 40x/41x~~ — **fait (PR #90)** : le sélecteur de tiers s'affichait
+    déjà jamais (`=== "401"` contre un plan en 4011) ; il est rendu, limité aux
+    tiers compatibles, et la ligne sans tiers est signalée sans être refusée.
+    Reste : `Auth` et `WorkbookExtractor` (message global assumé), et les 62
+    lignes anciennes à traiter par l'écran Comptabilité.
 17. **Mono-devise / mono-pays** — la promesse « espace OHADA » n'est pas tenue
     au-delà du Togo (country packs à prévoir). Première brique posée par la
     **PR #53** : le **pays du tiers** et le régime de TVA qui en découle.

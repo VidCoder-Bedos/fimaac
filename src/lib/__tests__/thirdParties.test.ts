@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import {
   isThirdPartyAccount, expectedTierType, collectiveOf,
   missingThirdPartyLines, groupMissingTiers, tiersForAccount, describeAssignment,
+  tierCompatibleAvecCompte, tiersEligibles,
 } from "../thirdParties";
 import { assignThirdPartyToAccount, assignThirdPartyToLine } from "../actions";
 import { seedDatabase } from "../seed";
@@ -137,5 +138,22 @@ describe("Tiers — affectation tracée", () => {
     expect(assignThirdPartyToAccount(cid, "5211", "tier-fourn-1").ok).toBe(false);
     expect(assignThirdPartyToAccount(cid, "4011", "tier-inexistant").ok).toBe(false);
     expect(assignThirdPartyToLine("entree-inexistante", 0, "tier-fourn-1").ok).toBe(false);
+  });
+
+  it("P75 — les options de la saisie ne proposent que les tiers compatibles", () => {
+    const db = seedDatabase();
+    const cid = db.companies[0].id;
+    // Le compte fournisseur 4011 ne propose pas le client ; le compte client 4111
+    // ne propose pas les fournisseurs. Avant : trois tiers pour les deux comptes.
+    const fournisseurs = tiersEligibles(db.tiers, "4011", cid);
+    const clients = tiersEligibles(db.tiers, "4111", cid);
+    expect(fournisseurs.map((t) => t.code).sort()).toEqual(["FOU001", "FOU002"]);
+    expect(clients.map((t) => t.code)).toEqual(["CLI001"]);
+    expect(tiersForAccount(db.tiers, "4011", cid)).toHaveLength(3); // la liste d'affectation reste complète
+
+    // La compatibilité est une seule règle : collectif, sinon nature.
+    expect(tierCompatibleAvecCompte(tier({ collective: "4011", type: "customer" }), "4011")).toBe(true);
+    expect(tierCompatibleAvecCompte(tier({ collective: "4111", type: "customer" }), "4011")).toBe(false);
+    expect(tierCompatibleAvecCompte(tier({ collective: "", type: "supplier" }), "4012")).toBe(true);
   });
 });

@@ -12,6 +12,9 @@
 // donne le focus au premier : ce qui est calculé ici est testable sans DOM.
 // ============================================================================
 
+import { isThirdPartyAccount } from "./thirdParties";
+
+
 export type ChampEcriture = "date" | "journal" | "label" | "lignes";
 
 export interface ErreurChamp {
@@ -70,7 +73,7 @@ export function erreursEcriture(saisie: SaisieEcriture): ErreurChamp[] {
 // son numéro de ligne (1-based, comme l'utilisateur les compte).
 // ============================================================================
 
-export type ChampLigne = "compte" | "montant";
+export type ChampLigne = "compte" | "tiers" | "montant";
 
 export interface ErreurLigne {
   /** Numéro affiché, à partir de 1. */
@@ -81,12 +84,17 @@ export interface ErreurLigne {
 
 export interface LigneSaisieBrute {
   accountId: string;
+  /** Tiers rattaché à la ligne (obligatoire sur un compte 40x/41x). */
+  tierId?: string;
   /** Ce que la personne a tapé (avant lecture du montant). */
   debitTexte: string;
   creditTexte: string;
   debit: number;
   credit: number;
 }
+
+const RANGS: Record<ChampLigne, number> = { compte: 0, tiers: 1, montant: 2 };
+const rangChamp = (c: ChampLigne): number => RANGS[c];
 
 /** Une ligne où quelque chose a été saisi — une ligne vierge n'a pas d'erreur. */
 export function ligneRenseignee(l: LigneSaisieBrute): boolean {
@@ -138,5 +146,45 @@ export function erreursLignes(lignes: LigneSaisieBrute[]): ErreurLigne[] {
     }
   });
 
-  return erreurs.sort((a, b) => a.ligne - b.ligne || (a.champ === b.champ ? 0 : a.champ === "compte" ? -1 : 1));
+  return erreurs.sort((a, b) => a.ligne - b.ligne || rangChamp(a.champ) - rangChamp(b.champ));
+}
+
+// ============================================================================
+// P75 — Le tiers ne se choisit pas, et ne se tait pas
+//
+// Mesure : le sélecteur de tiers de la saisie d'écriture était conditionné à
+// `accountId === "401" || "411"`, alors que le plan du dossier porte **4011** et
+// **4111**. Il ne s'affichait donc jamais : 62 lignes de la démonstration sont
+// des comptes de tiers sans auxiliaire (`missingThirdPartyLines`), et l'écran
+// qui devait permettre de les rattacher ne le permettait pas.
+//
+// Une ligne de tiers sans tiers n'est pas refusée ici : elle est **signalée**.
+// Refuser bloquerait la correction d'écritures anciennes, et le FEC le dit déjà
+// (« 62 lignes de tiers sans auxiliaire »). Un avertissement se dit, un refus se
+// justifie — celui-ci ne se justifie pas.
+// ============================================================================
+
+/**
+ * Avertissements de ligne : ce qui n'empêche pas d'enregistrer mais que le
+ * dossier reprochera plus tard (contrôle FEC, balance auxiliaire incomplète).
+ */
+export function avertissementsLignes(lignes: LigneSaisieBrute[]): ErreurLigne[] {
+  const sortie: ErreurLigne[] = [];
+
+  lignes.forEach((l, index) => {
+    if (!ligneRenseignee(l)) return;
+    const montantPresent = l.debitTexte.trim() !== "" || l.creditTexte.trim() !== "";
+    if (!montantPresent) return;
+    if (!isThirdPartyAccount(l.accountId)) return;
+    if ((l.tierId ?? "").trim()) return;
+
+    const numero = index + 1;
+    sortie.push({
+      ligne: numero,
+      champ: "tiers",
+      message: `Ligne ${numero} : ${l.accountId} est un compte de tiers — sans auxiliaire, cette ligne manquera à la balance auxiliaire et le FEC la signalera.`,
+    });
+  });
+
+  return sortie;
 }

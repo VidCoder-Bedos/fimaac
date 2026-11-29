@@ -1,5 +1,6 @@
 import type { BalanceRow } from "./liasse";
 import { loadXlsxSafe } from "./xlsx-sanitizer";
+import { parseMontant } from "./montant";
 // ============================================================================
 // FIMAAC — Moteur d'import universel (V0.8)
 // Lit n'importe quel Excel/CSV, détecte la structure, normalise vers le format
@@ -9,31 +10,16 @@ import { loadXlsxSafe } from "./xlsx-sanitizer";
 /** Parseur de montant universel → entier FCFA.
  *  "1 250 000", "1,250,000.00", "1.250,00", "(510 173)", "-12,5", "1250000" */
 export function parseAmount(v: unknown): number {
+  // P70 — le jugement est unique (`montant.ts`) ; ici seulement la politique
+  // de l'import universel : jamais d'exception, zéro si illisible, entier FCFA.
   if (v == null) return 0;
   if (typeof v === "number") return Math.round(v);
-  let s = typeof v === "object" && typeof (v as { result?: unknown }).result === "number"
-    ? String((v as { result: number }).result)
-    : String((v as { text?: unknown })?.text ?? v);
-  let negative = false;
-  if (/^\(.*\)$/.test(s.trim())) negative = true;
-  s = s.replace(/[()\s\u00a0]/g, "").replace(/^[−–-]+/, () => { negative = true; return ""; });
-  if (s === "" || s === "-") return 0;
-  // Heuristique séparateur décimal
-  const lastComma = s.lastIndexOf(",");
-  const lastDot = s.lastIndexOf(".");
-  if (lastComma > lastDot) {
-    // virgule décimale : supprimer points (milliers), remplacer virgule par point
-    s = s.replace(/\./g, "").replace(",", ".");
-  } else if (lastDot > lastComma && (s.split(".").pop() ?? "").length === 3 && /\d{1,3}(\.\d{3})+/.test(s)) {
-    // format 1.250.000 (milliers en points)
-    s = s.replace(/\./g, "");
-  } else if (lastComma > -1 && lastComma === s.length - 4) {
-    // format 1,250,000 (milliers en virgules)
-    s = s.replace(/,/g, "");
-  }
-  const n = parseFloat(s);
-  if (isNaN(n)) return 0;
-  return negative ? -Math.round(n) : Math.round(n);
+  const brut = typeof v === "object" && typeof (v as { result?: unknown }).result === "number"
+    ? (v as { result: number }).result
+    : (v as { text?: unknown })?.text ?? v;
+  const n = parseMontant(brut);
+  if (n === null) return 0;
+  return n < 0 ? -Math.round(-n) : Math.round(n);
 }
 
 export type ColRole =

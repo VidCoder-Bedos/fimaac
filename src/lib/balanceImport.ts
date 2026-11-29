@@ -14,6 +14,8 @@
 // une liste vide sans motif.
 // ============================================================================
 
+import { parseMontant } from "./montant";
+
 export interface BalanceRow {
   code: string;
   label: string;
@@ -93,55 +95,11 @@ export function parseDelimited(text: string): string[][] {
 }
 
 /**
- * Convertit une valeur en montant — **l'unique jugement porté sur un montant**
- * dans le produit (P69 : `balance6` s'y branche au lieu de rejuger).
- *
- * Tolère : espaces (dont insécables), symboles monétaires, séparateurs de
- * milliers, virgule décimale, négatifs entre parenthèses ou suffixés d'un « - »,
- * et le suffixe de **sens** `D` / `C` / `Dr` / `Cr` (`500 000 D` = 500 000).
- *
- * Le suffixe porte le sens, pas le signe : la valeur rendue reste positive.
- * L'ordre des retraits n'est pas cosmétique — la monnaie part **avant** le
- * suffixe, sinon le `D` de `USD` serait lu comme un débit.
+ * Le montant est jugé **une seule fois**, dans `montant.ts` (P69, élargi P70).
+ * Ce nom reste exporté parce que les lecteurs de balance l'utilisent depuis
+ * toujours ; il ne fait que transmettre.
  */
-export function parseAmount(value: unknown): number | null {
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  let s = String(value ?? "").trim();
-  if (!s) return null;
-
-  let negative = false;
-  if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1); }
-  if (/-\s*$/.test(s)) { negative = true; s = s.replace(/-\s*$/, ""); }
-  s = s.replace(/(fcfa|xof|xaf|eur|usd|€|\$)/gi, "").trim();
-  // Suffixe de sens comptable : « 500 000 D », « 3 000 Cr ». Retiré après la
-  // monnaie (sinon « USD » perdrait son D final) et avant les séparateurs.
-  s = s.replace(/\s*(dr|cr|d|c)$/i, "");
-  s = s.replace(/\s|\u00a0|\u202f/g, "");
-  if (s.startsWith("-")) { negative = true; s = s.slice(1); }
-  if (s.startsWith("+")) s = s.slice(1);
-  if (!/[\d]/.test(s)) return null;
-  if (!/^[\d.,]+$/.test(s)) return null;
-
-  const lastComma = s.lastIndexOf(",");
-  const lastDot = s.lastIndexOf(".");
-  if (lastComma >= 0 && lastDot >= 0) {
-    // Le dernier séparateur rencontré est le séparateur décimal.
-    if (lastComma > lastDot) s = s.replace(/\./g, "").replace(",", ".");
-    else s = s.replace(/,/g, "");
-  } else if (lastComma >= 0) {
-    // Une virgule suivie de trois chiffres dans un nombre plus long est un
-    // séparateur de milliers (« 12,345 » = 12 345) : en FCFA, il n'y a pas de
-    // centimes, et lire 12 perdait 12 333 francs par ligne (P69).
-    const decimals = s.length - lastComma - 1;
-    s = decimals === 3 && s.length > 4 ? s.replace(/,/g, "") : s.replace(",", ".");
-  } else if (lastDot >= 0) {
-    const decimals = s.length - lastDot - 1;
-    if (decimals === 3 && s.length > 4) s = s.replace(/\./g, "");
-  }
-  const n = Number(s);
-  if (!Number.isFinite(n)) return null;
-  return negative ? -n : n;
-}
+export { parseMontant as parseAmount } from "./montant";
 
 /** Reconnaît un code de compte : commence par un chiffre, longueur plausible. */
 export function isAccountCode(value: unknown): boolean {
@@ -206,7 +164,7 @@ function columnStats(grid: unknown[][], start: number): ColumnStat[] {
       if (raw === undefined || raw === null || String(raw).trim() === "") continue;
       st.filled++;
       if (isAccountCode(raw)) st.codeHits++;
-      else if (parseAmount(raw) === null) st.textHits++;
+      else if (parseMontant(raw) === null) st.textHits++;
       else st.numberHits++;
     }
     stats.push(st);
@@ -318,7 +276,7 @@ export function parseBalanceGrid(grid: unknown[][], opts: { source?: string } = 
     const looksLikeTotal = /^(total|totaux|sous[- ]?total|somme)\b/i.test(label) || /^(total|totaux)/i.test(rawCode);
     if (!isAccountCode(rawCode)) {
       if (looksLikeTotal) continue;
-      const hasNumbers = cells.some((c) => parseAmount(c) !== null);
+      const hasNumbers = cells.some((c) => parseMontant(c) !== null);
       if (hasNumbers && rejected.length < 40) {
         rejected.push({
           row: r + 1,
@@ -332,13 +290,13 @@ export function parseBalanceGrid(grid: unknown[][], opts: { source?: string } = 
     let debit = 0;
     let credit = 0;
     if (map.debit >= 0 || map.credit >= 0) {
-      debit = (map.debit >= 0 ? parseAmount(cells[map.debit]) : null) ?? 0;
-      credit = (map.credit >= 0 ? parseAmount(cells[map.credit]) : null) ?? 0;
+      debit = (map.debit >= 0 ? parseMontant(cells[map.debit]) : null) ?? 0;
+      credit = (map.credit >= 0 ? parseMontant(cells[map.credit]) : null) ?? 0;
     } else if (map.soldeDebit >= 0 || map.soldeCredit >= 0) {
-      debit = (map.soldeDebit >= 0 ? parseAmount(cells[map.soldeDebit]) : null) ?? 0;
-      credit = (map.soldeCredit >= 0 ? parseAmount(cells[map.soldeCredit]) : null) ?? 0;
+      debit = (map.soldeDebit >= 0 ? parseMontant(cells[map.soldeDebit]) : null) ?? 0;
+      credit = (map.soldeCredit >= 0 ? parseMontant(cells[map.soldeCredit]) : null) ?? 0;
     } else if (map.solde >= 0) {
-      const solde = parseAmount(cells[map.solde]) ?? 0;
+      const solde = parseMontant(cells[map.solde]) ?? 0;
       if (solde >= 0) debit = solde;
       else credit = -solde;
     }

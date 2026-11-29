@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { erreursEcriture, ligneUtile, ORDRE_CHAMPS } from "../erreursChamps";
+import { erreursEcriture, erreursLignes, ligneRenseignee, ligneUtile, ORDRE_CHAMPS, type LigneSaisieBrute } from "../erreursChamps";
 
 const racine = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 const vide = { date: "2026-06-15", journalId: "", label: "", lignes: [] };
@@ -76,5 +76,52 @@ describe("P73 — erreurs de champ d'une écriture", () => {
     expect(ui).toContain('role="alert"');
     // Le bandeau ne sert plus aux erreurs de champ.
     expect(edition).not.toContain('setError(v.error');
+  });
+
+  it("une ligne vierge n'a pas d'erreur, une ligne à moitié remplie en a une", () => {
+    const vierge: LigneSaisieBrute = { accountId: "", debitTexte: "", creditTexte: "", debit: 0, credit: 0 };
+    expect(ligneRenseignee(vierge)).toBe(false);
+    expect(erreursLignes([vierge])).toEqual([]);
+
+    const montantSansCompte: LigneSaisieBrute = { accountId: "", debitTexte: "50000", creditTexte: "", debit: 50000, credit: 0 };
+    const e = erreursLignes([vierge, montantSansCompte]);
+    expect(e).toHaveLength(1);
+    expect(e[0]).toMatchObject({ ligne: 2, champ: "compte" });
+    expect(e[0].message).toContain("Ligne 2");
+  });
+
+  it("dit la ligne et le champ : compte, montant, sens, lisibilité", () => {
+    const lignes: LigneSaisieBrute[] = [
+      { accountId: "6051", debitTexte: "", creditTexte: "", debit: 0, credit: 0 },          // compte sans montant
+      { accountId: "401", debitTexte: "1000", creditTexte: "1000", debit: 1000, credit: 1000 }, // les deux côtés
+      { accountId: "571", debitTexte: "-500", creditTexte: "", debit: -500, credit: 0 },    // négatif
+      { accountId: "411", debitTexte: "abc", creditTexte: "", debit: 0, credit: 0 },        // illisible
+    ];
+    const e = erreursLignes(lignes);
+    expect(e.map((x) => `${x.ligne}:${x.champ}`)).toEqual(["1:montant", "2:montant", "3:montant", "4:montant"]);
+    const messages = e.map((x) => x.message).join(" | ");
+    expect(messages).toContain("ni débit ni crédit");
+    expect(messages).toContain("soit un débit, soit un crédit");
+    expect(messages).toContain("négatif");
+    expect(messages).toContain("pas un montant lisible");
+  });
+
+  it("les erreurs de ligne sortent par numéro de ligne, puis compte avant montant", () => {
+    const lignes: LigneSaisieBrute[] = [
+      { accountId: "", debitTexte: "1000", creditTexte: "", debit: 1000, credit: 0 },
+      { accountId: "401", debitTexte: "", creditTexte: "", debit: 0, credit: 0 },
+      { accountId: "", debitTexte: "2000", creditTexte: "", debit: 2000, credit: 0 },
+    ];
+    expect(erreursLignes(lignes).map((e) => `${e.ligne}:${e.champ}`)).toEqual(["1:compte", "2:montant", "3:compte"]);
+  });
+
+  it("l'écran ancre chaque ligne fautive, et ne dit plus seulement un compteur", () => {
+    const edition = racine("src/components/EntryEditor.tsx");
+    expect(edition).toContain("erreursLignes");
+    expect(edition).toContain("data-ligne=");
+    expect(edition).toContain("erreurLigne(i + 1, \"compte\")");
+    expect(edition).toContain("erreurLigne(i + 1, \"montant\")");
+    // Le focus va d'abord à la ligne fautive, avant les erreurs d'en-tête.
+    expect(edition.indexOf("lignesFautives[0]")).toBeLessThan(edition.indexOf("champsInvalides()"));
   });
 });

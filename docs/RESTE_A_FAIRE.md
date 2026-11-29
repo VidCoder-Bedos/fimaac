@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #95.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #96.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -84,6 +84,7 @@
 | P78 | **Balayage des tiers** : `lignesIncoherentes` nomme les lignes **déjà** enregistrées dont le tiers ne s'accorde pas avec le compte (pièce, ligne, compte, motif) ; `corrigerTiersLigne` (tiers conforme obligatoire) et `detacherTiersLigne` réparent ; bloc « Rattachements incohérents » dans l'onglet Tiers | #93 |
 | P79 | **Politique de tiers par dossier** : `exigerTiersALaValidation` refuse la validation d'une pièce dont une ligne 40x/41x n'a pas d'auxiliaire (comptes nommés) ; l'activation est refusée si des pièces **déjà** validées deviendraient fautives (62 dans la démonstration) ; réglage tracé | #94 |
 | P80 | **Réparation par compte** : `reparerTiersDuCompte` répare toutes les lignes incohérentes d'un compte d'un geste (tiers conforme ou détachement), sans toucher une ligne saine ; écran groupé par compte avec *Tout corriger* / *Tout détacher* | #95 |
+| P81 | **Réparation par (compte, tiers fautif)** : `reparerGroupeTiers` remplace un mauvais tiers posé sur un compte sans toucher aux autres auxiliaires du même compte ; écran « Tiers posé à tort » par groupe, réparation de compte conservée quand il n'y a qu'un coupable | #96 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -278,7 +279,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     **fait (PR #95)** : `reparerTiersDuCompte` répare un compte entier, écran
     groupé. Reste : réparation à la carte et comptes à **plusieurs**
     auxiliaires (tiers commun impossible) — le détail ligne à ligne reste le
-    chemin sûr.
+    chemin sûr. ~~Réparation par groupe de tiers fautif~~ — **fait (PR #96)** :
+    `reparerGroupeTiers` répare le couple (compte, tiers fautif), donc un
+    compte à plusieurs auxiliaires se répare sans mentir. Reste : sélection à
+    la carte entre plusieurs comptes.
 17. **Mono-devise / mono-pays** — la promesse « espace OHADA » n'est pas tenue
     au-delà du Togo (country packs à prévoir). Première brique posée par la
     **PR #53** : le **pays du tiers** et le régime de TVA qui en découle.

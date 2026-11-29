@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Search, BookOpen, FileText, ListTree, Scale, Trash2, Check, X, Eye, RotateCcw, AlertTriangle, Download, Link2, Wand2, Users, ArrowLeftRight, Lock, Unlock, Paperclip, Pencil, Upload, Info } from "lucide-react";
 import { useDB } from "../lib/store";
 import { controlerClotureExercice } from "../lib/clotureExercice";
 import { useCompanyScope, Page } from "../components/Layout";
-import { Card, Button, Badge, StatusBadge, GroupedTabs, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
+import { Card, Button, Badge, StatusBadge, GroupedTabs, type TabGroupe, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
 import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine } from "../lib/actions";
@@ -26,11 +27,39 @@ import { Can } from "../components/Can";
 import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components/DocumentViewer";
 import type { DocumentItem } from "../lib/types";
 import { toast, toastError, toastSuccess } from "../lib/toast";
+import { ecrireOnglet, lireOnglet } from "../lib/ongletUrl";
+
+/** P77 — les onglets vivent aussi dans l'URL : `#/accounting?onglet=balance`. */
+const GROUPES_ONGLETS: TabGroupe[] = [
+  { id: "referentiel", label: "Référentiel", tabs: [
+    { id: "chart", label: "Plan comptable", icon: <ListTree size={15} /> },
+    { id: "journals", label: "Journaux", icon: <BookOpen size={15} /> },
+    { id: "tiers", label: "Tiers", icon: <Users size={15} /> },
+  ] },
+  { id: "saisie", label: "Saisie & contrôle", tabs: [
+    { id: "entries", label: "Écritures", icon: <FileText size={15} /> },
+    { id: "lettrage", label: "Lettrage", icon: <Link2 size={15} /> },
+    { id: "cloture", label: "Clôture", icon: <Lock size={15} /> },
+  ] },
+  { id: "etats", label: "États", tabs: [
+    { id: "ledger", label: "Grand livre", icon: <ListTree size={15} /> },
+    { id: "balance", label: "Balance", icon: <Scale size={15} /> },
+  ] },
+];
+const ONGLETS_IDS = GROUPES_ONGLETS.flatMap((g) => g.tabs.map((t) => t.id));
+const ONGLET_DEFAUT = "chart";
 
 export default function Accounting() {
   const db = useDB();
   const { id: companyId } = useCompanyScope();
-  const [tab, setTab] = useState("chart");
+  // P77 — l'onglet actif est dans l'URL : un rechargement le retrouve, un lien
+  // le partage. Les identifiants restent ceux de P68.
+  const [params, setParams] = useSearchParams();
+  const [tab, setTab] = useState(() => lireOnglet(params.toString(), ONGLETS_IDS, ONGLET_DEFAUT));
+  const choisirOnglet = (id: string) => {
+    setTab(id);
+    setParams(new URLSearchParams(ecrireOnglet(id, ONGLETS_IDS, ONGLET_DEFAUT, params.toString()).slice(1)), { replace: true });
+  };
   /** Écriture en cours d'édition (null = création). */
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -68,23 +97,8 @@ export default function Accounting() {
         {/* P68 — huit onglets ne se lisaient pas : trois groupes, mêmes identifiants. */}
         <GroupedTabs
           active={tab}
-          onChange={setTab}
-          groups={[
-            { id: "referentiel", label: "Référentiel", tabs: [
-              { id: "chart", label: "Plan comptable", icon: <ListTree size={15} /> },
-              { id: "journals", label: "Journaux", icon: <BookOpen size={15} /> },
-              { id: "tiers", label: "Tiers", icon: <Users size={15} /> },
-            ] },
-            { id: "saisie", label: "Saisie & contrôle", tabs: [
-              { id: "entries", label: "Écritures", icon: <FileText size={15} /> },
-              { id: "lettrage", label: "Lettrage", icon: <Link2 size={15} /> },
-              { id: "cloture", label: "Clôture", icon: <Lock size={15} /> },
-            ] },
-            { id: "etats", label: "États", tabs: [
-              { id: "ledger", label: "Grand livre", icon: <ListTree size={15} /> },
-              { id: "balance", label: "Balance", icon: <Scale size={15} /> },
-            ] },
-          ]}
+          onChange={choisirOnglet}
+          groups={GROUPES_ONGLETS}
         />
       </div>
       {tab === "chart" && <ChartView accounts={db.accounts} onOpen={(c: string) => setInquiry({ code: c })} />}

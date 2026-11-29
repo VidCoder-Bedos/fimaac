@@ -13,9 +13,9 @@
  */
 import type { Account, FiscalCheckDecision, JournalEntry, TaxAdjustment, TaxDeclaration } from "./types";
 import { movementsByAccount } from "./accounting";
-import { adjustmentsForExercise, computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
+import { computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
 import { trialBalance } from "./accounting";
-import { buildLiasseLiquidation } from "./liasseLiquidation";
+import { liquidationDossier } from "./liasseLiquidation";
 import { entriesForMonth, entriesForQuarter, quarterOf } from "./periods";
 import type { TvaPeriodicite } from "./actions";
 
@@ -351,15 +351,12 @@ export interface DossierFiscalInput {
 export function fiscalChecksPourDossier(input: DossierFiscalInput): FiscalCoherenceSummary {
   const year = input.exercise;
   const yearEntries = input.entries.filter((e) => String(e.date ?? "").startsWith(year));
-  const etat = adjustmentsForExercise(input.taxAdjustments, year);
-  const isDecls = input.declarations.filter((d) => d.taxCode === "IS");
-  const deficits = deficitsReportablesAt(isDecls, year);
-  const previous = isDecls.filter((d) => d.periodLabel === `Exercice ${Number(year) - 1}`).at(-1);
-  const creditAnterieur = Math.max(0, previous?.creditReporte ?? 0);
-
-  const liquidation = buildLiasseLiquidation(
+  // P53 — la liquidation vient de la même composition que la page Liasse et
+  // l'atelier d'états (`liquidationDossier`) : crédit N-1, retraitements et
+  // déficits ne peuvent plus être lus deux fois de deux façons.
+  const liquidation = liquidationDossier(
     trialBalance(yearEntries, input.accounts).map((r) => ({ code: r.code, label: r.label, debit: r.debit, credit: r.credit })),
-    { creditAnterieur, adjustments: etat, deficitsReportables: deficits },
+    { exercise: year, declarations: input.declarations, taxAdjustments: input.taxAdjustments },
   );
 
   const checks = runFiscalChecks({

@@ -233,6 +233,21 @@ export function totalAdjustments(
     .reduce((sum, a) => sum + Math.max(0, Math.round(a.amount || 0)), 0);
 }
 
+/**
+ * P45 — retraitements d'un exercice, prêts pour `computeIsFiscal`.
+ * Une seule lecture de la collection : la déclaration IS et la liasse doivent
+ * retenir exactement les mêmes réintégrations et déductions.
+ */
+export function adjustmentsForExercise(
+  list: { type: "reintegration" | "deduction"; amount: number; exercise?: string }[],
+  exercise: string,
+): FiscalAdjustments {
+  return {
+    reintegrations: totalAdjustments(list, "reintegration", exercise),
+    deductions: totalAdjustments(list, "deduction", exercise),
+  };
+}
+
 export interface IsComputation {
   resultatComptable: number;
   /** Retraitements appliqués au résultat comptable. */

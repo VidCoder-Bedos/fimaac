@@ -5,6 +5,7 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { missingFor } from "../lib/emptyStates";
 import { Card, Button, Badge, EmptyState, SectionHeading, Tabs, Spinner, Input, Field, Modal } from "../components/ui";
 import { parseBalanceReport, buildStatements, runChecks, exportLiasseXlsx, fillTemplate, downloadWorkbook } from "../lib/liasse";
+import { buildLiasseLiquidation } from "../lib/liasseLiquidation";
 import type { BalanceImportResult } from "../lib/balanceImport";
 import { parseBalance6, runCoherenceChecks, fillStateTemplate, mappingCoverage, type Balance6, type CoherenceReport } from "../lib/liasseEngine";
 import { auditNormativeCoherence } from "../lib/normative";
@@ -53,6 +54,19 @@ export default function Liasse() {
     [cur, prev, db.accounts, company, exercise, savedNotes],
   );
   const [entering, setEntering] = useState<AnnexNote | null>(null);
+  // P44 — la liquidation entre dans la liasse : le crédit d'impôt de l'exercice
+  // précédent vient de la déclaration IS N-1, jamais d'une saisie parallèle.
+  const creditIsN1 = useMemo(() => {
+    const label = `Exercice ${Number(exercise) - 1}`;
+    const prevDecl = db.taxDeclarations
+      .filter((d) => d.companyId === (companyId || company?.id || "") && d.taxCode === "IS" && d.periodLabel === label)
+      .at(-1);
+    return Math.max(0, prevDecl?.creditReporte ?? 0);
+  }, [db.taxDeclarations, companyId, company, exercise]);
+  const liquidation = useMemo(
+    () => (cur ? buildLiasseLiquidation(cur, { creditAnterieur: creditIsN1, resultatComptable: stmt?.result.resultat }) : null),
+    [cur, stmt, creditIsN1],
+  );
 
   const onFile = async (which: string, file: File | null) => {
     if (!file || !company) return;
@@ -83,7 +97,7 @@ export default function Liasse() {
   const generate = async () => {
     if (!cur) { toast("Importez d'abord la Balance N."); return; }
     setLoading("gen");
-    try { await exportLiasseXlsx(info, prev || [], cur, checks); } catch { toast("Erreur lors de la génération de la liasse."); }
+    try { await exportLiasseXlsx(info, prev || [], cur, checks, { liquidation: { creditAnterieur: creditIsN1 } }); } catch { toast("Erreur lors de la génération de la liasse."); }
     setLoading("");
   };
 
@@ -224,7 +238,25 @@ export default function Liasse() {
                   </div>
                 </Card>
               </div>
-              <Card className="p-5"><SectionHeading title="Export de la liasse" subtitle="Feuilles : Balance N-1, Balance N, Compte de résultat, Bilan, Contrôles — styles et formules préservés" />
+              {liquidation && liquidation.available && (
+                <Card className="p-5"><SectionHeading title="Liquidation de l'IS (feuille « Liquidation »)" subtitle={`Impôt dû, acomptes du 441 et crédit de l'exercice précédent — les mêmes montants que la déclaration IS et que la feuille ajoutée au classeur.`} />
+                  <div className="grid gap-x-8 gap-y-1.5 sm:grid-cols-2">
+                    <Row2 l="Chiffre d'affaires" v={fcfa(liquidation.chiffreAffaires)} />
+                    <Row2 l="Résultat fiscal (base arrondie)" v={fcfa(liquidation.resultatFiscal)} />
+                    <Row2 l="Minimum de perception" v={fcfa(liquidation.minimumPerception)} />
+                    <Row2 l="IS calculé sur le résultat" v={fcfa(liquidation.impotCalcule)} />
+                    <Row2 l="Impôt dû" v={fcfa(liquidation.impotDu)} bold />
+                    <Row2 l="Acomptes versés (441)" v={fcfa(liquidation.acomptes)} />
+                    <div className="my-1 border-t border-dashed border-slate-200 sm:col-span-2" />
+                    <Row2 l="Reste à payer" v={fcfa(liquidation.resteAPayer)} bold />
+                    <Row2 l="Crédit reportable sur N+1" v={fcfa(liquidation.creditReporte)} />
+                  </div>
+                  {liquidation.creditAnterieur > 0 && (
+                    <p className="mt-2 text-xs text-slate-500">Crédit de l'exercice précédent imputé : {fcfa(liquidation.creditAnterieur)}.</p>
+                  )}
+                </Card>
+              )}
+              <Card className="p-5"><SectionHeading title="Export de la liasse" subtitle="Feuilles : Balance N-1, Balance N, Compte de résultat, Bilan, TAFIRE, Notes annexes, Contrôles, Liquidation — styles et formules préservés" />
                 <div className="flex flex-wrap items-center gap-3">
                   <Button onClick={generate} disabled={loading === "gen"}><FileDown size={16} /> Générer & exporter (Mode A)</Button>
                   <span className="text-sm text-slate-500">ou</span>

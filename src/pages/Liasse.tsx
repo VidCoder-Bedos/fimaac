@@ -365,7 +365,7 @@ export default function Liasse() {
       {tab === "notes" && (
         <div className="space-y-6">
           {!annex ? (
-            <Card className="p-5"><EmptyState icon={<FileSpreadsheet />} title="Importez une balance N" description="Les notes annexes se calculent depuis la balance (et la balance N-1 pour les variations)." /></Card>
+            <Card className="p-5"><EmptyState icon={<FileSpreadsheet />} title="Importez une balance N" description="Les notes annexes se calculent depuis la balance (et la balance N-1 pour les variations)." next={missingFor("note", db, company.id) ?? undefined} /></Card>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileBarChart, CheckCircle2, AlertTriangle, ShieldCheck, Download, BarChart3, ListChecks, Circle, XCircle, FileText, Wand2, Printer } from "lucide-react";
+import { FileBarChart, CheckCircle2, AlertTriangle, ShieldCheck, Download, BarChart3, ListChecks, Circle, XCircle, FileText, Wand2, Printer, Info } from "lucide-react";
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, EmptyState, SectionHeading, StatCard, Donut, ProgressBar, Tabs, Field, Input, Select } from "../components/ui";
@@ -13,6 +13,7 @@ import { buildStatements, runChecks } from "../lib/liasse";
 import { runCrossChecks } from "../lib/crossCheck";
 import { runCabinetFiscalChecks } from "../lib/fiscalCoherence";
 import { exerciceDe, exerciceOuvert } from "../lib/periods";
+import { missingFor } from "../lib/emptyStates";
 import PrintSheet from "../components/PrintSheet";
 import StatementsPrint from "../components/StatementsPrint";
 import { buildFec, fecScopeFromFiscalYear, type FecScope } from "../lib/fec";
@@ -36,6 +37,9 @@ export function Financials() {
   const company = db.companies.find((c) => c.id === companyId);
   if (!company) return <Page><EmptyState icon={<FileBarChart />} title="Sélectionnez une entreprise" /></Page>;
   const sum = financialSummary(db.entries.filter((e) => e.companyId === companyId));
+  // P60 — les comptes annuels ne sont pas muets : ils nomment le premier
+  // prérequis manquant (mêmes six étapes que le parcours d'amorçage).
+  const manqueEtats = db.entries.some((e) => e.companyId === companyId) ? null : missingFor("etats", db, companyId);
   // P1 — le bilan affiché et le document imprimé sortent de la MÊME source que
   // la page Liasse (`buildStatements`, mapping unique P0-1).
   const stmt = buildStatements(trialBalance(db.entries.filter((e) => e.companyId === companyId), db.accounts));
@@ -56,6 +60,12 @@ export function Financials() {
         <Button variant="outline" onClick={() => setPrinting(true)}><Printer size={15} /> Imprimer / PDF</Button>
       </div>
       <div className="mb-6"><Tabs active={tab} onChange={setTab} tabs={[{ id: "result", label: "Compte de résultat" }, { id: "bilan", label: "Bilan synthétique" }, { id: "regul", label: "Régularisations" }, { id: "closing", label: "Assistant de clôture" }]} /></div>
+      {manqueEtats && (
+        <p className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <Info size={13} className="shrink-0" /> {manqueEtats.message}
+          <a href={manqueEtats.href} className="font-semibold text-amber-900 underline underline-offset-2">{manqueEtats.cta}</a>
+        </p>
+      )}
       {tab === "result" && (
         <Card className="p-6"><SectionHeading title="Compte de résultat (synthèse)" subtitle={`Exercice ${new Date().getFullYear()}`} />
           <div className="space-y-1.5 max-w-2xl"><Row label="Produits (classe 7)" value={fcfa(sum.produits)} tone="credit" /><Row label="Charges (classe 6)" value={fcfa(sum.charges)} tone="debit" /><div className="my-2 border-t-2 border-dashed border-slate-200" /><Row label="RÉSULTAT DE L'EXERCICE" value={fcfa(sum.resultat)} tone={sum.resultat >= 0 ? "credit" : "debit"} bold /></div>

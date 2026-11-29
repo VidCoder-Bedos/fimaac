@@ -27,6 +27,8 @@ export default function Tax() {
   const [tab, setTab] = useState("calc");
   // P52 — décision en cours de saisie sur un contrôle (note obligatoire).
   const [decision, setDecision] = useState<{ checkId: string; status: "justifie" | "corrige"; note: string } | null>(null);
+  // P54 — la déclaration générée montre son détail (les trois mois d'un trimestre).
+  const [detailDeclaration, setDetailDeclaration] = useState<string | null>(null);
   const company = db.companies.find((c) => c.id === companyId);
   const entries = db.entries.filter((e) => e.companyId === companyId);
   const [exercise, setExercise] = useState(String(new Date().getFullYear()));
@@ -390,7 +392,38 @@ export default function Tax() {
                 ) : null}
               </div>
             ) : (
-              <div className="space-y-2">{declarations.map((d) => <div key={d.id} className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3"><div><p className="font-semibold text-slate-800">{d.taxCode} · {d.periodLabel}</p><p className="text-xs text-slate-500">Échéance {formatDate(d.dueDate)} · {fcfa(d.amount)}</p></div><StatusBadge status={d.status} /></div>)}</div>
+              <div className="space-y-2">
+                {declarations.map((d) => (
+                  <div key={d.id} className="rounded-xl border border-slate-100 px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-slate-800">{d.taxCode} · {d.periodLabel}</p>
+                        <p className="text-xs text-slate-500">Échéance {formatDate(d.dueDate)} · {fcfa(d.amount)}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {d.breakdown.length > 0 && (
+                          <Button size="sm" variant="ghost" onClick={() => setDetailDeclaration(detailDeclaration === d.id ? null : d.id)}>
+                            {detailDeclaration === d.id ? "Masquer" : "Détail"}
+                          </Button>
+                        )}
+                        <StatusBadge status={d.status} />
+                      </div>
+                    </div>
+                    {/* P54 — la déclaration affiche son détail : pour un trimestre,
+                        les trois mois qui la composent, et le contrôle de somme. */}
+                    {detailDeclaration === d.id && (
+                      <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
+                        {d.breakdown.map((b, i) => (
+                          <div key={i} className="flex justify-between text-xs">
+                            <span className="text-slate-600">{b.label}</span>
+                            <span className={`font-semibold tabular-nums ${b.amount === 0 && b.label.startsWith("Contrôle") ? "text-emerald-700" : "text-slate-800"}`}>{fcfa(b.amount)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </Card>
           <Card className="p-5">

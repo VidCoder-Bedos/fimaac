@@ -848,3 +848,13 @@
 | Mesures | `Montant` : **0 ligne** lue avant → `layout = "solde"`, **2 lignes**, signe respecté · en-têtes anglais : position supposée → `code 0, label 1, débit 2, crédit 3` · `Débit N-1` seul : lecture muette → **refus explicite** (`ok: false`, 0 ligne) · `Montant N-1` : non lu → **2 lignes N-1** · totaux N identiques entre les deux lecteurs sur la même grille |
 | Vérifications | `tsc` 0 erreur · `vitest` **749/749** (74 fichiers, 6 nouveaux ; les 743 antérieurs passent sans retouche) · build 11,49 s · `check:conflicts` propre · démonstration inchangée (TVA 2 473 332, IS dû 201 900, actif = passif 27 960 921) |
 | Reste | Repli positionnel conservé (annoncé) pour les balances sans en-tête · une seule période N/N-1 · le vocabulaire reste une liste extensible, désormais dans un seul fichier. |
+
+## P73 — L'erreur se dit à l'endroit où elle se corrige (PR #88)
+| Point | Détail |
+|---|---|
+| Symptôme | Audit §E point 12. La saisie d'écriture validait quatre choses et rendait **la première** en échec, dans **un** bandeau placé sous le tableau et après le bouton : rien ne disait quel champ corriger, et une correction effaçait tout. Elle concentrait **6** des **12** messages `setError` du produit. |
+| Décision | **Le champ porte son erreur ; le bandeau ne garde que ce qui n'a pas de champ.** `erreursChamps.ts` (pur) rend toutes les erreurs dans l'ordre de lecture ; `Field` accepte `error` et clone le contrôle en `aria-invalid` + `aria-describedby`, message en `role="alert"` sous le champ ; `EntryEditor` ancre chaque champ (`data-champ`), donne le focus au premier invalide et efface l'erreur d'un champ dès qu'on le corrige. Le bandeau reste pour les refus du moteur et d'`addEntry`. |
+| Livré | `erreursChamps.ts` · `ui.tsx` (`Field error`, `aria-invalid`) · `EntryEditor.tsx` (champs ancrés, focus, deux validations) · `erreursChamps.test.ts` (6 tests) |
+| Mesures | saisie vide : **1** message → **3** messages sous leurs champs · ordre de lecture respecté · focus sur le premier invalide · « … (1 pour l'instant) » au lieu d'un message muet · correction d'un champ : seule son erreur disparaît · `aria-invalid` + `role="alert"` vérifiés sur le source |
+| Vérifications | `tsc` 0 erreur · `vitest` **755/755** (75 fichiers, 6 nouveaux ; les 749 antérieurs passent sans retouche) · build 9,64 s · `check:conflicts` propre · démonstration inchangée (TVA 2 473 332, IS dû 201 900, actif = passif 27 960 921) |
+| Reste | `Auth` et `WorkbookExtractor` gardent un message global (assumé) · la ligne fautive n'a pas encore d'erreur propre · pas de DOM de test : le focus n'est vérifié que par le source. |

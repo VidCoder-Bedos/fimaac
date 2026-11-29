@@ -147,35 +147,33 @@ describe("P39 > la déclaration transmet le crédit", () => {
     expect(decl.periodLabel).toBe("juin 2026");
     expect(decl.amount).toBe(0);
     expect(decl.creditAnterieur).toBe(0);
-    expect(decl.creditReporte).toBe(2_526_668); // 1 160 868 + 5 000 000 de déductible − 3 634 200
+    // P47 — juin seul : 277 200 de TVA collectée, 5 045 041 de déductible.
+    expect(decl.creditReporte).toBe(4_767_841);
   });
 
   it("le mois suivant impute ce crédit, puis le mois d'après le reliquat", async () => {
     const cid = companyId();
-    const extra = grosseTvaDeductible(cid);
-    mutate((s) => { s.entries.push(extra); });
+    mutate((s) => { s.entries.push(grosseTvaDeductible(cid)); });
     await sleep();
     generateTvaDeclaration(cid, { year: 2026, month: 5 });
     await sleep();
 
-    // L'achat exceptionnel n'existe que sur juin : juillet revient à la TVA du dossier.
-    mutate((s) => { s.entries = s.entries.filter((e) => e.id !== extra.id); });
-    await sleep();
     generateTvaDeclaration(cid, { year: 2026, month: 6 });
     await sleep();
     const juillet = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
     expect(juillet.periodLabel).toBe("juillet 2026");
-    expect(juillet.creditAnterieur).toBe(2_526_668);
-    expect(juillet.amount).toBe(0); // 2 473 332 de net, 2 526 668 de crédit
-    expect(juillet.creditReporte).toBe(53_336);
+    expect(juillet.creditAnterieur).toBe(4_767_841);
+    expect(juillet.amount).toBe(0);
+    // Le net de juillet (183 423) consomme une part du crédit, le reste se reporte.
+    expect(juillet.creditReporte).toBe(4_584_418);
 
     generateTvaDeclaration(cid, { year: 2026, month: 7 });
     await sleep();
     const aout = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
     expect(aout.periodLabel).toBe("août 2026");
-    expect(aout.creditAnterieur).toBe(53_336);
-    expect(aout.amount).toBe(2_419_996); // 2 473 332 − 53 336
-    expect(aout.creditReporte).toBe(0);
+    expect(aout.creditAnterieur).toBe(4_584_418);
+    expect(aout.amount).toBe(0);
+    expect(aout.creditReporte).toBe(4_404_035);
   });
 
   it("relit le crédit d'une déclaration antérieure qui ne portait que le breakdown", async () => {

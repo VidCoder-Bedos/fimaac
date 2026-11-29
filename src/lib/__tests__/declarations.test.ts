@@ -12,12 +12,15 @@ const companyId = () => getDB().companies[0].id;
 describe("Déclarations — TVA", () => {
   it("génère une déclaration portant la ventilation par taux et l'échéance légale", async () => {
     seedDatabase();
-    const r = generateTvaDeclaration(companyId());
+    const year = new Date().getFullYear();
+    const r = generateTvaDeclaration(companyId(), { year, month: 0 });
     expect(r.ok).toBe(true);
     await new Promise((res) => setTimeout(res, 150));
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
     expect(decl).toBeTruthy();
-    expect(decl.amount).toBe(2_473_332);
+    // P47 — la déclaration porte sur SON mois : janvier, pas l'exercice entier.
+    expect(decl.periodLabel).toBe(`janvier ${year}`);
+    expect(decl.amount).toBe(274_686);
     const labels = decl.breakdown.map((b) => b.label);
     expect(labels).toContain("Base HT Taux 18 %");
     expect(labels).toContain("TVA Taux 18 %");

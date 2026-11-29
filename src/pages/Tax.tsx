@@ -12,6 +12,7 @@ import { ventilateVat } from "../lib/tvaVentilation";
 import { totalAdjustments } from "../lib/fiscalite";
 import { trialBalance } from "../lib/accounting";
 import { fiscalChecksPourDossier } from "../lib/fiscalCoherence";
+import { liquidationOptionsDossier } from "../lib/liasseLiquidation";
 import { decideFiscalCheck, resetFiscalCheckDecision } from "../lib/actions";
 import { suggestAdjustments, describeSuggestions } from "../lib/taxSuggestions";
 import { missingFor } from "../lib/emptyStates";
@@ -73,10 +74,30 @@ export default function Tax() {
   // P55 — l'IS de l'écran porte sur l'exercice sélectionné, jamais sur tout
   // l'historique : deux exercices ne se cumulent pas dans un même impôt.
   const entriesExercice = useMemo(() => entriesForExercise(entries, exercise), [entries, exercise]);
-  const is = computeTax("IS", entriesExercice, db.taxRules, { adjustments })!;
+  const declarationsSociete = useMemo(
+    () => db.taxDeclarations.filter((d) => d.companyId === companyId),
+    [db.taxDeclarations, companyId],
+  );
+  // P57 — l'IS de l'écran applique la **même chaîne** que la déclaration et la
+  // liasse : crédit de l'exercice précédent, déficits reportables et
+  // retraitements viennent de `liquidationOptionsDossier`, plus d'une
+  // composition locale. Sans elle, un dossier à déficit antérieur affichait ici
+  // l'impôt dû calculé comme s'il n'y avait aucun déficit.
+  const optionsIs = useMemo(
+    () => liquidationOptionsDossier({
+      exercise,
+      declarations: declarationsSociete,
+      taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === companyId),
+    }),
+    [exercise, declarationsSociete, db.taxAdjustments, companyId],
+  );
+  const is = computeTax("IS", entriesExercice, db.taxRules, {
+    adjustments: optionsIs.adjustments,
+    creditAnterieur: optionsIs.creditAnterieur,
+    deficitsReportables: optionsIs.deficitsReportables,
+  })!;
   // P50 — les déclarations déposées contre les moteurs : une déclaration en
   // double, un mois oublié, un crédit ou un déficit non transmis se voient ici.
-  const declarationsSociete = db.taxDeclarations.filter((d) => d.companyId === companyId);
   // P50/P51 — les contrôles fiscaux viennent d'une fonction unique, partagée
   // avec la vue cabinet : deux écrans ne peuvent pas contrôler deux choses.
   const controleFiscal = useMemo(

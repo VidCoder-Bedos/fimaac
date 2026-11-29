@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #71.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #72.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -60,6 +60,7 @@
 | P54 | **Détail des trois mois** dans une déclaration TVA trimestrielle + ligne de contrôle de somme, affiché dans l'écran Fiscalité | #69 |
 | P55 | **Déclaration IS bornée à son exercice** (`entriesForExercise`, année exacte), refus explicite sur exercice vide, IS de l'écran sur l'exercice choisi | #70 |
 | P56 | **Exercice ouvert du dossier** (`exerciceOuvert`) dans la vue cabinet et l'écran Fiscalité + ligne cabinet cliquable qui ouvre le dossier sur ses contrôles | #71 |
+| P57 | **IS de l'écran Fiscalité avec la chaîne complète** (crédit N-1, déficits, retraitements via `liquidationOptionsDossier`) : écran = déclaration = liasse | #72 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

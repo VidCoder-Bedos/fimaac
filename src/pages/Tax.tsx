@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Receipt, AlertTriangle, Check, FileDown, CalendarClock, ShieldAlert, Info } from "lucide-react";
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
-import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Tabs, Field, Select } from "../components/ui";
+import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Tabs, Field, Select, Textarea } from "../components/ui";
 import { computeTax } from "../lib/tax";
 import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
 import { entriesForMonth, entriesForQuarter, quarterOf } from "../lib/periods";
@@ -11,6 +11,7 @@ import { ventilateVat } from "../lib/tvaVentilation";
 import { totalAdjustments } from "../lib/fiscalite";
 import { trialBalance } from "../lib/accounting";
 import { fiscalChecksPourDossier } from "../lib/fiscalCoherence";
+import { decideFiscalCheck, resetFiscalCheckDecision } from "../lib/actions";
 import { suggestAdjustments, describeSuggestions } from "../lib/taxSuggestions";
 import { missingFor } from "../lib/emptyStates";
 import { resolveTaxRule, profileOfCompany, describeProfile, TAX_REGIME_CODES, TAX_REGIME_LABELS } from "../lib/taxRegime";
@@ -24,6 +25,8 @@ export default function Tax() {
   const db = useDB();
   const { id: companyId } = useCompanyScope();
   const [tab, setTab] = useState("calc");
+  // P52 — décision en cours de saisie sur un contrôle (note obligatoire).
+  const [decision, setDecision] = useState<{ checkId: string; status: "justifie" | "corrige"; note: string } | null>(null);
   const company = db.companies.find((c) => c.id === companyId);
   const entries = db.entries.filter((e) => e.companyId === companyId);
   const [exercise, setExercise] = useState(String(new Date().getFullYear()));
@@ -68,8 +71,9 @@ export default function Tax() {
       taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === companyId),
       tvaRate: tva.rule.rate,
       exercise,
+      decisions: db.fiscalCheckDecisions.filter((d) => d.companyId === companyId && d.exercise === exercise),
     }),
-    [company, companyId, entries, db.accounts, declarationsSociete, db.taxAdjustments, tva.rule.rate, exercise],
+    [company, companyId, entries, db.accounts, declarationsSociete, db.taxAdjustments, tva.rule.rate, exercise, db.fiscalCheckDecisions],
   );
   const deadlines = db.taxDeadlines.filter((d) => d.companyId === companyId);
   const declarations = db.taxDeclarations.filter((d) => d.companyId === companyId);
@@ -270,9 +274,14 @@ export default function Tax() {
             title={`Contrôles fiscaux — exercice ${exercise}`}
             subtitle="Les déclarations déposées contre les moteurs : une déclaration en double, un mois oublié, un crédit ou un déficit non transmis sont nommés ici."
             action={<Badge tone={controleFiscal.status === "critical" ? "rose" : controleFiscal.status === "warning" ? "amber" : "emerald"}>
-              {controleFiscal.criticals} critique(s) · {controleFiscal.warnings} avertissement(s) · {controleFiscal.ok} conforme(s){controleFiscal.infos > 0 ? ` · ${controleFiscal.infos} info` : ""}
+              {controleFiscal.criticals} critique(s) · {controleFiscal.warnings} avertissement(s) · {controleFiscal.ok} conforme(s){controleFiscal.infos > 0 ? ` · ${controleFiscal.infos} info` : ""}{controleFiscal.traites > 0 ? ` · ${controleFiscal.traites} traité(s)` : ""}
             </Badge>}
           />
+          {controleFiscal.traites > 0 && (
+            <p className="mb-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800">
+              <Check size={12} /> {controleFiscal.traites} écart(s) traité(s) : justifiés ou corrigés, avec note et date. Les montants constatés restent affichés.
+            </p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -282,6 +291,7 @@ export default function Tax() {
                   <th className="px-3 py-2 text-right">Constaté</th>
                   <th className="px-3 py-2 text-right">Écart</th>
                   <th className="px-3 py-2">Statut</th>
+                  <th className="px-3 py-2">Décision</th>
                 </tr>
               </thead>
               <tbody>
@@ -297,7 +307,57 @@ export default function Tax() {
                       <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fcfa(c.expected)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fcfa(c.actual)}</td>
                       <td className={`px-3 py-2.5 text-right tabular-nums font-semibold ${c.diff === 0 ? "text-slate-500" : "text-rose-700"}`}>{c.diff === 0 ? "—" : fcfa(c.diff)}</td>
-                      <td className="px-3 py-2.5"><Badge tone={tone as never}>{label}</Badge></td>
+                      <td className="px-3 py-2.5">
+                        <Badge tone={tone as never}>{label}</Badge>
+                        {c.decision?.status === "justifie" && <p className="mt-1 text-xs font-semibold text-emerald-700">Justifié</p>}
+                        {c.decision?.status === "corrige" && (
+                          <p className={`mt-1 text-xs font-semibold ${c.decision.stale ? "text-rose-700" : "text-emerald-700"}`}>
+                            {c.decision.stale ? "Corrigé — écart persistant" : "Corrigé"}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 align-top">
+                        {c.decision ? (
+                          <div className="space-y-1">
+                            <p className="text-xs text-slate-600">{c.decision.note}</p>
+                            <p className="text-[11px] text-slate-500">{formatDate(c.decision.updatedAt.slice(0, 10))}</p>
+                            <div className="flex gap-1.5">
+                              <Button size="sm" variant="ghost" onClick={() => setDecision({ checkId: c.id, status: c.decision!.status, note: c.decision!.note })}>Revoir</Button>
+                              <Button size="sm" variant="ghost" onClick={() => { resetFiscalCheckDecision(companyId || "", c.id, exercise); toast("Décision retirée — l'écart est de nouveau à traiter"); }}>Retirer</Button>
+                            </div>
+                          </div>
+                        ) : c.status === "critical" || c.status === "warning" ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            <Button size="sm" variant="secondary" onClick={() => setDecision({ checkId: c.id, status: "justifie", note: "" })}>Justifier</Button>
+                            <Button size="sm" variant="secondary" onClick={() => setDecision({ checkId: c.id, status: "corrige", note: "" })}>Corriger</Button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-500">—</span>
+                        )}
+                        {decision?.checkId === c.id && (
+                          <div className="mt-2 w-64 space-y-2 rounded-lg border border-slate-200 p-2">
+                            <p className="text-xs font-semibold text-slate-700">{decision.status === "justifie" ? "Justification" : "Correction"} — note obligatoire</p>
+                            <Textarea
+                              rows={2}
+                              value={decision.note}
+                              placeholder={decision.status === "justifie" ? "Pourquoi l'écart est fondé (pièce, décision, tolérance)…" : "Ce qui a été corrigé et où…"}
+                              onChange={(e) => setDecision({ ...decision, note: e.target.value })}
+                            />
+                            <div className="flex justify-end gap-1.5">
+                              <Button size="sm" variant="ghost" onClick={() => setDecision(null)}>Annuler</Button>
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  const r = decideFiscalCheck(companyId || "", c.id, exercise, { status: decision.status, note: decision.note });
+                                  if (!r.ok) { toast(r.error || "Décision non enregistrée"); return; }
+                                  setDecision(null);
+                                  toast(decision.status === "justifie" ? "Écart justifié" : "Écart marqué corrigé");
+                                }}
+                              >Enregistrer</Button>
+                            </div>
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}

@@ -854,6 +854,24 @@ export interface ManualNoteRow {
   n1: number | null;
 }
 
+/**
+ * P52 — décision prise sur un **contrôle fiscal** : justifié (l'écart est réel
+ * et assumé, avec sa raison) ou corrigé (il ne l'est plus). Jamais de
+ * suppression : une décision est datée, motivée et auditée.
+ */
+export interface FiscalCheckDecision {
+  id: ID;
+  companyId: ID;
+  /** Identifiant du contrôle, ex. `tva-doublon` (voir `fiscalCoherence`). */
+  checkId: string;
+  exercise: string;
+  status: "justifie" | "corrige";
+  /** Raison de la décision — obligatoire, jamais vide. */
+  note: string;
+  authorId: ID;
+  updatedAt: string;
+}
+
 export interface ManualNote {
   id: ID;
   companyId: ID;
@@ -926,6 +944,8 @@ export interface DBState {
   fsSessions: FSSession[];
   taxAdjustments: TaxAdjustment[];
   manualNotes: ManualNote[];
+  /** P52 — décisions prises sur les contrôles fiscaux (justifié / corrigé). */
+  fiscalCheckDecisions: FiscalCheckDecision[];
   holidays: Holiday[];
   regulatoryVersions: RegulatoryVersion[];
   taxRulesV2: TaxRuleV2[];

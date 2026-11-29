@@ -166,7 +166,7 @@ describe("P62 — le geste de validation écrit sa date", () => {
     expect(jourDe(e.validatedAt)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     // La trace d'audit du rejet ne date plus rien : seule la validation compte.
     const traces = getDB().auditLogs.filter((l) => l.entity === "JournalEntry" && l.entityId === id);
-    expect(traces.some((l) => l.after.includes("→ rejected"))).toBe(true);
+    expect(traces.some((l) => String(l.after ?? "").includes("→ rejected"))).toBe(true);
     expect(resolveValidationDates([e], traces).dates.get(id)).toBe(jourDe(e.validatedAt));
   });
 });

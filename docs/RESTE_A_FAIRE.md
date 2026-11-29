@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #77.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #78.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -66,6 +66,7 @@
 | P60 | **Aucun écran muet** : états financiers, paie, banque et notes annexes branchés sur le parcours d'amorçage (`missingFor`), avec garde-fou de test | #75 |
 | P61 | **Périodicité TVA vs CA** : recommandation chiffrée (CA, seuil, écart), bascule jamais automatique ; seuil 50 000 000 **non vérifié**, paramétrable | #76 |
 | P62 | **Dates du FEC** : `validatedAt` au geste, relu dans l'audit à défaut, **vide** sans trace ; `DateLet` seulement si le code de lettrage a une trace unique ; 2 avertissements → 0 | #77 |
+| P63 | **Déficits fiscaux expirés** : fenêtre de report appliquée **pendant** le chaînage (5 ans, paramétrable et non vérifié), contrôle `deficit-expire` informatif et chiffré | #78 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -172,8 +173,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     fiscal est stocké **signé**, `deficitsReportablesAt` refait le chaînage des
     reports, le déficit s'impute après les retraitements et la liasse porte les
     lignes `D52`/`D53`. Reste : les **charges non justifiées** n'ont aucun compte
-    dédié, la limite d'ancienneté du report n'est pas paramétrée, et les acomptes
-    antérieurs hors solde 441 n'entrent pas dans la feuille.
+    dédié, ~~la limite d'ancienneté du report~~ — **fait (PR #78)** : fenêtre de
+    report appliquée pendant le chaînage (5 ans par défaut, **valeur de travail
+    non vérifiée**, paramétrable, `null` = historique), avec un contrôle
+    `deficit-expire` informatif —, et les acomptes antérieurs hors solde 441
+    n'entrent pas dans la feuille.
 
 ## 3. Qualité produit (audit §D)
 
@@ -317,6 +321,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     de travail, non vérifiée** : à confirmer sur le CGI / auprès de l'OTR, puis à
     brancher sur le Regulatory Engine plutôt que sur une constante. La
     recommandation P61 l'annonce « à confirmer » dans son message.
+27 ter. **Durée de report des déficits fiscaux** (5 ans par défaut) — **valeur de
+    travail, non vérifiée** : à confirmer sur le CGI / auprès de l'OTR, puis à
+    porter dans le Regulatory Engine. Le contrôle `deficit-expire` de la P63
+    l'annonce « à confirmer » dans son message.
 
 ## 6. Ce qui n'existe pas du tout
 

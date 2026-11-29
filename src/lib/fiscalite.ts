@@ -302,26 +302,133 @@ export interface DeclarationFiscale {
 }
 
 /**
- * P46 — déficits fiscaux encore reportables à l'ouverture d'un exercice.
+ * P63 — durée de report d'un déficit fiscal, en années.
+ *
+ * Valeur **de travail, non vérifiée** : la règle appartient au CGI / à l'OTR.
+ * Elle est paramétrable partout où la fonction est appelée, et les messages du
+ * produit l'annoncent comme à confirmer.
+ */
+export const REPORT_DEFICIT_ANNEES_DEFAUT = 5;
+
+/** Un déficit né une année, suivi jusqu'à son épuisement ou son expiration. */
+export interface DeficitReportable {
+  /** Exercice de naissance du déficit. */
+  annee: number;
+  /** Déficit né cet exercice-là (positif). */
+  montant: number;
+  /** Ce qu'il en reste après imputation des bénéfices postérieurs. */
+  restant: number;
+  /** Dernière année où il peut s'imputer (naissance + limite). */
+  derniereAnnee: number;
+  /** Vrai si sa fenêtre d'imputation est close avant l'exercice analysé. */
+  expire: boolean;
+}
+
+export interface AnalyseDeficits {
+  /** Exercice analysé (AAAA), `null` si l'entrée est illisible. */
+  exercice: number | null;
+  /** Limite appliquée, `null` = aucune expiration (comportement historique). */
+  limiteAnnees: number | null;
+  /** Déficits encore imputables : c'est le montant à passer à la liquidation. */
+  total: number;
+  /** Déficits devenus inutilisables, cumulés. */
+  expire: number;
+  /** Détail par année de naissance, du plus ancien au plus récent. */
+  detail: DeficitReportable[];
+}
+
+/**
+ * P46 / P63 — déficits fiscaux encore reportables à l'ouverture d'un exercice.
  *
  * Le chaînage se recalcule **ici** plutôt que de faire confiance à un champ
- * stocké : un déficit s'ajoute l'année où il naît, et se consomme — au plus —
- * par les bénéfices des exercices suivants.
+ * stocké : un déficit s'ajoute l'année où il naît et se consomme par les
+ * bénéfices suivants — **dans sa fenêtre de report seulement**. Un déficit
+ * expiré ne réduit plus rien : il est compté à part, pour être dit.
  */
-export function deficitsReportablesAt(list: DeclarationFiscale[], exercise: string): number {
+export function analyserDeficitsReportables(
+  list: DeclarationFiscale[],
+  exercise: string,
+  options: { limiteAnnees?: number | null } = {},
+): AnalyseDeficits {
   const target = Number.parseInt(exercise, 10);
-  if (!Number.isFinite(target)) return 0;
-  const earlier = list
-    .map((d) => ({ d, year: Number.parseInt(/Exercice\s*(\d{4})/.exec(d.periodLabel)?.[1] ?? "", 10) }))
-    .filter((x) => Number.isFinite(x.year) && x.year < target)
-    .sort((a, b) => a.year - b.year);
-  let deficits = 0;
-  for (const { d } of earlier) {
-    const resultat = Number(d.resultatFiscal ?? d.base ?? 0) || 0;
-    if (resultat < 0) deficits += -resultat;
-    else deficits = Math.max(0, deficits - resultat);
+  const limite =
+    options.limiteAnnees === undefined
+      ? REPORT_DEFICIT_ANNEES_DEFAUT
+      : options.limiteAnnees === null
+        ? null
+        : Math.max(0, Math.round(options.limiteAnnees));
+  if (!Number.isFinite(target)) {
+    return { exercice: null, limiteAnnees: limite, total: 0, expire: 0, detail: [] };
   }
-  return Math.round(deficits);
+
+  // Résultat par exercice : deux déclarations d'une même année se compensent
+  // d'abord, sinon l'ordre du tableau déciderait du montant reportable.
+  const parAnnee = new Map<number, number>();
+  for (const d of list) {
+    const year = Number.parseInt(/Exercice\s*(\d{4})/.exec(d.periodLabel)?.[1] ?? "", 10);
+    if (!Number.isFinite(year) || year >= target) continue;
+    const resultat = Number(d.resultatFiscal ?? d.base ?? 0) || 0;
+    parAnnee.set(year, (parAnnee.get(year) ?? 0) + resultat);
+  }
+
+  const lots: DeficitReportable[] = [];
+  let expire = 0;
+  const cloturer = (lot: DeficitReportable) => {
+    if (lot.restant <= 0 || lot.expire) return;
+    lot.expire = true;
+    expire += lot.restant;
+    lot.restant = 0;
+  };
+
+  for (const annee of [...parAnnee.keys()].sort((a, b) => a - b)) {
+    // 1. Ce qui n'est plus imputable cesse de l'être AVANT le bénéfice de l'année.
+    if (limite !== null) {
+      for (const lot of lots) if (annee > lot.derniereAnnee) cloturer(lot);
+    }
+    const resultat = parAnnee.get(annee)!;
+    if (resultat < 0) {
+      lots.push({
+        annee,
+        montant: -resultat,
+        restant: -resultat,
+        derniereAnnee: annee + (limite ?? 0),
+        expire: false,
+      });
+      continue;
+    }
+    // 2. Bénéfice : il consomme le plus ancien d'abord, jamais un lot expiré.
+    let reste = resultat;
+    for (const lot of lots) {
+      if (reste <= 0) break;
+      if (lot.restant <= 0) continue;
+      const pris = Math.min(lot.restant, reste);
+      lot.restant -= pris;
+      reste -= pris;
+    }
+  }
+
+  // 3. Au niveau de l'exercice analysé, la fenêtre est refermée pour de bon.
+  if (limite !== null) {
+    for (const lot of lots) if (target > lot.derniereAnnee) cloturer(lot);
+  }
+
+  const total = lots.reduce((s, l) => s + l.restant, 0);
+  return {
+    exercice: target,
+    limiteAnnees: limite,
+    total: Math.round(total),
+    expire: Math.round(expire),
+    detail: lots.map((l) => ({ ...l, montant: Math.round(l.montant), restant: Math.round(l.restant) })),
+  };
+}
+
+/** Total reportable : la même analyse, réduite au seul montant imputable. */
+export function deficitsReportablesAt(
+  list: DeclarationFiscale[],
+  exercise: string,
+  options: { limiteAnnees?: number | null } = {},
+): number {
+  return analyserDeficitsReportables(list, exercise, options).total;
 }
 
 /**

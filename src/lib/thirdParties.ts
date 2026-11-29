@@ -167,33 +167,114 @@ export interface LigneTiers {
 }
 
 /**
+ * P78 — le motif d'une seule ligne, sans son numéro.
+ *
+ * C'est la règle de la P76, extraite pour être réutilisable par le balayage des
+ * écritures **déjà** enregistrées : dans un écran ou un export, « Ligne 1 » ne
+ * veut rien dire — c'est la pièce qui parle. La formulation ne change pas d'un
+ * chemin à l'autre, parce que c'est la même fonction qui la produit.
+ */
+export function motifIncoherenceLigne(
+  accountId: string,
+  tierId: string | null | undefined,
+  tiers: ThirdParty[],
+): string | null {
+  const id = (tierId ?? "").trim();
+  if (!id) return null;
+  const tiersTrouve = tiers.find((t) => t.id === id);
+  if (!tiersTrouve) return `tiers inconnu du dossier (${id}).`;
+  if (!isThirdPartyAccount(accountId)) {
+    return `le compte ${accountId} n'est pas un compte de tiers — un tiers ne se rattache qu'à un compte 40x ou 41x.`;
+  }
+  if (!tierCompatibleAvecCompte(tiersTrouve, accountId)) {
+    const nature = tiersTrouve.type === "supplier" ? "fournisseur" : "client";
+    const attendu = expectedTierType(accountId) === "supplier" ? "fournisseur" : "client";
+    return `le tiers ${tiersTrouve.code} (${nature}) ne peut pas être rattaché au compte ${accountId} (compte ${attendu}).`;
+  }
+  return null;
+}
+
+/**
  * Motifs d'incohérence entre comptes et tiers, un par ligne fautive.
  * Liste vide = tout s'accorde.
  */
 export function incoherencesTiers(lignes: LigneTiers[], tiers: ThirdParty[]): string[] {
   const motifs: string[] = [];
   lignes.forEach((l, i) => {
-    const tierId = (l.tierId ?? "").trim();
-    if (!tierId) return;
-    const numero = i + 1;
-    const tiersTrouve = tiers.find((t) => t.id === tierId);
-    if (!tiersTrouve) {
-      motifs.push(`Ligne ${numero} : tiers inconnu du dossier (${tierId}).`);
-      return;
-    }
-    if (!isThirdPartyAccount(l.accountId)) {
-      motifs.push(
-        `Ligne ${numero} : le compte ${l.accountId} n'est pas un compte de tiers — un tiers ne se rattache qu'à un compte 40x ou 41x.`,
-      );
-      return;
-    }
-    if (!tierCompatibleAvecCompte(tiersTrouve, l.accountId)) {
-      const nature = tiersTrouve.type === "supplier" ? "fournisseur" : "client";
-      const attendu = expectedTierType(l.accountId) === "supplier" ? "fournisseur" : "client";
-      motifs.push(
-        `Ligne ${numero} : le tiers ${tiersTrouve.code} (${nature}) ne peut pas être rattaché au compte ${l.accountId} (compte ${attendu}).`,
-      );
-    }
+    const motif = motifIncoherenceLigne(l.accountId, l.tierId, tiers);
+    if (motif) motifs.push(`Ligne ${i + 1} : ${motif}`);
   });
   return motifs;
+}
+
+// ============================================================================
+// P78 — Le balayage des écritures déjà incohérentes
+//
+// La P76 refuse les nouvelles incohérences. Elle ne dit rien de celles qui sont
+// déjà au journal — importées, reprises, ou saisies avant la règle. Une règle
+// qui ne vaut que pour l'avenir laisse un dossier faux se croire propre : ici
+// on **regarde** le journal entier, ligne par ligne, et on nomme la pièce.
+// ============================================================================
+
+/** Une ligne du journal dont le tiers ne s'accorde pas avec le compte. */
+export interface LigneIncoherente {
+  entryId: string;
+  entryNumber: string;
+  date: string;
+  accountId: string;
+  lineIndex: number;
+  label: string;
+  /** Débit − crédit : le sens dit ce que la ligne prétend faire. */
+  amount: number;
+  tierId: string;
+  tierCode: string;
+  tierName: string;
+  /** Nature attendue par le compte (null : compte qui n'est pas un compte de tiers). */
+  attendu: "customer" | "supplier" | null;
+  /** Nature réelle du tiers (null : tiers inconnu du dossier). */
+  nature: "customer" | "supplier" | null;
+  /** Motif sans numéro de ligne : c'est la pièce qui identifie la faute. */
+  motif: string;
+}
+
+/**
+ * Toutes les lignes **déjà enregistrées** dont le tiers ne s'accorde pas avec
+ * son compte. Triées par date, puis par pièce, puis par ligne : le balayage se
+ * lit comme un journal, pas comme une liste de hasards.
+ */
+export function lignesIncoherentes(
+  entries: JournalEntry[],
+  tiers: ThirdParty[],
+  companyId?: string,
+): LigneIncoherente[] {
+  const out: LigneIncoherente[] = [];
+  for (const entry of entries) {
+    if (companyId && entry.companyId !== companyId) continue;
+    entry.lines.forEach((line, lineIndex) => {
+      const motif = motifIncoherenceLigne(line.accountId, line.thirdPartyId, tiers);
+      if (!motif) return;
+      const tiersTrouve = tiers.find((t) => t.id === line.thirdPartyId);
+      out.push({
+        entryId: entry.id,
+        entryNumber: entry.number,
+        date: entry.date,
+        accountId: line.accountId,
+        lineIndex,
+        label: line.label || entry.label,
+        amount: (line.debit || 0) - (line.credit || 0),
+        tierId: String(line.thirdPartyId),
+        tierCode: tiersTrouve?.code || "?",
+        tierName: tiersTrouve?.name || "tiers absent du dossier",
+        attendu: expectedTierType(line.accountId),
+        nature: tiersTrouve?.type || null,
+        motif,
+      });
+    });
+  }
+  return out.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      a.entryNumber.localeCompare(b.entryNumber) ||
+      a.lineIndex - b.lineIndex,
+  );
 }

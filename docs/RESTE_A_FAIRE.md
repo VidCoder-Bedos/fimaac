@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #92.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #93.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -81,6 +81,7 @@
 | P75 | **Tiers dans la saisie** : le sélecteur ne s'affichait jamais (`=== "401"` contre un plan en 4011) ; options limitées aux tiers compatibles (2 fournisseurs sur 4011, 1 client sur 4111), ligne de tiers sans tiers signalée sans être refusée | #90 |
 | P76 | **Cohérence tiers/compte** : `incoherencesTiers` (tiers inconnu, compte non-tiers, nature croisée) appelée par `addEntry` **et** `updateEntry` ; une règle d'écran devient une règle de dossier | #91 |
 | P77 | **Onglet dans l'URL** : `ongletUrl.ts` (`lireOnglet` valide, `ecrireOnglet` conserve les autres paramètres et retire le défaut, `urlAvecOnglet`) ; Comptabilité et Liasse lisent/écrivent `?onglet=`, changement d'onglet après import compris ; `Tabs` devient un vrai `tablist` (flèches, Début/Fin, focus suiveur) | #92 |
+| P78 | **Balayage des tiers** : `lignesIncoherentes` nomme les lignes **déjà** enregistrées dont le tiers ne s'accorde pas avec le compte (pièce, ligne, compte, motif) ; `corrigerTiersLigne` (tiers conforme obligatoire) et `detacherTiersLigne` réparent ; bloc « Rattachements incohérents » dans l'onglet Tiers | #93 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -262,9 +263,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     ~~Cohérence tiers/compte~~ — **fait (PR #91)** : `incoherencesTiers` refuse
     (avec motif) un tiers inconnu, un tiers sur un compte non-tiers, ou un tiers
     d'une autre nature, dans `addEntry` **et** `updateEntry` ; l'affectation en
-    masse reste permissive. Reste : `Auth` et `WorkbookExtractor` (message
+    masse reste permissive. ~~Balayage des écritures déjà incohérentes~~ —
+    **fait (PR #93)** : `lignesIncoherentes` les nomme (pièce, ligne, compte,
+    motif), `corrigerTiersLigne` / `detacherTiersLigne` les réparent, bloc
+    dédié dans l'onglet Tiers. Reste : `Auth` et `WorkbookExtractor` (message
     global assumé), les 62 lignes anciennes à traiter par l'écran Comptabilité,
-    et un balayage des écritures **déjà** incohérentes.
+    et une correction **en masse** du balayage (une ligne à la fois).
 17. **Mono-devise / mono-pays** — la promesse « espace OHADA » n'est pas tenue
     au-delà du Togo (country packs à prévoir). Première brique posée par la
     **PR #53** : le **pays du tiers** et le régime de TVA qui en découle.

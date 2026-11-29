@@ -216,9 +216,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    d'être re-déclarés chaque mois) et l'écran Fiscalité choisit le mois affiché.
    ~~Périodicité trimestrielle~~ — **fait (PR #63)** : `Company.tvaPeriodicity`
    (auditée), `resolveTvaPeriode`, `entriesForQuarter` ; les quatre trimestres
-   totalisent 2 473 332 comme les douze mois. Reste : les **obligations** ne
-   suivent pas encore la périodicité du dossier, et aucune bascule automatique
-   n'existe selon le chiffre d'affaires (seuil légal à confirmer).
+   totalisent 2 473 332 comme les douze mois. ~~Obligations et périodicité~~ —
+   **fait (PR #64)** : `adaptObligationTva` sert 4 échéances TVA à un dossier
+   trimestriel, avec les mêmes libellé et échéance que la déclaration, sans
+   toucher au catalogue. Reste : aucune bascule automatique n'existe selon le
+   chiffre d'affaires (seuil légal à confirmer), et les échéances déjà générées
+   ne sont pas recalculées rétroactivement.
     ~~Pays du dossier~~ — **fait (PR #55)** : la société déclare son pays, le
     « national » n'est plus codé en dur sur le Togo, et un **espace fiscal**
     (UEMOA / CEMAC / UE / pays isolé) décide de l'autoliquidation ou de

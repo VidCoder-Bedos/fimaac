@@ -409,6 +409,25 @@ export function prorogationReason(rawDate: string, finalDate: string, extras: Re
   return nextBusinessDay(rawDate, extras).reason;
 }
 
+/**
+ * P49 — périodicité TVA du dossier.
+ * Le catalogue décrit la règle générale (TVA mensuelle) ; un dossier déclaré
+ * trimestriel doit voir SON calendrier, pas celui de la règle.
+ */
+export type TvaPeriodiciteDossier = "mensuelle" | "trimestrielle";
+
+/** P49 — adapte les obligations TVA à la périodicité déclarée du dossier. */
+export function adaptObligationTva(def: ObligationDef, periodicite: TvaPeriodiciteDossier): ObligationDef {
+  if (periodicite !== "trimestrielle") return def;
+  if (!def.code.startsWith("TVA")) return def;
+  return {
+    ...def,
+    periodicity: "quarterly",
+    name: def.name.replace(/mensuelle/i, "trimestrielle"),
+    description: `${def.description} (périodicité trimestrielle déclarée par le dossier)`,
+  };
+}
+
 export interface GenerationOptions {
   /** Premier jour couvert (ISO). Par défaut : 1er du mois courant. */
   from?: string;
@@ -418,6 +437,8 @@ export interface GenerationOptions {
   holidays?: Record<string, string>;
   /** Date de référence pour statuer « en retard ». */
   today?: string;
+  /** P49 — périodicité TVA du dossier (défaut : mensuelle, celle du catalogue). */
+  tvaPeriodicite?: TvaPeriodiciteDossier;
 }
 
 /**
@@ -448,7 +469,9 @@ export function generateObligationInstances(
     ? new Date(`${opts.until}T00:00:00Z`)
     : new Date(Date.UTC(start.getUTCFullYear() + 1, start.getUTCMonth(), 0));
 
-  const { applicable } = determineApplicableObligations(profile);
+  const { applicable: applicables } = determineApplicableObligations(profile);
+  // P49 — le dossier trimestriel ne voit pas douze échéances TVA mensuelles.
+  const applicable = applicables.map((o) => adaptObligationTva(o, opts.tvaPeriodicite ?? "mensuelle"));
   const instances: ObligationInstance[] = [];
   const inWindow = (iso: string) => iso >= isoOf(start) && iso <= isoOf(end);
 

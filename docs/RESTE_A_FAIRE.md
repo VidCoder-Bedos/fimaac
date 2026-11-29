@@ -54,6 +54,7 @@
 | P34 | TVA ventilée **à la ligne** : une facture à deux taux est éclatée, restes répartis et signalés | #49 |
 | P35 | **Autoliquidation** : 4456/4452 déclarées par code, contrôle, action tracée, neutralité mesurée | #50 |
 | P50 | **Contrôles fiscaux** : déclarations relues contre les moteurs (doublon de mois, crédit, déficit, liasse) | #65 |
+| P51 | **Vue cabinet** des contrôles fiscaux, une seule fonction par dossier, absence ≠ écart | #66 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

@@ -918,10 +918,43 @@ export function generateTvaDeclaration(
     { label: `TVA ${b.label}`, amount: b.vat },
   ]);
 
+  // P54 — une déclaration trimestrielle doit dire ses trois mois : une TVA
+  // trimestrielle agrégée ne se défend pas devant l'administration, et le
+  // client ne peut pas expliquer d'où vient le chiffre. Les mois sont calculés
+  // par `computeTax` (même moteur), sans crédit — le crédit s'impute au
+  // trimestre — puis contrôlés : la somme des nets mensuels est le net du
+  // trimestre, au franc près.
+  const detailMois = periodicite === "trimestrielle"
+    ? resolved.months.map((m) => {
+      const monthEntries = entriesForMonth(entries, resolved.year, m);
+      const r = computeTax("TVA", monthEntries, db.taxRules);
+      return {
+        label: tvaPeriodLabel(resolved.year, m),
+        base: r?.base ?? 0,
+        net: r?.tva?.net ?? 0,
+        ecritures: monthEntries.length,
+      };
+    })
+    : [];
+  const sommeNetsMois = detailMois.reduce((s, m) => s + m.net, 0);
+  const netTrimestre = res.tva?.net ?? 0;
+  const lignesMois = detailMois.flatMap((m) => [
+    { label: `Base HT — ${m.label}`, amount: m.base },
+    { label: `TVA nette — ${m.label}`, amount: m.net },
+  ]);
+  const ligneControle = detailMois.length > 0
+    ? [{
+      label: "Contrôle trimestre : Σ TVA nette des mois − TVA nette du trimestre",
+      amount: sommeNetsMois - netTrimestre,
+    }]
+    : [];
+
   const due = resolved.dueDate;
   const label = resolved.label;
   const creditReporte = res.tva?.creditReporte ?? 0;
   const breakdown = [
+    ...lignesMois,
+    ...ligneControle,
     ...ventilation,
     ...res.breakdown,
     // P47 — un mois sans écriture est une déclaration « néant », dite comme telle.

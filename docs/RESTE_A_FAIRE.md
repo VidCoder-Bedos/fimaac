@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #68.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #69.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -57,6 +57,7 @@
 | P51 | **Vue cabinet** des contrôles fiscaux, une seule fonction par dossier, absence ≠ écart | #66 |
 | P52 | **Suivi des écarts** : constat → justifié / corrigé (note obligatoire, auteur, audit, « corrigé » non constaté redevient critique) | #67 |
 | P53 | **Une seule composition** de la liquidation (crédit N-1, retraitements, déficits) : page Liasse, contrôles fiscaux et atelier d'états | #68 |
+| P54 | **Détail des trois mois** dans une déclaration TVA trimestrielle + ligne de contrôle de somme, affiché dans l'écran Fiscalité | #69 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

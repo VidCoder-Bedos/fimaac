@@ -3,7 +3,7 @@ import { FileSpreadsheet, Upload, FileDown, AlertTriangle, CheckCircle2, XCircle
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { missingFor } from "../lib/emptyStates";
-import { Card, Button, Badge, EmptyState, SectionHeading, Tabs, Spinner, Input, Field, Modal } from "../components/ui";
+import { Card, Button, Badge, EmptyState, SectionHeading, GroupedTabs, Spinner, Input, Field, Modal } from "../components/ui";
 import { parseBalanceReport, buildStatements, runChecks, exportLiasseXlsx, fillTemplate, downloadWorkbook } from "../lib/liasse";
 import { buildLiasseLiquidation } from "../lib/liasseLiquidation";
 import { liquidationOptionsDossier } from "../lib/liasseLiquidation";
@@ -197,7 +197,31 @@ export default function Liasse() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs font-medium text-sky-700"><Info size={14} /> Aucune API GUDEF connectée : export fidèle au modèle, prêt pour dépôt. Le mapping officiel se règle par import du modèle (Mode B).</div>
       </div>
-      <div className="mb-6"><Tabs active={tab} onChange={setTab} tabs={[{ id: "univ", label: "Import universel", icon: <Upload size={15} /> }, { id: "reconst", label: "Audit & reconstitution", icon: <FileSpreadsheet size={15} /> }, { id: "edit", label: "Génération (mode A)", icon: <FileSpreadsheet size={15} /> }, { id: "bal6", label: "Balance 6 colonnes", icon: <FileSpreadsheet size={15} /> }, { id: "fourni", label: "État fourni (mode B)", icon: <Wand2 size={15} /> }, { id: "checks", label: "Contrôles de base", icon: <ShieldCheck size={15} /> }, { id: "coherence", label: "Cohérence SYSCOHADA", icon: <ShieldCheck size={15} /> }, { id: "tafire", label: "TAFIRE", icon: <FileSpreadsheet size={15} /> }, { id: "notes", label: "Notes annexes", icon: <FileSpreadsheet size={15} /> }, { id: "plan", label: "Plan & écritures", icon: <ShieldCheck size={15} /> }]} /></div>
+      {/* P68 — dix onglets sur une ligne : trois groupes, mêmes identifiants. */}
+      <div className="mb-6">
+        <GroupedTabs
+          active={tab}
+          onChange={setTab}
+          groups={[
+            { id: "import", label: "Import & retraitement", tabs: [
+              { id: "univ", label: "Import universel", icon: <Upload size={15} /> },
+              { id: "reconst", label: "Audit & reconstitution", icon: <FileSpreadsheet size={15} /> },
+              { id: "bal6", label: "Balance 6 colonnes", icon: <FileSpreadsheet size={15} /> },
+              { id: "fourni", label: "État fourni (mode B)", icon: <Wand2 size={15} /> },
+            ] },
+            { id: "liasse", label: "Liasse", tabs: [
+              { id: "edit", label: "Génération (mode A)", icon: <FileSpreadsheet size={15} /> },
+              { id: "checks", label: "Contrôles de base", icon: <ShieldCheck size={15} /> },
+              { id: "coherence", label: "Cohérence SYSCOHADA", icon: <ShieldCheck size={15} /> },
+            ] },
+            { id: "annexes", label: "Annexes", tabs: [
+              { id: "tafire", label: "TAFIRE", icon: <FileSpreadsheet size={15} /> },
+              { id: "notes", label: "Notes annexes", icon: <FileSpreadsheet size={15} /> },
+              { id: "plan", label: "Plan & écritures", icon: <ShieldCheck size={15} /> },
+            ] },
+          ]}
+        />
+      </div>
 
       {/* P66 — scellement : la liasse doit pouvoir dire qu'elle n'a pas bougé. */}
       <Card className="mb-6 p-4">

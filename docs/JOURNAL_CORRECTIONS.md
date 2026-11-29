@@ -878,3 +878,13 @@
 | Mesures | 4011 → **2** fournisseurs (FOU001, FOU002) au lieu de 3 ; 4111 → **1** client (CLI001) ; ligne 4011 sans tiers → 1 avertissement, **0** erreur bloquante ; compte sans tiers au collectif → mention explicite au lieu d'un menu vide |
 | Vérifications | `tsc` 0 erreur · `vitest` **762/762** (75 fichiers, 3 nouveaux ; les 759 antérieurs passent sans retouche) · build 12,41 s · `check:conflicts` propre · démonstration inchangée (TVA 2 473 332, IS dû 201 900, actif = passif 27 960 921) |
 | Reste | Les 62 lignes existantes restent à traiter par l'écran Comptabilité · `addEntry` n'oppose aucun contrôle type/compte · sélecteur vérifié par le source, pas par un rendu. |
+
+## P76 — Une règle d'écran n'est pas une règle de dossier (PR #91)
+| Point | Détail |
+|---|---|
+| Symptôme | La P75 avait retiré le client de la liste **à l'écran** ; l'action n'a jamais rien vérifié. Mesuré : une écriture `4011` portant le tiers `CLI001` (client) était enregistrée sans un mot. La cohérence tiers/compte était donc contournable par l'import, une action directe ou une reprise de données — et un client sur un compte fournisseur fausse la balance auxiliaire et le FEC sans se voir. |
+| Décision | **La règle est vérifiée là où l'écriture naît** : `incoherencesTiers(lignes, tiers)` (pur) rend un motif par ligne fautive — tiers inconnu, tiers sur un compte non-tiers, tiers d'une autre nature — et `addEntry` / `updateEntry` l'appellent tous les deux. Restent permis : une ligne de tiers **sans** tiers (écritures anciennes, P75) et l'affectation en masse d'un auxiliaire historique depuis l'écran Comptabilité. |
+| Livré | `thirdParties.ts` (`LigneTiers`, `incoherencesTiers`) · `actions.ts` (refus motivés dans `addEntry` et `updateEntry`) · `coherenceTiers.test.ts` (6 tests) |
+| Mesures | `4011` + tiers client → **refusée**, **0** écriture créée (compteur inchangé) · `4011` + fournisseur → acceptée · ligne sans tiers → acceptée · `6051` + tiers → « n'est pas un compte de tiers » · tiers inconnu → « tiers inconnu » · plusieurs fautes → lignes 2 et 3 nommées · la règle n'est **pas** recopiée dans `actions.ts` |
+| Vérifications | `tsc` 0 erreur · `vitest` **768/768** (76 fichiers, 6 nouveaux ; les 762 antérieurs passent sans retouche) · build 12,21 s · `check:conflicts` propre · démonstration inchangée (TVA 2 473 332, IS dû 201 900, actif = passif 27 960 921) |
+| Reste | L'import ne porte pas de tiers (la règle ne s'y applique pas) · l'affectation en masse reste permissive (assumé) · les écritures **déjà** fausses ne sont pas balayées. |

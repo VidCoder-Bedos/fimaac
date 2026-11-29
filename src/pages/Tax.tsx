@@ -5,7 +5,7 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Tabs, Field, Select, Textarea } from "../components/ui";
 import { computeTax } from "../lib/tax";
 import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
-import { entriesForMonth, entriesForQuarter, quarterOf } from "../lib/periods";
+import { entriesForExercise, entriesForMonth, entriesForQuarter, quarterOf } from "../lib/periods";
 import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
 import { totalAdjustments } from "../lib/fiscalite";
@@ -58,7 +58,10 @@ export default function Tax() {
   const tva = computeTax("TVA", tvaEntries, db.taxRules, {
     creditAnterieur: tvaCreditDePeriode(companyId || company?.id || "", periode.previousLabel ?? ""),
   })!;
-  const is = computeTax("IS", entries, db.taxRules, { adjustments })!;
+  // P55 — l'IS de l'écran porte sur l'exercice sélectionné, jamais sur tout
+  // l'historique : deux exercices ne se cumulent pas dans un même impôt.
+  const entriesExercice = useMemo(() => entriesForExercise(entries, exercise), [entries, exercise]);
+  const is = computeTax("IS", entriesExercice, db.taxRules, { adjustments })!;
   // P50 — les déclarations déposées contre les moteurs : une déclaration en
   // double, un mois oublié, un crédit ou un déficit non transmis se voient ici.
   const declarationsSociete = db.taxDeclarations.filter((d) => d.companyId === companyId);
@@ -159,6 +162,11 @@ export default function Tax() {
           </Card>
           <Card className="p-5">
             <div className="mb-4 flex items-center justify-between"><h3 className="font-bold text-slate-800">Impôt sur les bénéfices (IS)</h3>{!is.verified && <Badge tone="amber">À vérifier</Badge>}</div>
+            {entriesExercice.length === 0 && (
+              <p className="mb-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-xs text-amber-800">
+                <Info size={12} /> Aucune écriture sur l'exercice {exercise} : l'impôt affiché ne vient que du minimum de perception, et la déclaration sera refusée.
+              </p>
+            )}
             <div className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 p-5 text-white"><p className="text-xs uppercase opacity-80">Impôt estimé</p><p className="mt-1 text-3xl font-black">{scopeIS.shouldCompute ? fcfa(is.montant) : "—"}</p><p className="mt-1 text-xs opacity-80">{scopeIS.shouldCompute ? `Base (résultat) : ${fcfa(is.base)} · taux ${is.rule.rate}%` : "Non calculé : régime exonéré déclaré"}</p></div>
             {scopeIS.shouldCompute && is.is && is.is.resteAPayer > 0 && (
               <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">

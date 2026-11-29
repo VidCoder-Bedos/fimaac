@@ -17,8 +17,8 @@ import {
 } from "../fiscalite";
 import { buildLiasseLiquidation } from "../liasseLiquidation";
 import { seedDatabase } from "../seed";
-import { getDB } from "../store";
-import { generateIsDeclaration } from "../actions";
+import { getDB, mutate } from "../store";
+import { ensureFiscalYear, generateIsDeclaration } from "../actions";
 
 const base = (ca: number, resultat: number) => ({ ...EMPTY_FISCAL_BASE, chiffreAffaires: ca, resultatComptable: resultat });
 const sleep = () => new Promise((r) => setTimeout(r, 150));
@@ -156,19 +156,44 @@ describe("déclaration IS — le déficit survit d'un exercice à l'autre", () =
     // Aucun déficit antérieur : celui de l'exercice vit dans `resultatFiscal`.
     expect(decl.deficitsReportables).toBe(0);
 
-    // Exercice suivant : le déficit est relu, et reste disponible (l'exercice est
-    // lui aussi déficitaire, donc rien n'est consommé).
+    // P55 — une déclaration porte sur SON exercice : sans écriture sur N+1, elle
+    // est refusée (elle reprenait auparavant le grand livre de N). On ouvre donc
+    // N+1 et on y saisit une vente de 3 000 000 pour tester le vrai chaînage.
+    const vide = generateIsDeclaration(companyId, String(year + 1));
+    expect(vide.ok).toBe(false);
+    expect(vide.error).toContain("Aucune écriture");
+
+    ensureFiscalYear(companyId, year + 1);
+    await sleep();
+    const db = getDB();
+    const fy = db.fiscalYears.filter((f) => f.companyId === companyId && f.startDate.startsWith(String(year + 1))).at(-1)!;
+    const period = db.periods.find((p) => p.fiscalYearId === fy.id)!;
+    const journal = db.journals.find((j) => j.companyId === companyId)!;
+    mutate((s) => {
+      s.entries.push({
+        id: "e-vente-n1", companyId, fiscalYearId: fy.id, periodId: period.id, journalId: journal.id,
+        number: `VTE-${year + 1}`, date: `${year + 1}-01-20`, label: "Vente N+1", reference: "FAC-N1",
+        status: "validated", createdAt: `${year + 1}-01-20T00:00:00Z`, updatedAt: `${year + 1}-01-20T00:00:00Z`,
+        lines: [
+          { id: "l1", accountId: "521", label: "Banque", debit: 3_000_000, credit: 0, taxCode: null, thirdPartyId: null, analytic: null },
+          { id: "l2", accountId: "706", label: "Prestations", debit: 0, credit: 3_000_000, taxCode: null, thirdPartyId: null, analytic: null },
+        ],
+      } as never);
+    });
+    await sleep();
+
     const r2 = generateIsDeclaration(companyId, String(year + 1));
     expect(r2.ok).toBe(true);
     await sleep();
     const decl2 = getDB().taxDeclarations.filter((d) => d.taxCode === "IS").at(-1)!;
     expect(decl2.periodLabel).toBe(`Exercice ${year + 1}`);
-    // Le breakdown porte le signe d'une déduction : on compare la valeur absolue.
-    expect(Math.abs(decl2.breakdown.find((b) => b.label === "Déficit fiscal reporté imputé sur l'exercice")?.amount ?? 0)).toBe(0);
-    expect(decl2.deficitImpute).toBe(0);
-    // Le déficit 2026 est relu (479 000) ; celui de 2027 n'existe pas encore
-    // comme report : il est dans le `resultatFiscal` de cette déclaration.
-    expect(decl2.deficitsReportables).toBe(479_000);
-    expect(decl2.amount).toBe(0);
+    // Le déficit 2026 (479 000) est relu et imputé sur le bénéfice de N+1 :
+    // 3 000 000 − 479 000 = 2 521 000 de résultat fiscal, IS 27 % = 680 670.
+    expect(decl2.deficitImpute).toBe(479_000);
+    expect(decl2.resultatFiscal).toBe(2_521_000);
+    expect(decl2.deficitsReportables).toBe(0);
+    // Et le crédit constaté sur N (318 100 d'acomptes excédentaires) s'impute :
+    // 680 670 − 318 100 = 362 570 de reste à payer.
+    expect(decl2.amount).toBe(362_570);
   });
 });

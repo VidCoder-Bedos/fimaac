@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #111.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #112.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -100,6 +100,7 @@
 | P94 | **Activation au clavier** : 15 éléments rendus en DOM ne s'activaient qu'à la souris (cartes de dossier, formalités, détail d'écriture) — règle unique `touchesClavier` (Entrée/Espace), journal par bouton `aria-expanded`, fonds décoratifs + Échap, et `audit:aria` refuse désormais une activation souris seule | #109 |
 | P95 | **Palette contextuelle** : les 18 commandes de ⌘K étaient les mêmes partout — section « Depuis cet écran » (onglets et gestes en liens profonds vérifiés contre l'écran qui les honore), « Récents » (5 dernières, relançables) et « Saisir une écriture » qui ouvre vraiment l'éditeur | #110 |
 | P96 | **Sélection de ligne au journal** : case par ligne, case d'en-tête indéterminée, barre annonçant nombre/débit/statuts, actions en lot par `setEntryStatus` avec refus nommés, Échap efface, seules les lignes affichées sont traitées | #111 |
+| P97 | **Palette sur la sélection** : état de sélection partagé (publier/effacer, appartenance à un écran), commandes ⌘K « Valider / Rejeter les N sélectionnées » et « Effacer », même moteur que la barre de la P96 | #112 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -237,9 +238,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     sélection qui annonce nombre, débit et statuts (`aria-live`), actions en lot
     passant par `setEntryStatus` — donc les mêmes refus (période close,
     politique tiers) — comptés et **nommés** ; Échap efface ; seules les
-    écritures **affichées** sont traitées. Reste : les autres tableaux (balance,
-    tiers, grand livre) n'ont pas de sélection, et ⌘K ne sait pas encore agir
-    sur elle (il faudrait un état de sélection partagé).
+    écritures **affichées** sont traitées. ~~⌘K sur la sélection~~ — **fait
+    (PR #112)** : l'écran publie sa sélection (`selectionPartagee.ts`, via
+    `useSyncExternalStore`), la palette n'agit que **sur l'écran qui l'a
+    publiée** et propose « Valider / Rejeter les N écritures sélectionnées » et
+    « Effacer la sélection », par le même moteur que la barre. Reste : les autres
+    tableaux (balance, tiers, grand livre) n'ont pas de sélection.
     ~~Navigation clavier des tableaux~~ — **fait (PR #45)** pour le journal :
     logique de tri pure (`tableSort.ts`), en-têtes **boutons** avec `aria-sort`,
     bascule croissant → décroissant → ordre d'origine, montants comparés comme

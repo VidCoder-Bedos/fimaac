@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #103.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #104.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -92,6 +92,7 @@
 | P86 | **Mois en lettres** : `date.ts` lit `15 mars 2026`, `1er février 26`, `le 31 déc. 2025` (mois français plein/abrégé, accents et casse libres) ; l'OCR repère ces dates (étiquetées et nues) et la P85 s'applique (`32 mars 2026` signalé) ; import d'écritures et FEC en héritent | #101 |
 | P87 | **Exports internes refermés** : `retirer-exports-morts.mjs --internes` retire le mot `export` de ce que personne n'importe (225 sur 69 fichiers, sur l'AST) ; garde-fou de test à **0 interne** ; 1 type réellement mort supprimé | #102 |
 | P88 | **Noms accessibles** : `scripts/audit-aria.mjs` (`npm run audit:aria`) lit l'arbre syntaxique et exige **0** contrôle ou bouton muet ; 55 oublis nommés dans 18 fichiers (ligne d'écriture, corbeilles, calendrier, recherches, dossier actif) ; garde-fou de test | #103 |
+| P89 | **Exercice N-2** : la période d'une colonne se lit **avant** sa catégorie ; N-2 et au-delà sont nommées et écartées (jamais reclassées en N), les deux lecteurs disent l'écart et **refusent** un fichier sans exercice courant ; une colonne au créneau déjà pris ne glisse plus vers les mouvements | #104 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -390,7 +391,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     anglais, `SD`/`SC`, colonnes signées, période N/N-1) ; `balanceImport` et
     `balance6` n'en gardent que leur projection. Mesuré : une balance
     « Compte · Libellé · Montant » passait de **0 ligne lue** à 2 lignes, et
-    `Débit N-1` n'est plus lu comme l'exercice courant. ~~Cinq fichiers jugeaient un montant~~ — **fait (PR #85)** :
+    `Débit N-1` n'est plus lu comme l'exercice courant. ~~Période N-2~~ —
+    **fait (PR #104)** : la période est jugée avant la catégorie ; `N-2` (et
+    `N-3`…) sont nommées dans `ignorees`, jamais affectées à N ni à N-1, les
+    deux lecteurs disent l'écart et **refusent** un fichier sans exercice
+    courant. Mesuré : une balance à trois exercices affichait `4111` à
+    **300 au crédit** (colonne N-2) au lieu de **1 000 au débit**. ~~Cinq fichiers jugeaient un montant~~ — **fait (PR #85)** :
     `montant.ts` porte la règle unique, `importers`, `format`, `entryImport` et
     `ocr` y délèguent (« 1,250,000 » valait 1 FCFA dans deux lecteurs,
     « 2 500- » perdait son signe) ; un test interdit une seconde

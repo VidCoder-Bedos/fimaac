@@ -174,6 +174,18 @@ export function parseBalance6Grid(grid: string[][]): Balance6GridResult {
     layout = built.layout;
     described = built.period;
     signals.push(`En-têtes reconnus ligne ${headerRow! + 1} (${hints.montants} colonne(s) de montants).`);
+    // P89 — les colonnes d'un exercice antérieur à N-1 sont nommées, jamais lues.
+    if (hints.ignorees.length) {
+      const entete = grid[headerRow!] || [];
+      const noms = hints.ignorees.map((i) => `« ${String(entete[i] ?? "").trim()} »`).join(", ");
+      warnings.push(`Colonne(s) d'un exercice antérieur à N-1 ignorée(s) : ${noms} — un exercice N-2 n'est pas l'exercice courant.`);
+      const aucuneCourante = mapping.debitN < 0 && mapping.creditN < 0 && mapping.soldeN < 0;
+      if (aucuneCourante) {
+        errors.push(
+          "Aucune colonne de l'exercice courant : seules des colonnes d'un exercice antérieur (N-2 ou plus ancien) ont été reconnues.",
+        );
+      }
+    }
     if (layout === "solde") {
       warnings.length === 0 && signals.push(`Balance des soldes lue (${described}).`);
     } else if (layout === "entetes") {

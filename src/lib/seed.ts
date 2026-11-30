@@ -30,6 +30,7 @@ import { JOURNAL_CATALOG } from "./journals";
 import { TEMPLATE_CATALOG } from "./entryTemplates";
 import { hashPassword } from "./hash";
 import { uid } from "./format";
+import { statutDepuisConfiance } from "./ocr";
 
 const NOW = () => new Date().toISOString();
 const YEAR = new Date().getFullYear();
@@ -663,6 +664,10 @@ export function seedDatabase(): DBState {
   // reproduisent ce que l'extracteur aurait lu : les champs non lus restent
   // absents (règle : ne rien inventer) et une image scannée est « illisible ».
   // ============================================================================
+  // P93 — les champs d'une pièce de démonstration suivent la règle du produit :
+  // `statutDepuisConfiance`. La pièce `doc3` est volontairement lue « à 62 % »
+  // pour que l'état « à confirmer » soit visible en démonstration — sans quoi
+  // l'écran ne montrerait jamais ce qu'il sait dire.
   const ocrCSV = (fields: Record<string, string>, conf = 82): DocumentItem["extraction"] => ({
     confidence: conf,
     ocrSimulated: true,
@@ -670,7 +675,12 @@ export function seedDatabase(): DBState {
     engine: "csv",
     readable: true,
     readability: Object.fromEntries(
-      Object.entries(fields).map(([k, v]) => [k, { status: "read" as const, confidence: Math.min(90, conf + v.length), note: "Lu depuis le CSV" }]),
+      // P93 — les données de démonstration suivent la règle du produit : un champ
+      // sous le seuil est « à confirmer », jamais « lu ».
+      Object.entries(fields).map(([k, v]) => {
+        const c = Math.min(90, conf + v.length);
+        return [k, { status: statutDepuisConfiance(c), confidence: c, note: "Lu depuis le CSV" }];
+      }),
     ),
     warnings: [],
   });
@@ -720,7 +730,7 @@ export function seedDatabase(): DBState {
   const documents: DocumentItem[] = [
     mkDoc("doc1", "FACTURE_FAC-1001_Alpha.csv", "vente", 1, 1420, ocrCSV({ numero: "FAC-1001", date: `${YEAR}-01-15`, client: "Société Alpha SARL", ht: "1000000", tva: "180000", ttc: "1180000", devise: "XOF" }), "comptabilise"),
     mkDoc("doc2", "FF-5050_MatInfo.csv", "achat", 1, 1180, ocrCSV({ numero: "FF-5050", date: `${YEAR}-01-18`, fournisseur: "MatInfo SARL", designation: "Lot de matériel réseau", ht: "500000", tva: "90000", ttc: "590000", devise: "XOF" }), "comptabilise"),
-    mkDoc("doc3", "Releve_Ecobank_01.csv", "banque", 1, 2360, ocrCSV({ date: `${YEAR}-01-31`, fournisseur: "Ecobank Lomé", designation: "Relevé de compte janvier", ht: "590000" }, 74), "traite"),
+    mkDoc("doc3", "Releve_Ecobank_01.csv", "banque", 1, 2360, ocrCSV({ date: `${YEAR}-01-31`, fournisseur: "Ecobank Lomé", designation: "Relevé de compte janvier", ht: "590000" }, 62), "traite"),
     mkDoc("doc4", "LOYER_JANVIER.csv", "achat", 1, 640, ocrCSV({ numero: "LOY-2025-01", date: `${YEAR}-01-20`, fournisseur: "Bailleur Marina", designation: "Loyer bureaux janvier", ht: "250000" }, 78), "comptabilise"),
     mkDoc("doc5", "BULLETIN_K_AGBO.csv", "paie", 2, 890, ocrCSV({ numero: `PAYE-${YEAR}02`, date: `${YEAR}-02-28`, client: "Kossi AGBO", designation: "Salaire février", ht: "450000", devise: "XOF" }, 71), "traite"),
     mkDoc("doc6", "SCANN_FACTURE_0392.jpg", "achat", 2, 1_840_000, ocrUnreadable, "a_traiter"),

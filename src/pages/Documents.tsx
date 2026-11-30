@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { UploadCloud, FileText, Search, Folder, FolderOpen, ChevronRight, ChevronDown, AlertTriangle, Wand2, CheckCircle2, RefreshCw, Inbox, Layers, Eye, Pencil, Check, AlertOctagon, Archive } from "lucide-react";
+import { UploadCloud, FileText, Search, Folder, FolderOpen, ChevronRight, ChevronDown, AlertTriangle, Wand2, CheckCircle2, RefreshCw, Inbox, Layers, Eye, Pencil, Check, AlertOctagon, Archive, CircleQuestionMark } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
@@ -40,6 +40,8 @@ const STATUS_DOC: Record<DocStatus, { tone: BadgeTone; label: string }> = {
 /** Style d'un statut de lisibilité. */
 const READ_STYLE: Record<OcrFieldStatus, { tone: BadgeTone; label: string; icon: React.ReactNode }> = {
   read: { tone: "emerald", label: "Lu", icon: <Check size={11} /> },
+  // P93 — lu par un motif faible : la valeur est réelle, la réserve est dite.
+  uncertain: { tone: "amber", label: "À confirmer", icon: <CircleQuestionMark size={11} /> },
   manual: { tone: "indigo", label: "Saisi", icon: <Pencil size={11} /> },
   unreadable: { tone: "rose", label: "Illisible", icon: <AlertOctagon size={11} /> },
   missing: { tone: "slate", label: "Absent", icon: <AlertTriangle size={11} /> },
@@ -59,7 +61,7 @@ export default function Documents() {
   /** Pièce affichée dans la visionneuse. */
   const [viewerDoc, setViewerDoc] = useState<DocumentItem | null>(null);
   /** Diagnostic de la dernière extraction. */
-  const [ocrResult, setOcrResult] = useState<{ readable: boolean; readCount: number; unreadableCount: number; warnings: string[]; docName: string } | null>(null);
+  const [ocrResult, setOcrResult] = useState<{ readable: boolean; readCount: number; uncertainCount: number; unreadableCount: number; warnings: string[]; docName: string } | null>(null);
   const docs = db.documents.filter((d) => d.companyId === companyId);
   const exercises = useMemo(() => [...new Set(docs.map((d) => d.exercise).filter(Boolean) as string[])].sort((a, b) => Number(b) - Number(a)), [docs]);
   const nonClasse = docs.filter((d) => d.docStatus === "non_classe");
@@ -101,13 +103,18 @@ export default function Documents() {
         <div className={`mb-4 rounded-xl border p-4 ${ocrResult.readable ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/50"}`}>
           <div className="flex flex-wrap items-center gap-2">
             {ocrResult.readable
-              ? <><CheckCircle2 size={16} className="text-emerald-700" /><p className="text-sm font-semibold text-emerald-700">{ocrResult.docName} — {ocrResult.readCount} donnée(s) lue(s)</p></>
+              ? <><CheckCircle2 size={16} className="text-emerald-700" /><p className="text-sm font-semibold text-emerald-700">{ocrResult.docName} — {ocrResult.readCount} donnée(s) lue(s){ocrResult.uncertainCount > 0 ? ` · ${ocrResult.uncertainCount} à confirmer` : ""}</p></>
               : <><AlertTriangle size={16} className="text-amber-700" /><p className="text-sm font-semibold text-amber-700">{ocrResult.docName} — aucune donnée lisible</p></>}
             <button onClick={() => setOcrResult(null)} className="ml-auto text-xs text-slate-500 hover:text-slate-600">Masquer</button>
           </div>
           {!ocrResult.readable && (
             <p className="mt-1.5 text-xs text-amber-700">
               Les zones non lisibles n'ont <b>pas été devinées</b>. Complétez les champs manuellement sur chaque pièce (bouton « Données »).
+            </p>
+          )}
+          {ocrResult.uncertainCount > 0 && (
+            <p className="mt-1.5 text-xs text-amber-700">
+              {ocrResult.uncertainCount} champ(s) lu(s) par un motif faible : la valeur est proposée, <b>à confirmer</b> avant de comptabiliser.
             </p>
           )}
           {ocrResult.readCount > 0 && ocrResult.unreadableCount > 0 && (
@@ -247,7 +254,11 @@ function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => 
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-700">{def.label}</p>
                 <p className="text-[11px] text-slate-500">
-                  {read[def.key]?.note || (st === "read" ? "Lu automatiquement" : st === "unreadable" ? "Zone présente mais non lisible" : "Aucune zone correspondante")}
+                  {read[def.key]?.note
+                    || (st === "read" ? "Lu automatiquement"
+                      : st === "uncertain" ? `Lu avec une confiance faible (${read[def.key]?.confidence ?? 0} %) — à confirmer`
+                      : st === "unreadable" ? "Zone présente mais non lisible"
+                      : "Aucune zone correspondante")}
                 </p>
               </div>
               <Badge tone={style.tone}>{style.icon} {style.label}</Badge>

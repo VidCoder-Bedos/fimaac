@@ -462,11 +462,14 @@ export interface DocumentItem {
     /** Détail de lisibilité par champ — jamais de valeur inventée. */
     readability?: Record<
       string,
-      { status: "read" | "manual" | "unreadable" | "missing"; confidence: number; note?: string }
+      /** P93 — `uncertain` : valeur lue par un motif faible, réelle mais à confirmer. */
+      { status: "read" | "uncertain" | "manual" | "unreadable" | "missing"; confidence: number; note?: string }
     >;
     /** Moteur utilisé + diagnostic d'extraction. */
     engine?: "xlsx" | "csv" | "txt" | "pdf-text" | "image" | "binary";
     readable?: boolean;
+    /** P93 — champs lus par un motif faible (valeurs réelles, à confirmer). */
+    uncertainCount?: number;
     warnings?: string[];
   } | null;
   // V0.6 — classement arborescent

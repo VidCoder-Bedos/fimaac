@@ -15,9 +15,26 @@ import { loadXlsxSafe } from "./xlsx-sanitizer";
 /** Statut de lecture d'un champ. */
 export type OcrFieldStatus =
   | "read"       // valeur lue avec un motif clair
+  | "uncertain"  // valeur lue par un motif faible : réelle, mais à confirmer (P93)
   | "manual"     // complété par un humain
   | "unreadable" // zone présente mais non lisible (image scannée, PDF compressé…)
   | "missing";   // aucune zone correspondante trouvée dans le document
+
+/**
+ * P93 — Ce qu'on lit à moitié se dit à moitié.
+ *
+ * Les motifs de l'extracteur ne se valent pas : une date étiquetée vaut 85, une
+ * date en lettres nue vaut 50. Jusqu'ici les deux sortaient « Lu », avec le même
+ * badge et la même autorité — et la moyenne par pièce noyait le champ faible
+ * dans les autres. Un champ repéré par un motif sous ce seuil reste **lu** (sa
+ * valeur est réelle, on ne la jette pas) mais il est **à confirmer**.
+ */
+const SEUIL_CONFIANCE = 70;
+
+/** La seule règle : un motif au-dessus du seuil lit, en dessous il propose. */
+export function statutDepuisConfiance(confiance: number): "read" | "uncertain" {
+  return confiance >= SEUIL_CONFIANCE ? "read" : "uncertain";
+}
 
 interface OcrField {
   /** Clé canonique — compatible avec DocumentItem.extraction.fields. */
@@ -40,8 +57,10 @@ interface ExtractionResult {
   readable: boolean;
   /** Nb de champs attendus non lisibles. */
   unreadableCount: number;
-  /** Nb de champs lus. */
+  /** Nb de champs lus avec un motif sûr. */
   readCount: number;
+  /** Nb de champs lus par un motif faible : valeurs réelles, à confirmer. */
+  uncertainCount: number;
   /** Avertissements affichables. */
   warnings: string[];
   /** Longueur de texte brut extrait (diagnostic). */
@@ -132,8 +151,31 @@ function avertissementsDeChamps(fields: OcrField[]): string[] {
     if (f.status === "unreadable" && f.value) {
       out.push(`${f.label} : valeur présente mais non reconnue (« ${f.value} ») — à saisir manuellement.`);
     }
+    // P93 — un champ lu par un motif faible n'est pas muet : il est nommé.
+    if (f.status === "uncertain") {
+      out.push(`${f.label} : lu avec une confiance faible (${f.confidence} %) — à confirmer.`);
+    }
   }
   return out;
+}
+
+/**
+ * P93 — Les compteurs se calculent ici, et nulle part ailleurs.
+ *
+ * Cinq moteurs recopiaient `fields.filter((f) => f.status === "read")` et
+ * comptaient « tout ce qui n'est pas lu » comme illisible — ce qui aurait rangé
+ * les champs à confirmer parmi les zones non lisibles.
+ */
+function compterChamps(fields: OcrField[]): { readCount: number; uncertainCount: number; unreadableCount: number } {
+  let readCount = 0;
+  let uncertainCount = 0;
+  let unreadableCount = 0;
+  for (const f of fields) {
+    if (f.status === "read" || f.status === "manual") readCount++;
+    else if (f.status === "uncertain") uncertainCount++;
+    else unreadableCount++;
+  }
+  return { readCount, uncertainCount, unreadableCount };
 }
 
 /** Applique les motifs sur un texte, sans jamais écraser une valeur déjà lue avec une meilleure confiance. */
@@ -142,7 +184,7 @@ function extractFromText(text: string, existing: OcrField[] = []): OcrField[] {
   for (const p of PATTERNS) {
     const prev = out.get(p.key);
     // Un champ déjà lu avec une confiance >= n'est pas réévalué
-    if (prev && (prev.status === "read" || prev.status === "manual") && prev.confidence >= p.conf) continue;
+    if (prev && (prev.status === "read" || prev.status === "manual" || prev.status === "uncertain") && prev.confidence >= p.conf) continue;
     const m = p.re.exec(text);
     if (!m) continue;
     const raw = (m[1] ?? "").trim();
@@ -163,12 +205,12 @@ function extractFromText(text: string, existing: OcrField[] = []): OcrField[] {
           : `Date non reconnue : « ${raw.slice(0, 40)} » — à saisir manuellement.`));
         continue;
       }
-      out.set(p.key, field(p.key, canonique, "read", p.conf, `Motif « ${p.re.source.slice(0, 40)}… »`));
+      out.set(p.key, field(p.key, canonique, statutDepuisConfiance(p.conf), p.conf, `Motif « ${p.re.source.slice(0, 40)}… »`));
       continue;
     }
     const value = p.amount ? normalizeAmount(raw) : raw.slice(0, 80);
     if (!value) continue;
-    out.set(p.key, field(p.key, value, "read", p.conf, `Motif « ${p.re.source.slice(0, 40)}… »`));
+    out.set(p.key, field(p.key, value, statutDepuisConfiance(p.conf), p.conf, `Motif « ${p.re.source.slice(0, 40)}… »`));
   }
   return KEYS.map((k) => out.get(k) || field(k, null, "missing", 0));
 }
@@ -252,6 +294,7 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
       readable: false,
       unreadableCount: KEYS.length,
       readCount: 0,
+      uncertainCount: 0,
       warnings: [
         "Les images scannées nécessitent un service OCR externe (backend/README.md §7 — job document.ocr).",
         "Aucune valeur n'a été déduite : complétez les champs manuellement.",
@@ -265,18 +308,18 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
     try {
       const { fields, textLength, warnings: w } = await extractXlsx(file);
       warnings.push(...w);
-      const readCount = fields.filter((f) => f.status === "read").length;
-      const unreadableCount = fields.filter((f) => f.status !== "read").length;
-      if (readCount === 0) {
+      warnings.push(...avertissementsDeChamps(fields));
+      const { readCount, uncertainCount, unreadableCount } = compterChamps(fields);
+      if (readCount + uncertainCount === 0) {
         warnings.push("Classeur lisible mais aucun motif de pièce reconnu (n°, date, TVA, TTC…).");
       }
-      return { fields, engine: "xlsx", readable: readCount > 0, unreadableCount, readCount, warnings, textLength };
+      return { fields, engine: "xlsx", readable: readCount + uncertainCount > 0, unreadableCount, readCount, uncertainCount, warnings, textLength };
     } catch (e) {
       warnings.push(`Classeur illisible : ${(e as Error).message.split("\n")[0]}`);
       return {
         fields: allFields("unreadable", "Classeur illisible (formules partagées ou fichier protégé)."),
         engine: "binary", readable: false,
-        unreadableCount: KEYS.length, readCount: 0, warnings, textLength: 0,
+        unreadableCount: KEYS.length, readCount: 0, uncertainCount: 0, warnings, textLength: 0,
       };
     }
   }
@@ -291,19 +334,18 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
           "PDF sans couche texte lisible (scan ou flux compressé). Aucune valeur déduite.",
         ),
         engine: "binary", readable: false,
-        unreadableCount: KEYS.length, readCount: 0,
+        unreadableCount: KEYS.length, readCount: 0, uncertainCount: 0,
         warnings: ["PDF compressé ou scanné — l'extraction de texte a échoué. Complétez manuellement."],
         textLength: text.length,
       };
     }
     const fields = extractFromText(text);
     warnings.push(...avertissementsDeChamps(fields));
-    const readCount = fields.filter((f) => f.status === "read").length;
-    if (readCount === 0) warnings.push("Texte extrait mais aucun motif de pièce reconnu.");
+    const { readCount, uncertainCount, unreadableCount } = compterChamps(fields);
+    if (readCount + uncertainCount === 0) warnings.push("Texte extrait mais aucun motif de pièce reconnu.");
     return {
-      fields, engine: "pdf-text", readable: readCount > 0,
-      unreadableCount: fields.filter((f) => f.status !== "read").length,
-      readCount, warnings, textLength: text.length,
+      fields, engine: "pdf-text", readable: readCount + uncertainCount > 0,
+      unreadableCount, readCount, uncertainCount, warnings, textLength: text.length,
     };
   }
 
@@ -312,12 +354,11 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
     const text = await file.text();
     const fields = extractFromText(text);
     warnings.push(...avertissementsDeChamps(fields));
-    const readCount = fields.filter((f) => f.status === "read").length;
-    if (readCount === 0) warnings.push("Fichier texte lisible mais aucun motif de pièce reconnu.");
+    const { readCount, uncertainCount, unreadableCount } = compterChamps(fields);
+    if (readCount + uncertainCount === 0) warnings.push("Fichier texte lisible mais aucun motif de pièce reconnu.");
     return {
-      fields, engine: name.endsWith(".csv") ? "csv" : "txt", readable: readCount > 0,
-      unreadableCount: fields.filter((f) => f.status !== "read").length,
-      readCount, warnings, textLength: text.length,
+      fields, engine: name.endsWith(".csv") ? "csv" : "txt", readable: readCount + uncertainCount > 0,
+      unreadableCount, readCount, uncertainCount, warnings, textLength: text.length,
     };
   }
 
@@ -328,6 +369,7 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
     readable: false,
     unreadableCount: KEYS.length,
     readCount: 0,
+    uncertainCount: 0,
     warnings: [`Format « ${file.type || name.split(".").pop() || "inconnu"} » non lu. Complétez manuellement.`],
     textLength: 0,
   };

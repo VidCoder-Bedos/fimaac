@@ -101,7 +101,7 @@ export function Bank() {
       </Modal>
       <Modal open={ruleOpen} onClose={() => setRuleOpen(false)} title="Règles de rapprochement automatique">
         <div className="space-y-3">
-          {rules.length > 0 && <div className="space-y-1">{rules.map((r) => <div key={r.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span>{r.label} <span className="text-xs text-slate-500">« {r.pattern} » → {r.accountId}</span></span><button onClick={() => deleteReconRule(r.id)} className="text-slate-500 hover:text-rose-700"><Trash2 size={14} /></button></div>)}</div>}
+          {rules.length > 0 && <div className="space-y-1">{rules.map((r) => <div key={r.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span>{r.label} <span className="text-xs text-slate-500">« {r.pattern} » → {r.accountId}</span></span><button onClick={() => deleteReconRule(r.id)} aria-label={`Supprimer la règle ${r.label}`} className="text-slate-500 hover:text-rose-700"><Trash2 size={14} /></button></div>)}</div>}
           <Field label="Libellé"><Input value={rule.label} onChange={(e) => setRule({ ...rule, label: e.target.value })} placeholder="Prélèvement eau" /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Mot-clé (libellé)"><Input value={rule.pattern} onChange={(e) => setRule({ ...rule, pattern: e.target.value })} placeholder="SDE" /></Field>
@@ -175,8 +175,8 @@ export function Inventory() {
           <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Désignation</th><th className="px-3 py-2">Catégorie</th><th className="px-3 py-2 text-right">Qté</th><th className="px-3 py-2 text-right">P.U.</th><th className="px-3 py-2 text-right">Valeur</th><th className="px-3 py-2 text-right">Mouvements</th><th className="px-3 py-2"></th></tr></thead>
           <tbody>{items.map((i) => (
             <tr key={i.id} className="border-b border-slate-50"><td className="px-3 py-2.5 font-medium text-slate-800">{i.name}</td><td className="px-3 py-2.5 text-slate-500">{i.category}</td><td className="px-3 py-2.5 text-right tabular-nums">{i.qty}</td><td className="px-3 py-2.5 text-right tabular-nums">{fcfa(i.unitPrice)}</td><td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-800">{fcfa(i.qty * i.unitPrice)}</td>
-              <td className="px-3 py-2.5 text-right"><div className="flex justify-end gap-1"><button onClick={() => adjustStock(i.id, 1)} className="rounded bg-emerald-50 px-1.5 text-emerald-700 hover:bg-emerald-100">+</button><button onClick={() => adjustStock(i.id, -1)} className="rounded bg-rose-50 px-1.5 text-rose-700 hover:bg-rose-100">−</button></div></td>
-              <td className="px-3 py-2.5 text-right"><button onClick={() => deleteStockItem(i.id)} className="text-slate-500 hover:text-rose-700"><X size={15} /></button></td></tr>
+              <td className="px-3 py-2.5 text-right"><div className="flex justify-end gap-1"><button onClick={() => adjustStock(i.id, 1)} aria-label={`Augmenter la quantité de ${i.name}`} className="rounded bg-emerald-50 px-1.5 text-emerald-700 hover:bg-emerald-100">+</button><button onClick={() => adjustStock(i.id, -1)} aria-label={`Diminuer la quantité de ${i.name}`} className="rounded bg-rose-50 px-1.5 text-rose-700 hover:bg-rose-100">−</button></div></td>
+              <td className="px-3 py-2.5 text-right"><button onClick={() => deleteStockItem(i.id)} aria-label={`Supprimer l'article ${i.name}`} className="text-slate-500 hover:text-rose-700"><X size={15} /></button></td></tr>
           ))}</tbody>
         </table></Card>
       )}

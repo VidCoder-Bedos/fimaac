@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #102.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #103.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -91,6 +91,7 @@
 | P85 | **Date OCR honnête** : une date repérée mais impossible (`32/13/2026`, mois 13) n'est plus « lue » — statut `unreadable`, confiance 0, texte brut conservé, avertissement « à saisir manuellement », la pièce n'est pas jetée pour autant | #100 |
 | P86 | **Mois en lettres** : `date.ts` lit `15 mars 2026`, `1er février 26`, `le 31 déc. 2025` (mois français plein/abrégé, accents et casse libres) ; l'OCR repère ces dates (étiquetées et nues) et la P85 s'applique (`32 mars 2026` signalé) ; import d'écritures et FEC en héritent | #101 |
 | P87 | **Exports internes refermés** : `retirer-exports-morts.mjs --internes` retire le mot `export` de ce que personne n'importe (225 sur 69 fichiers, sur l'AST) ; garde-fou de test à **0 interne** ; 1 type réellement mort supprimé | #102 |
+| P88 | **Noms accessibles** : `scripts/audit-aria.mjs` (`npm run audit:aria`) lit l'arbre syntaxique et exige **0** contrôle ou bouton muet ; 55 oublis nommés dans 18 fichiers (ligne d'écriture, corbeilles, calendrier, recherches, dossier actif) ; garde-fou de test | #103 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -210,7 +211,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     focus ; champs reliés à leur indication (`aria-describedby`), astérisque
     décoratif ; notifications dans une région `aria-live`. Reste : **navigation
     clavier des tableaux** (tri, sélection de ligne), **contraste** à auditer,
-    et `htmlFor` explicite pour les contrôles hors `Field`.
+    ~~et `htmlFor` explicite pour les contrôles hors `Field`~~ — **fait
+    (PR #103)** : les contrôles hors enveloppe reçoivent un `aria-label` explicite
+    (55 oublis nommés), et `npm run audit:aria` exige **0** contrôle muet, lu sur
+    l'arbre syntaxique (un balayage de texte ratait 18 boutons-icônes sur 19).
     ~~Navigation clavier des tableaux~~ — **fait (PR #45)** pour le journal :
     logique de tri pure (`tableSort.ts`), en-têtes **boutons** avec `aria-sort`,
     bascule croissant → décroissant → ordre d'origine, montants comparés comme

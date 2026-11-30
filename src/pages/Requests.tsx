@@ -90,7 +90,7 @@ function DocRequestsTab({ companyId, items, journals }: { companyId: string; ite
               >
                 {(["to_request", "sent", "partial", "received", "overdue"] as const).map((st) => <option key={st} value={st}>{DOC_REQUEST_STATUS_LABELS[st]}</option>)}
               </select>
-              <button onClick={() => deleteDocumentRequest(r.id)} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button>
+              <button onClick={() => deleteDocumentRequest(r.id)} aria-label={`Supprimer la demande ${r.docType}`} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button>
             </div>
           </div>
         ))}</div>
@@ -141,7 +141,7 @@ function TemplatesTab({ companyId, items, accounts, journals }: { companyId: str
         <div className="space-y-2">{items.map((t) => (
           <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
             <div><p className="font-semibold text-slate-800">{t.name}</p><p className="text-xs text-slate-500">{t.recurring} · {t.lines.length} ligne(s){t.lastRun ? ` · dernière exécution ${relativeTime(t.lastRun)}` : ""}</p></div>
-            <div className="flex items-center gap-2"><Button size="sm" variant="outline" onClick={() => { runEntryTemplate(t.id); toast("Écriture générée (brouillon)."); }}><Play size={13} /> Exécuter</Button><button onClick={() => deleteEntryTemplate(t.id)} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button></div>
+            <div className="flex items-center gap-2"><Button size="sm" variant="outline" onClick={() => { runEntryTemplate(t.id); toast("Écriture générée (brouillon)."); }}><Play size={13} /> Exécuter</Button><button onClick={() => deleteEntryTemplate(t.id)} aria-label={`Supprimer le modèle ${t.name}`} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button></div>
           </div>
         ))}</div>
       )}
@@ -154,11 +154,11 @@ function TemplatesTab({ companyId, items, accounts, journals }: { companyId: str
           <Field label="Récurrence"><Select value={recurring} onChange={(e) => setRecurring(e.target.value as "none" | "monthly" | "yearly")}><option value="none">Ponctuelle</option><option value="monthly">Mensuelle</option><option value="yearly">Annuelle</option></Select></Field>
           <div className="space-y-2">{lines.map((l, i) => (
             <div key={i} className="grid grid-cols-[1fr_2fr_1fr_1fr_auto] gap-2">
-              <Select value={l.accountId} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, accountId: e.target.value } : x))}><option value="">Compte</option>{accounts.slice(0, 40).map((a) => <option key={a.code} value={a.code}>{a.code}</option>)}</Select>
-              <Input value={l.label} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="Libellé" />
-              <Input value={l.debit} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, debit: e.target.value } : x))} inputMode="numeric" placeholder="Débit" />
-              <Input value={l.credit} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, credit: e.target.value } : x))} inputMode="numeric" placeholder="Crédit" />
-              <button onClick={() => setLines((p) => p.filter((_, idx) => idx !== i))} className="text-slate-500 hover:text-rose-700"><Trash2 size={14} /></button>
+              <Select aria-label={`Compte de la ligne ${i + 1}`} value={l.accountId} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, accountId: e.target.value } : x))}><option value="">Compte</option>{accounts.slice(0, 40).map((a) => <option key={a.code} value={a.code}>{a.code}</option>)}</Select>
+              <Input aria-label={`Libellé de la ligne ${i + 1}`} value={l.label} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="Libellé" />
+              <Input aria-label={`Débit de la ligne ${i + 1}`} value={l.debit} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, debit: e.target.value } : x))} inputMode="numeric" placeholder="Débit" />
+              <Input aria-label={`Crédit de la ligne ${i + 1}`} value={l.credit} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, credit: e.target.value } : x))} inputMode="numeric" placeholder="Crédit" />
+              <button onClick={() => setLines((p) => p.filter((_, idx) => idx !== i))} aria-label={`Supprimer la ligne ${i + 1}`} className="text-slate-500 hover:text-rose-700"><Trash2 size={14} /></button>
             </div>
           ))}</div>
           <button onClick={() => setLines((p) => [...p, { accountId: "", label: "", debit: "", credit: "" }])} className="text-sm font-semibold text-indigo-600"><Plus size={14} className="inline" /> Ligne</button>
@@ -210,7 +210,7 @@ function ClientReqsTab({ items }: { items: ClientRequest[] }) {
             <div className="min-w-0"><div className="flex items-center gap-2"><span className="font-mono text-xs text-slate-500">{r.number}</span><p className="truncate font-semibold text-slate-800">{r.title}</p></div><p className="text-xs text-slate-500">{relativeTime(r.createdAt)} · {r.messages.length} message(s)</p></div>
             <div className="flex items-center gap-2">
               <Badge tone={STATUS_LABELS[r.status]?.tone}>{STATUS_LABELS[r.status]?.label || r.status}</Badge>
-              <select value={r.status} onChange={(e) => setClientRequestStatus(r.id, e.target.value as ClientRequestStatus, "cabinet")} className="h-8 rounded-lg border border-slate-200 px-2 text-xs">
+              <select aria-label={`Statut de la demande ${r.number}`} value={r.status} onChange={(e) => setClientRequestStatus(r.id, e.target.value as ClientRequestStatus, "cabinet")} className="h-8 rounded-lg border border-slate-200 px-2 text-xs">
                 <option value="soumise">Soumise</option><option value="prise_en_charge">Prise en charge</option><option value="en_traitement">En traitement</option><option value="livree">Livrée</option><option value="archivee">Archivée</option><option value="rejetee">Rejetée</option>
               </select>
             </div>
@@ -249,8 +249,8 @@ function LibraryTab({ companyId, active, all }: { companyId: string; active: Ent
       <SectionHeading title="Bibliothèque de modèles" subtitle="49 modèles équilibrés (Σ débit = Σ crédit) couvrant les opérations courantes OHADA — activez ceux dont vous avez besoin" />
       {msg && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700">{msg}</div>}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un modèle…" className="max-w-xs" />
-        <Select value={cat} onChange={(e) => setCat(e.target.value)} className="max-w-xs">
+        <Input aria-label="Rechercher un modèle d'écriture" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un modèle…" className="max-w-xs" />
+        <Select aria-label="Filtrer par catégorie" value={cat} onChange={(e) => setCat(e.target.value)} className="max-w-xs">
           <option value="all">Toutes catégories</option>
           {TEMPLATE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
         </Select>

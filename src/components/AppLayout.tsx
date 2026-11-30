@@ -145,7 +145,7 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur-xl sm:px-6">
-      <button onClick={onMenu} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"><Menu size={20} /></button>
+      <button onClick={onMenu}  aria-label="Ouvrir le menu de navigation"className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden"><Menu size={20} /></button>
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-lg font-bold text-slate-900">{title}</h1>
       </div>
@@ -194,7 +194,7 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
 
       {/* User menu */}
       <div className="relative">
-        <button onClick={() => { setUserOpen((v) => !v); setNotifOpen(false); }} className="flex items-center gap-2 rounded-xl p-1 pr-2 hover:bg-slate-100">
+        <button onClick={() => { setUserOpen((v) => !v); setNotifOpen(false); }} aria-label="Menu utilisateur" className="flex items-center gap-2 rounded-xl p-1 pr-2 hover:bg-slate-100">
           <Avatar name={`${user?.firstName} ${user?.lastName}`} color={user?.avatarColor} size={34} />
           <ChevronDown size={15} className="hidden text-slate-500 sm:block" />
         </button>
@@ -247,7 +247,7 @@ function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: { s
             <motion.aside className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-hidden bg-white/90 backdrop-blur-2xl lg:hidden"
               initial={{ x: -300 }} animate={{ x: 0 }} exit={{ x: -300 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
               <div className="pointer-events-none absolute -left-16 top-0 h-48 w-48 rounded-full bg-indigo-300/35 blur-3xl" />
-              <div className="relative z-10 flex items-center justify-between"><Brand subtitle={subtitle} logoUrl={logoUrl} /><button onClick={() => setMobileOpen(false)} className="mr-3 p-2 text-slate-500 hover:text-slate-700"><X size={20} /></button></div>
+              <div className="relative z-10 flex items-center justify-between"><Brand subtitle={subtitle} logoUrl={logoUrl} /><button onClick={() => setMobileOpen(false)} aria-label="Fermer le menu" className="mr-3 p-2 text-slate-500 hover:text-slate-700"><X size={20} /></button></div>
               <Sidebar nav={nav} sectioned={sectioned} />
             </motion.aside>
           </>
@@ -304,7 +304,7 @@ function CompanySwitcher() {
   return (
     <div className="hidden items-center gap-2 sm:flex">
       <Building2 size={16} className="text-slate-500" />
-      <select value={scope.id || ""} onChange={(e) => scope.set(e.target.value)} className="h-9 max-w-[180px] truncate rounded-lg border border-slate-200 bg-white px-2 text-sm font-medium text-slate-700 outline-none focus:border-indigo-400">
+      <select aria-label="Dossier actif" value={scope.id || ""} onChange={(e) => scope.set(e.target.value)} className="h-9 max-w-[180px] truncate rounded-lg border border-slate-200 bg-white px-2 text-sm font-medium text-slate-700 outline-none focus:border-indigo-400">
         {companies.map((c) => <option key={c.id} value={c.id}>{c.tradeName || c.name}</option>)}
       </select>
     </div>

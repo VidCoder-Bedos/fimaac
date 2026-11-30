@@ -202,7 +202,7 @@ function ChartView({ accounts, onOpen }: { accounts: Account[]; onOpen?: (code: 
       <div className="mb-4 flex items-center gap-2">
         <div className="relative flex-1 max-w-xs">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-          <Input className="pl-9" placeholder="Rechercher un compte…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input aria-label="Rechercher un compte" className="pl-9" placeholder="Rechercher un compte…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Badge tone="indigo">{accounts.length} comptes</Badge>
       </div>
@@ -377,7 +377,7 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
           {importSource && <Badge tone="indigo">{importSource}{importGrid ? ` · ${importGrid.length} lignes` : ""}</Badge>}
           <Button size="sm" variant="outline" disabled={!importText.trim()} onClick={() => { setImportGrid(null); analyse(null, importText); }}>Analyser le collage</Button>
         </div>
-        <Textarea rows={6} value={importText} onChange={(e) => { setImportText(e.target.value); setImportGrid(null); setPreview(null); setReport(null); }} placeholder={"Date;Pièce;Journal;Compte;Libellé;Débit;Crédit\n05/01/2026;IMP-001;VTE;4111;Facture client;1180000;\n05/01/2026;IMP-001;VTE;7061;Prestation;;1000000\n05/01/2026;IMP-001;VTE;4431;TVA 18 %;;180000"} />
+        <Textarea aria-label="Écritures à importer" rows={6} value={importText} onChange={(e) => { setImportText(e.target.value); setImportGrid(null); setPreview(null); setReport(null); }} placeholder={"Date;Pièce;Journal;Compte;Libellé;Débit;Crédit\n05/01/2026;IMP-001;VTE;4111;Facture client;1180000;\n05/01/2026;IMP-001;VTE;7061;Prestation;;1000000\n05/01/2026;IMP-001;VTE;4431;TVA 18 %;;180000"} />
         {preview && (
           <div className="mt-3 rounded-xl border border-slate-100 p-3">
             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Prévisualisation — rien n'est encore écrit</p>
@@ -672,7 +672,7 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
           <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-2 py-2 w-8"></th><th className="px-2 py-2">Date</th><th className="px-2 py-2">N°</th><th className="px-2 py-2">Libellé</th><th className="px-2 py-2 text-right">Débit</th><th className="px-2 py-2 text-right">Crédit</th></tr></thead>
           <tbody>{unlettered.map((r) => (
             <tr key={r.line.id} className={`border-b border-slate-50 ${sel.has(k(r.entry.id, r.line.id)) ? "bg-indigo-50/50" : ""}`}>
-              <td className="px-2 py-2"><input type="checkbox" checked={sel.has(k(r.entry.id, r.line.id))} onChange={() => toggle(k(r.entry.id, r.line.id))} className="h-4 w-4 rounded" /></td>
+              <td className="px-2 py-2"><input aria-label={`Sélectionner la ligne ${r.entry.number}`} type="checkbox" checked={sel.has(k(r.entry.id, r.line.id))} onChange={() => toggle(k(r.entry.id, r.line.id))} className="h-4 w-4 rounded" /></td>
               <td className="px-2 py-2 text-slate-500">{formatDate(r.entry.date)}</td>
               <td className="px-2 py-2 font-mono text-slate-600">{r.entry.number}</td>
               <td className="px-2 py-2 text-slate-700">{r.line.label}</td>
@@ -683,7 +683,7 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
         </table></div>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 p-3">
-        <Input value={letter} onChange={(e) => setLetter(e.target.value)} placeholder="Code (ex. A)" className="h-9 w-32" />
+        <Input aria-label="Code de lettrage" value={letter} onChange={(e) => setLetter(e.target.value)} placeholder="Code (ex. A)" className="h-9 w-32" />
         <Button size="sm" onClick={doLetter} disabled={sel.size < 2 || !letter || ecart !== 0}><Link2 size={14} /> Lettrer ({sel.size})</Button>
         <div className="ml-auto flex items-center gap-4 text-sm">
           <span className="text-slate-500">Débit sel. : <b className="tabular-nums text-slate-800">{fcfa(selDebit)}</b></span>
@@ -729,7 +729,7 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
     <MissingTiersView companyId={companyId} entries={entries} tiers={tiers} />
     <Card className="p-5">
       <SectionHeading title="Plan des tiers" subtitle="Clients (411) et fournisseurs (401) — fiches auxiliaires rattachées aux comptes collectifs" action={<Button size="sm" onClick={openNew}><Plus size={15} /> Nouveau tiers</Button>} />
-      <div className="mb-4 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input className="pl-9" placeholder="Rechercher un tiers…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+      <div className="mb-4 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un tiers" className="pl-9" placeholder="Rechercher un tiers…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
       {list.length === 0 ? <EmptyState icon={<Users />} title="Aucun tiers" description="Créez une fiche client ou fournisseur." /> : (
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Code</th><th className="px-3 py-2">Nom</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">NIF</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th><th className="px-3 py-2 text-right">Actions</th></tr></thead>
@@ -742,7 +742,7 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
               <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(s.totalDebit)}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(s.totalCredit)}</td>
               <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-indigo-600">{fcfa(s.solde)}</td>
-              <td className="px-3 py-2.5"><div className="flex items-center justify-end gap-1"><Button size="sm" variant="outline" onClick={() => onOpen(t.collective, t.id)}>Consulter</Button><button onClick={() => openEdit(t)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><Eye size={15} /></button><button onClick={() => deleteThirdParty(t.id)} className="rounded-lg p-1.5 text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button></div></td>
+              <td className="px-3 py-2.5"><div className="flex items-center justify-end gap-1"><Button size="sm" variant="outline" onClick={() => onOpen(t.collective, t.id)}>Consulter</Button><button onClick={() => openEdit(t)} aria-label={`Modifier le tiers ${t.name}`} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><Eye size={15} /></button><button onClick={() => deleteThirdParty(t.id)} aria-label={`Supprimer le tiers ${t.name}`} className="rounded-lg p-1.5 text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button></div></td>
             </tr>
           ); })}</tbody>
         </table></div>
@@ -782,7 +782,7 @@ function LedgerView({ entries, accounts }: { entries: JournalEntry[]; accounts: 
   const totalC = lines.reduce((s, l) => s + l.credit, 0);
   return (
     <Card className="p-5">
-      <SectionHeading title="Grand livre" subtitle="Mouvements par compte (écritures validées)" action={<Select value={acc} onChange={(e) => setAcc(e.target.value)} className="w-64"><option value="">— Sélectionner —</option>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.label}</option>)}</Select>} />
+      <SectionHeading title="Grand livre" subtitle="Mouvements par compte (écritures validées)" action={<Select aria-label="Compte du grand livre" value={acc} onChange={(e) => setAcc(e.target.value)} className="w-64"><option value="">— Sélectionner —</option>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.label}</option>)}</Select>} />
       {lines.length === 0 ? <EmptyState icon={<ListTree />} title="Aucun mouvement" /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

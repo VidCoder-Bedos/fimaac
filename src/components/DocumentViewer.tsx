@@ -153,7 +153,7 @@ export function EntryAttachments({ entry, onClose }: { entry: JournalEntry | nul
                 </div>
                 <Badge tone={rb}>{d.extraction?.readable === false ? "Illisible" : d.extraction?.readable ? "Lu" : "—"}</Badge>
                 <Button size="sm" variant="ghost" onClick={() => setViewerDoc(d)}><Eye size={14} /> Voir</Button>
-                <button onClick={() => unlinkDocumentFromEntry(d.id)} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button>
+                <button onClick={() => unlinkDocumentFromEntry(d.id)} aria-label="Détacher ce document" className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button>
               </div>
             );
           })}
@@ -182,8 +182,8 @@ export function EntryAttachments({ entry, onClose }: { entry: JournalEntry | nul
               </label>
               {file && (
                 <>
-                  <Input value={form.exercise} onChange={(e) => setForm({ ...form, exercise: e.target.value })} className="h-9 w-24" placeholder="Exercice" />
-                  <Select value={form.month} onChange={(e) => setForm({ ...form, month: Number(e.target.value) })} className="h-9 w-32">
+                  <Input aria-label="Exercice de la pièce" value={form.exercise} onChange={(e) => setForm({ ...form, exercise: e.target.value })} className="h-9 w-24" placeholder="Exercice" />
+                  <Select aria-label="Mois de la pièce" value={form.month} onChange={(e) => setForm({ ...form, month: Number(e.target.value) })} className="h-9 w-32">
                     {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{new Intl.DateTimeFormat("fr-FR", { month: "long" }).format(new Date(2024, i, 1))}</option>)}
                   </Select>
                   <Button size="sm" onClick={doUpload}><UploadCloud size={14} /> Ajouter & rattacher</Button>

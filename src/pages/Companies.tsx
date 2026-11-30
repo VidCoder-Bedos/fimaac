@@ -43,7 +43,7 @@ export function Companies() {
         <div><h2 className="text-xl font-black tracking-tight text-slate-900">Entreprises clientes</h2><p className="text-sm text-slate-500">{list.length} client(s) du portefeuille</p></div>
         <Button onClick={() => setOpen(true)}><Plus size={15} /> Nouvelle entreprise</Button>
       </div>
-      <div className="mb-4 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input className="pl-9" placeholder="Rechercher (nom, NIF)…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+      <div className="mb-4 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher une société" className="pl-9" placeholder="Rechercher (nom, NIF)…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
       {list.length === 0 ? <EmptyState icon={<Building2 />} title="Aucune entreprise" description="Ajoutez votre première entreprise cliente." /> : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((c, i) => (
@@ -213,13 +213,13 @@ export function CompanyDetail() {
       <Card className="mt-6 p-5">
         <SectionHeading title="Dossier permanent" subtitle="Pièces juridiques, fiscales et bancaires versionnées" />
         <div className="mb-4 grid gap-3 rounded-xl border border-slate-100 p-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Input value={docForm.name} onChange={(e) => setDocForm({ ...docForm, name: e.target.value })} placeholder="Nom du document" />
-          <Select value={docForm.category} onChange={(e) => setDocForm({ ...docForm, category: e.target.value })}><option value="juridique">Juridique</option><option value="fiscal">Fiscal</option><option value="banque">Banque</option><option value="social">Social</option><option value="autre">Autre</option></Select>
-          <Input type="date" value={docForm.date} onChange={(e) => setDocForm({ ...docForm, date: e.target.value })} />
+          <Input aria-label="Nom du document" value={docForm.name} onChange={(e) => setDocForm({ ...docForm, name: e.target.value })} placeholder="Nom du document" />
+          <Select aria-label="Nature du document" value={docForm.category} onChange={(e) => setDocForm({ ...docForm, category: e.target.value })}><option value="juridique">Juridique</option><option value="fiscal">Fiscal</option><option value="banque">Banque</option><option value="social">Social</option><option value="autre">Autre</option></Select>
+          <Input aria-label="Date du document" type="date" value={docForm.date} onChange={(e) => setDocForm({ ...docForm, date: e.target.value })} />
           <Button onClick={() => { if (docForm.name) { addPermanentDoc(company.id, { name: docForm.name, category: docForm.category, date: docForm.date || new Date().toISOString().slice(0, 10), note: docForm.note }); setDocForm({ name: "", category: "juridique", date: "", note: "" }); } }}><Plus size={15} /> Ajouter</Button>
         </div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{permanentDocs.map((d) => (
-          <div key={d.id} className="flex items-start justify-between rounded-xl border border-slate-100 p-3"><div><p className="font-semibold text-slate-800">{d.name}</p><Badge tone="indigo">{d.category}</Badge><p className="mt-1 text-xs text-slate-500">{formatDate(d.date)}{d.note ? ` · ${d.note}` : ""}</p></div><button onClick={() => deletePermanentDoc(d.id)} className="text-slate-500 hover:text-rose-700"><X size={15} /></button></div>
+          <div key={d.id} className="flex items-start justify-between rounded-xl border border-slate-100 p-3"><div><p className="font-semibold text-slate-800">{d.name}</p><Badge tone="indigo">{d.category}</Badge><p className="mt-1 text-xs text-slate-500">{formatDate(d.date)}{d.note ? ` · ${d.note}` : ""}</p></div><button onClick={() => deletePermanentDoc(d.id)} aria-label={`Supprimer ${d.name}`} className="text-slate-500 hover:text-rose-700"><X size={15} /></button></div>
         ))}</div>
       </Card>
 

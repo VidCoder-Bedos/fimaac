@@ -49,7 +49,7 @@ export default function AccountInquiry({
         {tierList.length > 0 && (
           <div className="flex items-center gap-2">
             <ArrowLeftRight size={14} className="text-slate-500" />
-            <Select value={tierId} onChange={(e) => setTierId(e.target.value)} className="h-8 w-56 text-xs">
+            <Select aria-label="Filtrer les mouvements par tiers" value={tierId} onChange={(e) => setTierId(e.target.value)} className="h-8 w-56 text-xs">
               <option value="">Tous les tiers ({tierList.length})</option>
               {tierList.map((t) => <option key={t.id} value={t.id}>{t.code} · {t.name}</option>)}
             </Select>

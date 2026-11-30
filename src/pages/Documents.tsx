@@ -165,7 +165,7 @@ export default function Documents() {
         </Card>
         {/* Content */}
         <div>
-          <div className="mb-3 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input className="pl-9" placeholder="Rechercher (nom ou donnée lue)…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+          <div className="mb-3 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un document" className="pl-9" placeholder="Rechercher (nom ou donnée lue)…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
           {filtered.length === 0 ? (
             <EmptyState icon={sel.toclass ? <CheckCircle2 /> : <Layers />} title={sel.toclass ? "Rien à classer 🎉" : "Aucune pièce dans ce dossier"} description={sel.toclass ? "Toutes les pièces sont classées." : "Téléversez ou sélectionnez un dossier."} />
           ) : (
@@ -251,7 +251,7 @@ function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => 
                 </p>
               </div>
               <Badge tone={style.tone}>{style.icon} {style.label}</Badge>
-              <Input
+              <Input aria-label={def.label}
                 value={value}
                 onChange={(e) => setValues((p) => ({ ...p, [def.key]: e.target.value }))}
                 placeholder={st === "read" ? "—" : "À compléter"}

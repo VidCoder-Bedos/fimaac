@@ -265,7 +265,7 @@ export default function Tax() {
               title="Retraitements fiscaux — réintégrations et déductions"
               subtitle="Amendes et pénalités, dons sans reçu, charges non justifiées (réintégrations) · produits non imposables (déductions)"
               action={
-                <Select value={exercise} onChange={(e) => setExercise(e.target.value)} className="h-9 w-32">
+                <Select aria-label="Exercice affiché" value={exercise} onChange={(e) => setExercise(e.target.value)} className="h-9 w-32">
                   {exercicesDisponibles.map(([clef, libelle]) => <option key={clef} value={clef}>{libelle}</option>)}
                 </Select>
               }
@@ -424,7 +424,7 @@ export default function Tax() {
                         {decision?.checkId === c.id && (
                           <div className="mt-2 w-64 space-y-2 rounded-lg border border-slate-200 p-2">
                             <p className="text-xs font-semibold text-slate-700">{decision.status === "justifie" ? "Justification" : "Correction"} — note obligatoire</p>
-                            <Textarea
+                            <Textarea aria-label="Motif de la décision"
                               rows={2}
                               value={decision.note}
                               placeholder={decision.status === "justifie" ? "Pourquoi l'écart est fondé (pièce, décision, tolérance)…" : "Ce qui a été corrigé et où…"}
@@ -517,7 +517,7 @@ export default function Tax() {
               <div className="space-y-2">{deadlines.map((d) => (
                 <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
                   <div><p className="font-semibold text-slate-800">{d.label}</p><p className="text-xs text-slate-500">{d.taxCode} · échéance {formatDate(d.dueDate)}</p></div>
-                  <div className="flex items-center gap-2"><StatusBadge status={d.status} /><select value={d.status} onChange={(e) => setDeadlineStatus(d.id, e.target.value as DeclarationStatus)} className="h-8 rounded-lg border border-slate-200 px-2 text-xs"><option value="pending">En attente</option><option value="in_progress">En cours</option><option value="ready">Prête</option><option value="submitted">Déposée</option><option value="paid">Payée</option></select></div>
+                  <div className="flex items-center gap-2"><StatusBadge status={d.status} /><select aria-label={`Statut de l'échéance ${d.label}`} value={d.status} onChange={(e) => setDeadlineStatus(d.id, e.target.value as DeclarationStatus)} className="h-8 rounded-lg border border-slate-200 px-2 text-xs"><option value="pending">En attente</option><option value="in_progress">En cours</option><option value="ready">Prête</option><option value="submitted">Déposée</option><option value="paid">Payée</option></select></div>
                 </div>
               ))}</div>
             )}
@@ -668,7 +668,7 @@ function CategoryInput({ companyId, regime, value }: { companyId: string; regime
     toast("Catégorie déclarée.", "Les règles portant cette catégorie s'appliquent désormais.", "success");
   };
   return (
-    <Input
+    <Input aria-label="Taille de l'entreprise"
       className="h-9 w-52"
       value={draft}
       placeholder="PME, grande entreprise…"

@@ -771,12 +771,12 @@ function ReconstitutionView({ cur, prev }: { cur: BalanceRow[] | null; prev: Bal
       <div className="mb-5 rounded-xl border border-slate-100 p-4">
         <p className="mb-2 text-xs font-bold uppercase text-slate-500">Fiche d'identification (renseignée dans le patch)</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Input value={info.B2} onChange={(e) => setInfo({ ...info, B2: e.target.value })} placeholder="B2 — Raison sociale" />
-          <Input value={info.B3} onChange={(e) => setInfo({ ...info, B3: e.target.value })} placeholder="B3 — NIF" />
-          <Input value={info.B4} onChange={(e) => setInfo({ ...info, B4: e.target.value })} placeholder="B4 — RCCM" />
-          <Input value={info.B5} onChange={(e) => setInfo({ ...info, B5: e.target.value })} placeholder="B5 — Forme juridique" />
-          <Input value={info.B6} onChange={(e) => setInfo({ ...info, B6: e.target.value })} placeholder="B6 — Capital" />
-          <Input value={info.B7} onChange={(e) => setInfo({ ...info, B7: e.target.value })} placeholder="B7 — Exercice" />
+          <Input aria-label="B2 — Raison sociale" value={info.B2} onChange={(e) => setInfo({ ...info, B2: e.target.value })} placeholder="B2 — Raison sociale" />
+          <Input aria-label="B3 — NIF" value={info.B3} onChange={(e) => setInfo({ ...info, B3: e.target.value })} placeholder="B3 — NIF" />
+          <Input aria-label="B4 — RCCM" value={info.B4} onChange={(e) => setInfo({ ...info, B4: e.target.value })} placeholder="B4 — RCCM" />
+          <Input aria-label="B5 — Forme juridique" value={info.B5} onChange={(e) => setInfo({ ...info, B5: e.target.value })} placeholder="B5 — Forme juridique" />
+          <Input aria-label="B6 — Capital" value={info.B6} onChange={(e) => setInfo({ ...info, B6: e.target.value })} placeholder="B6 — Capital" />
+          <Input aria-label="B7 — Exercice" value={info.B7} onChange={(e) => setInfo({ ...info, B7: e.target.value })} placeholder="B7 — Exercice" />
         </div>
         <p className="mt-2 text-[11px] text-slate-500">Balances : {cur ? `${cur.length} comptes N` : "N non chargée"} · {prev ? `${prev.length} N-1` : "N-1 non chargée"} (importez-les via l'onglet « Import universel »).</p>
       </div>
@@ -852,7 +852,7 @@ function UniversalImportView({ onResult }: { onResult: (n: NormalizedDoc) => voi
             <div className="overflow-x-auto rounded-xl border border-slate-100"><table className="w-full text-xs">
               <thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-2 text-left">Colonne source</th><th className="px-3 py-2 text-left">Rôle assigné</th></tr></thead>
               <tbody>{cols.map((c) => (
-                <tr key={c.index} className="border-t border-slate-50"><td className="px-3 py-1.5 font-medium text-slate-700">{c.header}</td><td className="px-3 py-1.5"><select value={c.role} onChange={(e) => recompute(cols.map((x) => x.index === c.index ? { ...x, role: e.target.value as ColRole } : x))} className="h-7 rounded-lg border border-slate-200 px-2 text-xs">{roles.map((r) => <option key={r} value={r}>{r}</option>)}</select></td></tr>
+                <tr key={c.index} className="border-t border-slate-50"><td className="px-3 py-1.5 font-medium text-slate-700">{c.header}</td><td className="px-3 py-1.5"><select aria-label={`Rôle de la colonne ${c.header}`} value={c.role} onChange={(e) => recompute(cols.map((x) => x.index === c.index ? { ...x, role: e.target.value as ColRole } : x))} className="h-7 rounded-lg border border-slate-200 px-2 text-xs">{roles.map((r) => <option key={r} value={r}>{r}</option>)}</select></td></tr>
               ))}</tbody>
             </table></div>
           </div>

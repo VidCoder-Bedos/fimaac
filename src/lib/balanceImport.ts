@@ -120,9 +120,24 @@ function mapDepuisEntetes(e: EntetesBalance): BalanceColumnMap {
   };
 }
 
-function detectHeaderRow(grid: unknown[][]): { index: number; map: BalanceColumnMap } | null {
+function detectHeaderRow(grid: unknown[][]): { index: number; map: BalanceColumnMap; entetes: EntetesBalance } | null {
   const trouve = chercherEntetesBalance(grid);
-  return trouve ? { index: trouve.index, map: mapDepuisEntetes(trouve.entetes) } : null;
+  return trouve ? { index: trouve.index, map: mapDepuisEntetes(trouve.entetes), entetes: trouve.entetes } : null;
+}
+
+/**
+ * P89 — ce qu'on dit des colonnes d'un exercice antérieur à N-1.
+ *
+ * Avant, elles n'étaient pas vues du tout : « Solde débiteur N-2 » tombait dans
+ * le créneau de N et la balance affichait le mauvais exercice. Maintenant elles
+ * sont nommées, et si l'exercice courant est absent, le fichier est refusé.
+ */
+function avertirColonnesAnterieures(entetes: EntetesBalance, ligne: unknown[], warnings: string[]): void {
+  if (!entetes.ignorees.length) return;
+  const noms = entetes.ignorees.map((i) => `« ${String(ligne[i] ?? "").trim()} »`).join(", ");
+  warnings.push(
+    `Colonne(s) d'un exercice antérieur à N-1 ignorée(s) : ${noms} — un exercice N-2 n'est pas l'exercice courant.`,
+  );
 }
 
 interface ColumnStat {
@@ -206,11 +221,24 @@ export function parseBalanceGrid(grid: unknown[][], opts: { source?: string } = 
   const headerRow = header ? header.index : null;
   const map: BalanceColumnMap = header ? { ...header.map } : { ...EMPTY_MAP };
   if (header) signals.push(`En-têtes reconnus ligne ${header.index + 1}.`);
+  const aucuneColonneCourante = map.debit < 0 && map.credit < 0 && map.solde < 0 && map.soldeDebit < 0 && map.soldeCredit < 0;
+  if (header) {
+    avertirColonnesAnterieures(header.entetes, grid[header.index] || [], warnings);
+    if (aucuneColonneCourante && header.entetes.ignorees.length > 0) {
+      errors.push(
+        "Aucune colonne de l'exercice courant : seules des colonnes d'un exercice antérieur (N-2 ou plus ancien) ont été reconnues. "
+        + "Exportez la balance de l'exercice courant — lire N-2 à la place serait un chiffre faux.",
+      );
+    }
+  }
 
   const dataStart = header ? header.index + 1 : 0;
 
   // Détection par le contenu pour les colonnes restantes.
-  const needsContent = map.code < 0 || map.label < 0 || (map.debit < 0 && map.credit < 0 && map.solde < 0 && map.soldeDebit < 0);
+  // Pas de rattrapage par le contenu quand le seul exercice présent est antérieur :
+  // il relirait N-2 comme N, exactement le défaut que la P89 corrige.
+  const refusExerciceCourant = Boolean(header && aucuneColonneCourante && header.entetes.ignorees.length > 0);
+  const needsContent = !refusExerciceCourant && (map.code < 0 || map.label < 0 || (map.debit < 0 && map.credit < 0 && map.solde < 0 && map.soldeDebit < 0));
   if (needsContent) {
     const before = { ...map };
     detectColumnsByContent(grid, dataStart, map);

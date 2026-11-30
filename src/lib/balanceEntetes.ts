@@ -21,7 +21,15 @@
 // Cette lecture ne devine rien : une colonne non reconnue reste `-1`.
 // ============================================================================
 
-type PeriodeColonne = "n" | "n1";
+/**
+ * P89 — la période d'une colonne, lue AVANT sa catégorie.
+ *
+ * `n2` et `autre` ne sont pas des périodes qu'on importe : le dossier ne
+ * modélise que l'exercice courant et le précédent. Elles existent pour être
+ * **écartées** — avant la P89, tout ce qui n'était pas N-1 valait N, et un
+ * exercice de plus dans le fichier devenait le chiffre de l'année.
+ */
+type PeriodeColonne = "n" | "n1" | "n2" | "autre";
 
 export interface EntetesBalance {
   code: number;
@@ -39,15 +47,27 @@ export interface EntetesBalance {
   /** Colonne de solde **signée** (« Montant », « Balance », « Solde »). */
   soldeSigneN: number;
   soldeSigneN1: number;
+  /**
+   * P89 — colonnes de montants d'un exercice **antérieur à N-1** (N-2, N-3…).
+   * Elles sont reconnues pour être écartées : jamais affectées à N ni à N-1.
+   */
+  ignorees: number[];
   /** Nombre de colonnes de montants reconnues : juge de crédibilité d'un en-tête. */
   montants: number;
 }
+
+/** Créneaux numériques d'un en-tête (le seul index qu'une colonne puisse prendre). */
+type CreneauMontant =
+  | "mouvementDebitN" | "mouvementCreditN" | "mouvementDebitN1" | "mouvementCreditN1"
+  | "soldeDebitN" | "soldeCreditN" | "soldeDebitN1" | "soldeCreditN1"
+  | "soldeSigneN" | "soldeSigneN1";
 
 const ENTETES_VIDES: EntetesBalance = {
   code: -1, label: -1,
   mouvementDebitN: -1, mouvementCreditN: -1, mouvementDebitN1: -1, mouvementCreditN1: -1,
   soldeDebitN: -1, soldeCreditN: -1, soldeDebitN1: -1, soldeCreditN1: -1,
   soldeSigneN: -1, soldeSigneN1: -1,
+  ignorees: [],
   montants: 0,
 };
 
@@ -73,9 +93,16 @@ const LIBELLES = new Set([
 
 const SIGNE = /^(solde|montant|balance|net|soldegeneral|soldeperiodique|soldecomptable)$/;
 
-/** La période d'une colonne ; « inconnue » vaut N (une balance sans marque est N). */
+/**
+ * La période d'une colonne ; « sans marque » vaut N (une balance d'un exercice
+ * n'écrit pas « N »). N-2 et au-delà sont nommées pour être écartées.
+ */
 function periodeDe(h: string): PeriodeColonne {
   if (/(n1|nmoins1|exerciceprecedent|exerciceanterieur|anterieur|precedent|precedente|passe)/.test(h)) return "n1";
+  // N-2 écrit « n2 », « nmoins2 », « avant-dernier exercice ».
+  if (/(n2|nmoins2|avantdernier)/.test(h)) return "n2";
+  // N-3 et au-delà : nommées, jamais modélisées.
+  if (/n[3-9]/.test(h)) return "autre";
   return "n";
 }
 
@@ -84,7 +111,9 @@ function periodeDe(h: string): PeriodeColonne {
  * ni colonne de libellé : ce n'est pas une ligne d'en-têtes, c'est une donnée.
  */
 export function detecterEntetesBalance(ligne: unknown[]): EntetesBalance | null {
-  const e: EntetesBalance = { ...ENTETES_VIDES };
+  // Le tableau `ignorees` doit être neuf à chaque lecture (le spread partagerait
+  // la même référence et ferait fuir les colonnes d'un fichier à l'autre).
+  const e: EntetesBalance = { ...ENTETES_VIDES, ignorees: [] };
   for (let i = 0; i < (ligne || []).length; i++) {
     const h = normalizeHeader(ligne[i]);
     if (!h) continue;
@@ -97,26 +126,42 @@ export function detecterEntetesBalance(ligne: unknown[]): EntetesBalance | null 
     const abregeDebit = /^sd/.test(h);
     const abregeCredit = /^sc/.test(h);
 
+    // P89 — la période est jugée **avant** la catégorie. Une colonne d'un
+    // exercice antérieur à N-1 est consignée et écartée : elle ne prendra ni le
+    // créneau de N, ni celui de N-1, ni celui des mouvements.
+    const periode = periodeDe(h);
+    if (periode === "n2" || periode === "autre") {
+      e.ignorees.push(i);
+      e.montants++;
+      continue;
+    }
+    const coteN = periode === "n1" ? "N1" : "N";
+
     // Solde par côté : « Solde débiteur », « SD N », « Crédit solde ».
     if ((debit || credit || abregeDebit || abregeCredit) && /solde|debiteur|crediteur|^s[dc]/.test(h)) {
-      const p = periodeDe(h);
       const coteDebit = debit || abregeDebit;
-      const cle = `${coteDebit ? "soldeDebit" : "soldeCredit"}${p === "n1" ? "N1" : "N"}` as keyof EntetesBalance;
-      if (e[cle] < 0) { (e[cle] as number) = i; e.montants++; continue; }
+      const cle = `${coteDebit ? "soldeDebit" : "soldeCredit"}${coteN}` as CreneauMontant;
+      // Créneau déjà pris : la colonne reste écartée, elle ne glisse pas vers
+      // les mouvements (c'était le chemin par lequel N-2 devenait N).
+      if (e[cle] < 0) e[cle] = i;
+      e.montants++;
+      continue;
     }
 
     // Mouvement de la période : « Débit », « Mouvement crédit », « Cumul débit ».
     if (debit || credit) {
-      const p = periodeDe(h);
-      const cle = `${debit ? "mouvementDebit" : "mouvementCredit"}${p === "n1" ? "N1" : "N"}` as keyof EntetesBalance;
-      if (e[cle] < 0) { (e[cle] as number) = i; e.montants++; continue; }
+      const cle = `${debit ? "mouvementDebit" : "mouvementCredit"}${coteN}` as CreneauMontant;
+      if (e[cle] < 0) e[cle] = i;
+      e.montants++;
+      continue;
     }
 
     // Solde signé : « Montant », « Balance », « Solde ».
     if (SIGNE.test(h) || /^solde/.test(h) || /^montant/.test(h)) {
-      const p = periodeDe(h);
-      const cle = p === "n1" ? "soldeSigneN1" : "soldeSigneN";
-      if (e[cle] < 0) { e[cle] = i; e.montants++; continue; }
+      const cle: CreneauMontant = coteN === "N1" ? "soldeSigneN1" : "soldeSigneN";
+      if (e[cle] < 0) e[cle] = i;
+      e.montants++;
+      continue;
     }
   }
   if (e.code < 0 && e.label < 0) return null;

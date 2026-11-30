@@ -278,11 +278,11 @@ export default function Obligations() {
       {/* Filtres */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Filter size={15} className="text-slate-500" />
-        <Select value={filterCat} onChange={(e) => setFilterCat(e.target.value)} className="h-9 w-48">
+        <Select aria-label="Filtrer par catégorie" value={filterCat} onChange={(e) => setFilterCat(e.target.value)} className="h-9 w-48">
           <option value="all">Toutes catégories</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>
-        <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 w-48">
+        <Select aria-label="Filtrer par statut" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 w-48">
           <option value="all">Tous statuts</option>
           {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </Select>
@@ -344,11 +344,11 @@ export default function Obligations() {
       {tab === "calendar" && (
         <Card className="p-5">
           <div className="mb-4 flex items-center justify-between">
-            <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))} className="rounded-lg p-2 hover:bg-slate-100"><ChevronLeft size={18} /></button>
+            <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))} aria-label="Mois précédent" className="rounded-lg p-2 hover:bg-slate-100"><ChevronLeft size={18} /></button>
             <h3 className="font-display text-lg font-bold text-slate-900">
               {new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(calMonth)}
             </h3>
-            <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))} className="rounded-lg p-2 hover:bg-slate-100"><ChevronRight size={18} /></button>
+            <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))} aria-label="Mois suivant" className="rounded-lg p-2 hover:bg-slate-100"><ChevronRight size={18} /></button>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-slate-500">
             {["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((d) => <div key={d} className="py-1">{d}</div>)}
@@ -457,7 +457,7 @@ export default function Obligations() {
                   report automatique au jour ouvré suivant (week-ends et jours fériés togolais)
                 </p>
               </div>
-              <Select value={String(horizon)} onChange={(e) => setHorizon(Number(e.target.value))} className="h-9 w-40">
+              <Select aria-label="Horizon des échéances" value={String(horizon)} onChange={(e) => setHorizon(Number(e.target.value))} className="h-9 w-40">
                 <option value="12">12 prochains mois</option>
                 <option value="24">24 prochains mois</option>
               </Select>

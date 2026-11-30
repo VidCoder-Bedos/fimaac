@@ -291,7 +291,7 @@ export function EntryEditor({
                 return (
                   <tr key={i} className="border-t border-slate-100">
                     <td className="px-2 py-1.5">
-                      <Select value={l.accountId} data-ligne={`${i + 1}-compte`}
+                      <Select aria-label={`Compte de la ligne ${i + 1}`} value={l.accountId} data-ligne={`${i + 1}-compte`}
                         aria-invalid={erreurLigne(i + 1, "compte") ? true : undefined}
                         onChange={(e) => onAccount(i, e.target.value)} className="h-9">
                         <option value="">—</option>
@@ -320,9 +320,9 @@ export function EntryEditor({
                         <p role="status" className="mt-1 text-[11px] font-medium text-amber-700">{avertissementTiers.message}</p>
                       )}
                     </td>
-                    <td className="px-2 py-1.5"><Input value={l.label} onChange={(e) => setLine(i, { label: e.target.value })} placeholder="—" className="h-9" /></td>
+                    <td className="px-2 py-1.5"><Input aria-label={`Libellé de la ligne ${i + 1}`} value={l.label} onChange={(e) => setLine(i, { label: e.target.value })} placeholder="—" className="h-9" /></td>
                     <td className="px-2 py-1.5">
-                      <Input value={l.debit} data-ligne={`${i + 1}-montant`}
+                      <Input aria-label={`Débit de la ligne ${i + 1}`} value={l.debit} data-ligne={`${i + 1}-montant`}
                         aria-invalid={erreurLigne(i + 1, "montant") ? true : undefined}
                         onChange={(e) => setLine(i, { debit: e.target.value, credit: "" })} inputMode="numeric" className="h-9 text-right" />
                       {erreurLigne(i + 1, "montant") && (
@@ -330,12 +330,12 @@ export function EntryEditor({
                       )}
                     </td>
                     <td className="px-2 py-1.5">
-                      <Input value={l.credit} data-ligne={`${i + 1}-montant-credit`}
+                      <Input aria-label={`Crédit de la ligne ${i + 1}`} value={l.credit} data-ligne={`${i + 1}-montant-credit`}
                         aria-invalid={erreurLigne(i + 1, "montant") ? true : undefined}
                         onChange={(e) => setLine(i, { credit: e.target.value, debit: "" })} inputMode="numeric" className="h-9 text-right" />
                     </td>
                     <td className="px-2 py-1.5 text-center">
-                      <button onClick={() => setLines((p) => p.filter((_, idx) => idx !== i))} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button>
+                      <button onClick={() => setLines((p) => p.filter((_, idx) => idx !== i))} aria-label={`Supprimer la ligne ${i + 1}`} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button>
                     </td>
                   </tr>
                 );

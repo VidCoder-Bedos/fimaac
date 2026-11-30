@@ -253,7 +253,7 @@ export default function WorkbookExtractor() {
               Vue d'ensemble (toutes les feuilles)
             </button>
             <div className="relative">
-              <select
+              <select aria-label="Feuille du classeur"
                 value={selectedSheet || ""}
                 onChange={(e) => setSelectedSheet(e.target.value || null)}
                 className="h-9 appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-8 text-sm font-medium text-slate-700 outline-none focus:border-indigo-400"
@@ -348,7 +348,7 @@ export default function WorkbookExtractor() {
                 {copied ? <><CheckCircle2 size={15} /> Copié !</> : <><Copy size={15} /> Copier le dump</>}
               </button>
             </div>
-            <textarea
+            <textarea aria-label="Contenu extrait de la feuille"
               readOnly
               value={dump}
               className="h-64 w-full resize-y rounded-xl border border-slate-200 bg-slate-900 p-4 font-mono text-xs text-slate-500 outline-none"

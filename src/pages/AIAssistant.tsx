@@ -78,8 +78,8 @@ export default function AIAssistant() {
           </div>
           <div className="border-t border-slate-100 p-3">
             <div className="flex items-center gap-2">
-              <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send(input)} placeholder="Écrivez votre question…" className="h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100" />
-              <Button onClick={() => send(input)}><Send size={16} /></Button>
+              <input aria-label="Poser une question à l'assistant" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send(input)} placeholder="Écrivez votre question…" className="h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100" />
+              <Button onClick={() => send(input)}> aria-label="Envoyer la question"<Send size={16} /></Button>
             </div>
           </div>
         </Card>

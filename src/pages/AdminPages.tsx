@@ -121,7 +121,7 @@ export function AdminCabinets() {
     <Page>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-xl font-black tracking-tight text-slate-900">Cabinets clients</h2><p className="text-sm text-slate-500">{cabinets.length} cabinet(s) inscrit(s) — tenants de la plateforme</p></div>
-        <div className="relative w-64"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input className="pl-9" placeholder="Rechercher un cabinet…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="relative w-64"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un cabinet" className="pl-9" placeholder="Rechercher un cabinet…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>
       {!current ? (
         list.length === 0 ? <EmptyState icon={<Building2 />} title="Aucun cabinet" /> : (
@@ -249,8 +249,8 @@ export function AdminUsers() {
         <StatCard title="Entreprises clientes" value={String(counts.client)} icon={<Users size={18} />} tone="amber" />
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 max-w-xs"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input className="pl-9" placeholder="Rechercher (nom, e-mail)…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-48">
+        <div className="relative flex-1 max-w-xs"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher une organisation" className="pl-9" placeholder="Rechercher (nom, e-mail)…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <Select aria-label="Filtrer par type d'organisation" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-48">
           <option value="all">Tous types</option><option value="admin">Admins</option><option value="cabinet">Cabinets</option><option value="client">Entreprises</option>
         </Select>
         <Badge tone="slate">{list.length}</Badge>
@@ -294,7 +294,7 @@ export function AdminBilling() {
               <div className="flex items-center justify-between"><p className="text-sm font-bold uppercase text-indigo-600">{p.name}</p>{editing === p.id ? null : <Badge tone={p.active ? "emerald" : "slate"}>{p.active ? "Vendable" : "Désactivé"}</Badge>}</div>
               {editing === p.id ? (
                 <div className="mt-3 space-y-2">
-                  <Input value={prices[p.id]} onChange={(e) => setPrices({ ...prices, [p.id]: e.target.value })} inputMode="numeric" className="h-9" />
+                  <Input aria-label={`Prix mensuel du plan ${p.name}`} value={prices[p.id]} onChange={(e) => setPrices({ ...prices, [p.id]: e.target.value })} inputMode="numeric" className="h-9" />
                   <div className="flex gap-1"><Button size="sm" onClick={() => savePrice(p.id)}><Check size={13} /> OK</Button><Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Annuler</Button></div>
                 </div>
               ) : (
@@ -364,7 +364,7 @@ export function AdminAudit() {
     <Page>
       <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Journal d&apos;audit</h2><p className="text-sm text-slate-500">{db.auditLogs.length} événement(s) — traçabilité complète</p></div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="w-full max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input className="pl-9" placeholder="Rechercher une action…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+        <div className="w-full max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher une action" className="pl-9" placeholder="Rechercher une action…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
         <Button variant="outline" size="sm" onClick={() => setVerif(verifyAuditChain(db.auditLogs))}>
           <ShieldCheck size={14} /> Vérifier l&apos;intégrité
         </Button>

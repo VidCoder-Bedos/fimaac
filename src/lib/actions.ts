@@ -21,6 +21,7 @@ import { resolveAccountingDate, isValidIsoDate, entriesForExercise, entriesDeExe
 import { controlerClotureExercice } from "./clotureExercice";
 import { libelleEcart, verifierScellement, type FigureLiasse } from "./scellementLiasse";
 import { incoherencesTiers, isThirdPartyAccount, missingThirdPartyLines, motifIncoherenceLigne } from "./thirdParties";
+import { politiqueTiersDe } from "./politiqueTiers";
 import { MANUAL_NOTE_CODES } from "./notes";
 import { normalizeRows, filledRowCount } from "./manualNotes";
 import { ventilateVat } from "./tvaVentilation";
@@ -368,8 +369,11 @@ export function setEntryStatus(entryId: string, status: "draft" | "in_review" | 
   // valide pas avec une ligne de tiers muette. Le refus nomme **les comptes**,
   // pas un compteur : on doit pouvoir aller corriger sans chercher.
   if (status === "validated") {
+    // P84 — la politique se **résout** (dossier puis cabinet) au lieu d'être
+    // lue dans un seul champ : une règle de cabinet vaut pour ses dossiers.
     const societe = db.companies.find((c) => c.id === courante.companyId);
-    if (societe?.exigerTiersALaValidation) {
+    const organisation = db.organizations.find((o) => o.id === societe?.organizationId);
+    if (politiqueTiersDe(societe, organisation).exige) {
       const muettes = missingThirdPartyLines([courante], courante.companyId);
       if (muettes.length > 0) {
         const comptes = [...new Set(muettes.map((l) => l.accountId))].join(", ");
@@ -1860,6 +1864,46 @@ export function assignThirdPartyToLine(entryId: string, lineIndex: number, third
 }
 
 /**
+ * P84 — La politique du cabinet, pour tous ses dossiers qui n'ont pas dit non.
+ *
+ * Même exigence que la P79, mais à l'échelle du cabinet : activer la règle est
+ * **refusé** si un dossier héritier porte déjà des pièces validées sans
+ * auxiliaire. Le refus nomme les dossiers et compte les pièces — une règle qui
+ * ne s'applique qu'aux pièces suivantes est une règle fausse.
+ */
+export function setExigerTiersCabinet(orgId: string, valeur: boolean): { ok: boolean; error?: string } {
+  const db = getDB();
+  const organisation = db.organizations.find((o) => o.id === orgId);
+  if (!organisation) return { ok: false, error: "Organisation introuvable." };
+  if (valeur && !organisation.exigerTiersALaValidation) {
+    const heritiers = db.companies.filter(
+      (c) => c.organizationId === orgId && typeof c.exigerTiersALaValidation !== "boolean",
+    );
+    const fautifs: { nom: string; pieces: number }[] = [];
+    for (const societe of heritiers) {
+      const validees = db.entries.filter((e) => e.companyId === societe.id && e.status === "validated");
+      const pieces = validees.filter((e) => missingThirdPartyLines([e], societe.id).length > 0).length;
+      if (pieces > 0) fautifs.push({ nom: societe.name, pieces });
+    }
+    if (fautifs.length > 0) {
+      const detail = fautifs.slice(0, 3).map((f) => `${f.nom} (${f.pieces})`).join(", ");
+      return {
+        ok: false,
+        error: `Réglage refusé : ${fautifs.length} dossier(s) héritier(s) portent des pièces déjà validées sans auxiliaire — ${detail}${fautifs.length > 3 ? "…" : ""}. Complétez-les d'abord, ou réglez ces dossiers explicitement.`,
+      };
+    }
+  }
+  mutate((s) => {
+    const o = s.organizations.find((x) => x.id === orgId);
+    if (!o) return;
+    o.exigerTiersALaValidation = valeur;
+    audit(s, currentUserId() || "", currentOrgId() || "", "POLITIQUE_TIERS_CABINET", "Organization", orgId,
+      valeur ? "Le cabinet exige un tiers avant validation (dossiers héritiers)" : "Le cabinet n'exige plus de tiers avant validation");
+  });
+  return { ok: true };
+}
+
+/**
  * P79 — La politique de tiers d'un dossier, changée **en le disant**.
  *
  * La P75 signalait sans bloquer : c'était juste pour les écritures anciennes,
@@ -1868,10 +1912,21 @@ export function assignThirdPartyToLine(entryId: string, lineIndex: number, third
  * à `true` est refusé s'il rendrait des pièces validées invalides — une règle
  * qui ne s'applique qu'aux suivantes se retourne contre le dossier.
  */
-export function setExigerTiers(companyId: string, valeur: boolean): { ok: boolean; error?: string } {
+export function setExigerTiers(companyId: string, valeur: boolean | null): { ok: boolean; error?: string } {
   const db = getDB();
   const societe = db.companies.find((c) => c.id === companyId);
   if (!societe) return { ok: false, error: "Entreprise introuvable." };
+  // P84 — `null` = revenir au réglage du cabinet (surcharge effacée).
+  if (valeur === null) {
+    mutate((s) => {
+      const c = s.companies.find((x) => x.id === companyId);
+      if (!c) return;
+      delete c.exigerTiersALaValidation;
+      audit(s, currentUserId() || "", currentOrgId() || "", "POLITIQUE_TIERS", "Company", companyId,
+        "Réglage de tiers du dossier effacé : il hérite de nouveau du cabinet");
+    });
+    return { ok: true };
+  }
   if (valeur && !societe.exigerTiersALaValidation) {
     const validees = db.entries.filter((e) => e.companyId === companyId && e.status === "validated");
     const fautives = validees.filter((e) => missingThirdPartyLines([e], companyId).length > 0);

@@ -112,7 +112,11 @@ describe("P79 — avec le réglage, la validation refuse et nomme", () => {
     const src = lire("src/lib/actions.ts");
     expect(src).toContain("missingThirdPartyLines(");
     expect(src).toContain("exigerTiersALaValidation");
-    expect(src).toMatch(/setEntryStatus[\s\S]{0,1200}missingThirdPartyLines/);
+    // P84 — la fenêtre s'élargit : la politique se **résout** désormais
+    // (dossier puis cabinet) avant d'appeler la règle, donc le contrôle est un
+    // peu plus loin dans la fonction. On regarde le corps, pas une distance fixe.
+    const corps = src.slice(src.indexOf("export function setEntryStatus"), src.indexOf("export function setEntryStatus") + 4000);
+    expect(corps).toContain("missingThirdPartyLines(");
     const page = lire("src/pages/Accounting.tsx");
     expect(page).toContain("PolitiqueTiersCard");
     expect(page).toContain("setExigerTiers(");

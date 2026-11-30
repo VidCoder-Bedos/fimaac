@@ -35,6 +35,9 @@ export interface Organization {
   logoDataUrl?: string;
   plan: "trial" | "starter" | "pro" | "enterprise";
   createdAt: string;
+  /** P84 — politique de tiers par défaut du cabinet : chaque dossier peut la
+   *  surcharger (absent = hérite du cabinet). */
+  exigerTiersALaValidation?: boolean;
 }
 
 export type UserRole =

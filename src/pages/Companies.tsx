@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Plus, Search, Building2, FileText, Receipt, ArrowRight, MapPin, CreditCard, Briefcase, ShieldAlert, X, AlertTriangle, KeyRound, Mail, Clock } from "lucide-react";
 import { companiesForUser } from "../lib/scope";
+import { touchesClavier } from "../lib/clavier";
 import { useDB } from "../lib/store";
 import { useAuth } from "../lib/auth";
 import { useCompanyScope, Page } from "../components/Layout";
@@ -48,7 +49,7 @@ export function Companies() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((c, i) => (
             <motion.div key={c.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-              <Card hover className="cursor-pointer p-5" onClick={() => navigate(`/app/entreprises/${c.id}`)}>
+              <Card hover className="cursor-pointer p-5" onClick={() => navigate(`/app/entreprises/${c.id}`)} {...touchesClavier(() => navigate(`/app/entreprises/${c.id}`))}>
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 font-bold text-white">{(c.tradeName || c.name).slice(0, 2).toUpperCase()}</div><div><p className="font-bold text-slate-900">{c.tradeName || c.name}</p><p className="text-xs text-slate-500">{c.legalForm} · {REGIMES[c.taxRegime]}</p></div></div>
                   <Badge tone={c.riskLevel === "high" ? "rose" : c.riskLevel === "medium" ? "amber" : "emerald"}>{c.riskLevel}</Badge>

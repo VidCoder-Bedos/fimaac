@@ -43,6 +43,27 @@ function walk(dir, out = []) {
 const PRIMITIVES = "src/components/ui.tsx";
 
 const CONTROLES = new Set(["input", "select", "textarea", "Input", "Select", "Textarea"]);
+
+// P94 — Ce qui se clique à la souris se clique au clavier.
+//
+// Un élément **rendu en DOM** qui porte un `onClick` sans `role`, `tabIndex` et
+// `onKeyDown` n'existe pas au clavier. Les fonds de modale en sont dispensés
+// (`aria-hidden` : ils sont décoratifs, la fermeture passe par Échap), et un
+// `onClick` qui ne fait que `stopPropagation` n'active rien.
+const ACTIVABLES_NATIFS = new Set(["button", "Button", "a", "input", "select", "textarea", "label", "summary", "option"]);
+const RENDUS_EN_DOM = new Set(["div", "td", "tr", "th", "span", "li", "p", "Card"]);
+const renduEnDom = (tag) => RENDUS_EN_DOM.has(tag) || tag.startsWith("motion.");
+
+/** Un `onClick` qui n'active rien (stopPropagation/preventDefault seuls). */
+const neFaitQueStopper = (valeur) => /^\{?\s*\(?\s*\w+\s*\)?\s*=>\s*\w+\.(stopPropagation|preventDefault)\(\)\s*;?\s*\}?$/.test(valeur || "");
+
+/** `touchesClavier(…)` étalé : rôle, tabulation et clavier viennent de la règle. */
+function etaleLaRegleClavier(node) {
+  const liste = ts.isJsxElement(node) ? node.openingElement.attributes : node.attributes;
+  return liste.properties.some(
+    (a) => ts.isJsxSpreadAttribute(a) && a.expression.getText().includes("touchesClavier"),
+  );
+}
 const ENVELOPPES = new Set(["label", "Field"]);
 
 const nomDuTag = (node) => {
@@ -86,7 +107,7 @@ function boutonNommeParSonContenu(node) {
 
 export function auditerNomsAccessibles(racine = ROOT) {
   const anomalies = [];
-  const compte = { controles: 0, boutons: 0, images: 0 };
+  const compte = { controles: 0, boutons: 0, images: 0, cliquables: 0 };
 
   for (const fichier of walk(join(racine, "src"))) {
     const rel = relative(racine, fichier).replace(/\\/g, "/");
@@ -129,6 +150,20 @@ export function auditerNomsAccessibles(racine = ROOT) {
         if (!attributs(node).has("alt")) pousser("image", node, node.getText(sf));
       }
 
+      // P94 — une activation ne s'offre pas qu'à la souris.
+      if (tag && renduEnDom(tag) && !ACTIVABLES_NATIFS.has(tag)) {
+        const attrs = attributs(node);
+        const onClick = attrs.get("onClick");
+        if (onClick !== undefined) {
+          compte.cliquables++;
+          const decore = attrs.has("aria-hidden");
+          const clavier = attrs.has("role") && attrs.has("tabIndex") && attrs.has("onKeyDown");
+          if (!decore && !clavier && !neFaitQueStopper(onClick) && !etaleLaRegleClavier(node)) {
+            pousser("clavier", ts.isJsxElement(node) ? node.openingElement : node, (ts.isJsxElement(node) ? node.openingElement : node).getText(sf));
+          }
+        }
+      }
+
       const suivantes = tag && ENVELOPPES.has(tag) ? [...enveloppes, tag] : enveloppes;
       ts.forEachChild(node, (enfant) => visiter(enfant, suivantes));
     };
@@ -140,8 +175,10 @@ export function auditerNomsAccessibles(racine = ROOT) {
 
 export function rapportTexte({ anomalies, compte }) {
   const lignes = [];
-  lignes.push(`Contrôles examinés : ${compte.controles} · boutons : ${compte.boutons} · images : ${compte.images}`);
-  lignes.push(`Anomalies (contrôle ou bouton sans nom accessible) : ${anomalies.length}`);
+  lignes.push(
+    `Contrôles examinés : ${compte.controles} · boutons : ${compte.boutons} · images : ${compte.images} · éléments cliquables rendus en DOM : ${compte.cliquables}`,
+  );
+  lignes.push(`Anomalies (contrôle sans nom, bouton sans nom, élément cliquable hors clavier) : ${anomalies.length}`);
   for (const a of anomalies) lignes.push(`  · ${a.fichier}:${a.ligne} [${a.type}] ${a.extrait}`);
   return lignes.join("\n");
 }

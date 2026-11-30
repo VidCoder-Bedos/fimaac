@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { verifyAuditChain } from "../lib/auditChain";
+import { touchesClavier } from "../lib/clavier";
 import { useDB } from "../lib/store";
 import { Page } from "../components/Layout";
 import { Card, Badge, StatusBadge, EmptyState, StatCard, SectionHeading, Avatar, Button, Field, Input, Select, Modal, ProgressBar } from "../components/ui";
@@ -129,7 +130,7 @@ export function AdminCabinets() {
             const st = cabinetStats(db, c.id);
             const suspended = st.sub?.status === "past_due";
             return (
-              <Card key={c.id} hover className="cursor-pointer p-5" onClick={() => setDetail(c.id)}>
+              <Card key={c.id} hover className="cursor-pointer p-5" onClick={() => setDetail(c.id)} {...touchesClavier(() => setDetail(c.id))}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <OrgLogo org={c} size={44} />

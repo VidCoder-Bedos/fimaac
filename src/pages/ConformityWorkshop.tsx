@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ShieldCheck, CheckCircle2, AlertTriangle, XCircle, Activity, ArrowLeft, Radio } from "lucide-react";
 import { companiesForUser } from "../lib/scope";
+import { touchesClavier } from "../lib/clavier";
 import { useDB } from "../lib/store";
 import { useAuth } from "../lib/auth";
 import { Page } from "../components/Layout";
@@ -38,7 +39,7 @@ export default function ConformityWorkshop() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{portfolio.map((p) => {
             const tone = seuilInk(p.score);
             return (
-              <Card key={p.company.id} hover className="cursor-pointer p-5" onClick={() => setSelected(p.company.id)}>
+              <Card key={p.company.id} hover className="cursor-pointer p-5" onClick={() => setSelected(p.company.id)} {...touchesClavier(() => setSelected(p.company.id))}>
                 <div className="flex items-start justify-between"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white"><ShieldCheck size={18} /></div><div><p className="font-bold text-slate-800">{p.company.name}</p><p className="text-xs text-slate-500">{p.entries} écritures</p></div></div>{p.critical > 0 && <Badge tone="rose">{p.critical} critique</Badge>}</div>
                 <div className="mt-4 flex items-center justify-between text-xs text-slate-500"><span>Score de conformité</span><span className="flex items-center gap-1 text-emerald-700"><span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-600" /> en direct</span></div>
                 <div className="mt-2 flex items-center gap-3">

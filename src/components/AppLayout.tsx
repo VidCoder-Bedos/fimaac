@@ -139,6 +139,18 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
   const navigate = useNavigate();
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
+  // P94 — les menus se ferment aussi au clavier : le fond cliquable est
+  // décoratif, Échap est le chemin de tout le monde.
+  useEffect(() => {
+    if (!notifOpen && !userOpen) return;
+    const auClavier = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setNotifOpen(false);
+      setUserOpen(false);
+    };
+    window.addEventListener("keydown", auClavier);
+    return () => window.removeEventListener("keydown", auClavier);
+  }, [notifOpen, userOpen]);
   const org = db.organizations.find((o) => o.id === user?.organizationId);
   const myNotifs = db.notifications.filter((n) => !user?.organizationId || n.organizationId === user.organizationId);
   const unread = myNotifs.filter((n) => !n.read).length;
@@ -161,7 +173,7 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
         <AnimatePresence>
           {notifOpen && (
             <>
-              <div className="fixed inset-0 z-10" onClick={() => setNotifOpen(false)} />
+              <div className="fixed inset-0 z-10" aria-hidden="true" onClick={() => setNotifOpen(false)} />
               <motion.div initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
                 className="absolute right-0 z-20 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                 <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
@@ -201,7 +213,7 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
         <AnimatePresence>
           {userOpen && (
             <>
-              <div className="fixed inset-0 z-10" onClick={() => setUserOpen(false)} />
+              <div className="fixed inset-0 z-10" aria-hidden="true" onClick={() => setUserOpen(false)} />
               <motion.div initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
                 className="absolute right-0 z-20 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                 <div className="border-b border-slate-100 px-4 py-3">
@@ -225,6 +237,13 @@ function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: { s
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   useEffect(() => { setMobileOpen(false); }, [location.pathname]);
+  // P94 — le tiroir mobile se referme avec Échap, comme toute surface superposée.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const auClavier = (e: KeyboardEvent) => { if (e.key === "Escape") setMobileOpen(false); };
+    window.addEventListener("keydown", auClavier);
+    return () => window.removeEventListener("keydown", auClavier);
+  }, [mobileOpen]);
 
   return (
     <div className="relative flex min-h-screen overflow-hidden">
@@ -243,7 +262,7 @@ function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: { s
       <AnimatePresence>
         {mobileOpen && (
           <>
-            <motion.div className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobileOpen(false)} />
+            <motion.div className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm lg:hidden" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobileOpen(false)} />
             <motion.aside className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-hidden bg-white/90 backdrop-blur-2xl lg:hidden"
               initial={{ x: -300 }} animate={{ x: 0 }} exit={{ x: -300 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
               <div className="pointer-events-none absolute -left-16 top-0 h-48 w-48 rounded-full bg-indigo-300/35 blur-3xl" />

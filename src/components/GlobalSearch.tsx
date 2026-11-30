@@ -1,15 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, ArrowRight, CornerDownLeft, Building2, FileText, BookOpen, ListChecks } from "lucide-react";
+import { Search, ArrowRight, CornerDownLeft, Building2, FileText, BookOpen, ListChecks, Monitor, History } from "lucide-react";
 import { companiesForUser } from "../lib/scope";
 import { useDB } from "../lib/store";
 import { useAuth } from "../lib/auth";
 import { fcfa } from "../lib/format";
 import { setCurrentCompany } from "../lib/actions";
 import { STATIC_COMMANDS, rankCommands, groupCommands, type Command } from "../lib/commands";
+import { COMMANDES_ECRAN, GROUPE_RECENTS, commandesDeLEcran, nomEcran } from "../lib/commandesEcran";
+import { CLE_RECENTS, ajouterRecente, commandesRecentes, lireRecentes, serialiserRecentes } from "../lib/paletteHistorique";
+
+/**
+ * P95 — ce que l'historique a le droit de reproposer : les commandes stables du
+ * produit (navigation, actions, écrans). Une entreprise ou une écriture est une
+ * donnée, pas une commande : elle n'est pas rejouée depuis un identifiant qui a
+ * pu changer de sens entre deux sessions.
+ */
+const IDS_CONNUS: string[] = [...STATIC_COMMANDS.map((c) => c.id), ...COMMANDES_ECRAN.map((c) => c.id)];
 
 const GROUP_ICON: Record<string, React.ReactNode> = {
+  "Depuis cet écran": <Monitor size={15} />,
+  "Récents": <History size={15} />,
   "Aller à": <ArrowRight size={15} />,
   Actions: <ListChecks size={15} />,
   Entreprises: <Building2 size={15} />,
@@ -29,6 +41,9 @@ export default function GlobalSearch() {
   const db = useDB();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  /** P95 — dernières commandes exécutées, relues à l'ouverture. */
+  const [recents, setRecents] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -56,13 +71,24 @@ export default function GlobalSearch() {
     if (open) { setQ(""); setActive(0); }
   }, [open]);
 
+  // P95 — l'historique est relu à l'ouverture, contre le catalogue courant :
+  // un identifiant disparu (écran retiré) ne réapparaît pas vide.
+  const ecran = useMemo(() => commandesDeLEcran(pathname), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    setRecents(lireRecentes(window.localStorage.getItem(CLE_RECENTS), IDS_CONNUS));
+  }, [open]);
+
   if (!user) return null;
   const scopeCompanies = companiesForUser(db, user);
 
-  // ---- Construction des commandes : navigation, actions, données ----
+  // ---- Construction des commandes : cet écran, récents, navigation, actions, données ----
   const commands = useMemo(() => {
     const ql = q.toLowerCase().trim();
-    const list: Command[] = [...STATIC_COMMANDS];
+    const historique = commandesRecentes(recents, [...ecran, ...STATIC_COMMANDS]).map(
+      (c): Command => ({ ...c, group: GROUPE_RECENTS as Command["group"], hint: "Dernière utilisation" }),
+    );
+    const list: Command[] = [...ecran, ...historique, ...STATIC_COMMANDS];
     for (const c of scopeCompanies) {
       list.push({
         id: `co-${c.id}`, label: c.name, group: "Entreprises",
@@ -93,8 +119,11 @@ export default function GlobalSearch() {
         }
       }
     }
+    // Sans requête, l'ordre est celui du sens : ce que je fais ici, ce que je
+    // viens de faire, où aller, puis les données. Avec une requête, le score
+    // décide — mais le plafond par section empêche une section de tout manger.
     return rankCommands(q, list, 6);
-  }, [q, db.entries, db.documents, scopeCompanies]);
+  }, [q, db.entries, db.documents, scopeCompanies, ecran, recents]);
 
   const groups = groupCommands(commands);
   const flat = commands;
@@ -105,7 +134,14 @@ export default function GlobalSearch() {
     c.run?.();
     if (c.to) navigate(c.to);
     setOpen(false);
+    // P95 — ce que je viens de faire se retient, pour le refaire en un Entrée.
+    const suite = ajouterRecente(recents, c.id);
+    setRecents(suite);
+    try { window.localStorage.setItem(CLE_RECENTS, serialiserRecentes(suite)); } catch { /* stockage plein ou refusé */ }
   };
+
+  /** L'écran courant, nommé dans l'en-tête de la palette. */
+  const ecranCourant = nomEcran(pathname);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => (flat.length ? (i + 1) % flat.length : 0)); }
@@ -161,7 +197,7 @@ export default function GlobalSearch() {
                   aria-controls="command-list"
                   aria-activedescendant={flat.length ? `command-${safeActive}` : undefined}
                   aria-label="Rechercher une page, une entreprise, une pièce ou une action"
-                  placeholder="Aller à une page, une entreprise, une pièce, une action…"
+                  placeholder={ecranCourant ? `Ici (${ecranCourant}) : un onglet, une action, une page…` : "Aller à une page, une entreprise, une pièce, une action…"}
                   className="h-14 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500"
                 />
                 <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-500">ESC</kbd>

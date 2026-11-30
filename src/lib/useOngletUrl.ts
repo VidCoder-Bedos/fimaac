@@ -8,7 +8,7 @@
 // écrans ne déclarent plus que la liste des onglets et le défaut.
 // ============================================================================
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ecrireOnglet, lireOnglet } from "./ongletUrl";
 
@@ -30,4 +30,30 @@ export function useOngletUrl(valides: readonly string[], defaut: string): [strin
     [recherche, setParams, valides, defaut],
   );
   return [onglet, choisirOnglet];
+}
+
+/**
+ * P95 — une **intention** passée par l'URL (`?nouvelle=1`), consommée une fois.
+ *
+ * La palette doit pouvoir demander un geste à un écran qu'elle n'a pas encore
+ * ouvert (« Saisir une écriture » depuis n'importe où). Le geste est décrit par
+ * l'URL, l'écran le joue à l'arrivée, puis le paramètre disparaît : recharger la
+ * page ne rejoue pas l'action — un formulaire vide ne s'ouvre pas tout seul.
+ *
+ * Écrit ici, comme `useOngletUrl`, pour qu'aucun écran n'ait à réécrire sa
+ * propre lecture de `searchParams` (ni son propre `setParams`).
+ */
+export function useIntention(nom: string, jouer: () => void, actif = true): void {
+  const [params, setParams] = useSearchParams();
+  const demade = params.get(nom) === "1";
+  useEffect(() => {
+    if (!demade) return;
+    if (actif) jouer();
+    const suite = new URLSearchParams(params);
+    suite.delete(nom);
+    setParams(suite, { replace: true });
+    // `jouer` est volontairement hors dépendances : l'intention ne se rejoue que
+    // si le paramètre revient dans l'URL, pas à chaque rendu de l'écran.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demade, nom, actif, params, setParams]);
 }

@@ -7,7 +7,12 @@
 // pièces vient après. Toute la logique de classement est pure et testable ici.
 // ============================================================================
 
-type CommandGroup = "Aller à" | "Entreprises" | "Actions" | "Écritures" | "Documents";
+/**
+ * P95 — deux sections de plus : ce que l'écran courant propose, et ce que
+ * l'utilisateur vient de faire. Les groupes sont la seule chose qui ordonne la
+ * palette quand la requête est vide.
+ */
+type CommandGroup = "Depuis cet écran" | "Récents" | "Aller à" | "Entreprises" | "Actions" | "Écritures" | "Documents";
 
 export interface Command {
   id: string;
@@ -119,7 +124,7 @@ export const NAV_COMMANDS: Command[] = [
 
 /** Actions transverses proposées sans quitter la page courante. */
 export const ACTION_COMMANDS: Command[] = [
-  { id: "act-new-entry", label: "Nouvelle écriture", group: "Actions", to: "/app/comptabilite", hint: "Comptabilité › Écritures", keywords: "saisir creer" },
+  { id: "act-new-entry", label: "Nouvelle écriture", group: "Actions", to: "/app/comptabilite?onglet=entries&nouvelle=1", hint: "Comptabilité › Écritures", keywords: "saisir creer" },
   { id: "act-import-balance", label: "Importer une balance", group: "Actions", to: "/app/liasse", hint: "Liasse", keywords: "excel balance n n-1" },
   { id: "act-declare-holiday", label: "Déclarer un jour férié", group: "Actions", to: "/app/obligations", hint: "Calendrier légal", keywords: "aid prorogation echeance" },
   { id: "act-generate-is", label: "Générer la déclaration IS", group: "Actions", to: "/app/fiscalite", hint: "Fiscalité", keywords: "impot benefices" },

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #109.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #110.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -98,6 +98,7 @@
 | P92 | **Mois sans jour** : `date.ts` lit les mois anglais (deux ordres, abréviations non ambiguës, `mar` = mars), un mois sans quantième reste refusé comme date mais se lit comme période — l'import dit « il manque le quantième » au lieu de « date illisible », l'OCR ne déclare plus le champ `missing` ; rien n'est converti en 1er du mois | #107 |
 | P93 | **Confiance OCR** : un champ repéré par un motif faible (date en lettres nue à 50 %, « n° » à 65 %, désignation à 60 %) n'est plus présenté comme « lu » — statut `uncertain` « À confirmer », avertissement nommé avec la confiance, compteurs distincts (lu / à confirmer / illisible), badge à l'écran et ligne d'audit ; la démo montre l'état | #108 |
 | P94 | **Activation au clavier** : 15 éléments rendus en DOM ne s'activaient qu'à la souris (cartes de dossier, formalités, détail d'écriture) — règle unique `touchesClavier` (Entrée/Espace), journal par bouton `aria-expanded`, fonds décoratifs + Échap, et `audit:aria` refuse désormais une activation souris seule | #109 |
+| P95 | **Palette contextuelle** : les 18 commandes de ⌘K étaient les mêmes partout — section « Depuis cet écran » (onglets et gestes en liens profonds vérifiés contre l'écran qui les honore), « Récents » (5 dernières, relançables) et « Saisir une écriture » qui ouvre vraiment l'éditeur | #110 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -275,9 +276,16 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     encore muets (états, paie, banque, notes).
 15. ~~**Recherche globale / palette ⌘K**~~ — **fait (PR #34)** : ⌘K / Ctrl+K
     annoncé par un bouton, navigation et actions avant les données, parcours aux
-    flèches avec Entrée, rôles ARIA. Reste : **commandes contextuelles** (agir sur
-    l'écran courant, ex. valider l'écriture sélectionnée) et historique des
-    dernières commandes.
+    flèches avec Entrée, rôles ARIA. ~~Commandes contextuelles et historique~~ —
+    **fait (PR #110)** : les 18 commandes étaient les mêmes partout ; la palette
+    ouvre désormais une section **« Depuis cet écran »** (onglets et gestes de
+    l'écran courant, en liens profonds `?onglet=` déjà honorés) et **« Récents »**
+    (5 dernières commandes, relançables, stockage local tolérant). Chaque lien
+    profond est vérifié contre l'écran qui le déclare : un onglet inventé fait
+    échouer la suite. « Saisir une écriture » agit vraiment (`?nouvelle=1` ouvre
+    l'éditeur puis se consomme). Reste : **agir sur une sélection** (valider
+    l'écriture sélectionnée) — aucune sélection de ligne persistante n'existe
+    encore, cela suppose une P dédiée à la sélection.
 16. ~~**`alert()` natifs restants**~~ — **fait (PR #27)** : 41 `alert()` et le
     dernier `confirm()` remplacés par des notifications non bloquantes et un
     dialogue de confirmation explicite. ~~Erreurs au niveau du champ~~ —

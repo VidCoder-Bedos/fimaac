@@ -23,10 +23,12 @@ import { SortableTh } from "../components/SortableTh";
 import AccountInquiry from "../components/AccountInquiry";
 import { EntryEditor } from "../components/EntryEditor";
 import { Can } from "../components/Can";
+import { hasPermission } from "../lib/permissions";
+import { useAuth } from "../lib/auth";
 import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components/DocumentViewer";
 import type { DocumentItem } from "../lib/types";
 import { toast, toastError, toastSuccess } from "../lib/toast";
-import { useOngletUrl } from "../lib/useOngletUrl";
+import { useIntention, useOngletUrl } from "../lib/useOngletUrl";
 import { politiqueTiersDe, libelleOrigine } from "../lib/politiqueTiers";
 
 /** P77 — les onglets vivent aussi dans l'URL : `#/accounting?onglet=balance`. */
@@ -64,6 +66,18 @@ export default function Accounting() {
   const [attachEntry, setAttachEntry] = useState<JournalEntry | null>(null);
   /** Pièce affichée dans la visionneuse. */
   const [viewerDoc, setViewerDoc] = useState<DocumentItem | null>(null);
+  /**
+   * P95 — la palette peut demander la saisie : `?nouvelle=1` ouvre l'éditeur
+   * (le même que le bouton « Nouvelle écriture »), puis le paramètre est
+   * consommé — recharger la page ne rouvre pas une saisie vide.
+   */
+  const { user } = useAuth();
+  useIntention(
+    "nouvelle",
+    () => { setEditing(null); setEditorOpen(true); },
+    hasPermission(user?.role, "accounting.create"),
+  );
+
   const company = db.companies.find((c) => c.id === companyId);
   const postable = useMemo(() => db.accounts.filter((a) => a.postable).sort((a, b) => a.code.localeCompare(b.code)), [db.accounts]);
   const journals = db.journals.filter((j) => j.companyId === companyId);

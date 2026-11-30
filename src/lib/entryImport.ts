@@ -20,7 +20,7 @@
 // ============================================================================
 
 import { parseMontant } from "./montant";
-import { parseDate } from "./date";
+import { parseDate, parsePeriode } from "./date";
 
 interface EntryImportLine {
   accountId: string;
@@ -221,7 +221,20 @@ export function parseEntriesGrid(grid: unknown[][], opts: EntryImportOptions = {
     const debit = parseImportAmount(pick("debit"));
     const credit = parseImportAmount(pick("credit"));
 
-    if (!date) { issues.push({ row: rowNumber, level: "error", message: `Date illisible « ${pick("date")} » — refusée, jamais devinée.` }); continue; }
+    if (!date) {
+      // P92 — un mois sans quantième n'est pas une date illisible : la période est
+      // lisible, c'est le jour qui manque. Le dire évite de renvoyer l'utilisateur
+      // relire un fichier où la date est sous ses yeux.
+      const periode = parsePeriode(cells[col("date")] ?? "");
+      issues.push({
+        row: rowNumber,
+        level: "error",
+        message: periode
+          ? `Date « ${pick("date")} » : le mois est lisible (${String(periode.month).padStart(2, "0")}/${periode.year}), mais il n'y a pas de quantième — une écriture se date d'un jour précis (JJ/MM/AAAA).`
+          : `Date illisible « ${pick("date")} » — refusée, jamais devinée.`,
+      });
+      continue;
+    }
     if (!account) { issues.push({ row: rowNumber, level: "error", message: "Compte manquant." }); continue; }
     if (debit === null || credit === null || debit < 0 || credit < 0) {
       issues.push({ row: rowNumber, level: "error", message: `Montant illisible (débit « ${pick("debit")} », crédit « ${pick("credit")} »).` });

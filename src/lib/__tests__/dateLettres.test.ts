@@ -11,7 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseDate } from "../date";
+import { parseDate, parsePeriode } from "../date";
 import { fecDate } from "../fec";
 import { parseEntriesDelimited, parseImportDate } from "../entryImport";
 import { extractFromDocument } from "../ocr";
@@ -31,15 +31,19 @@ describe("P86 > le mois en lettres se lit dans le lecteur unique", () => {
   });
 
   it("ne devine ni le quantième, ni un mois ambigu", () => {
-    // Mois sans jour : on n'invente pas le 1er.
+    // Mois sans jour : on n'invente pas le 1er. (P92 : la période, elle, est
+    // lisible — c'est `parsePeriode` qui la rend, et l'appelant qui dit le jour
+    // manquant.)
     expect(parseDate("mars 2026")).toBeNull();
-    // Mar/ jui / ju : mars ou mardi, juin ou juillet — trop proche pour trancher.
-    expect(parseDate("15 mar 2026")).toBeNull();
+    expect(parsePeriode("mars 2026")).toEqual({ year: 2026, month: 3 });
+    // Jui / ju : juin ou juillet — trop proche pour trancher.
     expect(parseDate("15 juil 2026")).toBe("2026-07-15");
     expect(parseDate("15 juin 2026")).toBe("2026-06-15");
     expect(parseDate("15 jui 2026")).toBeNull();
-    // Vocabulaire tenu : le dossier est en français.
-    expect(parseDate("15 March 2026")).toBeNull();
+    // P92 — `mar` et les mois anglais se lisent : dans une date, un jour de
+    // semaine ne se tient pas entre le quantième et l'année.
+    expect(parseDate("15 mar 2026")).toBe("2026-03-15");
+    expect(parseDate("15 March 2026")).toBe("2026-03-15");
   });
 
   it("refuse une date en lettres qui n'existe pas, comme une date en chiffres", () => {

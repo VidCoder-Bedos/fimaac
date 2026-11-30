@@ -8,7 +8,7 @@
 //   • Un champ non déterminé vaut null (jamais 0) — cf. §24 du moteur.
 // ============================================================================
 import { parseMontant } from "./montant";
-import { parseDate } from "./date";
+import { parseDate, parsePeriode } from "./date";
 
 import { loadXlsxSafe } from "./xlsx-sanitizer";
 
@@ -100,6 +100,10 @@ const PATTERNS: { key: string; re: RegExp; amount?: boolean; conf: number }[] = 
   // sûre, donc plus basse : la P85 s'applique quand même, une date impossible
   // repérée ici est signalée et non « lue ».
   { key: "date",     re: /(?:^|[ \t])(?:le[ \t]+)?(\d{1,2}(?:er|ère)?[ \t]+[A-Za-zÀ-ÖØ-öø-ÿ]{3,10}\.?[ \t]+\d{4})(?!\d)/i, conf: 50 },
+  // P92 — une période au lieu d'une date (« Date : mars 2026 », « Date : 03/2026 »).
+  // Le motif ne « lit » rien (confiance 0) : il sert à ce que le champ ne soit pas
+  // déclaré **absent** quand le document porte visiblement une date incomplète.
+  { key: "date",     re: /\bdate\s*[:\-]?\s*(?:le[ \t]+)?((?:\d{1,2}[\/.\-]\d{4})|(?:\d{4}-\d{1,2})|(?:[A-Za-zÀ-ÖØ-öø-ÿ]{3,10}\.?[ \t]+\d{4}))/i, conf: 0 },
   { key: "fournisseur", re: /(?:fournisseur|émetteur|emetteur|vendor)\s*[:\-]?\s*([A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ0-9 &'.\-]{2,48})/i, conf: 70 },
   { key: "client",   re: /(?:client|destinataire|bill\s*to|à\s*l'attention\s*de)\s*[:\-]?\s*([A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ0-9 &'.\-]{2,48})/i, conf: 70 },
   { key: "designation", re: /(?:désignation|designation|désign\.|objet|libellé|libelle|description|prestation|article)\s*[:\-]?\s*([A-ZÀ-ÖØ-Þ0-9][^\n]{3,80})/i, conf: 60 },
@@ -151,7 +155,12 @@ function extractFromText(text: string, existing: OcrField[] = []): OcrField[] {
     if (p.key === "date") {
       const canonique = parseDate(raw);
       if (!canonique) {
-        out.set("date", field("date", raw.slice(0, 80), "unreadable", 0, `Date non reconnue : « ${raw.slice(0, 40)} » — à saisir manuellement.`));
+        // P92 — si c'est une période (mois + année) et non un amas de caractères,
+        // le motif est nommé : c'est le quantième qui manque, pas la lecture.
+        const periode = parsePeriode(raw);
+        out.set("date", field("date", raw.slice(0, 80), "unreadable", 0, periode
+          ? `Date incomplète : « ${raw.slice(0, 40)} » donne le mois et l'année (${String(periode.month).padStart(2, "0")}/${periode.year}) mais pas le quantième — à saisir manuellement.`
+          : `Date non reconnue : « ${raw.slice(0, 40)} » — à saisir manuellement.`));
         continue;
       }
       out.set(p.key, field(p.key, canonique, "read", p.conf, `Motif « ${p.re.source.slice(0, 40)}… »`));

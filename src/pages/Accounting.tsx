@@ -27,6 +27,7 @@ import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components
 import type { DocumentItem } from "../lib/types";
 import { toast, toastError, toastSuccess } from "../lib/toast";
 import { useOngletUrl } from "../lib/useOngletUrl";
+import { politiqueTiersDe, libelleOrigine } from "../lib/politiqueTiers";
 
 /** P77 — les onglets vivent aussi dans l'URL : `#/accounting?onglet=balance`. */
 const GROUPES_ONGLETS: TabGroupe[] = [
@@ -855,26 +856,31 @@ function BalanceView({ entries, accounts, onOpen }: { entries: JournalEntry[]; a
 
 
 /**
- * P79 — La politique de tiers du dossier.
+ * P79 — La politique de tiers du dossier ; P84 — elle peut venir du cabinet.
  *
  * La P75 signalait sans bloquer (juste pour les écritures anciennes). Un dossier
- * peut vouloir davantage : « pas de validation sans auxiliaire ». Le réglage est
- * explicite, par dossier, et tracé ; l'activer est refusé si des pièces déjà
- * validées deviendraient irrégulières — sinon la règle ne vaudrait que pour la
- * suite, et le dossier se croirait propre.
+ * peut vouloir davantage : « pas de validation sans auxiliaire ». Depuis la P84,
+ * un cabinet règle la politique **une fois** pour ses dossiers ; un dossier peut
+ * toujours la surcharger, et l'écran dit d'où vient la règle — sinon on ne sait
+ * pas si décocher ici change quelque chose.
  */
 function PolitiqueTiersCard({ companyId }: { companyId: string }) {
   const db = useDB();
   const societe = db.companies.find((c) => c.id === companyId);
-  const actif = Boolean(societe?.exigerTiersALaValidation);
+  const organisation = db.organizations.find((o) => o.id === societe?.organizationId);
+  const politique = politiqueTiersDe(societe, organisation);
   return (
     <Card className="p-5">
-      <SectionHeading title="Politique de tiers du dossier" subtitle="Ce que la validation d'une pièce exige, et qui vaut aussi pour les pièces suivantes" />
+      <SectionHeading
+        title="Politique de tiers du dossier"
+        subtitle="Ce que la validation d'une pièce exige, et qui vaut aussi pour les pièces suivantes"
+        action={<Badge tone={politique.origine === "cabinet" ? "sky" : politique.origine === "dossier" ? "indigo" : "slate"}>{libelleOrigine(politique.origine)}</Badge>}
+      />
       <label className="flex items-start gap-3 text-sm text-slate-700">
         <input
           type="checkbox"
           className="mt-0.5 h-4 w-4 rounded"
-          checked={actif}
+          checked={politique.exige}
           onChange={(e) => {
             const r = setExigerTiers(companyId, e.target.checked);
             toast(r.ok ? (e.target.checked ? "Un tiers sera exigé avant chaque validation." : "La validation n'exigera plus de tiers.") : r.error, undefined, r.ok ? "success" : "danger");
@@ -884,9 +890,21 @@ function PolitiqueTiersCard({ companyId }: { companyId: string }) {
           <span className="font-semibold text-slate-800">Exiger un tiers sur les lignes 40x/41x avant validation</span>
           <span className="block text-xs text-slate-500">
             Sans ce réglage, une ligne de tiers muette est <em>signalée</em> à la saisie (P75) mais ne bloque rien. Avec lui, la pièce est refusée et les comptes fautifs sont nommés.
+            {politique.origine === "cabinet" && " Ici, la règle vient du cabinet : cocher ou décocher crée un réglage propre à ce dossier."}
           </span>
         </span>
       </label>
+      {politique.origine === "dossier" && (
+        <button
+          onClick={() => {
+            const r = setExigerTiers(companyId, null);
+            toast(r.ok ? "Le dossier hérite de nouveau du cabinet." : r.error, undefined, r.ok ? "info" : "danger");
+          }}
+          className="mt-3 text-xs font-semibold text-indigo-600 hover:underline"
+        >
+          Revenir au réglage du cabinet
+        </button>
+      )}
     </Card>
   );
 }

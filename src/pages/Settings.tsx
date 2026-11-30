@@ -5,8 +5,9 @@ import { useAuth } from "../lib/auth";
 import { Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, SectionHeading, Tabs, Avatar, Field, Input, Modal } from "../components/ui";
 import { Can } from "../components/Can";
-import { changePlan, payInvoice, changeOwnPassword, changeOwnEmail } from "../lib/actions";
+import { changePlan, payInvoice, changeOwnPassword, changeOwnEmail, setExigerTiersCabinet } from "../lib/actions";
 import { ROLE_LABELS } from "../lib/permissions";
+import type { Organization } from "../lib/types";
 import { fcfa, formatDate } from "../lib/format";
 import { toast } from "../lib/toast";
 import { useOngletUrl } from "../lib/useOngletUrl";
@@ -21,6 +22,49 @@ const PLANS = [
 /** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
 const ONGLETS: string[] = ["profile", "security", "org", "data"];
 const ONGLETS_DEFAUT = "profile";
+
+/**
+ * P84 — La politique de tiers du cabinet.
+ *
+ * Un cabinet qui applique la même règle à cinquante dossiers ne la règle pas
+ * cinquante fois : il la règle ici. Les dossiers qui ont un réglage explicite
+ * (P79) ne bougent pas ; les autres héritent. L'activation est refusée si un
+ * dossier héritier porte déjà des pièces validées sans auxiliaire.
+ */
+function PolitiqueCabinetCard({ org }: { org: Organization }) {
+  const db = useDB();
+  const dossiers = db.companies.filter((c) => c.organizationId === org.id);
+  const heritiers = dossiers.filter((c) => typeof c.exigerTiersALaValidation !== "boolean");
+  const surcharges = dossiers.length - heritiers.length;
+  const actif = Boolean(org.exigerTiersALaValidation);
+  return (
+    <Card className="p-6">
+      <SectionHeading
+        title="Politique de tiers du cabinet"
+        subtitle="Appliquée aux dossiers qui n'ont pas leur propre réglage"
+        action={<Badge tone={actif ? "emerald" : "slate"}>{actif ? "Exigée" : "Non exigée"}</Badge>}
+      />
+      <label className="flex items-start gap-3 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 rounded"
+          checked={actif}
+          onChange={(e) => {
+            const r = setExigerTiersCabinet(org.id, e.target.checked);
+            toast(r.ok ? (e.target.checked ? "Le cabinet exige désormais un tiers avant validation." : "Le cabinet n'exige plus de tiers avant validation.") : r.error, undefined, r.ok ? "success" : "danger");
+          }}
+        />
+        <span>
+          <span className="font-semibold text-slate-800">Exiger un tiers sur les lignes 40x/41x avant validation</span>
+          <span className="block text-xs text-slate-500">
+            {heritiers.length} dossier(s) héritent de ce réglage, {surcharges} l'ont réglé pour eux-mêmes (Comptabilité › Tiers).
+            Activer est refusé si un dossier héritier porte déjà des pièces validées sans auxiliaire — la règle ne vaut jamais pour les seules pièces futures.
+          </span>
+        </span>
+      </label>
+    </Card>
+  );
+}
 
 export function Settings() {
   const db = useDB();
@@ -45,9 +89,12 @@ export function Settings() {
       )}
       {tab === "security" && user && <SecurityPanel userId={user.id} email={user.email} />}
       {tab === "org" && org && (
+        <div className="space-y-6">
+        {org.type === "cabinet" && <PolitiqueCabinetCard org={org} />}
         <Card className="p-6"><SectionHeading title="Organisation" subtitle={org.type === "cabinet" ? "Cabinet comptable" : "Plateforme"} />
           <div className="grid gap-4 sm:grid-cols-2"><Info label="Nom" value={org.name} /><Info label="Forme juridique" value={org.legalForm || "—"} /><Info label="NIF" value={org.nif || "—"} /><Info label="E-mail" value={org.email} /><Info label="Ville" value={org.city || "—"} /><Info label="Pays" value={org.country} /><Info label="Plan actuel" value={org.plan} /><Info label="Créé le" value={formatDate(org.createdAt)} /></div>
         </Card>
+        </div>
       )}
       {tab === "data" && (
         <div className="space-y-6">

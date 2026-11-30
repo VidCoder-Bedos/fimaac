@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #98.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #99.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -87,6 +87,7 @@
 | P81 | **Réparation par (compte, tiers fautif)** : `reparerGroupeTiers` remplace un mauvais tiers posé sur un compte sans toucher aux autres auxiliaires du même compte ; écran « Tiers posé à tort » par groupe, réparation de compte conservée quand il n'y a qu'un coupable | #96 |
 | P82 | **Onglet partout** : `useOngletUrl` (une seule copie) migre les **huit** écrans à onglets simples et les deux écrans groupés ; la liste affichée est celle qui valide l'URL ; pilule animée par instance (`useId`) | #97 |
 | P83 | **Audit des exports honnête** : `dead-exports.mjs` classe (vivant / tests / interne / archive / mort) en 1,3 s au lieu de 12,9 s ; 79 exports morts et 4 modules vides supprimés (−1 826 lignes) ; garde-fou `exportsMorts.test.ts` à **0 mort** | #98 |
+| P84 | **Politique de tiers du cabinet** : `politiqueTiersDe` (dossier puis cabinet puis silence), `Organization.exigerTiersALaValidation`, `setExigerTiersCabinet` (activation refusée si un dossier héritier est déjà fautif), surcharge de dossier effaçable ; origine affichée à l'écran | #99 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -280,7 +281,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     ~~Bloquer les lignes de tiers sans auxiliaire à la validation~~ — **fait
     (PR #94)** : `exigerTiersALaValidation` (par dossier, tracé) refuse la
     validation en nommant les comptes, et refuse de s'activer si les pièces
-    déjà validées deviendraient fautives. ~~Correction en masse du balayage~~ —
+    déjà validées deviendraient fautives. ~~Politique au niveau cabinet~~ —
+    **fait (PR #99)** : le cabinet règle une fois, les dossiers héritent, un
+    réglage explicite de dossier prime, et l'écran dit d'où vient la règle.
+    ~~Correction en masse du balayage~~ —
     **fait (PR #95)** : `reparerTiersDuCompte` répare un compte entier, écran
     groupé. Reste : réparation à la carte et comptes à **plusieurs**
     auxiliaires (tiers commun impossible) — le détail ligne à ligne reste le

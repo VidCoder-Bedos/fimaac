@@ -93,8 +93,13 @@ export function normalizeAmount(raw: string): string | null {
 const PATTERNS: { key: string; re: RegExp; amount?: boolean; conf: number }[] = [
   { key: "numero",   re: /(?:facture|fac\.?|pièce|piece|doc\.?|invoice)\s*(?:n[o°.]?|num(?:éro|ero)?)?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-\/]{2,20})/i, conf: 80 },
   { key: "numero",   re: /\bn[o°.]\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-\/]{2,20})/i, conf: 65 },
+  { key: "date",     re: /\bdate\s*[:\-]?\s*(?:le[ \t]+)?(\d{1,2}(?:er|ère)?[ \t\-./]+[A-Za-zÀ-ÖØ-öø-ÿ]{3,10}\.?[ \t\-./]+\d{2,4})/i, conf: 85 },
   { key: "date",     re: /\bdate\s*[:\-]?\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})/i, conf: 85 },
   { key: "date",     re: /\b(\d{1,2}[\/\-.](?:0?[1-9]|1[0-2])[\/\-.](?:20\d{2}|\d{2}))\b/, conf: 55 },
+  // P86 — une date en lettres sans étiquette (« Lomé, le 15 mars 2026 »). Moins
+  // sûre, donc plus basse : la P85 s'applique quand même, une date impossible
+  // repérée ici est signalée et non « lue ».
+  { key: "date",     re: /(?:^|[ \t])(?:le[ \t]+)?(\d{1,2}(?:er|ère)?[ \t]+[A-Za-zÀ-ÖØ-öø-ÿ]{3,10}\.?[ \t]+\d{4})(?!\d)/i, conf: 50 },
   { key: "fournisseur", re: /(?:fournisseur|émetteur|emetteur|vendor)\s*[:\-]?\s*([A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ0-9 &'.\-]{2,48})/i, conf: 70 },
   { key: "client",   re: /(?:client|destinataire|bill\s*to|à\s*l'attention\s*de)\s*[:\-]?\s*([A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ0-9 &'.\-]{2,48})/i, conf: 70 },
   { key: "designation", re: /(?:désignation|designation|désign\.|objet|libellé|libelle|description|prestation|article)\s*[:\-]?\s*([A-ZÀ-ÖØ-Þ0-9][^\n]{3,80})/i, conf: 60 },
@@ -112,8 +117,8 @@ const PATTERNS: { key: string; re: RegExp; amount?: boolean; conf: number }[] = 
 /**
  * P85 — Ce qu'il faut dire à l'humain quand un champ est présent mais non lu.
  *
- * Aujourd'hui un seul cas : une date repérée puis rejetée (32/13/2026, mois en
- * lettres, chiffre mangé par le scan). Le texte brut reste affiché à côté du
+ * Aujourd'hui un seul cas : une date repérée puis rejetée (32/13/2026, 32 mars
+ * 2026, chiffre mangé par le scan). Le texte brut reste affiché à côté du
  * champ, et l'avertissement dit qu'il faut la saisir — sans quoi la pièce
  * paraîtrait complète.
  */

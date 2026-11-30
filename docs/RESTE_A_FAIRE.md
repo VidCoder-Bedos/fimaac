@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #100.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #101.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -89,6 +89,7 @@
 | P83 | **Audit des exports honnête** : `dead-exports.mjs` classe (vivant / tests / interne / archive / mort) en 1,3 s au lieu de 12,9 s ; 79 exports morts et 4 modules vides supprimés (−1 826 lignes) ; garde-fou `exportsMorts.test.ts` à **0 mort** | #98 |
 | P84 | **Politique de tiers du cabinet** : `politiqueTiersDe` (dossier puis cabinet puis silence), `Organization.exigerTiersALaValidation`, `setExigerTiersCabinet` (activation refusée si un dossier héritier est déjà fautif), surcharge de dossier effaçable ; origine affichée à l'écran | #99 |
 | P85 | **Date OCR honnête** : une date repérée mais impossible (`32/13/2026`, mois 13) n'est plus « lue » — statut `unreadable`, confiance 0, texte brut conservé, avertissement « à saisir manuellement », la pièce n'est pas jetée pour autant | #100 |
+| P86 | **Mois en lettres** : `date.ts` lit `15 mars 2026`, `1er février 26`, `le 31 déc. 2025` (mois français plein/abrégé, accents et casse libres) ; l'OCR repère ces dates (étiquetées et nues) et la P85 s'applique (`32 mars 2026` signalé) ; import d'écritures et FEC en héritent | #101 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -391,7 +392,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     de série Excel, une année à deux chiffres, une ISO non remplie et un
     AAAAMMJJ ; `parseImportDate`, `fecDate` et l'OCR y délèguent. Mesuré : un
     journal dont les dates sont des séries Excel passait de **0 à 2 écritures**,
-    et `fecDate("2026-6-5")` de `""` à `20260605`. Reste : dates en lettres.
+    et `fecDate("2026-6-5")` de `""` à `20260605`. ~~Dates en lettres~~ —
+    **fait (PR #101)** : `date.ts` lit les mois français pleins et abrégés
+    (« 15 mars 2026 », « 1er février 26 », « le 31 déc. 2025 »), l'OCR repère ces
+    dates au lieu de les taire, et une date impossible en lettres est signalée.
+    Reste : mois anglais (vocabulaire tenu au français) et dates sans jour.
 
 ## 5. Points fiscaux et sociaux à confirmer par un professionnel
 

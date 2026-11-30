@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #108.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #109.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -97,6 +97,7 @@
 | P91 | **Exports de test seul** : sur 111, treize n'étaient cités nulle part dans l'application — 8 supprimés (doublons d'un chemin vivant, dont un seuil ramené à sa définition unique), 2 branchés (l'écran Liasse dit quelles notes manuelles restent ; un sélecteur unique pour les décisions de contrôle fiscal), 7 justifiés comme règles nommées ou données de référence ; seuils WCAG ramenés à une seule définition ; garde fermée (le compte ne remonte plus, la liste des 7 est exacte) | #106 |
 | P92 | **Mois sans jour** : `date.ts` lit les mois anglais (deux ordres, abréviations non ambiguës, `mar` = mars), un mois sans quantième reste refusé comme date mais se lit comme période — l'import dit « il manque le quantième » au lieu de « date illisible », l'OCR ne déclare plus le champ `missing` ; rien n'est converti en 1er du mois | #107 |
 | P93 | **Confiance OCR** : un champ repéré par un motif faible (date en lettres nue à 50 %, « n° » à 65 %, désignation à 60 %) n'est plus présenté comme « lu » — statut `uncertain` « À confirmer », avertissement nommé avec la confiance, compteurs distincts (lu / à confirmer / illisible), badge à l'écran et ligne d'audit ; la démo montre l'état | #108 |
+| P94 | **Activation au clavier** : 15 éléments rendus en DOM ne s'activaient qu'à la souris (cartes de dossier, formalités, détail d'écriture) — règle unique `touchesClavier` (Entrée/Espace), journal par bouton `aria-expanded`, fonds décoratifs + Échap, et `audit:aria` refuse désormais une activation souris seule | #109 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -220,6 +221,14 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     (PR #103)** : les contrôles hors enveloppe reçoivent un `aria-label` explicite
     (55 oublis nommés), et `npm run audit:aria` exige **0** contrôle muet, lu sur
     l'arbre syntaxique (un balayage de texte ratait 18 boutons-icônes sur 19).
+    ~~Activation au clavier~~ — **fait (PR #109)** : mesuré sur l'arbre
+    syntaxique, **15** éléments rendus en DOM ne s'activaient qu'à la souris —
+    dont les cartes de dossier, les formalités du portail et le détail d'une
+    écriture, c'est-à-dire les trois gestes les plus courants. Règle unique
+    (`clavier.ts` : Entrée et Espace, `role="button"`, `tabIndex`), cartes
+    activables, journal ouvert par un **bouton** `aria-expanded`, fonds
+    superposés décoratifs (`aria-hidden`) avec **Échap** ajouté aux menus de la
+    barre supérieure ; `audit:aria` exige **0** anomalie de clavier.
     ~~Navigation clavier des tableaux~~ — **fait (PR #45)** pour le journal :
     logique de tri pure (`tableSort.ts`), en-têtes **boutons** avec `aria-sort`,
     bascule croissant → décroissant → ordre d'origine, montants comparés comme

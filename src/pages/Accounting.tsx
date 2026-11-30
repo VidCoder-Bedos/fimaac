@@ -435,10 +435,20 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
                 return (
                   <Fragment key={e.id}>
                     <tr className="border-b border-slate-50 hover:bg-slate-50/60">
-                      <td className="cursor-pointer px-3 py-2.5 font-mono font-semibold text-slate-700" onClick={() => setExpanded(isExp ? null : e.id)}>{e.number}</td>
-                      <td className="px-3 py-2.5 text-slate-500" onClick={() => setExpanded(isExp ? null : e.id)}>{formatDate(e.date)}</td>
+                      <td className="px-3 py-2.5">
+                        {/* P94 — le détail s'ouvre par un bouton (Entrée, Espace), pas
+                            seulement par trois zones cliquables muettes. */}
+                        <button
+                          onClick={() => setExpanded(isExp ? null : e.id)}
+                          aria-expanded={isExp}
+                          className="cursor-pointer rounded font-mono font-semibold text-slate-700 ring-indigo-500 focus-visible:outline-none focus-visible:ring-2"
+                        >
+                          {e.number}
+                        </button>
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-500">{formatDate(e.date)}</td>
                       <td className="px-3 py-2.5"><Badge tone="slate">{journalName(e.journalId)}</Badge></td>
-                      <td className="px-3 py-2.5 text-slate-700" onClick={() => setExpanded(isExp ? null : e.id)}>{e.label}</td>
+                      <td className="px-3 py-2.5 text-slate-700">{e.label}</td>
                       <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-800">{fcfa(t.debit)}</td>
                       <td className="px-3 py-2.5">
                         <AttachmentCount count={docsOf(e).length} onClick={() => onAttachments(e)} />

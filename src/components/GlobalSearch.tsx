@@ -137,10 +137,12 @@ export default function GlobalSearch() {
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed inset-0 z-[60] flex items-start justify-center bg-slate-900/40 p-4 backdrop-blur-sm sm:pt-24"
+            className="fixed inset-0 z-[60] flex items-start justify-center p-4 sm:pt-24"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            onClick={() => setOpen(false)}
           >
+            {/* P94 — le fond est décoratif : cliquer dessus ferme, mais il n'est
+                pas un bouton (Échap fait le même travail au clavier). */}
+            <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" aria-hidden="true" onClick={() => setOpen(false)} />
             <motion.div
               role="dialog" aria-modal="true" aria-label="Palette de commandes"
               className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl"

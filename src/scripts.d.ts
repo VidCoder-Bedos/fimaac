@@ -25,13 +25,16 @@ declare module "*/scripts/audit-aria.mjs" {
   export interface AnomalieAria {
     fichier: string;
     ligne: number;
-    type: "controle" | "bouton" | "image";
+    /** P94 — `clavier` : élément rendu en DOM qui ne s'active qu'à la souris. */
+    type: "controle" | "bouton" | "image" | "clavier";
     extrait: string;
   }
   export interface CompteAria {
     controles: number;
     boutons: number;
     images: number;
+    /** P94 — éléments rendus en DOM portant un `onClick`. */
+    cliquables: number;
   }
   export function auditerNomsAccessibles(racine?: string): { anomalies: AnomalieAria[]; compte: CompteAria };
 }

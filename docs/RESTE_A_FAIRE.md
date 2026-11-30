@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #106.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #107.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -95,6 +95,7 @@
 | P89 | **Exercice N-2** : la période d'une colonne se lit **avant** sa catégorie ; N-2 et au-delà sont nommées et écartées (jamais reclassées en N), les deux lecteurs disent l'écart et **refusent** un fichier sans exercice courant ; une colonne au créneau déjà pris ne glisse plus vers les mouvements | #104 |
 | P90 | **Repli des balances** : plus de disposition à six colonnes imposée — solde signé pour 2/3 colonnes (le signe n'est plus jeté), deux colonnes numériques supposées débit/crédit à l'import (les montants entiers ressemblaient à des codes), excédent nommé au-delà de 6, refus explicite quand la forme ne suffit pas ; test d'accord entre les deux lecteurs | #105 |
 | P91 | **Exports de test seul** : sur 111, treize n'étaient cités nulle part dans l'application — 8 supprimés (doublons d'un chemin vivant, dont un seuil ramené à sa définition unique), 2 branchés (l'écran Liasse dit quelles notes manuelles restent ; un sélecteur unique pour les décisions de contrôle fiscal), 7 justifiés comme règles nommées ou données de référence ; seuils WCAG ramenés à une seule définition ; garde fermée (le compte ne remonte plus, la liste des 7 est exacte) | #106 |
+| P92 | **Mois sans jour** : `date.ts` lit les mois anglais (deux ordres, abréviations non ambiguës, `mar` = mars), un mois sans quantième reste refusé comme date mais se lit comme période — l'import dit « il manque le quantième » au lieu de « date illisible », l'OCR ne déclare plus le champ `missing` ; rien n'est converti en 1er du mois | #107 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -416,7 +417,14 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     **fait (PR #101)** : `date.ts` lit les mois français pleins et abrégés
     (« 15 mars 2026 », « 1er février 26 », « le 31 déc. 2025 »), l'OCR repère ces
     dates au lieu de les taire, et une date impossible en lettres est signalée.
-    Reste : mois anglais (vocabulaire tenu au français) et dates sans jour.
+    ~~Reste : mois anglais et dates sans jour~~ — **fait (PR #107)** : `date.ts`
+    lit les mois **anglais** (plein et abrégés non ambigus, jour-mois et
+    mois-jour), `mar` cesse d'être refusé (un jour de semaine ne se tient pas
+    dans une date), et un mois **sans quantième** reste refusé comme date mais
+    se lit comme **période** (`parsePeriode`) : l'import et l'OCR disent
+    désormais « il manque le quantième » au lieu de « date illisible » /
+    « champ absent ». Mesuré : `parseDate("15 March 2026")` et
+    `parseDate("March 15, 2026")` passent de `null` à `2026-03-15`.
 
 ## 5. Points fiscaux et sociaux à confirmer par un professionnel
 

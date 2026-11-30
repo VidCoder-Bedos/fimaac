@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #110.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #111.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -99,6 +99,7 @@
 | P93 | **Confiance OCR** : un champ repéré par un motif faible (date en lettres nue à 50 %, « n° » à 65 %, désignation à 60 %) n'est plus présenté comme « lu » — statut `uncertain` « À confirmer », avertissement nommé avec la confiance, compteurs distincts (lu / à confirmer / illisible), badge à l'écran et ligne d'audit ; la démo montre l'état | #108 |
 | P94 | **Activation au clavier** : 15 éléments rendus en DOM ne s'activaient qu'à la souris (cartes de dossier, formalités, détail d'écriture) — règle unique `touchesClavier` (Entrée/Espace), journal par bouton `aria-expanded`, fonds décoratifs + Échap, et `audit:aria` refuse désormais une activation souris seule | #109 |
 | P95 | **Palette contextuelle** : les 18 commandes de ⌘K étaient les mêmes partout — section « Depuis cet écran » (onglets et gestes en liens profonds vérifiés contre l'écran qui les honore), « Récents » (5 dernières, relançables) et « Saisir une écriture » qui ouvre vraiment l'éditeur | #110 |
+| P96 | **Sélection de ligne au journal** : case par ligne, case d'en-tête indéterminée, barre annonçant nombre/débit/statuts, actions en lot par `setEntryStatus` avec refus nommés, Échap efface, seules les lignes affichées sont traitées | #111 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -230,6 +231,15 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     activables, journal ouvert par un **bouton** `aria-expanded`, fonds
     superposés décoratifs (`aria-hidden`) avec **Échap** ajouté aux menus de la
     barre supérieure ; `audit:aria` exige **0** anomalie de clavier.
+    ~~**Sélection de ligne**~~ — **fait (PR #111)** : le journal n'en avait
+    aucune (20 pièces = 20 clics sur 20 boutons). Case nommée par ligne, case
+    d'en-tête **indéterminée** quand la sélection est partielle, barre de
+    sélection qui annonce nombre, débit et statuts (`aria-live`), actions en lot
+    passant par `setEntryStatus` — donc les mêmes refus (période close,
+    politique tiers) — comptés et **nommés** ; Échap efface ; seules les
+    écritures **affichées** sont traitées. Reste : les autres tableaux (balance,
+    tiers, grand livre) n'ont pas de sélection, et ⌘K ne sait pas encore agir
+    sur elle (il faudrait un état de sélection partagé).
     ~~Navigation clavier des tableaux~~ — **fait (PR #45)** pour le journal :
     logique de tri pure (`tableSort.ts`), en-têtes **boutons** avec `aria-sort`,
     bascule croissant → décroissant → ordre d'origine, montants comparés comme

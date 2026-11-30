@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Search, BookOpen, FileText, ListTree, Scale, Trash2, Check, X, Eye, RotateCcw, AlertTriangle, Download, Link2, Wand2, Users, ArrowLeftRight, Lock, Unlock, Paperclip, Pencil, Upload, Info } from "lucide-react";
 import { useDB } from "../lib/store";
@@ -29,6 +29,7 @@ import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components
 import type { DocumentItem } from "../lib/types";
 import { toast, toastError, toastSuccess } from "../lib/toast";
 import { useIntention, useOngletUrl } from "../lib/useOngletUrl";
+import { basculer, basculerPage, etatPage, phraseResultat, resumeSelection, retirerDeLaSelection, selectionnables, traiterEnLot } from "../lib/selection";
 import { politiqueTiersDe, libelleOrigine } from "../lib/politiqueTiers";
 
 /** P77 — les onglets vivent aussi dans l'URL : `#/accounting?onglet=balance`. */
@@ -364,6 +365,43 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
       default: return "";
     }
   });
+  /**
+   * P96 — la sélection de lignes. Elle porte sur les écritures **affichées** :
+   * filtrer ou trier ne sélectionne rien à la place de l'utilisateur, et une
+   * ligne sortie de la vue n'est jamais traitée à l'aveugle.
+   */
+  const [sel, setSel] = useState<Set<string>>(() => new Set());
+  const idsAffiches = sorted.map((e) => e.id);
+  const etatCaseEntete = etatPage(sel, idsAffiches);
+  const resume = resumeSelection(sel, sorted.map((e) => ({ id: e.id, status: e.status, debit: entryTotals(e.lines).debit })), idsAffiches);
+  const enteteRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // La case d'en-tête dit « partielle » quand une partie seulement est cochée.
+    if (enteteRef.current) enteteRef.current.indeterminate = etatCaseEntete === "partielle";
+  }, [etatCaseEntete]);
+  useEffect(() => {
+    // P96 — Échap efface la sélection, comme il ferme les surfaces de la P94.
+    if (sel.size === 0) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") setSel(new Set()); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [sel.size]);
+
+  /**
+   * Action en lot : le même moteur que le bouton de ligne (`setEntryStatus`),
+   * donc les mêmes refus (période close, politique tiers) — et des refus nommés.
+   */
+  const traiterSelection = (cible: "validated" | "rejected") => {
+    const ids = selectionnables(sel, idsAffiches);
+    if (ids.length === 0) return;
+    const { traitees, refus } = traiterEnLot(ids, (id) => setEntryStatus(id, cible));
+    const nommer = (id: string) => sorted.find((e) => e.id === id)?.number ?? id;
+    setSel(retirerDeLaSelection(sel, traitees));
+    const phrase = phraseResultat(cible === "validated" ? "validée(s)" : "rejetée(s)", traitees.length, refus, nommer);
+    if (refus.length === 0) toastSuccess(phrase);
+    else toastError(phrase);
+  };
+
   const journalName = (id: string) => db.journals.find((j) => j.id === id)?.code || "—";
   /** Pièces jointes d'une écriture (résolues depuis les métadonnées). */
   const docsOf = (e: JournalEntry) =>
@@ -424,6 +462,26 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
           <Button onClick={runImport} disabled={!preview?.ok || !preview.entries.length}>Importer {preview?.entries.length ?? 0} pièce(s)</Button>
         </div>
       </Modal>
+      {resume.total > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2" aria-live="polite">
+          <p className="text-sm font-semibold text-indigo-900">
+            {resume.total} écriture{resume.total > 1 ? "s" : ""} sélectionnée{resume.total > 1 ? "s" : ""} · {fcfa(resume.debit)}
+          </p>
+          <p className="text-xs text-indigo-700">
+            {resume.brouillons} brouillon(s) · {resume.validees} validée(s) · {resume.rejetees} rejetée(s)
+            {resume.autres > 0 ? ` · ${resume.autres} autre(s)` : ""}
+          </p>
+          <div className="ml-auto flex items-center gap-2">
+            <Can permission="accounting.validate">
+              <Button size="sm" onClick={() => traiterSelection("validated")} disabled={resume.brouillons === 0}><Check size={14} /> Valider</Button>
+            </Can>
+            <Can permission="accounting.validate">
+              <Button size="sm" variant="outline" onClick={() => traiterSelection("rejected")} disabled={resume.brouillons === 0}><X size={14} /> Rejeter</Button>
+            </Can>
+            <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Tout désélectionner</Button>
+          </div>
+        </div>
+      )}
       {filtered.length === 0 ? <EmptyState
         icon={<FileText />}
         title="Aucune écriture"
@@ -433,6 +491,16 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2">
+                <input
+                  ref={enteteRef}
+                  type="checkbox"
+                  aria-label={`Sélectionner les ${idsAffiches.length} écritures affichées`}
+                  checked={etatCaseEntete === "toutes"}
+                  onChange={() => setSel(basculerPage(sel, idsAffiches))}
+                  className="h-4 w-4 rounded"
+                />
+              </th>
               <SortableTh label="N°" sortKey="number" state={sort} onToggle={setSort} />
               <SortableTh label="Date" sortKey="date" state={sort} onToggle={setSort} />
               <th className="px-3 py-2">Jnl</th>
@@ -449,6 +517,15 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
                 return (
                   <Fragment key={e.id}>
                     <tr className="border-b border-slate-50 hover:bg-slate-50/60">
+                      <td className="px-3 py-2.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`Sélectionner l'écriture ${e.number}`}
+                          checked={sel.has(e.id)}
+                          onChange={() => setSel(basculer(sel, e.id))}
+                          className="h-4 w-4 rounded"
+                        />
+                      </td>
                       <td className="px-3 py-2.5">
                         {/* P94 — le détail s'ouvre par un bouton (Entrée, Espace), pas
                             seulement par trois zones cliquables muettes. */}
@@ -482,7 +559,7 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
                     </tr>
                     {isExp && (
                       <tr className="bg-slate-50/40">
-                        <td colSpan={8} className="px-3 py-3">
+                        <td colSpan={9} className="px-3 py-3">
                           {docsOf(e).length > 0 && (
                             <div className="mb-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
                               <p className="mb-2 text-xs font-bold uppercase tracking-wide text-indigo-600">Pièces jointes ({docsOf(e).length})</p>

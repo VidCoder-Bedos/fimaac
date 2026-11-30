@@ -109,6 +109,24 @@ const PATTERNS: { key: string; re: RegExp; amount?: boolean; conf: number }[] = 
   { key: "devise",   re: /\b(XOF|FCFA|XAF|CFA|EUR|USD|€)\b/i, conf: 90 },
 ];
 
+/**
+ * P85 — Ce qu'il faut dire à l'humain quand un champ est présent mais non lu.
+ *
+ * Aujourd'hui un seul cas : une date repérée puis rejetée (32/13/2026, mois en
+ * lettres, chiffre mangé par le scan). Le texte brut reste affiché à côté du
+ * champ, et l'avertissement dit qu'il faut la saisir — sans quoi la pièce
+ * paraîtrait complète.
+ */
+function avertissementsDeChamps(fields: OcrField[]): string[] {
+  const out: string[] = [];
+  for (const f of fields) {
+    if (f.status === "unreadable" && f.value) {
+      out.push(`${f.label} : valeur présente mais non reconnue (« ${f.value} ») — à saisir manuellement.`);
+    }
+  }
+  return out;
+}
+
 /** Applique les motifs sur un texte, sans jamais écraser une valeur déjà lue avec une meilleure confiance. */
 function extractFromText(text: string, existing: OcrField[] = []): OcrField[] {
   const out = new Map<string, OcrField>(existing.map((f) => [f.key, f]));
@@ -121,13 +139,20 @@ function extractFromText(text: string, existing: OcrField[] = []): OcrField[] {
     const raw = (m[1] ?? "").trim();
     if (!raw) continue;
     // P71 — la date lue sur une pièce prend la forme canonique du dossier, comme
-    // partout ailleurs (`date.ts`). Si elle n'est pas lisible, le texte brut est
-    // conservé tel quel : un humain doit pouvoir la corriger.
-    const value = p.amount
-      ? normalizeAmount(raw)
-      : p.key === "date"
-        ? parseDate(raw) ?? raw.slice(0, 80)
-        : raw.slice(0, 80);
+    // partout ailleurs (`date.ts`). P85 — si elle n'est pas lisible, elle n'est
+    // **pas** « lue » : le texte brut reste visible, mais le champ passe en
+    // `unreadable` et cesse d'être compté comme une donnée acquise. Une date
+    // qu'on ne sait pas lire n'est pas une date.
+    if (p.key === "date") {
+      const canonique = parseDate(raw);
+      if (!canonique) {
+        out.set("date", field("date", raw.slice(0, 80), "unreadable", 0, `Date non reconnue : « ${raw.slice(0, 40)} » — à saisir manuellement.`));
+        continue;
+      }
+      out.set(p.key, field(p.key, canonique, "read", p.conf, `Motif « ${p.re.source.slice(0, 40)}… »`));
+      continue;
+    }
+    const value = p.amount ? normalizeAmount(raw) : raw.slice(0, 80);
     if (!value) continue;
     out.set(p.key, field(p.key, value, "read", p.conf, `Motif « ${p.re.source.slice(0, 40)}… »`));
   }
@@ -184,7 +209,9 @@ async function extractXlsx(file: File): Promise<{ fields: OcrField[]; textLength
     if ((ws.rowCount || 0) > 300) warnings.push(`Feuille « ${ws.name} » tronquée à 300 lignes.`);
   }
   const text = lines.join("\n");
-  return { fields: extractFromText(text), textLength: text.length, warnings };
+  const champs = extractFromText(text);
+  warnings.push(...avertissementsDeChamps(champs));
+  return { fields: champs, textLength: text.length, warnings };
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +283,7 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
       };
     }
     const fields = extractFromText(text);
+    warnings.push(...avertissementsDeChamps(fields));
     const readCount = fields.filter((f) => f.status === "read").length;
     if (readCount === 0) warnings.push("Texte extrait mais aucun motif de pièce reconnu.");
     return {
@@ -269,6 +297,7 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
   if (name.endsWith(".csv") || name.endsWith(".txt") || file.type.startsWith("text/")) {
     const text = await file.text();
     const fields = extractFromText(text);
+    warnings.push(...avertissementsDeChamps(fields));
     const readCount = fields.filter((f) => f.status === "read").length;
     if (readCount === 0) warnings.push("Fichier texte lisible mais aucun motif de pièce reconnu.");
     return {

@@ -11,7 +11,7 @@ import JSZip from "jszip";
 import ExcelJS from "exceljs";
 
 /** Échappe les entités XML (comparaison fiable des libellés). */
-export function decodeXmlEntities(s: string): string {
+function decodeXmlEntities(s: string): string {
   return s
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -30,7 +30,7 @@ export function decodeXmlEntities(s: string): string {
  * @param buf Buffer du fichier .xlsx
  * @returns Buffer nettoyé (sans shared formulas)
  */
-export async function sanitizeSharedFormulas(buf: ArrayBuffer): Promise<ArrayBuffer> {
+async function sanitizeSharedFormulas(buf: ArrayBuffer): Promise<ArrayBuffer> {
   const zip = await JSZip.loadAsync(buf);
   // Trouver tous les fichiers XML de feuilles de calcul
   const sheetFiles = Object.keys(zip.files).filter((f) =>

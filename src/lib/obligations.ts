@@ -5,11 +5,11 @@
 // ============================================================================
 import type { CompanyProfile } from "./regulatory-extensions";
 
-export type ObligationCategory = "FISCAL" | "SOCIAL" | "COMPTABLE" | "ANNUEL" | "EMPLOYEUR" | "SECTORIEL" | "PATRIMOINE";
-export type ObligationOrganism = "OTR" | "CNSS" | "AMU" | "OHADA" | "DOUANES";
-export type ObligationPeriodicity = "monthly" | "quarterly" | "annual" | "per_event";
+type ObligationCategory = "FISCAL" | "SOCIAL" | "COMPTABLE" | "ANNUEL" | "EMPLOYEUR" | "SECTORIEL" | "PATRIMOINE";
+type ObligationOrganism = "OTR" | "CNSS" | "AMU" | "OHADA" | "DOUANES";
+type ObligationPeriodicity = "monthly" | "quarterly" | "annual" | "per_event";
 
-export interface ObligationDef {
+interface ObligationDef {
   code: string;
   name: string;
   organism: ObligationOrganism;
@@ -29,7 +29,7 @@ export interface ObligationDef {
   sourceVersion: string;
 }
 
-export type ObligationInstanceStatus =
+type ObligationInstanceStatus =
   | "creee"
   | "donnees_collectees"
   | "calculee"
@@ -72,7 +72,7 @@ export interface ObligationInstance {
 // CATALOGUE DES OBLIGATIONS — Togo 2026
 // Chaque entrée détermine AUTOMATIQUEMENT si elle s'applique au profil.
 // ============================================================================
-export const OBLIGATION_CATALOG: ObligationDef[] = [
+const OBLIGATION_CATALOG: ObligationDef[] = [
   // ---- TVA ----
   {
     code: "TVA_MENSUELLE", name: "Déclaration TVA mensuelle", organism: "OTR", category: "FISCAL",
@@ -259,7 +259,7 @@ export const OBLIGATION_CATALOG: ObligationDef[] = [
 // ============================================================================
 // MOTEUR D'ASSUJETTISSEMENT — Détermine quelles obligations s'appliquent
 // ============================================================================
-export interface AssujettissementResult {
+interface AssujettissementResult {
   applicable: ObligationDef[];
   notApplicable: { obligation: ObligationDef; reason: string }[];
   total: number;
@@ -404,7 +404,7 @@ export function computeAnnualDueDate(code: string, year: number, extras: Record<
 }
 
 /** Motif de report d'une échéance légale, ou null si déjà ouvrée. */
-export function prorogationReason(rawDate: string, finalDate: string, extras: Record<string, string> = {}): string | null {
+function prorogationReason(rawDate: string, finalDate: string, extras: Record<string, string> = {}): string | null {
   if (rawDate === finalDate) return null;
   return nextBusinessDay(rawDate, extras).reason;
 }
@@ -428,7 +428,7 @@ export function adaptObligationTva(def: ObligationDef, periodicite: TvaPeriodici
   };
 }
 
-export interface GenerationOptions {
+interface GenerationOptions {
   /** Premier jour couvert (ISO). Par défaut : 1er du mois courant. */
   from?: string;
   /** Dernier jour couvert (ISO). Par défaut : 12 mois après `from`. */

@@ -21,7 +21,7 @@ import {
   type AutoliquidationSummary,
 } from "./autoliquidation";
 
-export interface VatVentilationParams {
+interface VatVentilationParams {
   /** Taux paramétrés, en %. Par défaut 18 et 9 (taux togolais), plus 0. */
   rates?: number[];
   /** Tolérance d'écart entre taux effectif et taux paramétré, en points. */
@@ -34,7 +34,7 @@ export interface VatVentilationParams {
   paysDossier?: string;
 }
 
-export interface VatBand {
+interface VatBand {
   /** Taux en %. */
   rate: number;
   label: string;
@@ -51,7 +51,7 @@ export interface VatBand {
   inferred: number;
 }
 
-export interface VatControl {
+interface VatControl {
   id: string;
   label: string;
   level: "ok" | "warning" | "blocking";
@@ -59,7 +59,7 @@ export interface VatControl {
   entries?: string[];
 }
 
-export interface VatVentilation {
+interface VatVentilation {
   bands: VatBand[];
   totals: {
     base: number;
@@ -82,7 +82,7 @@ export interface VatVentilation {
 }
 
 /** Codes explicites reconnus. Volontairement strict : un code inconnu est signalé. */
-export const DEFAULT_VAT_CODES: Record<string, number> = {
+const DEFAULT_VAT_CODES: Record<string, number> = {
   TVA18: 18, TVA_18: 18, TVAN: 18, TVA_NORMAL: 18, "18": 18,
   TVA9: 9, TVA_9: 9, TVAR: 9, TVA_REDUIT: 9, "9": 9,
   EXO: 0, EXONERE: 0, EXONÉRÉ: 0, TVA0: 0, TVA_0: 0, HORS_CHAMP: 0, EXPORT: 0,

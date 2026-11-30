@@ -20,9 +20,9 @@ import { liquidationDossier } from "./liasseLiquidation";
 import { entriesDeExercice, entriesForExercise } from "./periods";
 import type { TvaPeriodicite } from "./actions";
 
-export type FiscalCheckStatus = "ok" | "info" | "warning" | "critical";
+type FiscalCheckStatus = "ok" | "info" | "warning" | "critical";
 
-export interface FiscalCheckDecisionView {
+interface FiscalCheckDecisionView {
   status: "justifie" | "corrige";
   note: string;
   updatedAt: string;
@@ -42,7 +42,7 @@ export interface FiscalCheck {
   decision?: FiscalCheckDecisionView;
 }
 
-export interface FiscalCoherenceInput {
+interface FiscalCoherenceInput {
   /** Déclarations du dossier (TVA et IS), toutes périodes confondues. */
   declarations: TaxDeclaration[];
   /** Écritures du dossier, déjà bornées à l'exercice contrôlé. */
@@ -413,7 +413,7 @@ export function isCheckResolved(c: FiscalCheck): boolean {
   return !!c.decision && (c.decision.status === "justifie" || !c.decision.stale);
 }
 
-export interface FiscalCoherenceSummary {
+interface FiscalCoherenceSummary {
   checks: FiscalCheck[];
   ok: number;
   /** P51 — constats informatifs : rien à comparer, ce n'est pas un écart. */
@@ -442,7 +442,7 @@ export function summarizeFiscalChecks(checks: FiscalCheck[]): FiscalCoherenceSum
 }
 
 /** P51 — tout ce qu'un dossier apporte pour être contrôlé. */
-export interface DossierFiscalInput {
+interface DossierFiscalInput {
   company: { id: string; name: string; tvaPeriodicity?: "mensuelle" | "trimestrielle" };
   /** Toutes les écritures du dossier (le module borne l'exercice lui-même). */
   entries: JournalEntry[];
@@ -498,7 +498,7 @@ export function fiscalChecksPourDossier(input: DossierFiscalInput): FiscalCohere
   return summarizeFiscalChecks(checks);
 }
 
-export interface DossierControle {
+interface DossierControle {
   companyId: string;
   companyName: string;
   summary: FiscalCoherenceSummary;

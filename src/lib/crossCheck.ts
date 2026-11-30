@@ -7,9 +7,9 @@ import type { JournalEntry, Employee } from "./types";
 import { movementsByAccount } from "./accounting";
 import { reconcileVAT } from "./regulatory-extensions";
 
-export type CrossCheckLevel = "ok" | "info" | "warning" | "critical";
+type CrossCheckLevel = "ok" | "info" | "warning" | "critical";
 
-export interface CrossCheckResult {
+interface CrossCheckResult {
   moduleName: string;
   valueA: number;
   valueB: number;
@@ -18,7 +18,7 @@ export interface CrossCheckResult {
   detail: string;
 }
 
-export interface CrossCheckReport {
+interface CrossCheckReport {
   checks: CrossCheckResult[];
   totalEcart: number;
   criticalCount: number;

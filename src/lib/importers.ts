@@ -28,7 +28,7 @@ export type ColRole =
   | "montant" | "taux" | "quantite" | "ignore";
 
 export interface DetectedColumn { index: number; header: string; role: ColRole; }
-export type DocKind = "balance" | "balance6" | "etat" | "plan" | "autre";
+type DocKind = "balance" | "balance6" | "etat" | "plan" | "autre";
 
 const ROLE_PATTERNS: { role: ColRole; re: RegExp }[] = [
   { role: "compte", re: /^(compte|n°\s*compte|n°cpte|num[ée]ro\s*de\s*compte|cpte|code\s*compte)$/i },
@@ -123,7 +123,7 @@ export function detectColumns(grid: RawGrid): DetectedColumn[] {
 }
 
 /** Détecte le type de document. */
-export function detectKind(cols: DetectedColumn[]): DocKind {
+function detectKind(cols: DetectedColumn[]): DocKind {
   const roles = cols.map((c) => c.role);
   const hasCompte = roles.includes("compte");
   const hasRef = roles.includes("ref");

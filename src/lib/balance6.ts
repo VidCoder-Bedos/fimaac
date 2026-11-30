@@ -33,20 +33,20 @@ import { chercherEntetesBalance, normalizeHeader as normaliserEnteteBrut, type E
  */
 export const normalizeHeader = normaliserEnteteBrut;
 
-export interface Balance6Row {
+interface Balance6Row {
   code: string;
   label: string;
   debit: number;
   credit: number;
 }
 
-export interface Balance6Subtotal {
+interface Balance6Subtotal {
   label: string;
   debit: number;
   credit: number;
 }
 
-export interface Balance6Mapping {
+interface Balance6Mapping {
   code: number;
   label: number;
   /** Colonnes de l'exercice N, dans l'ordre débit puis crédit. */
@@ -60,7 +60,7 @@ export interface Balance6Mapping {
   soldeN1: number;
 }
 
-export interface Balance6GridResult {
+interface Balance6GridResult {
   ok: boolean;
   n: Balance6Row[];
   n1: Balance6Row[];

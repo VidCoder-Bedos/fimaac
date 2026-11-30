@@ -48,7 +48,7 @@ export function isPurchaseAccount(code: string): boolean {
   return code.startsWith("2") || code.startsWith("6");
 }
 
-export interface AutoliquidationStatus {
+interface AutoliquidationStatus {
   /** Au moins une ligne d'achat porte un code d'autoliquidation. */
   required: boolean;
   /** Base HT déclarée autoliquidable. */
@@ -133,7 +133,7 @@ export function autoliquidationLines(montant: number, label = "TVA autoliquidée
   ];
 }
 
-export interface AutoliquidationLine {
+interface AutoliquidationLine {
   id: string;
   number: string;
   montant: number;

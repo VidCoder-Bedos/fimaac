@@ -6,7 +6,7 @@
 import type { Account, JournalEntry } from "./types";
 import { CHART_OF_ACCOUNTS } from "./chartOfAccounts";
 
-export interface NormCheck {
+interface NormCheck {
   id: string;
   category: string;
   title: string;
@@ -15,7 +15,7 @@ export interface NormCheck {
   data?: string;
 }
 
-export interface NormReport {
+interface NormReport {
   checks: NormCheck[];
   score: number;
   okCount: number;
@@ -24,7 +24,7 @@ export interface NormReport {
   chartStats: { classes: Record<number, number>; maxDepth: number; total: number; postable: number };
 }
 
-export function chartStatistics(accounts: Account[] = CHART_OF_ACCOUNTS) {
+function chartStatistics(accounts: Account[] = CHART_OF_ACCOUNTS) {
   const classes: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0 };
   let maxDepth = 0;
   let postable = 0;

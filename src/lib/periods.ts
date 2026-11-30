@@ -13,7 +13,7 @@
 // ============================================================================
 import type { AccountingPeriod, FiscalYear } from "./types";
 
-export type PlacementCode =
+type PlacementCode =
   | "ok"
   | "invalid-date"
   | "outside-fiscal-year"
@@ -21,7 +21,7 @@ export type PlacementCode =
   | "closed-period"
   | "ambiguous";
 
-export interface DatePlacement {
+interface DatePlacement {
   ok: boolean;
   code: PlacementCode;
   /** Message prêt à afficher, nommant la date et le motif. */
@@ -194,14 +194,14 @@ export function verrouEcriture(
   return { bloque: true, message: placement.message };
 }
 
-export interface PlacementAnomaly {
+interface PlacementAnomaly {
   entryId: string;
   number: string;
   date: string;
   reason: string;
 }
 
-export interface PlacementAudit {
+interface PlacementAudit {
   ok: boolean;
   checked: number;
   anomalies: PlacementAnomaly[];

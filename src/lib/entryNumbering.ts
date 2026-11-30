@@ -12,7 +12,7 @@
 // ============================================================================
 import type { JournalEntry } from "./types";
 
-export interface ParsedEntryNumber {
+interface ParsedEntryNumber {
   prefix: string;
   sequence: number | null;
   /** Suffixe d'extourne : "C" pour une contre-passation. */
@@ -67,7 +67,7 @@ export function nextEntryNumber(existing: string[], prefix: string, width = 4): 
   return candidate;
 }
 
-export interface NumberingAudit {
+interface NumberingAudit {
   ok: boolean;
   checked: number;
   duplicates: { number: string; count: number; entries: string[] }[];

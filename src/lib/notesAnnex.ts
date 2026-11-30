@@ -43,7 +43,7 @@ export interface AnnexNote {
   enteredAt?: string;
 }
 
-export interface AnnexControl {
+interface AnnexControl {
   id: string;
   label: string;
   level: "ok" | "warning" | "blocking";

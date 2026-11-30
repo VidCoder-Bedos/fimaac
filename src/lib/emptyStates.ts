@@ -38,7 +38,7 @@ export const SCREEN_LABELS: Record<ScreenId, string> = {
   note: "cette note",
 };
 
-export interface MissingStep {
+interface MissingStep {
   step: OnboardingStep;
   /** Phrase courte, prête à afficher sous un écran vide. */
   message: string;

@@ -154,7 +154,7 @@ export function storageSnapshot(): {
   return { usage: measureSerialized(JSON.stringify(state)), persistError, lastPersistedAt };
 }
 
-export function subscribe(cb: () => void): () => void {
+function subscribe(cb: () => void): () => void {
   listeners.add(cb);
   return () => {
     listeners.delete(cb);

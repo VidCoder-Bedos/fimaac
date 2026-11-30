@@ -34,7 +34,7 @@ export function buildBilan(ctx: EngineContext, period: Period): BilanResult {
 }
 
 /** §14 — Construit le Compte de Résultat pour une période. */
-export function buildResultat(ctx: EngineContext, period: Period): ResultatResult {
+function buildResultat(ctx: EngineContext, period: Period): ResultatResult {
   return {
     produits: R.RULE_TOTAL_PRODUITS(ctx, period),
     charges: R.RULE_TOTAL_CHARGES(ctx, period),
@@ -43,7 +43,7 @@ export function buildResultat(ctx: EngineContext, period: Period): ResultatResul
 }
 
 /** §15 — Construit le TFT pour une période (réutilise les mêmes soldes). */
-export function buildTFT(ctx: EngineContext, period: Period): TFTResult {
+function buildTFT(ctx: EngineContext, period: Period): TFTResult {
   return {
     caf: R.RULE_CAF(ctx, period),
     variationTresorerie: R.RULE_TRESORERIE_NETTE(ctx, "N") - R.RULE_TRESORERIE_NETTE(ctx, "N-1"),

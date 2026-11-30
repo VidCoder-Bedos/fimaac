@@ -45,7 +45,7 @@ export function gridIsEmpty(grid: unknown[][]): boolean {
   return grid.every((row) => row.every((cell) => String(cell ?? "").trim() === ""));
 }
 
-export interface WorkbookGridResult {
+interface WorkbookGridResult {
   ok: boolean;
   grid: unknown[][];
   /** Nom de la feuille lue (la première). */

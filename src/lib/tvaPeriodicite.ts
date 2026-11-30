@@ -12,7 +12,7 @@
 // donnée à inventer.
 // ============================================================================
 
-export type PeriodiciteTva = "mensuelle" | "trimestrielle";
+type PeriodiciteTva = "mensuelle" | "trimestrielle";
 
 /**
  * Seuil de CA au-delà duquel la périodicité trimestrielle doit être re-vérifiée.
@@ -21,7 +21,7 @@ export type PeriodiciteTva = "mensuelle" | "trimestrielle";
  */
 export const SEUIL_TRIMESTRIEL_DEFAUT = 50_000_000;
 
-export interface RecommandationPeriodicite {
+interface RecommandationPeriodicite {
   periodiciteActuelle: PeriodiciteTva;
   caAnnuel: number;
   seuil: number;

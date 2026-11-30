@@ -12,7 +12,7 @@
 // ============================================================================
 import type { AccountingPeriod, FiscalYear } from "./types";
 
-export interface ControleClotureExercice {
+interface ControleClotureExercice {
   exercice: FiscalYear;
   /** Vrai si l'exercice peut être clos : aucun blocage. */
   ok: boolean;
@@ -30,7 +30,7 @@ export interface ControleClotureExercice {
   declarations: number;
 }
 
-export interface ControleClotureExerciceInput {
+interface ControleClotureExerciceInput {
   exercice: FiscalYear;
   /** Périodes du dossier (le module filtre sur l'exercice et la société). */
   periodes: AccountingPeriod[];

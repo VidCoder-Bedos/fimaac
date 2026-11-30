@@ -313,7 +313,7 @@ export async function parseBalance6(file: File): Promise<Balance6> {
 }
 
 // ---------------- Contrôles de cohérence ----------------
-export interface CoherenceLine { cat: string; ref: string; label: string; etatN: number; noteN: number; ecartN: number; etatN1: number; noteN1: number; ecartN1: number; status: "OK!" | "Déséquilibré" | "Avertissement"; sheet: string; detail: string; }
+interface CoherenceLine { cat: string; ref: string; label: string; etatN: number; noteN: number; ecartN: number; etatN1: number; noteN1: number; ecartN1: number; status: "OK!" | "Déséquilibré" | "Avertissement"; sheet: string; detail: string; }
 export interface CoherenceReport { lines: CoherenceLine[]; score: number; okCount: number; koCount: number; warnCount: number; }
 
 function statusOf(ecart: number): "OK!" | "Déséquilibré" {

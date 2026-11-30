@@ -37,7 +37,7 @@ export const FEC_COLUMNS = [
   "Idevise",
 ] as const;
 
-export const JOURNAL_LABELS: Record<string, string> = {
+const JOURNAL_LABELS: Record<string, string> = {
   purchases: "Journal des achats",
   sales: "Journal des ventes",
   bank: "Journal de banque",
@@ -46,7 +46,7 @@ export const JOURNAL_LABELS: Record<string, string> = {
   misc: "Opérations diverses",
 };
 
-export interface FecControl {
+interface FecControl {
   id: string;
   label: string;
   level: "ok" | "warning" | "blocking";
@@ -64,7 +64,7 @@ export interface FecScope {
   endDate: string;   // AAAA-MM-JJ inclus
 }
 
-export interface FecReport {
+interface FecReport {
   header: string[];
   rows: string[][];
   /** Contenu complet du fichier, prêt à télécharger. */

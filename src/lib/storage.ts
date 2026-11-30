@@ -26,7 +26,7 @@ export const QUOTA_WARN_RATIO = 0.8;
 /** Seuil critique : la sauvegarde peut échouer à la prochaine écriture. */
 export const QUOTA_CRITICAL_RATIO = 0.95;
 
-export type StorageLevel = "ok" | "warn" | "critical";
+type StorageLevel = "ok" | "warn" | "critical";
 
 export interface StorageUsage {
   bytes: number;

@@ -100,7 +100,7 @@ function NewRequestModal({ acteId, companyId, orgId, onClose, onDone }: { acteId
   return (<Modal open onClose={onClose} title={`${acte.icon} ${acte.label}`} size="lg"><p className="mb-4 text-sm text-slate-500">{acte.desc}</p><div className="grid gap-4 sm:grid-cols-2">{acte.fields.map((f) => (<div key={f.key} className={f.half ? "" : "sm:col-span-2"}><Field label={f.label} required={f.required}><FieldInput f={f} value={fields[f.key] || ""} onChange={(v) => set(f.key, v)} /></Field></div>))}</div><div className="mt-5 flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={submit}><Send size={15} /> Envoyer</Button></div></Modal>);
 }
 
-export function FieldInput({ f, value, onChange }: { f: FieldDef; value: string; onChange: (v: string) => void }) {
+function FieldInput({ f, value, onChange }: { f: FieldDef; value: string; onChange: (v: string) => void }) {
   if (f.type === "textarea") return <Textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={f.placeholder} rows={3} />;
   if (f.type === "select") return <Select value={value} onChange={(e) => onChange(e.target.value)}><option value="">—</option>{f.options?.map((o) => <option key={o}>{o}</option>)}</Select>;
   return <Input type={f.type === "year" || f.type === "number" || f.type === "amount" ? "text" : f.type} inputMode={f.type === "year" || f.type === "number" || f.type === "amount" ? "numeric" : undefined} value={value} onChange={(e) => onChange(e.target.value)} placeholder={f.placeholder} />;

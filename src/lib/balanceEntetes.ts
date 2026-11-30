@@ -21,7 +21,7 @@
 // Cette lecture ne devine rien : une colonne non reconnue reste `-1`.
 // ============================================================================
 
-export type PeriodeColonne = "n" | "n1";
+type PeriodeColonne = "n" | "n1";
 
 export interface EntetesBalance {
   code: number;
@@ -43,7 +43,7 @@ export interface EntetesBalance {
   montants: number;
 }
 
-export const ENTETES_VIDES: EntetesBalance = {
+const ENTETES_VIDES: EntetesBalance = {
   code: -1, label: -1,
   mouvementDebitN: -1, mouvementCreditN: -1, mouvementDebitN1: -1, mouvementCreditN1: -1,
   soldeDebitN: -1, soldeCreditN: -1, soldeDebitN1: -1, soldeCreditN1: -1,

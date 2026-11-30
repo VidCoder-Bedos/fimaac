@@ -12,7 +12,7 @@
 import type { BalanceRow } from "./liasse";
 import type { TaxAdjustment } from "./types";
 
-export interface SuggestionRule {
+interface SuggestionRule {
   id: string;
   /** Libellé proposé pour le retraitement. */
   label: string;

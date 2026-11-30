@@ -8,7 +8,7 @@
 import { loadXlsxSafe, listSheetNames, countFormulas } from "./xlsx-sanitizer";
 
 /** Feuilles clés attendues dans un classeur GUDEF. */
-export const KEY_SHEETS = [
+const KEY_SHEETS = [
   "BALANCE N",
   "BALANCE N-1",
   "COMPTE DE RESULTAT",
@@ -30,7 +30,7 @@ const KEY_MATCHERS: { key: (typeof KEY_SHEETS)[number]; re: RegExp }[] = [
 ];
 
 /** Radiographie d'une feuille — consommée par la page Liasse (lot 8). */
-export interface SheetAudit {
+interface SheetAudit {
   name: string;
   key: boolean;
   rows: number;
@@ -43,7 +43,7 @@ export interface SheetAudit {
   formulaSamples: string[];
 }
 
-export interface WorkbookAuditSummary {
+interface WorkbookAuditSummary {
   fileName: string;
   sheets: number;
   formulas: number;
@@ -214,9 +214,9 @@ export async function downloadWorkbookWb(
 }
 
 /** Entrée de patch : "Feuille!Cellule" → valeur (texte ou nombre). */
-export type PatchInputMap = Record<string, string | number>;
+type PatchInputMap = Record<string, string | number>;
 
-export interface PatchResult {
+interface PatchResult {
   /** Classeur chargé, prêt pour export. */
   workbook: { xlsx: { writeBuffer: () => Promise<ArrayBuffer> } };
   /** Cellules d'entrée écrites. */

@@ -40,14 +40,14 @@ export interface CompanyProfile {
 
 
 // ==================== RÉCONCILIATION TVA ====================
-export interface VatAnomaly {
+interface VatAnomaly {
   code: string;
   level: "info" | "warning" | "critical";
   message: string;
   amount?: number;
 }
 
-export interface VatReconciliationResult {
+interface VatReconciliationResult {
   /** CA comptable (classe 7). */
   caComptable: number;
   /** CA théorique déduit de la TVA collectée. */

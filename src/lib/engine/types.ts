@@ -35,7 +35,7 @@ export interface EngineContext {
 
 
 /** Entrée de traçabilité (source → résultat). */
-export interface TraceEntry {
+interface TraceEntry {
   ruleId: string;
   period: Period;
   result: number;

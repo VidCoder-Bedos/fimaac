@@ -20,7 +20,7 @@ import {
  * P0-2 : le moteur ne calcule plus l'IS ni la TVA lui-même — il alimente
  * `lib/fiscalite.ts`, partagé avec la page Fiscalité et les déclarations.
  */
-export function fiscalBaseFromCtx(ctx: EngineContext, p: "N" | "N-1" = "N"): FiscalBase {
+function fiscalBaseFromCtx(ctx: EngineContext, p: "N" | "N-1" = "N"): FiscalBase {
   const rows = p === "N" ? ctx.balanceN : ctx.balanceN1;
   const moves = new Map<string, { debit: number; credit: number }>();
   for (const r of rows) {

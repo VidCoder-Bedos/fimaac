@@ -20,21 +20,21 @@
 // ============================================================================
 import type { BalanceRow } from "./liasse";
 
-export interface TafireFlux {
+interface TafireFlux {
   label: string;
   amount: number;
   /** Comptes ou agrégats justifiant le montant. */
   basis: string;
 }
 
-export interface TafireZone {
+interface TafireZone {
   id: "a" | "b" | "c";
   label: string;
   fluxes: TafireFlux[];
   total: number;
 }
 
-export interface TafireControl {
+interface TafireControl {
   id: string;
   label: string;
   level: "ok" | "warning" | "blocking";
@@ -88,7 +88,7 @@ const ACCOUNTS = {
   capitaux: ["10", "11", "12", "14", "15"],
 } as const;
 
-export interface WorkingCapitalSplit {
+interface WorkingCapitalSplit {
   stocks: number;
   creances: number;
   dettes: number;

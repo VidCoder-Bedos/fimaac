@@ -209,7 +209,7 @@ function addIdBlock(ws: ExcelJS.Worksheet, info: { name: string; nif: string; rc
 }
 
 /** P44 — options d'export : la liquidation entre dans le classeur. */
-export interface LiasseExportOptions {
+interface LiasseExportOptions {
   liquidation?: LiquidationOptions;
 }
 
@@ -448,7 +448,7 @@ export async function downloadWorkbook(wb: ExcelJS.Workbook, name: string) {
 // ============================================================================
 
 
-export interface LiquidationIS {
+interface LiquidationIS {
   resultatFiscal: number;
   chiffreAffaires: number;
   /** H12 — minimum de perception (ROUNDDOWN à la dizaine) */
@@ -508,7 +508,7 @@ export function computeLiquidationIS(
 // ============================================================================
 // 8b. RÉSULTAT FISCAL — DOCUMENT 4 (feuille "Résultat fiscal", 12 formules)
 // ============================================================================
-export interface ResultatFiscalResult {
+interface ResultatFiscalResult {
   /** D6 = CR!I51 — résultat comptable */
   resultatComptable: number;
   /** D32 = SUM(D9:D31) — total réintégrations */
@@ -555,7 +555,7 @@ export function computeResultatFiscal(input: {
 // ============================================================================
 // 9. LIQUIDATION DP — DOCUMENT 1/4 (feuille Liquidation DP, 4018 formules)
 // ============================================================================
-export interface LiquidationDP {
+interface LiquidationDP {
   secteur: string;
   caTotal: number;
   tauxEffectif: number;

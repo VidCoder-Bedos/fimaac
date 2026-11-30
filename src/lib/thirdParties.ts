@@ -27,7 +27,7 @@ export function collectiveOf(accountCode: string): string {
   return String(accountCode ?? "").slice(0, 3);
 }
 
-export interface MissingTierLine {
+interface MissingTierLine {
   entryId: string;
   entryNumber: string;
   date: string;
@@ -38,7 +38,7 @@ export interface MissingTierLine {
   amount: number;
 }
 
-export interface MissingTierGroup {
+interface MissingTierGroup {
   accountId: string;
   collective: string;
   expectedType: "customer" | "supplier" | null;
@@ -161,7 +161,7 @@ export function describeAssignment(group: MissingTierGroup, tier: ThirdParty): s
 // ============================================================================
 
 /** Une ligne d'écriture telle qu'elle arrive à l'action. */
-export interface LigneTiers {
+interface LigneTiers {
   accountId: string;
   tierId?: string | null;
 }

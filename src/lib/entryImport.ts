@@ -22,14 +22,14 @@
 import { parseMontant } from "./montant";
 import { parseDate } from "./date";
 
-export interface EntryImportLine {
+interface EntryImportLine {
   accountId: string;
   label: string;
   debit: number;
   credit: number;
 }
 
-export interface EntryImportEntry {
+interface EntryImportEntry {
   /** Date ISO AAAA-MM-JJ, validée. */
   date: string;
   /** Numéro de pièce, repris du fichier. */
@@ -43,14 +43,14 @@ export interface EntryImportEntry {
   rows: number[];
 }
 
-export interface EntryImportIssue {
+interface EntryImportIssue {
   /** Numéro de ligne du fichier (1-based), 0 pour un problème global. */
   row: number;
   level: "error" | "warning";
   message: string;
 }
 
-export interface EntryImportResult {
+interface EntryImportResult {
   ok: boolean;
   entries: EntryImportEntry[];
   issues: EntryImportIssue[];
@@ -136,7 +136,7 @@ export function parseImportDate(raw: unknown): string | null {
   return parseDate(raw);
 }
 
-export interface EntryImportOptions {
+interface EntryImportOptions {
   /** Comptes du plan : un code absent est refusé (le plan est la référence). */
   accounts?: { code: string }[];
   /** Codes de journaux connus : un code inconnu bascule en « OD » avec avertissement. */

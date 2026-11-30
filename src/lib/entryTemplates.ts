@@ -8,7 +8,7 @@
 import type { JournalType } from "./journals";
 
 /** Ligne d'un modèle d'écriture. */
-export interface TemplateLineDef {
+interface TemplateLineDef {
   accountId: string;
   label: string;
   debit: number;
@@ -19,7 +19,7 @@ export interface TemplateLineDef {
   tierType?: "customer" | "supplier" | null;
 }
 
-export interface TemplateDef {
+interface TemplateDef {
   id: string;
   name: string;
   /** Code de journal recommandé (cf. journals.ts). */

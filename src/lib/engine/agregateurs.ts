@@ -66,10 +66,10 @@ export const RULE_TOTAL_ACTIF = (ctx: EngineContext, p: Period) =>
      RULE_BANQUE_CAISSE(ctx, p) + RULE_ECART_CONV_ACTIF(ctx, p));
 
 /** §13 — BILAN PASSIF */
-export const RULE_CAPITAL_SOCIAL = (ctx: EngineContext, p: Period) =>
+const RULE_CAPITAL_SOCIAL = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["101"], p, "credit");
 
-export const RULE_RESERVES = (ctx: EngineContext, p: Period) =>
+const RULE_RESERVES = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["106", "11", "118"], p, "credit") - aggregate(ctx, ["109", "129"], p, "debit");
 
 export const RULE_CAPITAUX_PROPRES = (ctx: EngineContext, p: Period) =>
@@ -79,7 +79,7 @@ export const RULE_CAPITAUX_PROPRES = (ctx: EngineContext, p: Period) =>
 // P0-1 (D-03) : 13 = résultat net comptabilisé (exercice déjà clôturé).
 // Sur un exercice en cours, 13 est vide : on retombe sur le résultat calculé,
 // jamais sur 0 — sinon le passif ne peut pas s'équilibrer.
-export const RULE_RESULTAT_POSTE = (ctx: EngineContext, p: Period) =>
+const RULE_RESULTAT_POSTE = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["13"], p, "credit");
 
 export const RULE_RESULTAT_PASSIF = (ctx: EngineContext, p: Period) => {
@@ -108,7 +108,7 @@ export const RULE_AUTRES_DETTES = (ctx: EngineContext, p: Period) =>
 export const RULE_TRESORERIE_PASSIF = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["513", "516", "518", "519"], p, "credit");
 
-export const RULE_ECART_CONV_PASSIF = (ctx: EngineContext, p: Period) =>
+const RULE_ECART_CONV_PASSIF = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["477"], p, "credit");
 
 export const RULE_TOTAL_PASSIF = (ctx: EngineContext, p: Period) =>
@@ -118,49 +118,49 @@ export const RULE_TOTAL_PASSIF = (ctx: EngineContext, p: Period) =>
   RULE_TRESORERIE_PASSIF(ctx, p) + RULE_ECART_CONV_PASSIF(ctx, p);
 
 /** Charges hors activités ordinaires (classe 8) : 81, 83, 85, 87 et divers. */
-export const RULE_CHARGES_HAO = (ctx: EngineContext, p: Period) =>
+const RULE_CHARGES_HAO = (ctx: EngineContext, p: Period) =>
   aggregateExcept(ctx, ["8"], ["82", "84", "86", "88"], p, "debit");
 
 /** Produits hors activités ordinaires (classe 8) : 82, 84, 86, 88 et divers. */
-export const RULE_PRODUITS_HAO = (ctx: EngineContext, p: Period) =>
+const RULE_PRODUITS_HAO = (ctx: EngineContext, p: Period) =>
   aggregateExcept(ctx, ["8"], ["81", "83", "85", "87"], p, "credit");
 
 /** §14 — COMPTE DE RÉSULTAT (SIG en cascade) */
-export const RULE_VENTES_MARCHANDISES = (ctx: EngineContext, p: Period) =>
+const RULE_VENTES_MARCHANDISES = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["701"], p, "credit");
 
-export const RULE_VENTES_PRODUITS = (ctx: EngineContext, p: Period) =>
+const RULE_VENTES_PRODUITS = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["702"], p, "credit");
 
-export const RULE_TRAVAUX_SERVICES = (ctx: EngineContext, p: Period) =>
+const RULE_TRAVAUX_SERVICES = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["703", "704", "705", "706"], p, "credit");
 
-export const RULE_PRODUITS_ACCESSOIRES = (ctx: EngineContext, p: Period) =>
+const RULE_PRODUITS_ACCESSOIRES = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["707"], p, "credit");
 
-export const RULE_CHIFFRE_AFFAIRES = (ctx: EngineContext, p: Period) =>
+const RULE_CHIFFRE_AFFAIRES = (ctx: EngineContext, p: Period) =>
   RULE_VENTES_MARCHANDISES(ctx, p) + RULE_VENTES_PRODUITS(ctx, p) +
   RULE_TRAVAUX_SERVICES(ctx, p) + RULE_PRODUITS_ACCESSOIRES(ctx, p);
 
-export const RULE_VARIATION_STOCKS = (ctx: EngineContext, p: Period) =>
+const RULE_VARIATION_STOCKS = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["71"], p, "credit");
 
-export const RULE_PRODUCTION_IMMOBILISEE = (ctx: EngineContext, p: Period) =>
+const RULE_PRODUCTION_IMMOBILISEE = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["72"], p, "credit");
 
-export const RULE_SUBVENTIONS_EXPLOIT = (ctx: EngineContext, p: Period) =>
+const RULE_SUBVENTIONS_EXPLOIT = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["74"], p, "credit");
 
-export const RULE_AUTRES_PRODUITS = (ctx: EngineContext, p: Period) =>
+const RULE_AUTRES_PRODUITS = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["75"], p, "credit");
 
-export const RULE_PRODUITS_FINANCIERS = (ctx: EngineContext, p: Period) =>
+const RULE_PRODUITS_FINANCIERS = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["76"], p, "credit");
 
-export const RULE_REPRISES_AMORT_PROV = (ctx: EngineContext, p: Period) =>
+const RULE_REPRISES_AMORT_PROV = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["78"], p, "credit");
 
-export const RULE_TRANSFER_EXPLOIT = (ctx: EngineContext, p: Period) =>
+const RULE_TRANSFER_EXPLOIT = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["791"], p, "credit");
 
 export const RULE_TOTAL_PRODUITS = (ctx: EngineContext, p: Period) =>
@@ -170,39 +170,39 @@ export const RULE_TOTAL_PRODUITS = (ctx: EngineContext, p: Period) =>
   RULE_REPRISES_AMORT_PROV(ctx, p) + RULE_TRANSFER_EXPLOIT(ctx, p) +
   RULE_PRODUITS_HAO(ctx, p);
 
-export const RULE_ACHATS_MARCHANDISES = (ctx: EngineContext, p: Period) =>
+const RULE_ACHATS_MARCHANDISES = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["601"], p, "debit");
 
-export const RULE_VAR_STOCK_MARCHANDISES = (ctx: EngineContext, p: Period) =>
+const RULE_VAR_STOCK_MARCHANDISES = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["6031"], p, "debit");
 
-export const RULE_ACHATS_MATIERES = (ctx: EngineContext, p: Period) =>
+const RULE_ACHATS_MATIERES = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["602"], p, "debit");
 
-export const RULE_AUTRES_ACHATS = (ctx: EngineContext, p: Period) =>
+const RULE_AUTRES_ACHATS = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["605", "606", "607", "608"], p, "debit");
 
-export const RULE_TRANSPORTS = (ctx: EngineContext, p: Period) =>
+const RULE_TRANSPORTS = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["61"], p, "debit");
 
 // P0-1 (D-29) : le plan embarqué donne 62 + 63 = services extérieurs A et B,
 // 64 = impôts et taxes, 66 = charges de personnel, 67 = frais financiers.
-export const RULE_SERVICES_EXTERIEURS = (ctx: EngineContext, p: Period) =>
+const RULE_SERVICES_EXTERIEURS = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["62", "63"], p, "debit");
 
-export const RULE_IMPOTS_TAXES = (ctx: EngineContext, p: Period) =>
+const RULE_IMPOTS_TAXES = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["64"], p, "debit");
 
-export const RULE_AUTRES_CHARGES = (ctx: EngineContext, p: Period) =>
+const RULE_AUTRES_CHARGES = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["65"], p, "debit");
 
-export const RULE_CHARGES_PERSONNEL = (ctx: EngineContext, p: Period) =>
+const RULE_CHARGES_PERSONNEL = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["66"], p, "debit");
 
-export const RULE_FRAIS_FINANCIERS = (ctx: EngineContext, p: Period) =>
+const RULE_FRAIS_FINANCIERS = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["67"], p, "debit");
 
-export const RULE_DOTATIONS_AMORT_PROV = (ctx: EngineContext, p: Period) =>
+const RULE_DOTATIONS_AMORT_PROV = (ctx: EngineContext, p: Period) =>
   aggregate(ctx, ["68", "69"], p, "debit");
 
 export const RULE_TOTAL_CHARGES = (ctx: EngineContext, p: Period) =>

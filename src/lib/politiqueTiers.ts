@@ -10,9 +10,9 @@
 
 import type { Company, Organization } from "./types";
 
-export type OriginePolitique = "dossier" | "cabinet" | "aucune";
+type OriginePolitique = "dossier" | "cabinet" | "aucune";
 
-export interface PolitiqueTiers {
+interface PolitiqueTiers {
   /** Faut-il un tiers sur chaque ligne 40x/41x pour valider une pièce ? */
   exige: boolean;
   /** D'où vient la réponse : réglage du dossier, du cabinet, ou nulle part. */

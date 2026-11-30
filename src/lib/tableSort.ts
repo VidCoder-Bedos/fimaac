@@ -11,7 +11,7 @@
 // valeurs vides toujours en fin de liste quel que soit le sens.
 // ============================================================================
 
-export type SortDirection = "asc" | "desc";
+type SortDirection = "asc" | "desc";
 export type SortState = { key: string; direction: SortDirection } | null;
 
 /** Bascule : colonne nouvelle → croissant, même colonne → décroissant, puis retour à l'ordre d'origine. */
@@ -58,7 +58,7 @@ export function compareValues(a: unknown, b: unknown): number {
  * décroissant — sinon la première ligne d'un tri descendant serait toujours une
  * ligne sans donnée.
  */
-export type RowComparator = (a: unknown, b: unknown) => number;
+type RowComparator = (a: unknown, b: unknown) => number;
 
 /**
  * P33 — Un **code** se compare comme un code, pas comme un nombre.

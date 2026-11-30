@@ -1,7 +1,7 @@
 // FIMAAC — Domain types (TypeScript strict)
 // OHADA / SYSCOHADA révisé — Togo 🇹🇬 (XOF)
-export type ID = string;
-export type CountryCode = "TG" | "BJ" | "CI" | "SN" | "BF";
+type ID = string;
+type CountryCode = "TG" | "BJ" | "CI" | "SN" | "BF";
 export type AccountClass = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
 export interface Account {
@@ -216,7 +216,7 @@ export interface JournalEntryLine {
   letter?: string | null;
 }
 
-export interface StockItem {
+interface StockItem {
   id: ID;
   companyId: ID;
   name: string;
@@ -279,7 +279,7 @@ export interface RegulatoryVersion {
   notes?: string;
 }
 
-export interface TaxRuleV2 {
+interface TaxRuleV2 {
   id: ID;
   versionId: ID;
   code: string;
@@ -323,7 +323,7 @@ export interface SocialRule {
   source: string;
 }
 
-export interface DeclarationTemplate {
+interface DeclarationTemplate {
   id: ID;
   versionId: ID;
   organism: "OTR" | "CNSS" | "AMU" | "OTHER";
@@ -336,7 +336,7 @@ export interface DeclarationTemplate {
   active: boolean;
 }
 
-export interface PayrollComponent {
+interface PayrollComponent {
   id: ID;
   code: string;
   label: string;
@@ -349,7 +349,7 @@ export interface PayrollComponent {
   active: boolean;
 }
 
-export interface DeclarationWorkflow {
+interface DeclarationWorkflow {
   id: ID;
   companyId: ID;
   templateCode: string;
@@ -369,7 +369,7 @@ export interface DeclarationWorkflow {
   updatedAt: string;
 }
 
-export interface ReconRule {
+interface ReconRule {
   id: ID;
   organizationId: ID;
   label: string;
@@ -378,7 +378,7 @@ export interface ReconRule {
   amount: number;
 }
 
-export interface PermanentDoc {
+interface PermanentDoc {
   id: ID;
   companyId: ID;
   name: string;
@@ -387,7 +387,7 @@ export interface PermanentDoc {
   note: string;
 }
 
-export type EntryStatus =
+type EntryStatus =
   | "draft"
   | "in_review"
   | "validated"
@@ -480,7 +480,7 @@ export interface DocumentItem {
   linkedEntryId: ID | null;
 }
 
-export interface BankAccount {
+interface BankAccount {
   id: ID;
   companyId: ID;
   bankName: string;
@@ -500,7 +500,7 @@ export interface BankTransaction {
   matchedEntryId: ID | null;
 }
 
-export interface FixedAsset {
+interface FixedAsset {
   id: ID;
   companyId: ID;
   name: string;
@@ -656,7 +656,7 @@ export interface AuditLog {
   hash?: string;
 }
 
-export interface ChatMessage {
+interface ChatMessage {
   id: ID;
   conversationId: ID;
   role: "user" | "assistant";
@@ -667,7 +667,7 @@ export interface ChatMessage {
   verified: boolean;
 }
 
-export interface Conversation {
+interface Conversation {
   id: ID;
   userId: ID;
   title: string;
@@ -708,7 +708,7 @@ export interface ComplianceIssue {
   resolved: boolean;
 }
 
-export type RequestStatus = "to_request" | "sent" | "partial" | "received" | "overdue";
+type RequestStatus = "to_request" | "sent" | "partial" | "received" | "overdue";
 
 export interface DocumentRequest {
   id: ID;
@@ -776,7 +776,7 @@ export interface ClientRequest {
   updatedAt: string;
 }
 
-export interface TemplateLine {
+interface TemplateLine {
   accountId: string;
   label: string;
   debit: number;
@@ -836,7 +836,7 @@ export interface FSSession {
   updatedAt: string;
 }
 
-export interface BalanceRowLite { code: string; label: string; debit: number; credit: number; }
+interface BalanceRowLite { code: string; label: string; debit: number; credit: number; }
 
 /**
  * P10 — Retraitement fiscal du résultat.

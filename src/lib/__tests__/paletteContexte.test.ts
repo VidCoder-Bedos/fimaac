@@ -189,7 +189,9 @@ describe("P95 > la palette branche bien l'écran et l'historique", () => {
   it("lit la route courante et place ses commandes avant la navigation", () => {
     expect(src).toContain("useLocation()");
     expect(src).toContain("commandesDeLEcran(pathname)");
-    expect(src.indexOf("[...ecran, ...historique, ...STATIC_COMMANDS]")).toBeGreaterThan(0);
+    // Les commandes de l'écran passent avant la navigation et les actions (la
+    // sélection de la P97 vient encore avant, quand elle existe).
+    expect(src.indexOf("...ecran, ...historique, ...STATIC_COMMANDS")).toBeGreaterThan(0);
   });
 
   it("mémorise la commande exécutée", () => {

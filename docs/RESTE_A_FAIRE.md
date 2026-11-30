@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #104.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #105.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -93,6 +93,7 @@
 | P87 | **Exports internes refermés** : `retirer-exports-morts.mjs --internes` retire le mot `export` de ce que personne n'importe (225 sur 69 fichiers, sur l'AST) ; garde-fou de test à **0 interne** ; 1 type réellement mort supprimé | #102 |
 | P88 | **Noms accessibles** : `scripts/audit-aria.mjs` (`npm run audit:aria`) lit l'arbre syntaxique et exige **0** contrôle ou bouton muet ; 55 oublis nommés dans 18 fichiers (ligne d'écriture, corbeilles, calendrier, recherches, dossier actif) ; garde-fou de test | #103 |
 | P89 | **Exercice N-2** : la période d'une colonne se lit **avant** sa catégorie ; N-2 et au-delà sont nommées et écartées (jamais reclassées en N), les deux lecteurs disent l'écart et **refusent** un fichier sans exercice courant ; une colonne au créneau déjà pris ne glisse plus vers les mouvements | #104 |
+| P90 | **Repli des balances** : plus de disposition à six colonnes imposée — solde signé pour 2/3 colonnes (le signe n'est plus jeté), deux colonnes numériques supposées débit/crédit à l'import (les montants entiers ressemblaient à des codes), excédent nommé au-delà de 6, refus explicite quand la forme ne suffit pas ; test d'accord entre les deux lecteurs | #105 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -382,7 +383,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     sont préférés aux mouvements (une balance « Débit · Crédit · SD · SC » était
     lue de travers), N et N-1 sont reconnus, le repli positionnel est annoncé, les
     lignes écartées sont listées avec leur motif et un fichier illisible est
-    refusé explicitement. ~~Le même lecteur partout~~ — **fait (PR #84)** : le
+    refusé explicitement. ~~Le repli positionnel devinait~~ — **fait (PR #105)** :
+    il lit la forme du fichier (2/3 colonnes = solde signé, le signe n'est plus
+    jeté ; 4 à 6 = disposition supposée annoncée ; au-delà, excédent nommé) et
+    refuse ce qu'il ne peut pas trancher ; l'import lit enfin une balance
+    « Compte · Libellé · Débit · Crédit » sans en-tête (2 lignes au lieu de 0). ~~Le même lecteur partout~~ — **fait (PR #84)** : le
     **jugement sur un montant** et la normalisation d'en-tête sont uniques
     (`balanceImport`), `balance6` les importe ; deux bugs réels corrigés
     (`500 000 D` refusé d'un côté et lu de l'autre, `12,345` lu 12) ; garde

@@ -167,6 +167,8 @@ export function parseBalance6Grid(grid: string[][]): Balance6GridResult {
   let mapping: Balance6Mapping = { ...EMPTY_MAPPING };
   let layout: Balance6GridResult["layout"] = "positionnel";
   let described = "";
+  /** P90 — repli impossible : le fichier n'a pas la forme d'une balance. */
+  let repliTropEtroit = false;
 
   if (hints) {
     const built = mappingDepuisEntetes(hints);
@@ -200,12 +202,47 @@ export function parseBalance6Grid(grid: string[][]): Balance6GridResult {
       warnings.push("Aucune colonne N-1 reconnue : l'exercice précédent sera vide (les contrôles comparatifs seront sans objet).");
     }
   } else {
-    // Repli historique : « Compte · Libellé · SD N · SC N · SD N-1 · SC N-1 ».
-    mapping = { ...EMPTY_MAPPING, code: 0, label: 1, debitN: 2, creditN: 3, debitN1: 4, creditN1: 5 };
-    warnings.push(
-      "Aucun en-tête lisible : disposition supposée « Compte · Libellé · Solde débiteur N · Solde créditeur N · Solde débiteur N-1 · Solde créditeur N-1 ». "
-      + "Vérifiez les soldes affichés avant de produire la liasse.",
-    );
+    // P90 — le repli positionnel ne devine pas le côté.
+    //
+    // Il supposait toujours six colonnes, quelle que soit la largeur du fichier :
+    // une balance « Compte · Libellé · Solde signé » (trois colonnes) voyait son
+    // signe jeté (`Math.abs`) et **tous ses crédits devenaient des débits** —
+    // 4011 Fournisseurs à « -774 000 » sortait à 774 000 au débit. Et un fichier
+    // d'une ou deux colonnes était lu comme s'il en avait six.
+    const largeur = grid.reduce((w, r) => Math.max(w, (r || []).length), 0);
+    // Deux colonnes : « Compte · Montant ». Trois : « Compte · Libellé · Montant ».
+    const indexMontant = largeur === 2 ? 1 : 2;
+    const colonneSolde = grid
+      .map((r) => (r || [])[indexMontant])
+      .filter((v) => !blank(v))
+      .map((v) => montantExact(v));
+    const numerique = colonneSolde.length > 0 && colonneSolde.every((n) => n !== null);
+
+    if (largeur <= 3 && numerique) {
+      // Une seule colonne de montants : le signe décide du côté, comme dans
+      // `balanceImport`. Même lecture des deux côtés, même résultat.
+      mapping = { ...EMPTY_MAPPING, code: 0, label: largeur === 2 ? -1 : 1, creditN: indexMontant, soldeN: indexMontant };
+      layout = "solde";
+      warnings.push(
+        largeur === 2
+          ? "Aucun en-tête lisible : deux colonnes lues comme « Compte · Solde signé » — "
+            + "le signe décide du côté (positif au débit, négatif au crédit). Vérifiez les soldes affichés."
+          : "Aucun en-tête lisible : trois colonnes lues comme « Compte · Libellé · Solde signé » — "
+            + "le signe décide du côté (positif au débit, négatif au crédit). Vérifiez les soldes affichés.",
+      );
+    } else if (largeur < 4) {
+      repliTropEtroit = true;
+    } else {
+      // Repli historique : « Compte · Libellé · SD N · SC N · SD N-1 · SC N-1 ».
+      mapping = { ...EMPTY_MAPPING, code: 0, label: 1, debitN: 2, creditN: 3, debitN1: 4, creditN1: 5 };
+      warnings.push(
+        "Aucun en-tête lisible : disposition supposée « Compte · Libellé · Solde débiteur N · Solde créditeur N · Solde débiteur N-1 · Solde créditeur N-1 ». "
+        + "Vérifiez les soldes affichés avant de produire la liasse.",
+      );
+      if (largeur > 6) {
+        warnings.push(`${largeur - 6} colonne(s) au-delà de la 6e ignorée(s) : elles ne sont pas lues et ne sont pas comptées.`);
+      }
+    }
   }
 
   const n: Balance6Row[] = [];
@@ -294,6 +331,12 @@ export function parseBalance6Grid(grid: string[][]): Balance6GridResult {
         ? "Fichier vide : aucune ligne à lire."
         : "Aucun compte lu dans cette balance. Vérifiez qu'une colonne contient les numéros de compte et qu'une autre contient des montants.",
     );
+    if (repliTropEtroit) {
+      errors.push(
+        "Aucun en-tête et moins de quatre colonnes : une balance attend au minimum « Compte · Libellé · Débit · Crédit » "
+        + "(ou trois colonnes dont un solde signé). Fichier refusé plutôt que deviné.",
+      );
+    }
   }
   if (n.length > 0 && Math.abs(totals.ecartN) >= 1) {
     warnings.push(`Balance N déséquilibrée : débit ${totals.debitN.toLocaleString("fr-FR")} ≠ crédit ${totals.creditN.toLocaleString("fr-FR")} (écart ${totals.ecartN.toLocaleString("fr-FR")}).`);

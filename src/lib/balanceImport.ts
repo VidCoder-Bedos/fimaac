@@ -251,6 +251,16 @@ export function parseBalanceGrid(grid: unknown[][], opts: { source?: string } = 
       const nums = stats
         .filter((st) => !excluded.has(st.index) && st.numberHits / Math.max(1, st.filled) >= 0.5)
         .map((st) => st.index);
+      // P90 — une balance « Compte · Libellé · Débit · Crédit » sans en-tête ne
+      // rendait **aucune** ligne : ses montants entiers (`5 000`) ressemblent à
+      // des codes de compte, donc n'étaient comptés ni comme nombres ni comme
+      // texte. Quand il ne reste que **deux** colonnes après le compte et le
+      // libellé, et qu'elles sont numériques, l'ordre débit puis crédit est
+      // supposé — et dit. Au-delà de deux, on ne devine pas : un fichier à six
+      // colonnes sans en-tête reste ambigu (soldes N, N-1 ? mouvements ?).
+      const restantes = nums.length === 0
+        ? stats.filter((st) => !excluded.has(st.index) && (st.numberHits + st.codeHits) / Math.max(1, st.filled) >= 0.5)
+        : [];
       if (nums.length >= 2) {
         map.debit = nums[0];
         map.credit = nums[1];
@@ -258,8 +268,18 @@ export function parseBalanceGrid(grid: unknown[][], opts: { source?: string } = 
           `Hypothèse : deux colonnes de montants sans en-tête → débit (colonne ${nums[0] + 1}), crédit (colonne ${nums[1] + 1}). Vérifiez l'ordre du fichier.`,
         );
         warnings.push("Colonnes de montants déduites de leur position : contrôle visuel conseillé.");
-      } else if (nums.length === 1) {
-        map.solde = nums[0];
+      } else if (restantes.length === 2) {
+        map.debit = restantes[0].index;
+        map.credit = restantes[1].index;
+        signals.push(
+          `Hypothèse : deux colonnes de montants sans en-tête → débit (colonne ${map.debit + 1}), crédit (colonne ${map.credit + 1}). `
+          + "Les montants entiers ressemblent à des codes de compte : contrôle visuel conseillé.",
+        );
+        warnings.push("Colonnes de montants déduites de leur position : vérifiez que la première est bien le débit.");
+      } else if (nums.length === 1 || restantes.length === 1) {
+        // P90 — une colonne unique de montants, même entière (« 5 000 »), est un
+        // solde signé : c'est aussi ce que fait `balance6` sur trois colonnes.
+        map.solde = nums.length === 1 ? nums[0] : restantes[0].index;
         signals.push("Hypothèse : une seule colonne de montants → solde signé (positif = débit, négatif = crédit).");
         warnings.push("Solde signé interprété : positif au débit, négatif au crédit.");
       }

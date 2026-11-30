@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, ArrowRight, CornerDownLeft, Building2, FileText, BookOpen, ListChecks, Monitor, History } from "lucide-react";
+import { Search, ArrowRight, CornerDownLeft, Building2, FileText, BookOpen, ListChecks, Monitor, History, CheckSquare } from "lucide-react";
 import { companiesForUser } from "../lib/scope";
 import { useDB } from "../lib/store";
 import { useAuth } from "../lib/auth";
@@ -10,6 +10,11 @@ import { setCurrentCompany } from "../lib/actions";
 import { STATIC_COMMANDS, rankCommands, groupCommands, type Command } from "../lib/commands";
 import { COMMANDES_ECRAN, GROUPE_RECENTS, commandesDeLEcran, nomEcran } from "../lib/commandesEcran";
 import { CLE_RECENTS, ajouterRecente, commandesRecentes, lireRecentes, serialiserRecentes } from "../lib/paletteHistorique";
+import { effacerSelection, selectionDeLEcran, useSelectionPartagee } from "../lib/selectionPartagee";
+import { phraseResultat, traiterEnLot } from "../lib/selection";
+import { setEntryStatus } from "../lib/actions";
+import { hasPermission } from "../lib/permissions";
+import { toastError, toastSuccess } from "../lib/toast";
 
 /**
  * P95 — ce que l'historique a le droit de reproposer : les commandes stables du
@@ -21,6 +26,7 @@ const IDS_CONNUS: string[] = [...STATIC_COMMANDS.map((c) => c.id), ...COMMANDES_
 
 const GROUP_ICON: Record<string, React.ReactNode> = {
   "Depuis cet écran": <Monitor size={15} />,
+  "Ma sélection": <CheckSquare size={15} />,
   "Récents": <History size={15} />,
   "Aller à": <ArrowRight size={15} />,
   Actions: <ListChecks size={15} />,
@@ -44,6 +50,13 @@ export default function GlobalSearch() {
   const { pathname } = useLocation();
   /** P95 — dernières commandes exécutées, relues à l'ouverture. */
   const [recents, setRecents] = useState<string[]>([]);
+  /**
+   * P97 — ce que l'écran courant a coché. L'abonnement redessine la palette au
+   * changement ; `selectionDeLEcran` porte la règle : rien n'est proposé hors de
+   * l'écran qui a publié la sélection.
+   */
+  useSelectionPartagee();
+  const selection = selectionDeLEcran(pathname);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -82,13 +95,39 @@ export default function GlobalSearch() {
   if (!user) return null;
   const scopeCompanies = companiesForUser(db, user);
 
-  // ---- Construction des commandes : cet écran, récents, navigation, actions, données ----
+  /**
+   * P97 — les commandes de la sélection : les mêmes gestes que la barre de la
+   * P96, passés par le même moteur (`setEntryStatus` via `traiterEnLot`). Elles
+   * n'existent que si l'écran courant a publié une sélection, et que si le rôle
+   * a le droit de valider.
+   */
+  const commandesSelection = useMemo<Command[]>(() => {
+    if (selection.length === 0) return [];
+    if (!hasPermission(user?.role, "accounting.validate")) return [];
+    const n = selection.length;
+    const agir = (cible: "validated" | "rejected") => () => {
+      const ids = [...selection];
+      const { traitees, refus } = traiterEnLot(ids, (id) => setEntryStatus(id, cible));
+      effacerSelection();
+      const nommer = (id: string) => db.entries.find((e) => e.id === id)?.number ?? id;
+      const phrase = phraseResultat(cible === "validated" ? "validée(s)" : "rejetée(s)", traitees.length, refus, nommer);
+      if (refus.length === 0) toastSuccess(phrase);
+      else toastError(phrase);
+    };
+    return [
+      { id: "sel-valider", label: `Valider les ${n} écriture${n > 1 ? "s" : ""} sélectionnée${n > 1 ? "s" : ""}`, group: "Ma sélection", hint: "Journal", run: agir("validated") },
+      { id: "sel-rejeter", label: `Rejeter les ${n} écriture${n > 1 ? "s" : ""} sélectionnée${n > 1 ? "s" : ""}`, group: "Ma sélection", hint: "Journal", run: agir("rejected") },
+      { id: "sel-effacer", label: "Effacer la sélection", group: "Ma sélection", hint: "Journal", run: () => effacerSelection() },
+    ];
+  }, [selection, user?.role, db.entries]);
+
+  // ---- Construction des commandes : sélection, cet écran, récents, navigation, actions, données ----
   const commands = useMemo(() => {
     const ql = q.toLowerCase().trim();
     const historique = commandesRecentes(recents, [...ecran, ...STATIC_COMMANDS]).map(
       (c): Command => ({ ...c, group: GROUPE_RECENTS as Command["group"], hint: "Dernière utilisation" }),
     );
-    const list: Command[] = [...ecran, ...historique, ...STATIC_COMMANDS];
+    const list: Command[] = [...commandesSelection, ...ecran, ...historique, ...STATIC_COMMANDS];
     for (const c of scopeCompanies) {
       list.push({
         id: `co-${c.id}`, label: c.name, group: "Entreprises",
@@ -123,7 +162,7 @@ export default function GlobalSearch() {
     // viens de faire, où aller, puis les données. Avec une requête, le score
     // décide — mais le plafond par section empêche une section de tout manger.
     return rankCommands(q, list, 6);
-  }, [q, db.entries, db.documents, scopeCompanies, ecran, recents]);
+  }, [q, db.entries, db.documents, scopeCompanies, ecran, recents, commandesSelection]);
 
   const groups = groupCommands(commands);
   const flat = commands;

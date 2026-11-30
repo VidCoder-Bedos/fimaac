@@ -29,7 +29,9 @@ import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components
 import type { DocumentItem } from "../lib/types";
 import { toast, toastError, toastSuccess } from "../lib/toast";
 import { useIntention, useOngletUrl } from "../lib/useOngletUrl";
+import { useLocation } from "react-router-dom";
 import { basculer, basculerPage, etatPage, phraseResultat, resumeSelection, retirerDeLaSelection, selectionnables, traiterEnLot } from "../lib/selection";
+import { effacerSelection, publierSelection } from "../lib/selectionPartagee";
 import { politiqueTiersDe, libelleOrigine } from "../lib/politiqueTiers";
 
 /** P77 — les onglets vivent aussi dans l'URL : `#/accounting?onglet=balance`. */
@@ -401,6 +403,19 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
     if (refus.length === 0) toastSuccess(phrase);
     else toastError(phrase);
   };
+
+  /**
+   * P97 — la sélection est **publiée** pour la palette, mais seulement ce que
+   * l'écran affiche, et seulement tant qu'il est à l'écran : en sortant, il
+   * l'efface (une sélection fantôme ne se valide pas depuis une autre page).
+   */
+  const { pathname } = useLocation();
+  const idsPublies = selectionnables(sel, idsAffiches);
+  const clePubliee = idsPublies.join("|");
+  useEffect(() => {
+    publierSelection(pathname, clePubliee ? clePubliee.split("|") : []);
+  }, [pathname, clePubliee]);
+  useEffect(() => () => effacerSelection(pathname), [pathname]);
 
   const journalName = (id: string) => db.journals.find((j) => j.id === id)?.code || "—";
   /** Pièces jointes d'une écriture (résolues depuis les métadonnées). */

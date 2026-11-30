@@ -12,7 +12,7 @@
  * l'utilisateur vient de faire. Les groupes sont la seule chose qui ordonne la
  * palette quand la requête est vide.
  */
-type CommandGroup = "Depuis cet écran" | "Récents" | "Aller à" | "Entreprises" | "Actions" | "Écritures" | "Documents";
+type CommandGroup = "Depuis cet écran" | "Ma sélection" | "Récents" | "Aller à" | "Entreprises" | "Actions" | "Écritures" | "Documents";
 
 export interface Command {
   id: string;

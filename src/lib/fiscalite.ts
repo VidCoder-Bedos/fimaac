@@ -490,7 +490,4 @@ export function computeIsFiscal(
   };
 }
 
-/** Montant en toutes lettres pour les mentions légales (FCFA). */
-export function fcfaEntier(value: number): number {
-  return Math.round(value);
-}
+

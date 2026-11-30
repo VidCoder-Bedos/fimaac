@@ -34,20 +34,7 @@ export interface CategorySlice {
   amount: number;
 }
 
-export interface WorkItem {
-  id: string;
-  severity: "bloquant" | "urgent" | "important" | "routine";
-  category: string;
-  title: string;
-  detail: string;
-  companyName: string;
-  companyId: string;
-  dueDate: string | null;
-  days: number | null;
-  actionLabel: string;
-  route: string;
-  amount?: number;
-}
+
 
 export interface HealthScore {
   global: number;
@@ -258,136 +245,11 @@ export function computeHealth(
   };
 }
 
-/* ------------------------------------------------------------------ */
-/* Travail à faire — priorisation automatique                          */
-/* ------------------------------------------------------------------ */
-interface WorkloadInput {
-  db: DBState;
-  companyId: string | null;
-  companyIds: string[];
-  companyName: (id: string) => string;
-}
 
-const SEVERITY_ORDER: WorkItem["severity"][] = ["bloquant", "urgent", "important", "routine"];
 
-/** Construit la liste priorisée du travail à faire aujourd'hui. */
-export function computeWorkload({ db, companyId, companyIds, companyName }: WorkloadInput): WorkItem[] {
-  const items: WorkItem[] = [];
-  const now = new Date();
-  const days = (iso: string) => Math.ceil((new Date(iso).getTime() - now.setHours(0, 0, 0, 0)) / 86400000);
 
-  // ---- Échéances fiscales ----
-  for (const d of db.taxDeadlines) {
-    if (!companyIds.includes(d.companyId)) continue;
-    if (companyId && d.companyId !== companyId) continue;
-    const dd = days(d.dueDate);
-    const late = dd < 0 && d.status !== "paid";
-    items.push({
-      id: `td-${d.id}`, severity: late ? "bloquant" : dd <= 7 ? "urgent" : "important",
-      category: "Fiscal", title: d.label,
-      detail: `${d.taxCode} · échéance ${d.dueDate.split("-").reverse().join("/")}`,
-      companyName: companyName(d.companyId), companyId: d.companyId,
-      dueDate: d.dueDate, days: dd, actionLabel: late ? "Régulariser" : "Préparer", route: "/app/fiscalite",
-    });
-  }
 
-  // ---- Déclarations prêtes à déposer ----
-  for (const d of db.taxDeclarations) {
-    if (!companyIds.includes(d.companyId)) continue;
-    if (companyId && d.companyId !== companyId) continue;
-    if (d.status !== "ready") continue;
-    const dd = days(d.dueDate);
-    items.push({
-      id: `dec-${d.id}`, severity: dd <= 7 ? "urgent" : "important",
-      category: "Déclaration", title: `${d.taxCode} — ${d.periodLabel}`,
-      detail: `Montant ${d.amount.toLocaleString("fr-FR")} FCFA · à déposer`,
-      companyName: companyName(d.companyId), companyId: d.companyId,
-      dueDate: d.dueDate, days: dd, actionLabel: "Déposer", route: "/app/fiscalite", amount: d.amount,
-    });
-  }
 
-  // ---- Demandes documentaires en attente ----
-  for (const r of db.documentRequests) {
-    if (!companyIds.includes(r.companyId)) continue;
-    if (companyId && r.companyId !== companyId) continue;
-    if (r.status === "received") continue;
-    const dd = days(r.dueDate);
-    const late = r.status === "overdue" || dd < 0;
-    items.push({
-      id: `dr-${r.id}`, severity: late ? "bloquant" : dd <= 7 ? "urgent" : "routine",
-      category: "Documentaire", title: `${r.docType} (${r.periodLabel})`,
-      detail: late ? `Pièce non reçue — ${Math.abs(dd)} j de retard` : `Pièce attendue sous ${dd} j`,
-      companyName: companyName(r.companyId), companyId: r.companyId,
-      dueDate: r.dueDate, days: dd, actionLabel: "Relancer", route: "/app/demandes",
-    });
-  }
-
-  // ---- Paiements fiscaux à effectuer ----
-  for (const p of db.taxPaymentRequests) {
-    if (!companyIds.includes(p.companyId)) continue;
-    if (companyId && p.companyId !== companyId) continue;
-    if (p.status === "paid") continue;
-    const dd = days(p.dueDate);
-    const late = dd < 0;
-    items.push({
-      id: `tpr-${p.id}`, severity: late ? "bloquant" : dd <= 7 ? "urgent" : "important",
-      category: "Paiement", title: p.label,
-      detail: `${p.taxCode} · ${p.amount.toLocaleString("fr-FR")} FCFA · mode ${p.method}`,
-      companyName: companyName(p.companyId), companyId: p.companyId,
-      dueDate: p.dueDate, days: dd, actionLabel: "Payer", route: "/app/fiscalite", amount: p.amount,
-    });
-  }
-
-  // ---- Transactions bancaires non rapprochées ----
-  for (const t of db.bankTransactions) {
-    if (!companyIds.includes(t.companyId)) continue;
-    if (companyId && t.companyId !== companyId) continue;
-    if (t.reconciled) continue;
-    const dd = days(t.date);
-    items.push({
-      id: `bt-${t.id}`, severity: Math.abs(dd) > 15 ? "important" : "routine",
-      category: "Banque", title: t.label,
-      detail: `${Math.abs(t.amount).toLocaleString("fr-FR")} FCFA · non rapprochée depuis ${Math.abs(dd)} j`,
-      companyName: companyName(t.companyId), companyId: t.companyId,
-      dueDate: t.date, days: dd, actionLabel: "Rapprocher", route: "/app/banque", amount: Math.abs(t.amount),
-    });
-  }
-
-  // ---- Tâches ouvertes ----
-  for (const t of db.tasks) {
-    if (t.organizationId && !companyIds.includes(t.companyId || "")) continue;
-    if (t.status === "done") continue;
-    const dd = days(t.dueDate);
-    items.push({
-      id: `tk-${t.id}`, severity: t.priority === "high" && dd < 0 ? "urgent" : t.priority === "high" ? "important" : "routine",
-      category: "Tâche", title: t.title,
-      detail: `Priorité ${t.priority} · ${t.dueDate.split("-").reverse().join("/")}`,
-      companyName: t.companyId ? companyName(t.companyId) : "Cabinet",
-      companyId: t.companyId || "", dueDate: t.dueDate, days: dd,
-      actionLabel: "Traiter", route: "/app/missions",
-    });
-  }
-
-  // ---- Anomalies critiques non résolues ----
-  for (const i of db.complianceIssues) {
-    if (!companyIds.includes(i.companyId)) continue;
-    if (companyId && i.companyId !== companyId) continue;
-    if (i.resolved || i.severity !== "critical") continue;
-    items.push({
-      id: `ci-${i.id}`, severity: "bloquant",
-      category: "Conformité", title: i.title,
-      detail: i.recommendation || "Anomalie critique à corriger",
-      companyName: companyName(i.companyId), companyId: i.companyId,
-      dueDate: null, days: null, actionLabel: "Corriger", route: "/app/conformite",
-    });
-  }
-
-  return items.sort((a, b) => {
-    const si = SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity);
-    if (si !== 0) return si;
-    return (a.days ?? 9999) - (b.days ?? 9999);
-  });
-}
 
 /* ------------------------------------------------------------------ */
 /* Agrégateur principal                                                */

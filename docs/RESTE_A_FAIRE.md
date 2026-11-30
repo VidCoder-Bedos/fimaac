@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #97.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #98.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -86,6 +86,7 @@
 | P80 | **Réparation par compte** : `reparerTiersDuCompte` répare toutes les lignes incohérentes d'un compte d'un geste (tiers conforme ou détachement), sans toucher une ligne saine ; écran groupé par compte avec *Tout corriger* / *Tout détacher* | #95 |
 | P81 | **Réparation par (compte, tiers fautif)** : `reparerGroupeTiers` remplace un mauvais tiers posé sur un compte sans toucher aux autres auxiliaires du même compte ; écran « Tiers posé à tort » par groupe, réparation de compte conservée quand il n'y a qu'un coupable | #96 |
 | P82 | **Onglet partout** : `useOngletUrl` (une seule copie) migre les **huit** écrans à onglets simples et les deux écrans groupés ; la liste affichée est celle qui valide l'URL ; pilule animée par instance (`useId`) | #97 |
+| P83 | **Audit des exports honnête** : `dead-exports.mjs` classe (vivant / tests / interne / archive / mort) en 1,3 s au lieu de 12,9 s ; 79 exports morts et 4 modules vides supprimés (−1 826 lignes) ; garde-fou `exportsMorts.test.ts` à **0 mort** | #98 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -336,9 +337,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     (244 l.) — et sont désormais **archivés** dans `src/lib/archive/` avec leur
     en-tête, la notice des remplaçants, et un test qui échoue si l'un d'eux
     revient dans le chemin d'exécution. Reste : `modules morts` (point 21).
-21. **Modules morts** — **en cours (PR #41)** : mesure rejouable
-    (`npm run audit:dead`) → **386 exports sur 932** sans usage applicatif, dont
-    52 appelés uniquement par des tests. Politique écrite dans
+21. **Modules morts** — **en cours (PR #41, refondu PR #98)** : mesure
+    rejouable (`npm run audit:dead`) → ~~386 exports sur 932 sans usage
+    applicatif~~ — l'audit mélangeait trois cas ; il classe désormais et rend
+    **0 export mort**, **223** exports dont seul le mot `export` est inutile,
+    **111** utilisés par les tests seuls et **39** dans les modules archivés,
+    en **1,3 s** (12,9 s avant). Politique écrite dans
     `docs/AUDIT_EXPORTS_MORTS.md` (archivé / oracle / conservé-documenté / à
     trancher). Le moteur factorisé (970 l.), présenté comme co-source de vérité,
     n'était importé que par les tests : il devient **oracle de

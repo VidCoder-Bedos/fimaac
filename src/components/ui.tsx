@@ -481,54 +481,9 @@ export function Donut({ value, size = 130, stroke = 14, color = "#6366f1", track
   );
 }
 
-export function BarChart({ data, height = 180, tone = "indigo" }: { data: { label: string; value: number }[]; height?: number; tone?: string }) {
-  const max = Math.max(1, ...data.map((d) => d.value));
-  const colors: Record<string, string> = { indigo: "#6366f1", emerald: "#059669", amber: "#d97706", sky: "#0284c7" };
-  const color = colors[tone] || colors.indigo;
-  return (
-    <div className="flex items-end justify-between gap-2" style={{ height }}>
-      {data.map((d, i) => (
-        <div key={i} className="flex flex-1 flex-col items-center justify-end gap-2">
-          <motion.div className="w-full rounded-t-lg" style={{ background: `linear-gradient(to top, ${color}, ${color}99)` }} initial={{ height: 0 }} animate={{ height: `${(d.value / max) * (height - 28)}px` }} transition={{ duration: 0.7, delay: i * 0.05 }} />
-          <span className="text-[10px] font-medium text-slate-500">{d.label}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
-export function LineArea({ data, height = 180, color = "#6366f1" }: { data: { label: string; value: number }[]; height?: number; color?: string }) {
-  const max = Math.max(1, ...data.map((d) => d.value));
-  const min = Math.min(0, ...data.map((d) => d.value));
-  const range = max - min || 1;
-  const w = 100;
-  const pts = data.map((d, i) => {
-    const x = (i / (data.length - 1 || 1)) * w;
-    const y = 100 - ((d.value - min) / range) * 92 - 4;
-    return [x, y];
-  });
-  const path = pts.map((p) => `${p[0]},${p[1]}`).map((s, i) => `${i === 0 ? "M" : "L"}${s}`).join(" ");
-  const area = `${path} L${w},100 L0,100 Z`;
-  return (
-    <div className="w-full" style={{ height }}>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
-        <defs>
-          <linearGradient id="la" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.35" />
-            <stop offset="100%" stopColor={color} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <motion.path d={area} fill="url(#la)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1 }} />
-        <motion.path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.2, ease: "easeOut" }} />
-      </svg>
-      <div className="mt-1 flex justify-between">
-        {data.map((d, i) => (
-          <span key={i} className="text-[10px] text-slate-500">{d.label}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
+
+
 
 export function Spinner({ className }: { className?: string }) {
   return <div className={cn("h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600", className)} />;

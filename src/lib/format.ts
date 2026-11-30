@@ -114,6 +114,4 @@ export function pct(value: number): string {
   return `${value.toFixed(value % 1 === 0 ? 0 : 1)} %`;
 }
 
-export function todayISO(): string {
-  return new Date().toISOString();
-}
+

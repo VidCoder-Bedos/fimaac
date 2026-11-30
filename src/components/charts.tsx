@@ -381,16 +381,4 @@ export function StackedComposition({ segments, height = 28 }: { segments: { labe
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* MiniBars — petites barres verticales inline                         */
-/* ------------------------------------------------------------------ */
-export function MiniBars({ data, color = SERIE_INK.ca, height = 28 }: { data: number[]; color?: string; height?: number }) {
-  const max = Math.max(...data, 1);
-  return (
-    <div className="flex items-end gap-0.5" style={{ height }}>
-      {data.map((v, i) => (
-        <div key={i} className="flex-1 rounded-t" style={{ height: `${Math.max(4, (v / max) * 100)}%`, background: color, opacity: 0.3 + (0.7 * v) / max }} />
-      ))}
-    </div>
-  );
-}
+

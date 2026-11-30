@@ -1,17 +1,4 @@
 import type { Account, AccountClass } from "./types";
-// ============================================================================
-// FIMAAC — Plan comptable SYSCOHADA OFFICIEL (intégralité)
-// Source : plancomptableSYSCOHADA.pdf (notis-consulting) — Acte uniforme OHADA.
-// Toutes classes 1→9, comptes principaux, divisionnaires et sous-comptes.
-// ============================================================================
-export const FRAMEWORK = {
-  name: "SYSCOHADA (plan officiel)",
-  version: "OHADA",
-  country: "OHADA",
-  source: "plancomptableSYSCOHADA.pdf (notis-consulting) — Acte uniforme OHADA",
-  verified: true,
-  note: "Plan officiel SYSCOHADA intégré en intégralité (classes 1 à 9).",
-};
 
 type Row = [string, string, AccountClass];
 
@@ -197,22 +184,8 @@ export const CLASS_LABELS: Record<number, string> = {
   9: "Engagements hors bilan & CAGE",
 };
 
-export function findAccount(code: string, accounts: Account[]): Account | undefined {
-  return accounts.find((a) => a.code === code);
-}
 
-export function accountPath(code: string, accounts: Account[]): Account[] {
-  const path: Account[] = [];
-  let cur = accounts.find((a) => a.code === code);
-  while (cur) {
-    path.unshift(cur);
-    cur = cur.parentCode ? accounts.find((a) => a.code === cur!.parentCode) : undefined;
-  }
-  return path;
-}
 
-export function classCounts(accounts: Account[]): Record<number, number> {
-  const m: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 };
-  for (const a of accounts) m[a.classNumber] = (m[a.classNumber] || 0) + 1;
-  return m;
-}
+
+
+

@@ -226,10 +226,7 @@ export function registerClient(input: ClientRegisterInput): AuthResult {
   return { ok: true };
 }
 
-export function currentUser(): User | null {
-  const s = getDB();
-  return s.users.find((u) => u.id === s.session.userId) || null;
-}
+
 
 export function useAuth(): { user: User | null } {
   const db = useDB();

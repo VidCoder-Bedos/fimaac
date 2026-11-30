@@ -6,7 +6,6 @@
 // référence → cellule sont écrites ; formules et mise en forme préservées.
 // ============================================================================
 import { loadXlsxSafe, listSheetNames, countFormulas } from "./xlsx-sanitizer";
-import { fillStateTemplateZip } from "./xlsx-filler";
 
 /** Feuilles clés attendues dans un classeur GUDEF. */
 export const KEY_SHEETS = [
@@ -75,15 +74,7 @@ export interface WorkbookAudit extends Omit<WorkbookAuditSummary, "sheets"> {
   auditedAt: string;
 }
 
-export interface WorkbookPatch {
-  /** Cellules écrites. */
-  patched: number;
-  /** Cellules contenant une formule, volontairement préservées. */
-  preserved: number;
-  /** Erreurs non bloquantes. */
-  errors: string[];
-  patchedAt: string;
-}
+
 
 /** Normalise un nom de feuille (majuscules, sans accents). */
 function normSheet(s: string): string {
@@ -289,38 +280,7 @@ export async function patchWorkbook(
   return { workbook: wb, patched, preserved, errors };
 }
 
-/**
- * Remplit un classeur GUDEF par mapping référence → valeur, sans détruire les formules.
- * La lecture se fait via le sanitiseur (neutralisation des shared formulas),
- * l'écriture via JSZip pour préserver le reste du document à l'identique.
- */
-export async function patchWorkbookByRef(
-  file: File,
-  mapping: Record<string, number>,
-): Promise<WorkbookPatch> {
-  const errors: string[] = [];
-  if (!file || file.size === 0) {
-    return { patched: 0, preserved: 0, errors: ["Classeur vide ou illisible."], patchedAt: new Date().toISOString() };
-  }
-  if (!Object.keys(mapping).length) {
-    return { patched: 0, preserved: 0, errors: ["Aucune correspondance fournie : vérifiez le mapping."], patchedAt: new Date().toISOString() };
-  }
 
-  // Nombre de formules avant patch — servira à prouver la préservation
-  const formulasBefore = await countFormulas(file).catch(() => 0);
-  const res = await fillStateTemplateZip(file, mapping);
-  for (const u of res.unmatched) errors.push(`Référence non appariée : ${u}`);
-  const formulasAfter = await countFormulas(
-    new File([res.blob], file.name, { type: file.type }),
-  ).catch(() => formulasBefore);
-
-  return {
-    patched: res.filled,
-    preserved: Math.max(0, formulasAfter),
-    errors,
-    patchedAt: new Date().toISOString(),
-  };
-}
 
 /** Contrôles de cohérence d'un classeur rempli (actif = passif, Σ débit = crédit…). */
 export function workbookCoherenceChecks(

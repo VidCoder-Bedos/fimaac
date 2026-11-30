@@ -143,8 +143,7 @@ function persist() {
   }
 }
 
-/** Clé de stockage, exposée pour la sauvegarde/restauration et les tests. */
-export const STORAGE_KEY = KEY;
+
 
 /** Occupation réelle du stockage + état de la dernière écriture (P0-5). */
 export function storageSnapshot(): {

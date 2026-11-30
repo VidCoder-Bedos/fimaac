@@ -51,24 +51,9 @@ export const JOURNAL_TYPE_LABELS: Record<JournalType, string> = {
   accruals: "Régularisations",
 };
 
-/** Regroupement visuel des journaux (pour l'UI). */
-export const JOURNAL_GROUPS: { id: string; label: string; types: JournalType[] }[] = [
-  { id: "commercial", label: "Opérations commerciales", types: ["sales", "purchases", "stock"] },
-  { id: "tresorerie", label: "Trésorerie", types: ["bank", "cash"] },
-  { id: "personnel", label: "Personnel & social", types: ["wages", "social"] },
-  { id: "patrimoine", label: "Patrimoine", types: ["fixed_assets", "cost", "provisions", "loans", "capital"] },
-  { id: "fiscal", label: "Fiscalité & clôture", types: ["tax", "accruals", "closing"] },
-  { id: "divers", label: "Divers & reports", types: ["misc", "opening", "expenses"] },
-];
 
-/** Couleur par type (cohérence UI). */
-export const JOURNAL_TYPE_COLORS: Record<JournalType, string> = {
-  sales: "#10b981", purchases: "#6366f1", bank: "#0ea5e9", cash: "#f59e0b",
-  misc: "#64748b", wages: "#ef4444", fixed_assets: "#8b5cf6", opening: "#94a3b8",
-  closing: "#a855f7", cost: "#ec4899", stock: "#14b8a6", tax: "#f97316",
-  social: "#e11d48", capital: "#3b82f6", loans: "#6366f1", provisions: "#f43f5e",
-  expenses: "#71717a", accruals: "#eab308",
-};
+
+
 
 // ============================================================================
 // CATALOGUE DES JOURNAUX — codes 3 lettres normalisés
@@ -134,20 +119,10 @@ export const JOURNAL_CATALOG: JournalDef[] = [
   { code: "ANA", name: "Journal analytique", type: "misc", defaultAccount: "94", desc: "Comptabilité analytique d'exploitation (CAGE)", standard: false },
 ];
 
-/** Index par code — O(1). */
-export const JOURNAL_BY_CODE: Map<string, JournalDef> = new Map(
-  JOURNAL_CATALOG.map((j) => [j.code, j]),
-);
 
-/** Journaux standards (créés automatiquement). */
-export const STANDARD_JOURNAL_CODES = JOURNAL_CATALOG.filter((j) => j.standard).map((j) => j.code);
 
-/** Retrouve une définition par code. */
-export function journalByCode(code: string): JournalDef | undefined {
-  return JOURNAL_BY_CODE.get(code.toUpperCase());
-}
 
-/** Vérifie qu'un code de journal est conforme (3 lettres majuscules ou 3+2 avec tiret). */
-export function isValidJournalCode(code: string): boolean {
-  return /^[A-Z]{3,4}(-[A-Z0-9]{1,3})?$/.test(code.toUpperCase());
-}
+
+
+
+

@@ -18,12 +18,6 @@ export function getDocumentFile(docId: string): File | null {
   return registry.get(docId) ?? null;
 }
 
-/** Le fichier est-il encore disponible en mémoire ? */
-export function hasDocumentFile(docId: string): boolean {
-  return registry.has(docId);
-}
 
-/** Oublie une pièce (suppression du document). */
-export function forgetDocumentFile(docId: string): void {
-  registry.delete(docId);
-}
+
+

@@ -14,14 +14,7 @@ export function getBalance(ctx: EngineContext, period: Period): NormalizedBalanc
   return period === "N" ? ctx.balanceN : ctx.balanceN1;
 }
 
-/**
- * §5 — Solde d'un compte exact pour une période.
- */
-export function accountBalance(ctx: EngineContext, code: string, period: Period): { debit: number; credit: number } {
-  const balance = getBalance(ctx, period);
-  const row = balance.find((r) => r.code === code);
-  return { debit: row?.debit ?? 0, credit: row?.credit ?? 0 };
-}
+
 
 /**
  * §6 — Agrégation factorisée par préfixes de comptes.

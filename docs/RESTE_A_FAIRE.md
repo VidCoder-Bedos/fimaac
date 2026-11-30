@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #99.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #100.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -88,6 +88,7 @@
 | P82 | **Onglet partout** : `useOngletUrl` (une seule copie) migre les **huit** écrans à onglets simples et les deux écrans groupés ; la liste affichée est celle qui valide l'URL ; pilule animée par instance (`useId`) | #97 |
 | P83 | **Audit des exports honnête** : `dead-exports.mjs` classe (vivant / tests / interne / archive / mort) en 1,3 s au lieu de 12,9 s ; 79 exports morts et 4 modules vides supprimés (−1 826 lignes) ; garde-fou `exportsMorts.test.ts` à **0 mort** | #98 |
 | P84 | **Politique de tiers du cabinet** : `politiqueTiersDe` (dossier puis cabinet puis silence), `Organization.exigerTiersALaValidation`, `setExigerTiersCabinet` (activation refusée si un dossier héritier est déjà fautif), surcharge de dossier effaçable ; origine affichée à l'écran | #99 |
+| P85 | **Date OCR honnête** : une date repérée mais impossible (`32/13/2026`, mois 13) n'est plus « lue » — statut `unreadable`, confiance 0, texte brut conservé, avertissement « à saisir manuellement », la pièce n'est pas jetée pour autant | #100 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

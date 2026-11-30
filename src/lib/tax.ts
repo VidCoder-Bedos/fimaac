@@ -19,7 +19,7 @@ import {
   type TvaComputation,
 } from "./fiscalite";
 
-export interface TaxResult {
+interface TaxResult {
   montant: number;
   base: number;
   rule: TaxRuleRef;
@@ -41,7 +41,7 @@ const AVERTISSEMENT =
  * Un crédit de TVA n'est plus présenté comme un montant négatif « à payer » :
  * il devient un crédit à reporter.
  */
-export function computeTVA(
+function computeTVA(
   entries: JournalEntry[],
   rule: TaxRuleRef,
   opts: { creditAnterieur?: number } = {},
@@ -114,12 +114,12 @@ export function computeIS(
 }
 
 /** Libellés stables du breakdown IS — réutilisés pour relire un crédit reporté. */
-export const IS_LABEL_IMPOT_DU = "Impôt dû (le plus élevé des deux)";
-export const IS_LABEL_RESTE = "Reste à payer";
+const IS_LABEL_IMPOT_DU = "Impôt dû (le plus élevé des deux)";
+const IS_LABEL_RESTE = "Reste à payer";
 export const IS_LABEL_CREDIT = "Crédit d'impôt reportable sur l'exercice suivant";
 /** P46 — lignes stables du déficit reportable. */
-export const IS_LABEL_DEFICIT_IMPUTE = "Déficit fiscal reporté imputé sur l'exercice";
-export const IS_LABEL_DEFICIT_RESTANT = "Déficit fiscal restant à reporter";
+const IS_LABEL_DEFICIT_IMPUTE = "Déficit fiscal reporté imputé sur l'exercice";
+const IS_LABEL_DEFICIT_RESTANT = "Déficit fiscal restant à reporter";
 
 export function computeTax(
   taxCode: string,

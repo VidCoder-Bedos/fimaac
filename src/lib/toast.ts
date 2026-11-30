@@ -25,7 +25,7 @@ export interface Toast {
 
 /** Un écran ne doit pas disparaître sous une pile de messages identiques. */
 export const MAX_TOASTS = 4;
-export const DEFAULT_DURATION_MS = 6_000;
+const DEFAULT_DURATION_MS = 6_000;
 
 let seq = 0;
 let toasts: Toast[] = [];

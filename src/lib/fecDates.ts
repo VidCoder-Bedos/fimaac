@@ -23,7 +23,7 @@ export function jourDe(value: unknown): string {
   return ISO_DAY.test(s) ? s : "";
 }
 
-export interface ValidationDateResolution {
+interface ValidationDateResolution {
   /** entryId → AAAA-MM-JJ de la validation retenue. */
   dates: Map<string, string>;
   /** Écritures validées dont aucune trace ne permet de dater la validation. */
@@ -37,7 +37,7 @@ export interface ValidationDateResolution {
  *   - `VALIDATE_ENTRY` (validation à la création ou via l'éditeur) ;
  *   - `COUNTER_ENTRY` (une contrepassation naît validée).
  */
-export function estTraceDeValidation(log: AuditLog): boolean {
+function estTraceDeValidation(log: AuditLog): boolean {
   if (log.entity !== "JournalEntry") return false;
   if (log.action === "VALIDATE_ENTRY" || log.action === "COUNTER_ENTRY") return true;
   if (log.action === "ENTRY_STATUS") return /→\s*validated\s*$/.test(String(log.after ?? "").trim());
@@ -78,7 +78,7 @@ export function resolveValidationDates(
   return { dates, sansTrace };
 }
 
-export interface LetteringDateResolution {
+interface LetteringDateResolution {
   /** Code de lettrage → AAAA-MM-JJ, seulement quand la trace est unique. */
   dates: Map<string, string>;
   /** Codes tracés plusieurs fois : la date ne peut être attribuée sans mentir. */

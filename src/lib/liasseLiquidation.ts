@@ -27,7 +27,7 @@ import {
 } from "./fiscalite";
 
 /** Ligne de balance minimale : ce module ne dépend pas de `liasse.ts`. */
-export interface LiquidationSourceRow {
+interface LiquidationSourceRow {
   code: string;
   label: string;
   debit: number;
@@ -35,7 +35,7 @@ export interface LiquidationSourceRow {
 }
 
 /** Une ligne du classeur : référence de cellule, libellé, montant, origine. */
-export interface LiquidationLine {
+interface LiquidationLine {
   ref: string;
   label: string;
   amount: number;
@@ -43,7 +43,7 @@ export interface LiquidationLine {
   strong?: boolean;
 }
 
-export interface LiasseLiquidation {
+interface LiasseLiquidation {
   /** `false` quand aucune balance n'est disponible : rien n'est inventé. */
   available: boolean;
   reason?: string;
@@ -262,7 +262,7 @@ export function buildLiasseLiquidation(
  * contrôles fiscaux, atelier d'états) : la même liasse pouvait sortir avec un
  * crédit ici et sans crédit là. Elles se lisent désormais **ici**.
  */
-export interface DossierLiquidationContext {
+interface DossierLiquidationContext {
   /** Exercice de la liasse (AAAA). */
   exercise: string;
   /** Déclarations du dossier (tout exercice confondu : le module borne). */

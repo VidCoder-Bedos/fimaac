@@ -14,7 +14,7 @@ export { fmtMoney } from "../components/charts";
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
 /* ------------------------------------------------------------------ */
-export interface MonthPoint {
+interface MonthPoint {
   key: string;       // "2026-01"
   label: string;     // "janv."
   month: number;
@@ -28,7 +28,7 @@ export interface MonthPoint {
   dettes: number;
 }
 
-export interface CategorySlice {
+interface CategorySlice {
   code: string;
   label: string;
   amount: number;
@@ -36,7 +36,7 @@ export interface CategorySlice {
 
 
 
-export interface HealthScore {
+interface HealthScore {
   global: number;
   liquidity: number;
   profitability: number;
@@ -47,7 +47,7 @@ export interface HealthScore {
   details: { label: string; value: string; desc: string }[];
 }
 
-export interface DashboardData {
+interface DashboardData {
   months: MonthPoint[];
   labels: string[];
   aggregate: StateAggregate;
@@ -72,7 +72,7 @@ export interface DashboardData {
 const MONTH_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
 /** Construit la série mensuelle sur les N derniers mois avec données. */
-export function monthlySeries(entries: JournalEntry[], months = 12): MonthPoint[] {
+function monthlySeries(entries: JournalEntry[], months = 12): MonthPoint[] {
   const validated = entries.filter((e) => e.status === "validated");
   // Trouve la plage réelle des données
   const dates = validated.map((e) => e.date).sort();
@@ -160,18 +160,18 @@ function buildSlices(entries: JournalEntry[], cats: { prefix: string; label: str
   return out.sort((a, b) => b.amount - a.amount);
 }
 
-export function chargesByCategory(entries: JournalEntry[]): CategorySlice[] {
+function chargesByCategory(entries: JournalEntry[]): CategorySlice[] {
   return buildSlices(entries, CHARGE_CATS);
 }
 
-export function produitsByCategory(entries: JournalEntry[]): CategorySlice[] {
+function produitsByCategory(entries: JournalEntry[]): CategorySlice[] {
   return buildSlices(entries, PRODUIT_CATS);
 }
 
 /* ------------------------------------------------------------------ */
 /* Top tiers (clients / fournisseurs) par solde                        */
 /* ------------------------------------------------------------------ */
-export function topTiers(entries: JournalEntry[], tiers: ThirdParty[], kind: "customer" | "supplier", limit = 6): { label: string; value: number }[] {
+function topTiers(entries: JournalEntry[], tiers: ThirdParty[], kind: "customer" | "supplier", limit = 6): { label: string; value: number }[] {
   const validated = entries.filter((e) => e.status === "validated");
   const byTier = new Map<string, number>();
   for (const t of tiers.filter((x) => x.type === kind)) {
@@ -192,7 +192,7 @@ export function topTiers(entries: JournalEntry[], tiers: ThirdParty[], kind: "cu
 /* ------------------------------------------------------------------ */
 /* Score de santé de l'entreprise                                      */
 /* ------------------------------------------------------------------ */
-export function computeHealth(
+function computeHealth(
   summary: ReturnType<typeof financialSummary>,
   aggregate: StateAggregate,
   issues: ComplianceIssue[],

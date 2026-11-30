@@ -4,7 +4,9 @@
  * L'audit d'origine annonçait « 478 exports sans usage » en mélangeant trois
  * choses : les exports vraiment morts, ceux que leur propre fichier utilise
  * (seul le mot `export` est inutile), et ceux que seuls les tests utilisent.
- * Ici : l'outil classe, et le dépôt doit rester **sans export mort**.
+ * P87 — les deux premières catégories sont maintenant **vides** : les exports
+ * morts ont été supprimés (P83) et le mot `export` a été retiré de ce que
+ * personne n'importe (P87). Les tests seuls restent à trancher, séparément.
  */
 import { describe, expect, it } from "vitest";
 import { analyserExports } from "../../../scripts/dead-exports.mjs";
@@ -14,7 +16,8 @@ describe("P83 — aucun export mort", () => {
   const nonVivants = analyse.resultat;
 
   it("le compte est celui d'un audit honnête", () => {
-    expect(analyse.compte.total).toBeGreaterThan(900);
+    // 1 044 exports avant la P87, 819 après le retrait de 225 mots inutiles.
+    expect(analyse.compte.total).toBeGreaterThan(800);
     expect(analyse.compte.vivant + analyse.compte.mort + analyse.compte.interne + analyse.compte.tests + analyse.compte.archive).toBe(analyse.compte.total);
   });
 
@@ -35,5 +38,28 @@ describe("P83 — aucun export mort", () => {
   it("les modules archivés sont comptés à part, pas comme des promesses", () => {
     expect(analyse.compte.archive).toBeGreaterThan(0);
     expect(nonVivants.some((r) => r.fichier.includes("/archive/"))).toBe(false);
+  });
+});
+
+describe("P87 — aucun export inutile", () => {
+  const analyse = analyserExports(process.cwd());
+
+  it("aucun nom n'est exporté pour être utilisé par son seul fichier", () => {
+    const internes = analyse.resultat
+      .filter((r) => r.categorie === "interne")
+      .map((r) => `${r.fichier}: ${r.nom}`);
+    expect(
+      internes,
+      `exports dont le mot \`export\` ne sert à rien (node scripts/retirer-exports-morts.mjs --internes --appliquer) :\n${internes.join("\n")}`,
+    ).toEqual([]);
+  });
+
+  it("le dépôt n'a pas été vidé de ses exports pour autant", () => {
+    // Contrôle négatif : un script qui aurait tout refermé passerait le test
+    // précédent en détruisant l'API. L'application doit encore exposer de quoi
+    // vivre, et les exports de test seul ne sont pas concernés.
+    expect(analyse.compte.vivant).toBeGreaterThan(600);
+    expect(analyse.compte.tests).toBeGreaterThan(100);
+    expect(analyse.compte.vivant + analyse.compte.tests + analyse.compte.archive).toBe(analyse.compte.total);
   });
 });

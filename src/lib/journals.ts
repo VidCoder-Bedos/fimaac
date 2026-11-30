@@ -58,7 +58,7 @@ export const JOURNAL_TYPE_LABELS: Record<JournalType, string> = {
 // ============================================================================
 // CATALOGUE DES JOURNAUX — codes 3 lettres normalisés
 // ============================================================================
-export interface JournalDef {
+interface JournalDef {
   code: string;
   name: string;
   type: JournalType;

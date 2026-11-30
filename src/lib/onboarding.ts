@@ -15,7 +15,7 @@
 import type { DBState } from "./types";
 import { trialBalance } from "./accounting";
 
-export type OnboardingStatus = "done" | "current" | "todo";
+type OnboardingStatus = "done" | "current" | "todo";
 
 export interface OnboardingStep {
   id: string;

@@ -24,7 +24,7 @@ export interface BalanceRow {
   credit: number;
 }
 
-export interface BalanceColumnMap {
+interface BalanceColumnMap {
   code: number;
   label: number;
   debit: number;
@@ -97,7 +97,7 @@ export function parseDelimited(text: string): string[][] {
 export { parseMontant as parseAmount } from "./montant";
 
 /** Reconnaît un code de compte : commence par un chiffre, longueur plausible. */
-export function isAccountCode(value: unknown): boolean {
+function isAccountCode(value: unknown): boolean {
   const s = String(value ?? "").trim();
   return /^\d{2,12}$/.test(s);
 }

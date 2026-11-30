@@ -10,7 +10,7 @@ import type { BalanceRow } from "./liasse";
 // FIMAAC — Moteur de cohérence RÉACTIF (V1.2)
 // Recalcule automatiquement les contrôles au fur et à mesure des mutations.
 // ============================================================================
-export interface LiveCoherence {
+interface LiveCoherence {
   // Contrôles C1…C9 (depuis les écritures validées de l'entreprise)
   coherence: ReturnType<typeof runCoherenceChecks>;
   // Contrôle normatif du plan (écritures vs plan source de vérité)
@@ -26,7 +26,7 @@ export interface LiveCoherence {
 }
 
 /** Construit une balance synthétique (un exercice) à partir des écritures validées d'une entreprise. */
-export function syntheticBalanceFromEntries(entries: JournalEntry[]): BalanceRow[] {
+function syntheticBalanceFromEntries(entries: JournalEntry[]): BalanceRow[] {
   const map = movementsByAccount(entries);
   const rows: BalanceRow[] = [];
   for (const [code, m] of [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {

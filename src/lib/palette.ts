@@ -24,7 +24,7 @@ export const NON_TEXT_MIN = 3;
 /** Seuil WCAG 1.4.3 pour du texte (les marques servent aussi de texte implicite). */
 export const TEXT_MIN = 4.5;
 
-export type Famille = "charges" | "produits";
+type Famille = "charges" | "produits";
 
 /**
  * Charges — indigo → violet → fuchsia. Contrastes sur blanc, dans l'ordre :

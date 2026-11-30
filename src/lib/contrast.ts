@@ -11,7 +11,7 @@
 // règle soit vérifiable en test plutôt qu'affirmée en revue de design.
 // ============================================================================
 
-export interface Rgb {
+interface Rgb {
   r: number;
   g: number;
   b: number;
@@ -87,8 +87,8 @@ export function contrastRatio(foreground: string, background: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-export type WcagLevel = "fail" | "AA" | "AAA";
-export type TextSize = "normal" | "large";
+type WcagLevel = "fail" | "AA" | "AAA";
+type TextSize = "normal" | "large";
 
 /**
  * Seuils WCAG 2.1 : 4,5:1 pour le texte courant (3:1 pour le grand texte),

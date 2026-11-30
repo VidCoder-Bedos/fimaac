@@ -17,7 +17,7 @@ export type Period = "N" | "N-1" | "both";
 
 
 /** Statut d'une donnée (§20). */
-export type DataStatus =
+type DataStatus =
   | "available"
   | "calculated"
   | "imported"
@@ -28,7 +28,7 @@ export type DataStatus =
   | "not_applicable";
 
 /** Source traçable d'un montant (§15, §16 : "d'où vient ce montant ?"). */
-export interface TraceSource {
+interface TraceSource {
   kind: "account" | "balance" | "rule" | "note" | "entry" | "manual" | "document";
   /** code compte, id règle, id note, n° écriture… */
   ref: string;
@@ -50,10 +50,10 @@ export interface DataPoint {
 }
 
 /** Statut d'une question intelligente (§10). */
-export type QuestionStatus = "pending" | "answered" | "skipped" | "resolved";
+type QuestionStatus = "pending" | "answered" | "skipped" | "resolved";
 
 /** Question déduite des variations / données manquantes (§10, §26). */
-export interface SmartQuestion {
+interface SmartQuestion {
   id: string;
   zoneId: string;
   category: string;

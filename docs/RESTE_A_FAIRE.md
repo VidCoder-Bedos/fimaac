@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #101.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #102.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -90,6 +90,7 @@
 | P84 | **Politique de tiers du cabinet** : `politiqueTiersDe` (dossier puis cabinet puis silence), `Organization.exigerTiersALaValidation`, `setExigerTiersCabinet` (activation refusée si un dossier héritier est déjà fautif), surcharge de dossier effaçable ; origine affichée à l'écran | #99 |
 | P85 | **Date OCR honnête** : une date repérée mais impossible (`32/13/2026`, mois 13) n'est plus « lue » — statut `unreadable`, confiance 0, texte brut conservé, avertissement « à saisir manuellement », la pièce n'est pas jetée pour autant | #100 |
 | P86 | **Mois en lettres** : `date.ts` lit `15 mars 2026`, `1er février 26`, `le 31 déc. 2025` (mois français plein/abrégé, accents et casse libres) ; l'OCR repère ces dates (étiquetées et nues) et la P85 s'applique (`32 mars 2026` signalé) ; import d'écritures et FEC en héritent | #101 |
+| P87 | **Exports internes refermés** : `retirer-exports-morts.mjs --internes` retire le mot `export` de ce que personne n'importe (225 sur 69 fichiers, sur l'AST) ; garde-fou de test à **0 interne** ; 1 type réellement mort supprimé | #102 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -343,12 +344,13 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     (244 l.) — et sont désormais **archivés** dans `src/lib/archive/` avec leur
     en-tête, la notice des remplaçants, et un test qui échoue si l'un d'eux
     revient dans le chemin d'exécution. Reste : `modules morts` (point 21).
-21. **Modules morts** — **en cours (PR #41, refondu PR #98)** : mesure
-    rejouable (`npm run audit:dead`) → ~~386 exports sur 932 sans usage
+21. **Modules morts** — **en cours (PR #41, refondu PR #98, refermé PR #102)** :
+    mesure rejouable (`npm run audit:dead`) → ~~386 exports sur 932 sans usage
     applicatif~~ — l'audit mélangeait trois cas ; il classe désormais et rend
-    **0 export mort**, **223** exports dont seul le mot `export` est inutile,
-    **111** utilisés par les tests seuls et **39** dans les modules archivés,
-    en **1,3 s** (12,9 s avant). Politique écrite dans
+    **0 export mort**, ~~223 exports dont seul le mot `export` est inutile~~
+    (**fait, PR #102** : 225 mots `export` retirés sur 69 fichiers, garde-fou à
+    0 interne), **111** utilisés par les tests seuls et **39** dans les modules
+    archivés, en **1,3 s** (12,9 s avant). Politique écrite dans
     `docs/AUDIT_EXPORTS_MORTS.md` (archivé / oracle / conservé-documenté / à
     trancher). Le moteur factorisé (970 l.), présenté comme co-source de vérité,
     n'était importé que par les tests : il devient **oracle de

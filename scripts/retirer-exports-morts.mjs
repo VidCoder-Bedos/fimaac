@@ -60,10 +60,13 @@ export function retirerDeclaration(src, nom, chemin = "source.ts") {
   return src.slice(0, debut) + src.slice(cible.getEnd());
 }
 
-/** Retire un nom d'une liste `export { A, B }` ; supprime la liste si elle se vide. */
+/**
+ * Retire un nom d'une liste `export { A, B }` ; supprime la liste si elle se vide.
+ * P87 — les listes `export type { … }` sont traitées comme les autres.
+ */
 export function retirerDeListeExport(src, nom) {
   let change = false;
-  const out = src.replace(/export\s*\{([^}]+)\}(\s*;?)/g, (tout, corps, fin) => {
+  const out = src.replace(/export\s+(?:type\s+)?\{([^}]+)\}(\s*;?)/g, (tout, corps, fin) => {
     const parts = corps.split(",").map((p) => p.trim()).filter(Boolean);
     const garde = parts.filter((p) => p.split(/\s+as\s+/).pop().trim() !== nom);
     if (garde.length === parts.length) return tout;
@@ -73,14 +76,62 @@ export function retirerDeListeExport(src, nom) {
   return change ? out : null;
 }
 
+/**
+ * P87 — Retire le **mot** `export` d'une déclaration dont plus personne ne se
+ * sert hors de son fichier (catégorie « interne »). La déclaration reste : le
+ * code est vivant, c'est la promesse qui ne l'est pas.
+ *
+ * Trois garde-fous, tous vérifiés par le compilateur ensuite :
+ *   · une déclaration qui porte plusieurs noms (`export const a, b`) n'est
+ *     touchée que si **tous** ses noms sont internes — sinon on casserait `b` ;
+ *   · un `export default` n'est jamais touché (c'est l'API d'une page) ;
+ *   · un nom exporté par une liste (`export { X }`) est retiré de la liste,
+ *     pas de sa déclaration.
+ *
+ * Rend `{ src, retires }` — `src` inchangé si rien n'a pu être retiré.
+ */
+export function retirerMotExport(src, noms, chemin = "source.ts") {
+  const sf = ts.createSourceFile(chemin, src, ts.ScriptTarget.Latest, true, chemin.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const cibles = new Set(noms);
+  const coupes = [];
+  const visiter = (node) => {
+    const mods = node.modifiers || [];
+    const estExporte = mods.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    const estDefaut = mods.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+    if (estExporte && !estDefaut) {
+      const declares = ts.isVariableStatement(node)
+        ? node.declarationList.declarations.filter((d) => ts.isIdentifier(d.name)).map((d) => d.name.text)
+        : node.name && ts.isIdentifier(node.name)
+          ? [node.name.text]
+          : [];
+      if (declares.length && declares.every((n) => cibles.has(n))) {
+        for (const m of mods) {
+          if (m.kind !== ts.SyntaxKind.ExportKeyword) continue;
+          let fin = m.getEnd();
+          if (src[fin] === " ") fin += 1;
+          coupes.push([m.getStart(sf), fin]);
+        }
+      }
+    }
+    ts.forEachChild(node, visiter);
+  };
+  visiter(sf);
+  if (!coupes.length) return { src, retires: [] };
+  let out = src;
+  for (const [debut, fin] of coupes.sort((a, b) => b[0] - a[0])) out = out.slice(0, debut) + out.slice(fin);
+  return { src: out, retires: [...cibles] };
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
   const appliquer = process.argv.includes("--appliquer");
+  const modeInternes = process.argv.includes("--internes");
   const { resultat } = analyserExports(ROOT);
   // Les modules `archive/` sont conservés **pour mémoire** (en-tête « ARCHIVÉ »,
   // épinglé par `archive.test.ts`) : leurs exports ne sont pas des promesses
   // vivantes, on n'y touche pas.
   const estArchive = (rel) => rel.includes("/archive/") || /^\/\/ =+\s*\n\/\/ ARCHIVÉ/.test(readFileSync(join(ROOT, rel), "utf8"));
-  const morts = resultat.filter((r) => r.categorie === "mort" && !estArchive(r.fichier));
+  const categorie = modeInternes ? "interne" : "mort";
+  const morts = resultat.filter((r) => r.categorie === categorie && !estArchive(r.fichier));
   const parFichier = new Map();
   for (const r of morts) {
     if (!parFichier.has(r.fichier)) parFichier.set(r.fichier, []);
@@ -90,15 +141,31 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   for (const [rel, noms] of parFichier) {
     const chemin = join(ROOT, rel);
     let src = readFileSync(chemin, "utf8");
-    for (const nom of noms) {
-      const sansListe = retirerDeListeExport(src, nom);
-      if (sansListe !== null) { src = sansListe; retires++; continue; }
-      const sansDecl = retirerDeclaration(src, nom, rel);
-      if (sansDecl !== null) { src = sansDecl; retires++; continue; }
-      console.log(`! ${rel} : déclaration de ${nom} introuvable`);
+    if (modeInternes) {
+      // Un nom peut être exporté par une déclaration ou par une liste : on
+      // traite d'abord les déclarations (le mot `export` s'en va), puis les
+      // listes (le nom s'en va de la liste).
+      const decl = retirerMotExport(src, noms, rel);
+      src = decl.src;
+      retires += decl.retires.length;
+      for (const nom of noms) {
+        if (decl.retires.includes(nom)) continue;
+        const sansListe = retirerDeListeExport(src, nom);
+        if (sansListe !== null) { src = sansListe; retires++; continue; }
+        console.log(`! ${rel} : « ${nom} » interne mais non retirable (déclaration partagée ou export par défaut)`);
+      }
+    } else {
+      for (const nom of noms) {
+        const sansListe = retirerDeListeExport(src, nom);
+        if (sansListe !== null) { src = sansListe; retires++; continue; }
+        const sansDecl = retirerDeclaration(src, nom, rel);
+        if (sansDecl !== null) { src = sansDecl; retires++; continue; }
+        console.log(`! ${rel} : déclaration de ${nom} introuvable`);
+      }
     }
     if (appliquer) writeFileSync(chemin, src);
   }
-  console.log(`${appliquer ? "Retirés" : "À retirer"} : ${retires} sur ${morts.length} exports morts (${parFichier.size} fichiers).`);
+  const libelle = modeInternes ? "exports internes" : "exports morts";
+  console.log(`${appliquer ? "Retirés" : "À retirer"} : ${retires} sur ${morts.length} ${libelle} (${parFichier.size} fichiers).`);
   if (!appliquer) console.log("Relancer avec --appliquer pour écrire.");
 }

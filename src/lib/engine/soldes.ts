@@ -10,7 +10,7 @@ import type { Account } from "../types";
  * §5 — Retourne les données de balance pour la période demandée.
  * Le seul point d'accès aux données brutes. Tout le reste du moteur passe par ici.
  */
-export function getBalance(ctx: EngineContext, period: Period): NormalizedBalance[] {
+function getBalance(ctx: EngineContext, period: Period): NormalizedBalance[] {
   return period === "N" ? ctx.balanceN : ctx.balanceN1;
 }
 

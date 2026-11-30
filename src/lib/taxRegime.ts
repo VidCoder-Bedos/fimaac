@@ -45,9 +45,9 @@ export function ruleMatchesProfile(rule: TaxRuleRef, profile: TaxProfile): boole
   return true;
 }
 
-export type RuleResolutionStatus = "ok" | "generic" | "regime_missing" | "no_rule" | "exempt";
+type RuleResolutionStatus = "ok" | "generic" | "regime_missing" | "no_rule" | "exempt";
 
-export interface RuleResolution {
+interface RuleResolution {
   rule: TaxRuleRef | null;
   status: RuleResolutionStatus;
   /** Message à afficher tel quel : il doit suffire à comprendre quoi faire. */

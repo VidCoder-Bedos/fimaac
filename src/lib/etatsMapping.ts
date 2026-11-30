@@ -24,7 +24,7 @@ export type Side = "actif" | "passif" | "resultat" | "hors";
 /** Sens de valorisation d'un poste. */
 export type Mode = "debitNet" | "creditNet";
 
-export interface MappingRule {
+interface MappingRule {
   poste: Poste;
   label: string;
   side: Side;
@@ -46,7 +46,7 @@ export interface MappingRule {
  *   16/17 Emprunts · 19 Provisions financières · 12 Report à nouveau · 13 Résultat net
  *   8 Autres charges et produits (81/82 = cessions) · 9 Engagements hors bilan
  */
-export const MAPPING: MappingRule[] = [
+const MAPPING: MappingRule[] = [
   // ---- DETTES FINANCIÈRES (avant la classe 1 générique) ----
   { poste: "dettesFin", label: "Emprunts et dettes financières", side: "passif", prefixes: ["16", "17", "19"], mode: "creditNet", note: "19 = provisions financières pour risques et charges" },
 
@@ -102,13 +102,13 @@ export const MAPPING: MappingRule[] = [
 
 
 /** Ligne de balance minimale attendue (compatible BalanceRow de liasse). */
-export interface MappingRow {
+interface MappingRow {
   code: string;
   debit: number;
   credit: number;
 }
 
-export interface MappingResult {
+interface MappingResult {
   postes: Record<Poste, number>;
   /** Comptes dont le solde est non nul et qui n'ont reçu aucun poste. */
   nonMappes: { code: string; solde: number }[];

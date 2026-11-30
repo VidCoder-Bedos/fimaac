@@ -34,7 +34,7 @@ export function auxiliaryLedger(entries: JournalEntry[], journals: { id: string;
 }
 
 /** Balance âgée : lignes ouvertes (non lettrées) par tranches d'échéance. */
-export interface AgedRow { tier: ThirdParty; total: number; tranches: number[]; open: { date: string; solde: number; days: number }[] }
+interface AgedRow { tier: ThirdParty; total: number; tranches: number[]; open: { date: string; solde: number; days: number }[] }
 
 export function agedBalance(entries: JournalEntry[], tiers: ThirdParty[], now = new Date()): AgedRow[] {
   return tiers.map((t) => {
@@ -58,7 +58,7 @@ export function agedBalance(entries: JournalEntry[], tiers: ThirdParty[], now = 
 }
 
 /** Échéancier : factures ouvertes (à payer / à recevoir) avec date d'échéance calculée. */
-export interface Echeance { type: string; tier: string; date: string; due: string; number: string; label: string; amount: number; days: number; overdue: boolean }
+interface Echeance { type: string; tier: string; date: string; due: string; number: string; label: string; amount: number; days: number; overdue: boolean }
 
 export function echeancier(entries: JournalEntry[], tiers: ThirdParty[]): Echeance[] {
   const out: Echeance[] = [];

@@ -22,7 +22,7 @@ export interface ActeDef {
 }
 
 /** Tonalités de badge disponibles dans le design system (évite un import croisé UI). */
-export type BadgeToneName = "indigo" | "emerald" | "amber" | "rose" | "sky" | "slate" | "violet";
+type BadgeToneName = "indigo" | "emerald" | "amber" | "rose" | "sky" | "slate" | "violet";
 
 export const FAMILIES: { id: string; label: string; icon: string }[] = [
   { id: "cartes", label: "Cartes & Immatriculation", icon: "🪪" },

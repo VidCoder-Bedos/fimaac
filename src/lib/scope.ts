@@ -23,7 +23,7 @@ export function companiesForUser(db: DBState, user: User | null | undefined) {
 }
 
 /** Une entreprise est-elle gérée par ce cabinet ? */
-export function isManagedBy(company: { cabinetOrganizationId: string | null }, organizationId: string | null | undefined): boolean {
+function isManagedBy(company: { cabinetOrganizationId: string | null }, organizationId: string | null | undefined): boolean {
   return !!organizationId && company.cabinetOrganizationId === organizationId;
 }
 

@@ -7,7 +7,7 @@
 // pièces vient après. Toute la logique de classement est pure et testable ici.
 // ============================================================================
 
-export type CommandGroup = "Aller à" | "Entreprises" | "Actions" | "Écritures" | "Documents";
+type CommandGroup = "Aller à" | "Entreprises" | "Actions" | "Écritures" | "Documents";
 
 export interface Command {
   id: string;

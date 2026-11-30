@@ -4,7 +4,7 @@ import { uid } from "./format";
 import { clearStoredCompanyId } from "./companyScope";
 import type { User, DBState } from "./types";
 
-export interface AuthResult {
+interface AuthResult {
   ok: boolean;
   error?: string;
 }
@@ -62,7 +62,7 @@ export function logout(): void {
   clearStoredCompanyId();
 }
 
-export interface CabinetRegisterInput {
+interface CabinetRegisterInput {
   cabinetName: string;
   legalForm: string;
   email: string;
@@ -131,7 +131,7 @@ export function registerCabinet(input: CabinetRegisterInput): AuthResult {
   return { ok: true };
 }
 
-export interface ClientRegisterInput {
+interface ClientRegisterInput {
   companyName: string;
   email: string;
   password: string;

@@ -2,14 +2,14 @@ import type { JournalEntry, TaxRuleRef } from "./types";
 import { financialSummary } from "./accounting";
 import { fcfa } from "./format";
 
-export interface AIResponse {
+interface AIResponse {
   content: string;
   sources: string[];
   verified: boolean;
   agent: string;
 }
 
-export interface AIContext {
+interface AIContext {
   entries: JournalEntry[];
   companyName: string;
   overdueDeadlines: number;

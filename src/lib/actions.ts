@@ -52,7 +52,7 @@ function audit(s: DBState, userId: string, orgId: string, action: string, entity
 
 
 /** P64 — une action qui refuse rend toujours son motif : jamais d'échec muet. */
-export interface ActionIssue {
+interface ActionIssue {
   ok: boolean;
   error?: string;
 }
@@ -857,13 +857,13 @@ export function tvaCreditDePeriode(companyId: string, label: string): number {
 export type TvaPeriodicite = "mensuelle" | "trimestrielle";
 
 /** P48 — période demandée : un mois (0-indexé) ou un trimestre. */
-export interface TvaPeriode {
+interface TvaPeriode {
   year: number;
   month?: number;
   quarter?: 1 | 2 | 3 | 4;
 }
 
-export interface TvaPeriodeResolue {
+interface TvaPeriodeResolue {
   periodicite: TvaPeriodicite;
   label: string;
   /** Libellé de la période précédente, pour relire son crédit. */
@@ -2584,7 +2584,7 @@ function generateTemporaryPassword(): string {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export interface CompanyAccessInput {
+interface CompanyAccessInput {
   name: string;
   tradeName?: string;
   legalForm?: string;
@@ -2602,7 +2602,7 @@ export interface CompanyAccessInput {
   exercise?: string;
 }
 
-export interface CompanyAccessResult {
+interface CompanyAccessResult {
   ok: boolean;
   error?: string;
   companyId?: string;
@@ -2731,7 +2731,7 @@ function notifyOrg(s: DBState, orgId: string, title: string, body: string, type:
   s.notifications.unshift({ id: uid(), userId: null, organizationId: orgId, title, body, type, read: false, createdAt: new Date().toISOString() });
 }
 
-export interface AccessResult { ok: boolean; error?: string; email?: string; tempPassword?: string }
+interface AccessResult { ok: boolean; error?: string; email?: string; tempPassword?: string }
 
 /** Réinitialise l'accès : un nouveau mot de passe temporaire est généré
  *  (affiché une seule fois par l'UI) et le changement est exigé à la connexion. */
@@ -2991,17 +2991,15 @@ export function setCabinetLogo(cabinetId: string, dataUrl: string): void {
   });
 }
 
-/** Crée/modifie une annonce affichée aux cabinets et entreprises. */
-export interface PlatformAnnouncement {
-  id: string;
-  title: string;
-  body: string;
-  audience: "all" | "cabinets" | "clients";
-  active: boolean;
-  createdAt: string;
-  createdBy: string;
-}
-
+/**
+ * Crée/modifie une annonce affichée aux cabinets et entreprises.
+ *
+ * P87 — l'interface `PlatformAnnouncement` qui précédait cette fonction n'était
+ * référencée nulle part : l'audit des exports la croyait « interne » parce que
+ * son **nom** apparaît dans la trace d'audit ci-dessous, sous forme de chaîne.
+ * Le compilateur a tranché (TS6196), la déclaration est partie ; la trace garde
+ * son libellé, qui est une donnée et non un type.
+ */
 export function publishAnnouncement(title: string, body: string, audience: "all" | "cabinets" | "clients"): void {
   const now = new Date().toISOString();
   mutate((s) => {

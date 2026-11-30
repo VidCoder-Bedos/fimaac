@@ -29,7 +29,7 @@ export const SOLDEE: ReadonlySet<string> = new Set(["paye", "depose"]);
 /** Nombre de jours sous lequel une échéance est « urgente ». */
 export const JOURS_URGENT = 7;
 
-export interface CalendrierInput {
+interface CalendrierInput {
   /** Sociétés du périmètre (déjà filtrées par droits). */
   companies: Pick<Company, "id" | "name" | "tradeName" | "legalForm" | "taxRegime" | "vatPayer" | "sector" | "capital" | "tvaPeriodicity">[];
   /** Salariés du dossier : décide des obligations sociales. */
@@ -42,7 +42,7 @@ export interface CalendrierInput {
   horizonMois?: number;
 }
 
-export interface CalendrierReglementaire {
+interface CalendrierReglementaire {
   instances: ObligationInstance[];
   summary: ObligationSummary;
   /** Échéances en retard (statut réglementaire, pas un champ saisi). */

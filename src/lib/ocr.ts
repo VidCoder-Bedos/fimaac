@@ -19,7 +19,7 @@ export type OcrFieldStatus =
   | "unreadable" // zone présente mais non lisible (image scannée, PDF compressé…)
   | "missing";   // aucune zone correspondante trouvée dans le document
 
-export interface OcrField {
+interface OcrField {
   /** Clé canonique — compatible avec DocumentItem.extraction.fields. */
   key: string;
   label: string;
@@ -32,7 +32,7 @@ export interface OcrField {
   note?: string;
 }
 
-export interface ExtractionResult {
+interface ExtractionResult {
   fields: OcrField[];
   /** Moteur effectivement utilisé. */
   engine: "xlsx" | "csv" | "txt" | "pdf-text" | "image" | "binary";

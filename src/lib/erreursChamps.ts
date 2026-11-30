@@ -22,13 +22,13 @@ export interface ErreurChamp {
   message: string;
 }
 
-export interface LigneSaisie {
+interface LigneSaisie {
   accountId: string;
   debit: number;
   credit: number;
 }
 
-export interface SaisieEcriture {
+interface SaisieEcriture {
   date: string;
   journalId: string;
   label: string;

@@ -26,9 +26,9 @@ export interface FigureLiasse {
   montant: number;
 }
 
-export type EtatScellement = "absent" | "intact" | "modifie";
+type EtatScellement = "absent" | "intact" | "modifie";
 
-export interface EcartFigure {
+interface EcartFigure {
   code: string;
   label: string;
   avant: number;
@@ -37,7 +37,7 @@ export interface EcartFigure {
   maintenant: boolean;
 }
 
-export interface VerdictScellement {
+interface VerdictScellement {
   etat: EtatScellement;
   empreinteActuelle: string;
   empreinteScellee: string | null;

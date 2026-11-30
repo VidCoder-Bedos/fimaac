@@ -1,6 +1,6 @@
 import type { Permission, UserRole } from "./types";
 
-export const ALL_PERMISSIONS: Permission[] = [
+const ALL_PERMISSIONS: Permission[] = [
   "accounting.read",
   "accounting.create",
   "accounting.validate",
@@ -19,7 +19,7 @@ export const ALL_PERMISSIONS: Permission[] = [
   "admin.platform",
 ];
 
-export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
+const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   super_admin: ALL_PERMISSIONS,
   cabinet_admin: ALL_PERMISSIONS.filter((p) => p !== "admin.platform"),
   partner: [

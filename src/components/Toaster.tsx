@@ -18,7 +18,7 @@ const TONES: Record<ToastTone, { box: string; icon: string; title: string }> = {
 };
 
 /** Abonnement au magasin de notifications. */
-export function useToasts(): Toast[] {
+function useToasts(): Toast[] {
   const [list, setList] = useState<Toast[]>(getToasts());
   useEffect(() => {
     setList(getToasts());

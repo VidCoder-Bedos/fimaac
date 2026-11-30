@@ -116,7 +116,7 @@ export function roundDown(value: number, digits: number): number {
 // TVA
 // ---------------------------------------------------------------------------
 
-export interface TvaParams {
+interface TvaParams {
   /** Taux normal en %. */
   rate: number;
   /** Crédit de TVA reporté de la période précédente (jamais négatif). */
@@ -280,7 +280,7 @@ export interface IsComputation {
 }
 
 /** Options facultatives de la liquidation IS. */
-export interface IsOptions {
+interface IsOptions {
   /** Crédit d'impôt reporté de l'exercice précédent. */
   creditAnterieur?: number;
   /**
@@ -311,7 +311,7 @@ export interface DeclarationFiscale {
 export const REPORT_DEFICIT_ANNEES_DEFAUT = 5;
 
 /** Un déficit né une année, suivi jusqu'à son épuisement ou son expiration. */
-export interface DeficitReportable {
+interface DeficitReportable {
   /** Exercice de naissance du déficit. */
   annee: number;
   /** Déficit né cet exercice-là (positif). */
@@ -324,7 +324,7 @@ export interface DeficitReportable {
   expire: boolean;
 }
 
-export interface AnalyseDeficits {
+interface AnalyseDeficits {
   /** Exercice analysé (AAAA), `null` si l'entrée est illisible. */
   exercice: number | null;
   /** Limite appliquée, `null` = aucune expiration (comportement historique). */

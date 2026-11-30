@@ -78,7 +78,8 @@ Vérification une par une (usage hors `__tests__`, commentaires exclus) :
 | `clearCurrentCompany` | La déconnexion recopiait la clé **en dur** | **Remplacé** par `companyScope.clearStoredCompanyId()`, utilisé par `logout()` |
 | `currentUserId`, `currentOrgId`, `fiscalAdjustmentsFor`, `updateFSSession` | 66, 50, 2 et 6 usages **internes** | `export` retiré : la surface publique ne promet plus ce qui est privé |
 | `ensureFiscalYear`, `setDocCategory`, `setDocStatus`, `setDocumentRequestStatus`, `runAllSubscriptions`, `togglePlanActive` | 0 appelant, aucune fonction en place ne les remplace | **À trancher** : soit un écran les branche, soit ils disparaissent |
-| `CompanyAccessInput`, `CompanyAccessResult`, `AccessResult`, `PlatformAnnouncement` | Types de signature d'API exportées, ou contrat de données | **Conservés** (un type exporté accompagne la fonction qui le prend) |
+| `CompanyAccessInput`, `CompanyAccessResult`, `AccessResult` | Types de signature d'API exportées, ou contrat de données | **Conservés** (un type exporté accompagne la fonction qui le prend) — refermés en P87 (personne ne les importe) |
+| `PlatformAnnouncement` | Ce verdict de P27 était **faux** : aucune signature ne le prend, et son nom n'apparaissait que comme **chaîne** dans la trace d'audit. Le compilateur l'a prouvé en P87 (TS6196) | **Supprimé (P87)** |
 
 Le vrai défaut trouvé ici n'était pas une fonction morte, c'était une **clé
 dupliquée** : `fimaac_company` était écrite en dur dans trois fichiers. Elle vit
@@ -89,3 +90,35 @@ pouvait sinon réapparaître chez l'utilisateur suivant.
 Bilan de la passe : **10 exports en moins** (386 → 376), quatre doublons
 supprimés, deux fonctions réellement utilisées là où le code recopiait leur
 travail.
+
+## P87 — Le mot `export` ne promet plus rien à personne
+
+Après la P83 (exports morts) et la P87, l'audit rejouable rend :
+
+```
+Exports analysés : 819
+  · vivants (au moins un module applicatif) : 669
+  · vivants mais utilisés seulement par des tests : 111
+  · vivants mais référencés seulement dans leur fichier (export inutile) : 0
+  · MORTS (aucune référence nulle part) : 0
+  · modules archivés (conservés pour mémoire, non comptés) : 39
+```
+
+Les **225** exports « internes » (le code est vivant, c'est le mot `export` qui
+ne servait à rien) ont été refermés par
+`node scripts/retirer-exports-morts.mjs --internes --appliquer`, sur l'AST, avec
+trois garde-fous : jamais un `export default`, jamais une déclaration à plusieurs
+noms dont un seul est interne, et les listes `export { … }` traitées séparément.
+
+Politique désormais tenue par un test (`exportsMorts.test.ts`) : **0 mort,
+0 interne**. Les **111** exports de test seul restent la seule catégorie « à
+trancher » — leur code sert d'oracle de contre-vérification, on ne le referme
+pas sans le remplacer.
+
+### Ce que la mesure ne voit pas
+
+L'audit compte des **noms**, pas des symboles : un nom cité dans une chaîne de
+caractères passe pour une référence. `PlatformAnnouncement` en a été la preuve —
+classé « interne » pendant quatre lots, alors qu'aucun code ne l'utilisait. Le
+filet est le compilateur : dès que le mot `export` tombe, `tsc` signale la
+déclaration devenue inutile (`TS6196` / `TS6133`).

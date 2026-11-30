@@ -15,7 +15,7 @@
 import type { PayrollConfig, TaxBracket } from "./types";
 import { calculateIRPP } from "./regulatory-engine";
 
-export interface CotisationParams {
+interface CotisationParams {
   employeeRate: number;
   employerRate: number;
   /** Plafond d'assiette mensuel (0 ou null = pas de plafond). */
@@ -33,9 +33,9 @@ export interface PaieParams {
   ruleVersion?: string;
 }
 
-export type ModeIRPP = "bareme" | "forfait";
+type ModeIRPP = "bareme" | "forfait";
 
-export interface BulletinCalcul {
+interface BulletinCalcul {
   gross: number;
   /** Assiette plafonnée des cotisations sociales. */
   baseCNSS: number;

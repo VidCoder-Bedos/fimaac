@@ -104,7 +104,7 @@ export function sealLog(log: AuditLog, previous: { seq: number; hash: string } |
   return { ...log, seq, prevHash, hash: sha256(`${prevHash}|${canonicalPayload(log, seq)}`) };
 }
 
-export interface ChainVerification {
+interface ChainVerification {
   /** Vrai si aucune entrée scellée n'a été altérée ni déplacée. */
   ok: boolean;
   total: number;

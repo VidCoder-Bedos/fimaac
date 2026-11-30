@@ -1,6 +1,6 @@
 import type { Account, JournalEntry, JournalEntryLine } from "./types";
 
-export interface RatioItem { key: string; label: string; value: string; raw: number; tone: "emerald" | "amber" | "rose" | "indigo"; desc: string; }
+interface RatioItem { key: string; label: string; value: string; raw: number; tone: "emerald" | "amber" | "rose" | "indigo"; desc: string; }
 
 /** Calcule les principaux ratios financiers (réels, depuis les écritures validées). */
 export function computeRatios(s: { produits: number; ca: number; charges: number; resultat: number; tresorerie: number; creances: number; dettes: number; immobilisations: number; capitaux: number }): RatioItem[] {
@@ -35,7 +35,7 @@ export function computeRatios(s: { produits: number; ca: number; charges: number
   return out;
 }
 
-export interface Totals {
+interface Totals {
   debit: number;
   credit: number;
   diff: number;
@@ -78,7 +78,7 @@ export function movementsByAccount(entries: JournalEntry[]): Map<string, { debit
   return map;
 }
 
-export interface TrialRow {
+interface TrialRow {
   code: string;
   label: string;
   debit: number;
@@ -120,7 +120,7 @@ export function ledgerForAccount(entries: JournalEntry[], accountCode: string): 
   return out;
 }
 
-export interface FinancialSummary {
+interface FinancialSummary {
   produits: number; // classes 7 et 8 (produits HAO)
   ca: number; // M4 — chiffre d'affaires strict (701-707), = sii.XB du SIG
   charges: number; // classes 6 et 8 (charges HAO)
@@ -195,12 +195,12 @@ export function classTotals(entries: JournalEntry[], accounts: Account[]): { cla
 }
 
 // ---------------- Account situation (Sage-style inquiry) ----------------
-export interface SituationLine {
+interface SituationLine {
   entryId: string; number: string; date: string; journalCode: string;
   label: string; debit: number; credit: number; solde: number; tierId: string | null;
 }
 
-export interface AccountSituation {
+interface AccountSituation {
   openingDebit: number; openingCredit: number;
   totalDebit: number; totalCredit: number; solde: number; lines: SituationLine[];
 }

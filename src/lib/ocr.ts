@@ -290,8 +290,4 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
   };
 }
 
-/** Résumé court pour listes / badges. */
-export function extractionSummary(r: ExtractionResult): string {
-  if (!r.readable) return `${r.unreadableCount} zone(s) illisible(s) — aucune valeur déduite`;
-  return `${r.readCount} donnée(s) lue(s) · ${r.unreadableCount} à compléter`;
-}
+

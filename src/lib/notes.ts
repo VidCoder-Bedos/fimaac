@@ -917,8 +917,7 @@ export const NOTE_MODULES: NoteModule[] = [
   NOTE_33, NOTE_34, NOTE_35,
 ];
 
-/** Index par code — O(1). */
-export const NOTE_BY_CODE: Map<string, NoteModule> = new Map(NOTE_MODULES.map((n) => [n.code, n]));
+
 
 /** Calcule TOUTES les notes applicables pour un contexte. */
 export function computeAllNotes(ctx: ProdContext): Map<string, NoteResult> {
@@ -940,17 +939,7 @@ export function computeAllNotes(ctx: ProdContext): Map<string, NoteResult> {
   return out;
 }
 
-/** Calcule une seule note par son code. */
-export function computeNote(code: string, ctx: ProdContext): NoteResult | null {
-  const module = NOTE_BY_CODE.get(code);
-  if (!module) return null;
-  try {
-    if (!module.applicable(ctx)) return null;
-    return module.compute(ctx);
-  } catch {
-    return null;
-  }
-}
+
 
 /** Codes des notes à saisie manuelle (pas de calcul comptable automatique). */
 export const MANUAL_NOTE_CODES = new Set([
@@ -959,14 +948,4 @@ export const MANUAL_NOTE_CODES = new Set([
   "NOTE_33", "NOTE_35",
 ]);
 
-/** Statistiques du registre de notes. */
-export function noteStats(): { total: number; computed: number; manual: number; categories: string[] } {
-  const computed = NOTE_MODULES.filter((n) => !MANUAL_NOTE_CODES.has(n.code));
-  const manual = NOTE_MODULES.filter((n) => MANUAL_NOTE_CODES.has(n.code));
-  return {
-    total: NOTE_MODULES.length,
-    computed: computed.length,
-    manual: manual.length,
-    categories: [...new Set(NOTE_MODULES.map((n) => n.code.split("_")[0]))],
-  };
-}
+

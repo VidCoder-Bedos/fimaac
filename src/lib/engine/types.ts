@@ -32,17 +32,7 @@ export interface EngineContext {
   trace: TraceEntry[];
 }
 
-/** Définition d'une règle factorisée (registre central). */
-export interface RuleDefinition {
-  ruleId: string;
-  name: string;
-  category: string;
-  sourceCells: string[];
-  sourceSheets: string[];
-  parameters: Record<string, unknown>;
-  dependencies: string[];
-  status: "VALIDATED" | "REFUSED" | "PENDING";
-}
+
 
 /** Entrée de traçabilité (source → résultat). */
 export interface TraceEntry {

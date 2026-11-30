@@ -17,13 +17,7 @@ export interface Account {
   keywords?: string; // libellé normalisé pour la recherche
 }
 
-export interface AccountingFramework {
-  id: ID;
-  name: string;
-  version: string;
-  country: CountryCode;
-  isDefault: boolean;
-}
+
 
 export interface Organization {
   id: ID;

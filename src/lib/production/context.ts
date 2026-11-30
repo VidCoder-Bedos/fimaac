@@ -68,9 +68,6 @@ export function createProdContext(partial: Partial<ProdContext> = {}): ProdConte
   };
 }
 
-/** Copie immuable du contexte (propagation d'impact sans mutation). */
-export function withStates(ctx: ProdContext, states: ProdStates): ProdContext {
-  return { ...ctx, states };
-}
+
 
 export { createProdContext as buildProdContext };

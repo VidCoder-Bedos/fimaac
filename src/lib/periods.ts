@@ -324,10 +324,7 @@ export function exerciceDe(
     .at(-1);
 }
 
-/** Exercice qui contient la date, toutes sociétés confondues (l'appelant filtre). */
-export function exerciceDeDate(fiscalYears: FiscalYear[], date: string): FiscalYear | null {
-  return fiscalYearFor(date, fiscalYears);
-}
+
 
 /** Écritures d'un exercice, **bornes incluses** (dates `AAAA-MM-JJ`). */
 export function entriesDeExercice<T extends { date: string }>(

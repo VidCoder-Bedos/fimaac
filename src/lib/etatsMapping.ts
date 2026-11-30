@@ -99,10 +99,7 @@ export const MAPPING: MappingRule[] = [
   { poste: "horsBilan", label: "Engagements hors bilan", side: "hors", prefixes: ["9"], mode: "creditNet" },
 ];
 
-export const POSTE_LABELS: Record<Poste, string> = MAPPING.reduce(
-  (acc, r) => ({ ...acc, [r.poste]: r.label }),
-  {} as Record<Poste, string>,
-);
+
 
 /** Ligne de balance minimale attendue (compatible BalanceRow de liasse). */
 export interface MappingRow {

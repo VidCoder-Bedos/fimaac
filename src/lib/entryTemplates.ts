@@ -583,28 +583,13 @@ export const TEMPLATE_BY_ID: Map<string, TemplateDef> = new Map(
   TEMPLATE_CATALOG.map((t) => [t.id, t]),
 );
 
-/** Modèles standards (créés au seed). */
-export const STANDARD_TEMPLATES = TEMPLATE_CATALOG.filter((t) => t.standard);
 
-/** Modèles par catégorie. */
-export function templatesByCategory(category: string): TemplateDef[] {
-  return TEMPLATE_CATALOG.filter((t) => t.category === category);
-}
 
-/** Modèles par code de journal. */
-export function templatesByJournal(journalCode: string): TemplateDef[] {
-  return TEMPLATE_CATALOG.filter((t) => t.journalCode === journalCode.toUpperCase());
-}
 
-/**
- * Vérifie qu'un modèle est équilibré (Σ débit = Σ crédit).
- * Règle absolue — aucun modèle déséquilibré ne doit être créé.
- */
-export function isTemplateBalanced(t: TemplateDef): boolean {
-  const d = t.lines.reduce((s, l) => s + (l.debit || 0), 0);
-  const c = t.lines.reduce((s, l) => s + (l.credit || 0), 0);
-  return d === c && d > 0;
-}
+
+
+
+
 
 /**
  * Recalcule les lignes d'un modèle avec un montant de base.
@@ -624,7 +609,4 @@ export function scaleTemplate(t: TemplateDef, baseAmount: number): { accountId: 
   }));
 }
 
-/** Liste des catégories utilisées dans le catalogue. */
-export function usedTemplateCategories(): string[] {
-  return [...new Set(TEMPLATE_CATALOG.map((t) => t.category))];
-}
+

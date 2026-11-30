@@ -14,8 +14,8 @@ import { getDB, resetDB, mutate } from "../store";
 import {
   generateTvaDeclaration,
   previousMonth,
-  tvaCreditReporte,
   tvaPeriodLabel,
+  tvaCreditDePeriode,
 } from "../actions";
 import type { JournalEntry } from "../types";
 
@@ -126,7 +126,9 @@ describe("P39 > périodes et relecture du crédit", () => {
   it("sans déclaration antérieure, le crédit reporté vaut zéro", () => {
     resetDB();
     seedDatabase();
-    expect(tvaCreditReporte(companyId(), 2026, 6)).toBe(0);
+    // P91 — plus d'enveloppe « mois précédent » : la lecture vivante est celle
+    // du libellé, et c'est elle que la génération emploie.
+    expect(tvaCreditDePeriode(companyId(), "juin 2026")).toBe(0);
   });
 });
 
@@ -187,6 +189,6 @@ describe("P39 > la déclaration transmet le crédit", () => {
       });
     });
     await sleep();
-    expect(tvaCreditReporte(cid, 2026, 5)).toBe(120_000);
+    expect(tvaCreditDePeriode(cid, "mai 2026")).toBe(120_000);
   });
 });

@@ -4,7 +4,7 @@ import { storeCompanyId } from "./companyScope";
 import type {
   JournalType, TaxRegime, DeclarationStatus, DBState, DocFolder, DocStatus,
   ClientRequestStatus, PayrollConfig, DocumentRequest, EntryTemplate, JournalEntry, Payslip,
-  DocumentItem, AccountingPeriod,
+  DocumentItem, AccountingPeriod, FiscalCheckDecision,
 } from "./types";
 import { computeTax, IS_LABEL_CREDIT } from "./tax";
 import { deficitsReportablesAt } from "./fiscalite";
@@ -829,15 +829,12 @@ export function previousMonth(year: number, month: number): { year: number; mont
   return month === 0 ? { year: year - 1, month: 11 } : { year, month: month - 1 };
 }
 
-/**
- * P39 — crédit de TVA reporté : la dernière déclaration TVA de la période
- * précédente porte le crédit constaté. On le relit dans les champs structurés
- * (P39), à défaut dans la ligne ad hoc du breakdown (déclarations antérieures).
+/*
+ * P91 — `tvaCreditReporte` vivait ici : il refaisait à la main ce que la
+ * génération d'une déclaration fait par libellé (`tvaCreditDePeriode` avec le
+ * libellé résolu), et supposait « mois précédent » — faux pour un trimestriel.
+ * Le chemin vivant est la lecture par libellé ; l'enveloppe est partie.
  */
-export function tvaCreditReporte(companyId: string, year: number, month: number): number {
-  const prev = previousMonth(year, month);
-  return tvaCreditDePeriode(companyId, tvaPeriodLabel(prev.year, prev.month));
-}
 
 /**
  * P48 — crédit porté par la déclaration d'une période nommée.
@@ -3064,7 +3061,19 @@ export function resetFiscalCheckDecision(companyId: string, checkId: string, exe
   });
 }
 
-/** Décisions d'un dossier pour un exercice donné (lecture seule). */
-export function fiscalCheckDecisionsFor(companyId: string, exercise: string) {
-  return getDB().fiscalCheckDecisions.filter((d) => d.companyId === companyId && d.exercise === exercise);
+/**
+ * P91 — décisions de contrôle fiscal d'un dossier pour un exercice donné.
+ *
+ * Sélecteur **pur** : la liste est passée en premier paramètre, comme pour
+ * `tvaGrid`. Les écrans `Financials` et `Tax` refiltraient le même tableau à la
+ * main — cette fonction était la troisième copie, utilisée seulement par les
+ * tests. Une seule lecture, et la réactivité de `useDB()` reste celle de
+ * l'appelant.
+ */
+export function fiscalCheckDecisionsFor(
+  decisions: FiscalCheckDecision[],
+  companyId: string,
+  exercise: string,
+): FiscalCheckDecision[] {
+  return decisions.filter((d) => d.companyId === companyId && d.exercise === exercise);
 }

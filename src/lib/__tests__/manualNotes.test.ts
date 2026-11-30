@@ -15,6 +15,10 @@ import {
   normalizeRows, filledRowCount, isNoteComplete, mergeWithExpected, totalOf, manualNotesFor, describeCompletion,
 } from "../manualNotes";
 import { movementsByAccount } from "../accounting";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const lire = (rel: string) => readFileSync(join(resolve(__dirname, "../../.."), rel), "utf8");
 
 const db = seedDatabase();
 const cid = db.companies[0].id;
@@ -156,5 +160,25 @@ describe("Saisie — persistance et traçabilité", () => {
     await new Promise((r) => setTimeout(r, 120));
     expect(getDB().manualNotes).toHaveLength(0);
     expect(getDB().auditLogs[0].action).toBe("SUPPR_NOTE");
+  });
+});
+
+/**
+ * P91 — la phrase de la P17 est enfin affichée.
+ *
+ * `describeCompletion` savait dire « 3/15 saisies · restent DIRIGEANTS,
+ * EFFECTIFS », et aucun écran ne l'appelait : l'écran Liasse affichait un
+ * compteur muet. Ici : la phrase est dans l'écran, à la place du compteur.
+ */
+describe("P91 — l'écran Liasse dit quelles notes restent", () => {
+  const liasse = lire("src/pages/Liasse.tsx");
+
+  it("la phrase de complétion est affichée", () => {
+    expect(liasse).toContain("describeCompletion(");
+  });
+
+  it("le compteur muet a disparu", () => {
+    expect(liasse).not.toContain("saisie(s)`.replace");
+    expect(liasse).not.toMatch(/\$\{annex\.manualNotes\.filter\(\(n\) => n\.entered\)\.length\}/);
   });
 });

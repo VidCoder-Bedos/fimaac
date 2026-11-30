@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CLE_ONGLET, ecrireOnglet, lireOnglet, urlAvecOnglet } from "../ongletUrl";
+import { CLE_ONGLET, ecrireOnglet, lireOnglet } from "../ongletUrl";
 
 const IDS = ["edit", "checks", "coherence", "univ"];
 
@@ -43,10 +43,6 @@ describe("P77 — l'onglet dans l'URL", () => {
       const q = ecrireOnglet(id, IDS, "edit");
       expect(lireOnglet(q, IDS, "edit")).toBe(id);
     }
-  });
-
-  it("l'URL complète garde le chemin et l'ancre", () => {
-    expect(urlAvecOnglet("/liasse", "", "#/liasse", "checks", IDS, "edit")).toBe("/liasse?onglet=checks#/liasse");
   });
 
   it("les deux écrans lisent et écrivent l'onglet, et les onglets sont de vrais onglets", () => {

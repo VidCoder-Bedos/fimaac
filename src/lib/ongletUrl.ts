@@ -35,8 +35,3 @@ export function ecrireOnglet(onglet: string, valides: readonly string[], defaut:
   const texte = params.toString();
   return texte ? `?${texte}` : "";
 }
-
-/** L'URL complète à réécrire (chemin + recherche + ancre), sans rechargement. */
-export function urlAvecOnglet(chemin: string, recherche: string, hash: string, onglet: string, valides: readonly string[], defaut: string): string {
-  return `${chemin}${ecrireOnglet(onglet, valides, defaut, recherche)}${hash}`;
-}

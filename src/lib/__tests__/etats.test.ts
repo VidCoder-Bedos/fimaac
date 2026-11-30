@@ -12,7 +12,7 @@ import { describe, it, expect } from "vitest";
 import { buildStatements, runChecks, type BalanceRow } from "../liasse";
 import { runEngine } from "../engine";
 import { CHART_OF_ACCOUNTS } from "../chart";
-import { computePostes, unmappedCodes } from "../etatsMapping";
+import { computePostes } from "../etatsMapping";
 import { seedDatabase } from "../seed";
 import { trialBalance } from "../accounting";
 
@@ -139,7 +139,10 @@ describe("garde-fou : comptes non mappés", () => {
     const mapping = computePostes(rows);
     // 9 = engagements hors bilan : suivis séparément, jamais fondus dans le bilan
     expect(mapping.postes.horsBilan).toBe(0); // 901 et 902 se compensent
-    expect(unmappedCodes(rows)).toEqual([]);
+    // P91 — la liste des codes non couverts est déjà portée par `computePostes`,
+    // avec leurs montants : `unmappedCodes` n'en était qu'une seconde copie.
+    expect(mapping.nonMappes).toEqual([]);
+    expect(mapping.ecartNonMappe).toBe(0);
     // un engagement isolé est bien suivi (et non perdu)
     expect(computePostes([{ code: "901", debit: 0, credit: 50_000 }]).postes.horsBilan).toBe(50_000);
     const st = buildStatements(rows);

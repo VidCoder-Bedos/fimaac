@@ -17,12 +17,11 @@
  *   teinte pâle : la légende nomme les parts, la couleur ne fait que les
  *   séparer.
  */
-import { contrastRatio, PALETTE } from "./contrast";
-
-/** Seuil WCAG 1.4.11 pour un élément graphique porteur d'information. */
-export const NON_TEXT_MIN = 3;
-/** Seuil WCAG 1.4.3 pour du texte (les marques servent aussi de texte implicite). */
-export const TEXT_MIN = 4.5;
+/*
+ * P91 — les seuils WCAG ne sont plus réécrits ici : `contrast.ts` les définit
+ * (`NON_TEXT_MIN`, `TEXT_MIN`) et `wcagLevel` les emploie. Deux copies d'un
+ * seuil, c'est deux occasions de diverger.
+ */
 
 type Famille = "charges" | "produits";
 
@@ -104,13 +103,3 @@ export function rampColor(famille: Famille, index: number): string {
   return r[i];
 }
 
-/** Les `n` premières teintes d'une famille. */
-export function rampColors(famille: Famille, n: number): string[] {
-  const r = ramp(famille);
-  return Array.from({ length: Math.max(0, Math.trunc(n)) }, (_, i) => r[i % r.length]);
-}
-
-/** Contrôle de la rampe : toutes les teintes atteignent le seuil non-textuel. */
-export function rampIsReadable(famille: Famille, background: string = PALETTE.white): boolean {
-  return ramp(famille).every((hex) => contrastRatio(hex, background) >= NON_TEXT_MIN);
-}

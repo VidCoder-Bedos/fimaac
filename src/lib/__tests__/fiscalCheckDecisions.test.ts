@@ -12,6 +12,10 @@ import { getDB, resetDB, mutate } from "../store";
 import { COLLECTION_KEYS, DB_VERSION } from "../store";
 import { applyDecisions, fiscalChecksPourDossier, isCheckResolved, runCabinetFiscalChecks } from "../fiscalCoherence";
 import { decideFiscalCheck, resetFiscalCheckDecision, fiscalCheckDecisionsFor, generateTvaDeclaration } from "../actions";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const lire = (rel: string) => readFileSync(join(resolve(__dirname, "../../.."), rel), "utf8");
 
 const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 const YEAR = new Date().getFullYear();
@@ -129,7 +133,7 @@ describe("décisions sur les contrôles fiscaux (P52)", () => {
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "corrige", note: "Finalement corrigée côté déclaration" });
     await sleep(140);
 
-    const list = fiscalCheckDecisionsFor(cid(), EXERCICE);
+    const list = fiscalCheckDecisionsFor(getDB().fiscalCheckDecisions, cid(), EXERCICE);
     expect(list).toHaveLength(1);
     expect(list[0].status).toBe("corrige");
     expect(list[0].note).toContain("Finalement");
@@ -207,5 +211,22 @@ describe("suivi des écarts dans la vue cabinet (P52)", () => {
     // incrémentée à la P52, pas qu'elle s'est arrêtée là (P66 l'a portée à 8).
     expect(DB_VERSION).toBeGreaterThanOrEqual(7);
     expect(Array.isArray(getDB().fiscalCheckDecisions)).toBe(true);
+  });
+});
+
+/**
+ * P91 — une seule lecture des décisions, pour les deux écrans.
+ *
+ * `Financials` et `Tax` refiltraient le même tableau à la main, chacun sa copie,
+ * pendant que `fiscalCheckDecisionsFor` — la troisième copie — n'était appelée
+ * que par ce fichier de test. Elle devient la lecture unique.
+ */
+describe("P91 — une seule lecture des décisions de contrôle fiscal", () => {
+  it("les deux écrans passent par le sélecteur", () => {
+    for (const page of ["src/pages/Financials.tsx", "src/pages/Tax.tsx"]) {
+      const src = lire(page);
+      expect(src, page).toContain("fiscalCheckDecisionsFor(");
+      expect(src, `${page} refiltre à la main`).not.toContain("db.fiscalCheckDecisions.filter(");
+    }
   });
 });

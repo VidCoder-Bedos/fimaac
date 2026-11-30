@@ -54,6 +54,14 @@ describe("P87 — aucun export inutile", () => {
     ).toEqual([]);
   });
 
+  it("le compte des exports de test seul ne remonte plus", () => {
+    // P91 — 111 exports de test seul sur la base de la P90 ; 105 après avoir
+    // supprimé les doublons et branché ce qui manquait à l'écran. Le plafond
+    // force la question à se reposer si un nouvel export n'est plus utilisé
+    // que par son test.
+    expect(analyse.compte.tests).toBeLessThanOrEqual(105);
+  });
+
   it("le dépôt n'a pas été vidé de ses exports pour autant", () => {
     // Contrôle négatif : un script qui aurait tout refermé passerait le test
     // précédent en détruisant l'API. L'application doit encore exposer de quoi
@@ -61,5 +69,48 @@ describe("P87 — aucun export inutile", () => {
     expect(analyse.compte.vivant).toBeGreaterThan(600);
     expect(analyse.compte.tests).toBeGreaterThan(100);
     expect(analyse.compte.vivant + analyse.compte.tests + analyse.compte.archive).toBe(analyse.compte.total);
+  });
+});
+
+/**
+ * P91 — Un export que seul un test importe n'est pas une API.
+ *
+ * Sur les 111 exports « utilisés seulement par des tests » de la P90, treize
+ * n'étaient référencés **nulle part** dans l'application, pas même dans leur
+ * propre fichier : le test était leur unique client. Sept ont été supprimés
+ * (doublons d'un chemin vivant, ou promesse vide), deux branchés (`describeCompletion`
+ * sur l'écran Liasse, `fiscalCheckDecisionsFor` aux deux écrans de contrôle).
+ *
+ * Restent sept qui ne sont pas des commodités mais des **règles nommées**, de
+ * la donnée de référence ou une couture d'oracle. La liste est fermée : un
+ * export ajouté demain qui ne vivrait que par son test fait échouer la CI.
+ */
+describe("P91 — aucun export ne survit par son seul test", () => {
+  const analyse = analyserExports(process.cwd());
+
+  const REGLES_NOMMEES: Record<string, string> = {
+    "src/lib/contrast.ts:PALETTE": "les teintes du produit, mesurées par les tests de contraste",
+    "src/lib/contrast.ts:NON_TEXT_MIN": "le seuil WCAG 1.4.11, nommé une seule fois",
+    "src/lib/contrast.ts:wcagLevel": "la règle AA/AAA sur un rapport de contraste",
+    "src/lib/contrast.ts:bestTextRatio": "« même la meilleure encre échoue-t-elle ? » — posée sur les couleurs venues des données",
+    "src/lib/engine/index.ts:runEngine": "oracle de contre-vérification, interdit hors `__tests__` (engineOracle.test.ts)",
+    "src/lib/pays.ts:paysInfo": "la fiche pays du catalogue (libellé, zone), donnée de référence",
+    "src/lib/toast.ts:resetToasts": "remise à zéro d'un magasin de module : le seul moyen de tester un état global",
+  };
+
+  it("les exports sans usage applicatif ni usage interne sont exactement les règles nommées", () => {
+    const orphelins = analyse.resultat
+      .filter((r) => r.categorie === "tests" && r.interne === 0)
+      .map((r) => `${r.fichier}:${r.nom}`)
+      .sort();
+    expect(orphelins, "un export que seul un test appelle doit être branché, supprimé, ou justifié ici").toEqual(
+      Object.keys(REGLES_NOMMEES).sort(),
+    );
+  });
+
+  it("chaque règle gardée dit pourquoi elle n'est pas une promesse vide", () => {
+    for (const [cle, raison] of Object.entries(REGLES_NOMMEES)) {
+      expect(raison.length, cle).toBeGreaterThan(20);
+    }
   });
 });

@@ -103,11 +103,6 @@ export function paysInfo(code: string | null | undefined): Pays | null {
   return c ? PAR_CODE.get(c) ?? null : null;
 }
 
-/** Zone du pays du dossier. */
-export function zoneDe(code: string | null | undefined): Zone {
-  return paysInfo(paysDe({ country: code }))?.zone ?? "AUTRE";
-}
-
 /** Code pays tel que déclaré (majuscules), même hors catalogue ; vide si absent. */
 export function paysCode(tiers: { country?: string | null } | null | undefined): string {
   return String(tiers?.country ?? "").trim().toUpperCase();

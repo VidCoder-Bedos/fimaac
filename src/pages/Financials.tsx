@@ -6,7 +6,7 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, EmptyState, SectionHeading, StatCard, Donut, ProgressBar, Tabs, Field, Input, Select } from "../components/ui";
 import { financialSummary, trialBalance, computeRatios } from "../lib/accounting";
 import { auxiliaryLedger, agedBalance, echeancier, exportFEC, exportAgedCSV, exportEcheancierCSV } from "../lib/editions";
-import { resolveCompliance, postRegularisation } from "../lib/actions";
+import { resolveCompliance, postRegularisation, fiscalCheckDecisionsFor } from "../lib/actions";
 import { seuilInk } from "../lib/palette";
 import { fcfa, fcfaCompact, formatDate } from "../lib/format";
 import { buildStatements, runChecks } from "../lib/liasse";
@@ -286,7 +286,7 @@ export function Compliance() {
       // P58 — et sur ses dates : un exercice décalé n'est pas une année civile.
       bornes: bornesExercice ? { startDate: bornesExercice.startDate, endDate: bornesExercice.endDate } : undefined,
       // P52 — une décision prise dans le dossier se voit aussi côté cabinet.
-      decisions: db.fiscalCheckDecisions.filter((d) => d.companyId === c.id && d.exercise === exercice),
+      decisions: fiscalCheckDecisionsFor(db.fiscalCheckDecisions, c.id, exercice),
     };
   }));
   if (!company) return <Page><EmptyState icon={<ShieldCheck />} title="Sélectionnez une entreprise" /></Page>;

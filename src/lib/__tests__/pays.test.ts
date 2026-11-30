@@ -16,7 +16,6 @@ import {
   paysCode,
   paysLabel,
   paysInfo,
-  zoneDe,
   regimeTvaTiers,
   regimeTvaLabel,
   tiersEtranger,
@@ -48,7 +47,7 @@ describe("P38 > catalogue de pays", () => {
   it("le Togo est le pays du dossier et le seul « national »", () => {
     expect(PAYS_DEFAUT).toBe("TG");
     expect(regimeTvaTiers({ country: "TG" })).toBe("national");
-    expect(zoneDe("TG")).toBe("UEMOA");
+    expect(paysInfo("TG")?.zone).toBe("UEMOA");
   });
 
   it("un tiers sans pays est réputé national, jamais étranger par défaut", () => {

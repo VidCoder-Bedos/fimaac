@@ -13,7 +13,7 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import {
-  PALETTE, hexToRgb, relativeLuminance, contrastRatio, wcagLevel, describeContrast, NON_TEXT_MIN,
+  PALETTE, hexToRgb, relativeLuminance, contrastRatio, wcagLevel, NON_TEXT_MIN,
 } from "../contrast";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -94,11 +94,6 @@ describe("Mesures qui ont motivé la correction", () => {
       const best = Math.max(contrastRatio(hex, PALETTE.white), contrastRatio(hex, PALETTE["slate-50"]));
       expect(best, `${token} illisible partout`).toBeGreaterThan(1);
     }
-  });
-
-  it("describeContrast dit la vérité, en clair", () => {
-    expect(describeContrast(PALETTE["slate-400"], PALETTE.white)).toContain("sous le seuil AA");
-    expect(describeContrast(PALETTE["slate-600"], PALETTE.white)).toContain("AAA");
   });
 });
 

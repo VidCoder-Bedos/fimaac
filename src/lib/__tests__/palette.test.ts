@@ -8,18 +8,15 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { contrastRatio, PALETTE } from "../contrast";
+// P91 — les seuils WCAG viennent de `contrast.ts`, seule définition du produit.
+import { contrastRatio, PALETTE, NON_TEXT_MIN, TEXT_MIN } from "../contrast";
 import {
   CHARGE_RAMP,
   PRODUIT_RAMP,
   SERIE_INK,
   SEUIL_INK,
-  NON_TEXT_MIN,
-  TEXT_MIN,
   ramp,
   rampColor,
-  rampColors,
-  rampIsReadable,
   seuilInk,
 } from "../palette";
 
@@ -31,14 +28,12 @@ describe("P37 > chaque teinte de rampe atteint le seuil non-textuel", () => {
     for (const hex of CHARGE_RAMP) {
       expect(contrastRatio(hex, PALETTE.white), `${hex}`).toBeGreaterThanOrEqual(NON_TEXT_MIN);
     }
-    expect(rampIsReadable("charges")).toBe(true);
   });
 
   it("produits : toutes ≥ 3:1 sur le fond des cartes", () => {
     for (const hex of PRODUIT_RAMP) {
       expect(contrastRatio(hex, PALETTE.white), `${hex}`).toBeGreaterThanOrEqual(NON_TEXT_MIN);
     }
-    expect(rampIsReadable("produits")).toBe(true);
   });
 
   it("les teintes abandonnées échouent bien (mesure, pas intuition)", () => {
@@ -97,7 +92,9 @@ describe("P37 > la rampe ne fabrique jamais une teinte", () => {
 
   it("au-delà de la rampe, elle recommence au lieu d'éclaircir", () => {
     expect(rampColor("produits", PRODUIT_RAMP.length)).toBe(PRODUIT_RAMP[0]);
-    const vingt = rampColors("charges", 20);
+    // P91 — `rampColors` n'avait aucun appelant ; l'invariant se vérifie sur
+    // l'index, qui est bien ce que les séries demandent.
+    const vingt = Array.from({ length: 20 }, (_, i) => rampColor("charges", i));
     expect(vingt).toHaveLength(20);
     expect(new Set(vingt).size).toBe(CHARGE_RAMP.length); // aucune invention
     for (const hex of vingt) expect(contrastRatio(hex, PALETTE.white)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
@@ -106,8 +103,6 @@ describe("P37 > la rampe ne fabrique jamais une teinte", () => {
   it("un index absurde retombe sur la première teinte", () => {
     expect(rampColor("charges", -3)).toBe(CHARGE_RAMP[3]); // abs() : -3 → 3
     expect(rampColor("charges", Number.NaN)).toBe(CHARGE_RAMP[0]);
-    expect(rampColors("charges", 0)).toEqual([]);
-    expect(rampColors("charges", -2)).toEqual([]);
   });
 
   it("la rampe rendue n'est pas une copie mutable", () => {

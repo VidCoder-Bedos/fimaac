@@ -90,26 +90,33 @@ export function contrastRatio(foreground: string, background: string): number {
 type WcagLevel = "fail" | "AA" | "AAA";
 type TextSize = "normal" | "large";
 
+/* ----------------------------------------------------------------------------
+ * P91 — Un seuil ne se réécrit pas, il s'importe.
+ *
+ * `palette.ts` redéfinissait `NON_TEXT_MIN = 3` et `TEXT_MIN = 4.5` à côté de ce
+ * fichier : deux définitions du même seuil, donc deux occasions de diverger.
+ * Les seuils WCAG 2.1 du produit vivent ici, et nulle part ailleurs.
+ * -------------------------------------------------------------------------- */
+
+/** AA — texte courant. */
+export const TEXT_MIN = 4.5;
+/** AA — grand texte (≥ 18,66 px gras ou ≥ 24 px). */
+const TEXT_LARGE_MIN = 3;
+/** AAA — texte courant. */
+const TEXT_AAA_MIN = 7;
+/** 1.4.11 — élément graphique porteur d'information (bordures, icônes actives). */
+export const NON_TEXT_MIN = 3;
+
 /**
- * Seuils WCAG 2.1 : 4,5:1 pour le texte courant (3:1 pour le grand texte),
- * 7:1 et 4,5:1 pour le niveau AAA. Le grand texte est ≥ 18,66 px gras ou ≥ 24 px.
+ * Niveau WCAG atteint par un rapport de contraste : 4,5:1 pour le texte
+ * courant (3:1 pour le grand texte), 7:1 et 4,5:1 pour le niveau AAA.
  */
 export function wcagLevel(ratio: number, size: TextSize = "normal"): WcagLevel {
-  const aa = size === "large" ? 3 : 4.5;
-  const aaa = size === "large" ? 4.5 : 7;
+  const aa = size === "large" ? TEXT_LARGE_MIN : TEXT_MIN;
+  const aaa = size === "large" ? TEXT_MIN : TEXT_AAA_MIN;
   if (ratio >= aaa) return "AAA";
   if (ratio >= aa) return "AA";
   return "fail";
-}
-
-/** Contraste minimal exigé pour un composant d'interface (bordures, icônes actives). */
-export const NON_TEXT_MIN = 3;
-
-/** Résumé lisible d'un couple, prêt à être affiché dans un audit. */
-export function describeContrast(foreground: string, background: string, size: TextSize = "normal"): string {
-  const ratio = contrastRatio(foreground, background);
-  const level = wcagLevel(ratio, size);
-  return `${foreground} sur ${background} : ${ratio.toFixed(2)}:1 — ${level === "fail" ? "sous le seuil AA" : level}`;
 }
 
 /* ----------------------------------------------------------------------------

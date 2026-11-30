@@ -14,7 +14,7 @@ import { fiscalBaseFromMoves } from "../lib/fiscalite";
 import { fiscalChecksPourDossier } from "../lib/fiscalCoherence";
 import { liquidationOptionsDossier } from "../lib/liasseLiquidation";
 import { recommanderPeriodiciteTva } from "../lib/tvaPeriodicite";
-import { decideFiscalCheck, resetFiscalCheckDecision } from "../lib/actions";
+import { decideFiscalCheck, resetFiscalCheckDecision, fiscalCheckDecisionsFor } from "../lib/actions";
 import { suggestAdjustments, describeSuggestions } from "../lib/taxSuggestions";
 import { missingFor } from "../lib/emptyStates";
 import { resolveTaxRule, profileOfCompany, describeProfile, TAX_REGIME_CODES, TAX_REGIME_LABELS } from "../lib/taxRegime";
@@ -134,7 +134,7 @@ export default function Tax() {
       tvaRate: tva.rule.rate,
       exercise,
       bornes: exerciceChoisi ? { startDate: exerciceChoisi.startDate, endDate: exerciceChoisi.endDate } : undefined,
-      decisions: db.fiscalCheckDecisions.filter((d) => d.companyId === companyId && d.exercise === exercise),
+      decisions: fiscalCheckDecisionsFor(db.fiscalCheckDecisions, companyId || "", exercise),
     }),
     [company, companyId, entries, db.accounts, declarationsSociete, db.taxAdjustments, tva.rule.rate, exercise, exerciceChoisi, db.fiscalCheckDecisions],
   );

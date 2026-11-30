@@ -145,17 +145,6 @@ export function classify(code: string, solde: number): MappingRule | null {
   return null;
 }
 
-/** Codes dont le solde est non nul et qu'aucune règle ne couvre. */
-export function unmappedCodes(rows: MappingRow[]): string[] {
-  const out: string[] = [];
-  for (const r of rows) {
-    const solde = (r.debit || 0) - (r.credit || 0);
-    if (solde === 0) continue;
-    if (!classify(r.code, solde)) out.push(r.code);
-  }
-  return out;
-}
-
 /**
  * Calcule tous les postes à partir d'une balance.
  * Chaque compte alimente exactement un poste, avec son solde :

@@ -111,9 +111,46 @@ trois garde-fous : jamais un `export default`, jamais une déclaration à plusie
 noms dont un seul est interne, et les listes `export { … }` traitées séparément.
 
 Politique désormais tenue par un test (`exportsMorts.test.ts`) : **0 mort,
-0 interne**. Les **111** exports de test seul restent la seule catégorie « à
-trancher » — leur code sert d'oracle de contre-vérification, on ne le referme
-pas sans le remplacer.
+0 interne**.
+
+## P91 — Ceux que seul un test importait
+
+Les **111** exports de test seul de la P87 ont été triés : treize n'étaient
+référencés **nulle part** dans l'application, pas même dans leur propre fichier —
+le test était leur unique client.
+
+- **8 supprimés** : `tvaCreditReporte`, `unmappedCodes`, `urlAvecOnglet`,
+  `zoneDe`, `describeContrast`, `rampColors`, `rampIsReadable` (doublons d'un
+  chemin vivant, ou promesses que rien ne tenait) et `palette.TEXT_MIN`
+  (seuil 4,5:1 ramené à sa définition unique, dans `contrast.ts`) ;
+- **2 branchés** : `describeCompletion` (écran Liasse : la phrase dit désormais
+  **quelles** notes manuelles restent) et `fiscalCheckDecisionsFor` (sélecteur pur
+  partagé par `Financials` et `Tax`, qui refiltraient chacun le même tableau) ;
+- **3 gardés** parmi les treize : `bestTextRatio`, `runEngine`, `resetToasts` ;
+- **4 révélés** par ces suppressions (ils n'avaient plus d'usage interne une fois
+  `rampIsReadable` et `zoneDe` partis) : `PALETTE`, `NON_TEXT_MIN`, `wcagLevel`,
+  `paysInfo` — donnée de référence et seuils, gardés et justifiés.
+
+Soit **7** exports « aucun usage applicatif, aucun usage interne », tous
+expliqués dans la garde de `exportsMorts.test.ts` : 111 − 9 supprimés − 2
+branchés + 4 révélés + 1 seuil déplacé = **105**.
+
+Mesure après la P91 :
+
+```
+Exports analysés : 811
+  · vivants (au moins un module applicatif) : 667
+  · vivants mais utilisés seulement par des tests : 105
+  · vivants mais référencés seulement dans leur fichier (export inutile) : 0
+  · MORTS (aucune référence nulle part) : 0
+  · modules archivés (conservés pour mémoire, non comptés) : 39
+```
+
+Les **105** restants vivent dans leur module : c'est le mot `export` qui n'a
+d'usage que dans les tests, pas le code. Les refermer un par un est un chantier
+de tests, pas de produit — et le compte est plafonné par test. La liste des sept
+règles gardées est **fermée** : un export ajouté demain qui ne vivrait que par
+son test fait échouer la CI.
 
 ### Ce que la mesure ne voit pas
 

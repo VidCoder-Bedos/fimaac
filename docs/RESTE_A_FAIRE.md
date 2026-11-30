@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #105.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #106.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -94,6 +94,7 @@
 | P88 | **Noms accessibles** : `scripts/audit-aria.mjs` (`npm run audit:aria`) lit l'arbre syntaxique et exige **0** contrôle ou bouton muet ; 55 oublis nommés dans 18 fichiers (ligne d'écriture, corbeilles, calendrier, recherches, dossier actif) ; garde-fou de test | #103 |
 | P89 | **Exercice N-2** : la période d'une colonne se lit **avant** sa catégorie ; N-2 et au-delà sont nommées et écartées (jamais reclassées en N), les deux lecteurs disent l'écart et **refusent** un fichier sans exercice courant ; une colonne au créneau déjà pris ne glisse plus vers les mouvements | #104 |
 | P90 | **Repli des balances** : plus de disposition à six colonnes imposée — solde signé pour 2/3 colonnes (le signe n'est plus jeté), deux colonnes numériques supposées débit/crédit à l'import (les montants entiers ressemblaient à des codes), excédent nommé au-delà de 6, refus explicite quand la forme ne suffit pas ; test d'accord entre les deux lecteurs | #105 |
+| P91 | **Exports de test seul** : sur 111, treize n'étaient cités nulle part dans l'application — 8 supprimés (doublons d'un chemin vivant, dont un seuil ramené à sa définition unique), 2 branchés (l'écran Liasse dit quelles notes manuelles restent ; un sélecteur unique pour les décisions de contrôle fiscal), 7 justifiés comme règles nommées ou données de référence ; seuils WCAG ramenés à une seule définition ; garde fermée (le compte ne remonte plus, la liste des 7 est exacte) | #106 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -355,8 +356,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     applicatif~~ — l'audit mélangeait trois cas ; il classe désormais et rend
     **0 export mort**, ~~223 exports dont seul le mot `export` est inutile~~
     (**fait, PR #102** : 225 mots `export` retirés sur 69 fichiers, garde-fou à
-    0 interne), **111** utilisés par les tests seuls et **39** dans les modules
-    archivés, en **1,3 s** (12,9 s avant). Politique écrite dans
+    0 interne), ~~111 utilisés par les tests seuls~~ (**tranché, PR #106** : 13
+    sans aucun usage applicatif → 8 supprimés, 2 branchés, 7 justifiés ; reste
+    **105** coutures de test, plafonnées par test) et **39** dans les
+    modules archivés, en **1,3 s** (12,9 s avant). Politique écrite dans
     `docs/AUDIT_EXPORTS_MORTS.md` (archivé / oracle / conservé-documenté / à
     trancher). Le moteur factorisé (970 l.), présenté comme co-source de vérité,
     n'était importé que par les tests : il devient **oracle de

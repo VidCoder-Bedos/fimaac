@@ -16,7 +16,7 @@ import { auditWorkbook, cloneWorkbook, patchWorkbook, downloadWorkbookWb, type W
 import type { BalanceRow } from "../lib/liasse";
 import { buildTafire } from "../lib/tafire";
 import { buildNotesAnnex } from "../lib/notesAnnex";
-import { manualNotesFor } from "../lib/manualNotes";
+import { describeCompletion, manualNotesFor } from "../lib/manualNotes";
 import { saveManualNote, clearManualNote, sealLiasse } from "../lib/actions";
 import { figuresDeLiasse, verifierScellement, empreinteCourte, libelleEcart } from "../lib/scellementLiasse";
 import type { AnnexNote } from "../lib/notesAnnex";
@@ -527,7 +527,7 @@ export default function Liasse() {
                 <Card className="p-5">
                   <SectionHeading
                     title="Notes à compléter"
-                    subtitle={`Aucune donnée de balance ne permet de les déduire · ${annex.manualNotes.filter((n) => n.entered).length}/${annex.manualNotes.length} saisie(s)`}
+                    subtitle={`Aucune donnée de balance ne permet de les déduire · ${describeCompletion(annex.manualNotes)}`}
                   />
                   <div className="grid gap-2 sm:grid-cols-2">
                     {annex.manualNotes.map((note) => (

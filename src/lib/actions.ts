@@ -578,10 +578,10 @@ export function addDocument(companyId: string, file: { name: string; size: numbe
  * Le champ `ocrSimulated` est conservé à `true` tant qu'aucun service OCR
  * externe n'est branché (backend/README.md §7 — job document.ocr).
  */
-export async function runOcr(docId: string): Promise<{ readable: boolean; readCount: number; unreadableCount: number; warnings: string[] }> {
+export async function runOcr(docId: string): Promise<{ readable: boolean; readCount: number; uncertainCount: number; unreadableCount: number; warnings: string[] }> {
   const db = getDB();
   const d = db.documents.find((x) => x.id === docId);
-  if (!d) return { readable: false, readCount: 0, unreadableCount: 0, warnings: ["Pièce introuvable."] };
+  if (!d) return { readable: false, readCount: 0, uncertainCount: 0, unreadableCount: 0, warnings: ["Pièce introuvable."] };
 
   const file = getDocumentFile(docId);
   if (!file) {
@@ -603,13 +603,17 @@ export async function runOcr(docId: string): Promise<{ readable: boolean; readCo
       };
       audit(s, currentUserId() || "", currentOrgId() || "", "OCR_DOC", "Document", docId, "Extraction impossible — fichier indisponible");
     });
-    return { readable: false, readCount: 0, unreadableCount: OCR_FIELD_DEFS.length, warnings: ["Fichier source indisponible."] };
+    return { readable: false, readCount: 0, uncertainCount: 0, unreadableCount: OCR_FIELD_DEFS.length, warnings: ["Fichier source indisponible."] };
   }
 
   const result = await extractFromDocument(file);
   const read = result.fields.filter((f) => f.status === "read");
-  const confidence = read.length
-    ? Math.round(read.reduce((s, f) => s + f.confidence, 0) / read.length)
+  // P93 — un champ à confirmer porte une valeur réelle : il compte dans la pièce
+  // (et dans la moyenne), mais il est signalé à part.
+  const uncertain = result.fields.filter((f) => f.status === "uncertain");
+  const porteurs = [...read, ...uncertain];
+  const confidence = porteurs.length
+    ? Math.round(porteurs.reduce((s, f) => s + f.confidence, 0) / porteurs.length)
     : 0;
 
   mutate((s) => {
@@ -620,20 +624,27 @@ export async function runOcr(docId: string): Promise<{ readable: boolean; readCo
       confidence,
       ocrSimulated: true,
       // Champ plat — uniquement les valeurs réellement lues (jamais de 0 par défaut)
-      fields: Object.fromEntries(read.map((f) => [f.key, f.value as string])),
+      fields: Object.fromEntries(porteurs.map((f) => [f.key, f.value as string])),
       readability: Object.fromEntries(
         result.fields.map((f) => [f.key, { status: f.status, confidence: f.confidence, note: f.note }]),
       ),
       engine: result.engine,
       readable: result.readable,
+      uncertainCount: result.uncertainCount,
       warnings: result.warnings,
     };
     audit(
       s, currentUserId() || "", currentOrgId() || "", "OCR_DOC", "Document", docId,
-      `${read.length} donnée(s) lue(s) · ${result.unreadableCount} zone(s) non lisible(s) — aucune valeur déduite`,
+      `${read.length} donnée(s) lue(s) · ${uncertain.length} à confirmer · ${result.unreadableCount} zone(s) non lisible(s) — aucune valeur déduite`,
     );
   });
-  return { readable: result.readable, readCount: read.length, unreadableCount: result.unreadableCount, warnings: result.warnings };
+  return {
+    readable: result.readable,
+    readCount: read.length,
+    uncertainCount: uncertain.length,
+    unreadableCount: result.unreadableCount,
+    warnings: result.warnings,
+  };
 }
 
 /**

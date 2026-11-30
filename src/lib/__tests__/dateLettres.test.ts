@@ -97,7 +97,10 @@ describe("P86 > la pièce datée en lettres est enfin lue", () => {
   it("repère aussi une date en lettres non étiquetée", async () => {
     const r = await extractFromDocument(doc("Facture FA-2026-014\nLomé, le 15 mars 2026\nTTC : 590 000\n"));
     const date = r.fields.find((f) => f.key === "date")!;
-    expect(date.status).toBe("read");
+    // P93 — le motif « date en lettres nue » vaut 50 : la valeur est lue, mais
+    // elle se présente « à confirmer », pas comme une lecture sûre.
+    expect(date.status).toBe("uncertain");
+    expect(date.confidence).toBe(50);
     expect(date.value).toBe("2026-03-15");
   });
 });

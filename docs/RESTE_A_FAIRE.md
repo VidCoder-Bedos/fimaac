@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #140.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #141.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -129,6 +129,7 @@
 | P122 | **Les trois derniers vides** (Cabinets, portefeuille d'un cabinet, Assistant) et **item 14 refermé** : plus aucun écran vide à un mot dans le dépôt | #138 |
 | P123 | **Sélection dans la balance** : cases + en-tête à trois états, barre qui dit les comptes hors vue, export CSV (seul lot honnête sur un tableau lisible) | #139 |
 | P124 | **Un tableau se parcourt au clavier** : roving tabindex + flèches bornées + `Home`/`End` + Entrée ouvre la fiche, sur la balance | #140 |
+| P125 | **Le parcours ne vole pas le clavier de ses boutons** : Entrée sur une case ne l'ouvre plus ; le plan des tiers se parcourt comme la balance | #141 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

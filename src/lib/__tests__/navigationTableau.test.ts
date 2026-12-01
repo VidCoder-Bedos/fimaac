@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { estToucheTableau, prochainIndex } from "../navigationTableau";
+import { gesteTableau, prochainIndex } from "../navigationTableau";
 
 const ROOT = resolve(__dirname, "../../..");
 const lire = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -49,12 +49,14 @@ describe("P124 > les flèches déplacent la ligne courante", () => {
 });
 
 describe("P124 > seules quatre touches concernent le parcours", () => {
-  it("les flèches, Home et End sont reconnues", () => {
-    for (const t of ["ArrowDown", "ArrowUp", "Home", "End"]) expect(estToucheTableau(t)).toBe(true);
+  // P125 : `estToucheTableau` est devenue interne, `gesteTableau` est la porte.
+  it("les flèches, Home et End déplacent", () => {
+    for (const t of ["ArrowDown", "ArrowUp", "Home", "End"]) expect(gesteTableau(t, true)).toBe("deplacer");
   });
 
-  it("Tab, Entrée et les lettres restent au navigateur", () => {
-    for (const t of ["Tab", "Enter", "a", "PageDown", " "]) expect(estToucheTableau(t)).toBe(false);
+  it("Tab et les lettres restent au navigateur", () => {
+    for (const t of ["Tab", "a", "PageDown", " "]) expect(gesteTableau(t, true)).toBe("laisser");
+    expect(gesteTableau("Enter", true)).toBe("ouvrir");
   });
 });
 
@@ -66,17 +68,56 @@ describe("P124 > la balance câble le parcours (garde de source)", () => {
   });
 
   it("les flèches passent par la fonction pure, pas par une copie", () => {
-    expect(source).toContain("if (!estToucheTableau(e.key)) return;");
+    expect(source).toContain("const geste = gesteTableau(e.key, e.target === e.currentTarget);");
     expect(source).toContain("const suivant = prochainIndex(index, e.key, ordered.length);");
     expect(source).toContain("lignesRef.current[suivant]?.focus();");
   });
 
   it("Entrée ouvre la fiche du compte, comme le double-clic", () => {
-    expect(source).toContain('if (e.key === "Enter" && onOpen) {');
+    expect(source).toContain('if (geste === "ouvrir") {');
     expect(source).toContain("onOpen(ordered[index].code);");
   });
 
   it("le tableau dit son parcours au lecteur d'écran", () => {
     expect(source).toContain('aria-label="Balance générale — parcourez les lignes avec les flèches, ouvrez avec Entrée"');
+  });
+});
+
+describe("P125 > la ligne ne prend pas les touches de ses contrôles", () => {
+  it("sur un contrôle de la ligne, la touche lui appartient", () => {
+    for (const t of ["Enter", "ArrowDown", "ArrowUp", "Home", "End", "Tab", "a"]) {
+      expect(gesteTableau(t, false)).toBe("laisser");
+    }
+  });
+
+  it("sur la ligne elle-même, Entrée ouvre et les flèches déplacent", () => {
+    expect(gesteTableau("Enter", true)).toBe("ouvrir");
+    for (const t of ["ArrowDown", "ArrowUp", "Home", "End"]) expect(gesteTableau(t, true)).toBe("deplacer");
+  });
+
+  it("les autres touches restent au navigateur même sur la ligne", () => {
+    for (const t of ["Tab", "a", "PageDown", " "]) expect(gesteTableau(t, true)).toBe("laisser");
+  });
+
+  it("une touche hors parcours ne déplace rien", () => {
+    expect(prochainIndex(2, "PageDown", 5)).toBe(2);
+    expect(prochainIndex(0, "Enter", 5)).toBe(0);
+  });
+});
+
+describe("P125 > les deux tableaux câblent le geste (garde de source)", () => {
+  const source = lire("src/pages/Accounting.tsx");
+
+  it("la ligne ne prend la main que si c'est elle qui a le focus", () => {
+    // une case à cocher qui reçoit Entrée doit cocher, jamais ouvrir la fiche
+    expect(source.split("gesteTableau(e.key, e.target === e.currentTarget)").length - 1).toBe(2);
+  });
+
+  it("le plan des tiers se parcourt et s'ouvre au clavier", () => {
+    expect(source).toContain("const parcourirTiers = (e: React.KeyboardEvent<HTMLTableRowElement>, index: number) => {");
+    expect(source).toContain("const suivant = prochainIndex(index, e.key, list.length);");
+    expect(source).toContain("lignesTiersRef.current[suivant]?.focus();");
+    expect(source).toContain("onOpen(list[index].collective, list[index].id);");
+    expect(source).toContain('aria-label="Plan des tiers — parcourez les lignes avec les flèches, ouvrez la fiche avec Entrée"');
   });
 });

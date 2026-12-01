@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #112.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #113.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -101,6 +101,7 @@
 | P95 | **Palette contextuelle** : les 18 commandes de ⌘K étaient les mêmes partout — section « Depuis cet écran » (onglets et gestes en liens profonds vérifiés contre l'écran qui les honore), « Récents » (5 dernières, relançables) et « Saisir une écriture » qui ouvre vraiment l'éditeur | #110 |
 | P96 | **Sélection de ligne au journal** : case par ligne, case d'en-tête indéterminée, barre annonçant nombre/débit/statuts, actions en lot par `setEntryStatus` avec refus nommés, Échap efface, seules les lignes affichées sont traitées | #111 |
 | P97 | **Palette sur la sélection** : état de sélection partagé (publier/effacer, appartenance à un écran), commandes ⌘K « Valider / Rejeter les N sélectionnées » et « Effacer », même moteur que la barre de la P96 | #112 |
+| P98 | **Numérotation du dossier de démonstration** : compteur global → séquence par journal (377 trous signalés → 0), pièces importées gardant leur numéro, garde permanente qui rejoue l'ancienne règle en échec | #113 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -361,9 +362,14 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
 
 18. ~~**Numérotation des pièces**~~ — **fait (PR #20)** : séquence reprise après
     le maximum du journal, unicité vérifiée, extournes exclues, contrôle
-    « doublons / trous / illisibles » affiché dans l'onglet Écritures. Reste :
-    les **trous d'import** du seed (ex. ACH 0106-0114) à expliquer pièce par
-    pièce.
+    « doublons / trous / illisibles » affiché dans l'onglet Écritures.
+    ~~Trous du seed~~ — **fait (PR #113)** : le seed numérotait **toutes** les
+    pièces avec un compteur unique (65 trous ACH, 64 BAQ, 71 PAI, 68 VTE, 56 ODV,
+    53 IMM — 377 au total), que le contrôle signalait à juste titre : un dossier
+    de démonstration apprenait que les trous sont normaux. La séquence est
+    désormais **par journal** (la règle de `nextEntryNumber`), les pièces
+    importées gardent leur numéro d'origine, et la suite refuse tout trou dans la
+    démonstration (0 trou, 0 doublon, 0 illisible).
 19. ~~**Écriture hors exercice**~~ — **fait (PR #24)** : l'exercice et la période
     qui contiennent la date sont résolus, sinon refus explicite nommant la date
     et les bornes ; période mensuelle absente créée et auditée. ~~Saisie en

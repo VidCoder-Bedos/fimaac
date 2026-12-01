@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #127.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #128.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -116,6 +116,7 @@
 | P109 | **Une pièce incomplète se demande** : le verdict `incomplet` de la P106 produit un projet de demande (période des pièces, échéance à 7 jours, corps nommant chaque manque), montré avant envoi, créé par `createDocumentRequest` — les scans entièrement illisibles en sont exclus | #125 |
 | P110 | **La palette sait demander à l'assistant, et ouvrir les paramètres** : l'agent devient une adresse (`?onglet=tax`, six agents égaux à `AGENTS`), `?demander=1` place le curseur, quatre onglets de paramètres nommés — 53 commandes, garde de palette étendue aux listes passées au hook d'URL | #126 |
 | P111 | **Un filtre ne félicite pas** : l'écran Obligations disait « Toutes les obligations sont à jour 🎉 » pour un dossier vide ou un filtre actif → `raisonVideObligations` distingue les trois vides, nomme le filtre et son total hors filtre, et réserve la félicitation au vrai cas | #127 |
+| P112 | L'adresse fait foi : lien de palette, Retour et lien collé changent l'onglet, le filtre et le dossier d'un écran déjà monté | #128 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

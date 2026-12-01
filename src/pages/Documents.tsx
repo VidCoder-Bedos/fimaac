@@ -4,11 +4,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, EmptyState, Modal, Field, Input, Select } from "../components/ui";
-import { addDocument, runOcr, postFromDocument, reclassifyDocument, setExtractionField, setDocCategory, setDocStatus } from "../lib/actions";
+import { addDocument, runOcr, postFromDocument, reclassifyDocument, setExtractionField, setDocCategory, setDocStatus, createDocumentRequest } from "../lib/actions";
 import { relativeTime } from "../lib/format";
 import { OCR_FIELD_DEFS, type OcrFieldStatus } from "../lib/ocr";
 import { useDossierUrl, useIntention } from "../lib/useOngletUrl";
 import { bilanConfiance } from "../lib/confiancePiece";
+import { piecesIncompletes, projetDeDemande, resumeManques } from "../lib/piecesIncompletes";
 import { DocumentViewer } from "../components/DocumentViewer";
 import type { DocFolder, DocStatus, DocumentItem } from "../lib/types";
 import type { BadgeTone } from "../components/ui";
@@ -75,6 +76,8 @@ export default function Documents() {
   const [editDoc, setEditDoc] = useState<DocumentItem | null>(null);
   /** Pièce affichée dans la visionneuse. */
   const [viewerDoc, setViewerDoc] = useState<DocumentItem | null>(null);
+  /** P109 — la demande de compléments, montrée avant de partir. */
+  const [demande, setDemande] = useState(false);
   /** Diagnostic de la dernière extraction. */
   const [ocrResult, setOcrResult] = useState<{ readable: boolean; readCount: number; uncertainCount: number; unreadableCount: number; warnings: string[]; docName: string } | null>(null);
   const docs = db.documents.filter((d) => d.companyId === companyId);
@@ -92,6 +95,24 @@ export default function Documents() {
     return list.sort((a, b) => +new Date(b.uploadedAt) - +new Date(a.uploadedAt));
   }, [docs, sel, aClasser, q, nonClasse]);
   if (!company) return <Page><EmptyState icon={<FileText />} title="Sélectionnez une entreprise" /></Page>;
+  // P109 — ce que le verdict de la P106 permet enfin de faire : réclamer en une
+  // fois ce qui manque aux pièces de la vue. Sans pièce incomplète, rien.
+  const incompletes = piecesIncompletes(filtered);
+  const projet = projetDeDemande(incompletes);
+  const demanderComplements = () => {
+    if (!projet) return;
+    createDocumentRequest({
+      companyId: company.id,
+      category: projet.categorie,
+      docType: projet.objet,
+      periodLabel: projet.periode,
+      dueDate: projet.echeance,
+      recurring: "none",
+      message: projet.corps,
+    });
+    setDemande(false);
+    toast(`Demande envoyée — ${projet.nombre} pièce(s) à compléter.`, "Elle apparaît dans Demandes › Demandes documentaires, statut « envoyée ».", "success");
+  };
   const toggle = (k: string) => setExpanded((p) => ({ ...p, [k]: !p[k] }));
   const monthsFor = (ex: string) => [...new Set(docs.filter((d) => d.exercise === ex && d.month != null).map((d) => d.month!))].sort((a, b) => a - b);
   const foldersFor = (ex: string, m: number) => FOLDERS.filter((f) => docs.some((d) => d.exercise === ex && d.month === m && d.folder === f.id));
@@ -145,6 +166,16 @@ export default function Documents() {
         <div className="flex flex-wrap items-center gap-1 text-sm">{crumb.map((c, i) => (<span key={i} className="flex items-center gap-1">{i > 0 && <ChevronRight size={13} className="text-slate-500" />}<button onClick={c.onClick} className={i === crumb.length - 1 ? "font-bold text-slate-800" : "text-slate-500 hover:text-indigo-600"}>{c.label}</button></span>))}</div>
         <div className="flex gap-2 text-xs"><Badge tone="indigo">{docs.length} pièces</Badge><Badge tone={nonClasse.length ? "rose" : "emerald"}>{nonClasse.length} à classer</Badge><Badge tone="sky">{tauxTraite}% traité</Badge></div>
       </div>
+      {projet && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/60 px-4 py-3">
+          <AlertOctagon size={16} className="shrink-0 text-rose-700" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-rose-800">Pièces incomplètes dans cette vue</p>
+            <p className="text-xs text-rose-700">{resumeManques(incompletes)} — la comptabilisation attend ces valeurs.</p>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setDemande(true)}>Demander les compléments</Button>
+        </div>
+      )}
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
         {/* Tree */}
         <Card className="h-fit p-3">
@@ -253,6 +284,29 @@ export default function Documents() {
           )}
         </div>
       </div>
+      {/* P109 — la demande est montrée avant de partir : objet, période, échéance, corps. */}
+      <Modal open={demande} onClose={() => setDemande(false)} title="Demander les compléments">
+        {projet && (
+          <div className="space-y-3">
+            <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              Une demande sera créée dans <b>Demandes › Demandes documentaires</b> (statut « envoyée ») et l&apos;audit la tracera. Aucune valeur n&apos;est inventée : le message ne cite que ce qui manque.
+            </p>
+            <Field label="Objet"><Input aria-label="Objet de la demande" value={projet.objet} readOnly /></Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Période"><Input aria-label="Période de la demande" value={projet.periode} readOnly /></Field>
+              <Field label="Échéance"><Input aria-label="Échéance de la demande" value={projet.echeance} readOnly /></Field>
+            </div>
+            <div>
+              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Message</p>
+              <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-xl border border-slate-100 bg-slate-50 p-3 text-[11px] text-slate-700">{projet.corps}</pre>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setDemande(false)}>Annuler</Button>
+              <Button onClick={demanderComplements}>Envoyer la demande</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
       <UploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} companyId={companyId!} defaultExercise={String(new Date().getFullYear())} defaultMonth={new Date().getMonth() + 1} />
       {reclassify && <ReclassifyModal docId={reclassify} current={{ exercise: db.documents.find((d) => d.id === reclassify)?.exercise || String(new Date().getFullYear()), month: db.documents.find((d) => d.id === reclassify)?.month || new Date().getMonth() + 1, folder: db.documents.find((d) => d.id === reclassify)?.folder || "achat", category: db.documents.find((d) => d.id === reclassify)?.category || "other" }} onClose={() => setReclassify(null)} />}
       <AnimatePresence>{editDoc && <ExtractionEditor doc={db.documents.find((d) => d.id === editDoc.id) || editDoc} onClose={() => setEditDoc(null)} />}</AnimatePresence>

@@ -217,6 +217,13 @@ export default function Documents() {
                         {Object.keys(ex.fields).length > 4 && <p className="text-[10px] text-slate-500">+{Object.keys(ex.fields).length - 4} autre(s)</p>}
                       </dl>
                     )}
+                    {/* P106 — ce qui manque n'est pas ce qui est incertain : un
+                        montant absent n'a pas de pourcentage, il a une saisie. */}
+                    {bilan.manque.length > 0 && (
+                      <p className="mt-1.5 flex items-start gap-1 text-[10px] font-semibold text-rose-700">
+                        <AlertOctagon size={10} className="mt-0.5 shrink-0" /> Il manque {bilan.manque.join(" et ")} — à saisir à la main
+                      </p>
+                    )}
                     {/* P100 — la moyenne ne suffit pas à qualifier une pièce : le
                         champ le plus faible est nommé, et le verdict est le sien. */}
                     {bilan.lus > 0 && (
@@ -308,9 +315,10 @@ function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => 
               toujours accompagnée du champ qui décide. */}
           <p className="mt-1 text-[11px] text-slate-500">
             Moteur : {ex.engine || "—"} · moyenne {bilanEditor.moyenne ?? ex.confidence} %
+            {bilanEditor.pondere !== null && bilanEditor.pondere !== bilanEditor.moyenne ? ` · pondérée ${bilanEditor.pondere} % (montant et date pèsent plus)` : ""}
             {bilanEditor.plusFaible ? ` · plus faible : ${bilanEditor.plusFaible.label} (${bilanEditor.plusFaible.confidence} %)` : ""}
           </p>
-          <p className={`mt-1 text-[11px] font-medium ${bilanEditor.verdict === "a_confirmer" ? "text-amber-700" : bilanEditor.verdict === "sur" ? "text-emerald-700" : "text-slate-600"}`}>
+          <p className={`mt-1 text-[11px] font-medium ${bilanEditor.verdict === "incomplet" ? "text-rose-700" : bilanEditor.verdict === "a_confirmer" ? "text-amber-700" : bilanEditor.verdict === "sur" ? "text-emerald-700" : "text-slate-600"}`}>
             {bilanEditor.phrase}
           </p>
         </div>

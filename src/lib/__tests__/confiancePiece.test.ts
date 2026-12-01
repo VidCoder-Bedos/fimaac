@@ -47,7 +47,9 @@ describe("P100 > le bilan d'une pièce", () => {
   });
 
   it("tous les champs sûrs : verdict « sur », plus faible nommé quand même", () => {
-    const b = bilanConfiance({ numero: champ("read", 92), date: champ("read", 85) });
+    // P106 : le montant fait partie des familles décisives — sans lui la pièce
+    // n'est pas « sûre », elle est incomplète. Le cas « sur » porte donc un montant.
+    const b = bilanConfiance({ numero: champ("read", 92), date: champ("read", 85), ht: champ("read", 100) });
     expect(b.verdict).toBe("sur");
     expect(b.plusFaible).toEqual({ key: "date", label: "Date de la pièce", confidence: 85 });
     expect(b.phrase).toContain("sans réserve");
@@ -74,16 +76,16 @@ describe("P100 > le bilan d'une pièce", () => {
   });
 
   it("un champ complété à la main compte comme lu, et il est tracé", () => {
-    const b = bilanConfiance({ numero: champ("manual", 100), date: champ("uncertain", 60) });
+    const b = bilanConfiance({ numero: champ("manual", 100), date: champ("uncertain", 60), ht: champ("read", 100) });
     expect(b.manuels).toBe(1);
-    expect(b.lus).toBe(2);
+    expect(b.lus).toBe(3); // numéro saisi + date à confirmer + montant lu (P106)
     expect(b.verdict).toBe("a_confirmer");
     // Le plus faible est la date, pas la saisie manuelle.
     expect(b.plusFaible?.key).toBe("date");
   });
 
   it("accepte des libellés fournis par l'appelant", () => {
-    const b = bilanConfiance({ ht: champ("uncertain", 40) }, { ht: "Montant HT" });
+    const b = bilanConfiance({ ht: champ("uncertain", 40), date: champ("read", 100) }, { ht: "Montant HT" });
     expect(b.plusFaible?.label).toBe("Montant HT");
     expect(b.phrase).toContain("Montant HT (40 %)");
   });

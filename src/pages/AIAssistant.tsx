@@ -6,6 +6,7 @@ import { useDB } from "../lib/store";
 import { useAuth } from "../lib/auth";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, EmptyState } from "../components/ui";
+import { raisonAssistantSansDossier } from "../lib/videEspaces";
 import { AGENTS, aiRespond } from "../lib/ai";
 import { useIntention, useOngletUrl } from "../lib/useOngletUrl";
 
@@ -42,7 +43,11 @@ export default function AIAssistant() {
     setInput("");
   };
 
-  if (!company) return <Page><EmptyState icon={<Sparkles />} title="Aucune entreprise" /></Page>;
+  if (!company) {
+    // P122 — l'assistant répond sur un dossier : sans dossier, il n'a rien à lire.
+    const r = raisonAssistantSansDossier();
+    return <Page><EmptyState icon={<Sparkles />} title={r.titre} description={r.description} /></Page>;
+  }
 
   const suggestions = ["Quel est le résultat de l'exercice ?", "Y a-t-il des anomalies ?", "Calcule la TVA due", "Quel est le taux de l'IS ?"];
 

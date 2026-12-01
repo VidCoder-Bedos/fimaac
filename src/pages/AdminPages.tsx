@@ -7,9 +7,10 @@ import { Card, Badge, StatusBadge, EmptyState, StatCard, SectionHeading, Avatar,
 import { ROLE_LABELS } from "../lib/permissions";
 import { fcfa, fcfaCompact, formatDateTime, formatDate } from "../lib/format";
 import { toggleCabinetSuspension, setPlatformLogo, setCabinetLogo, publishAnnouncement, updatePlanPrice, DEFAULT_PLANS, type PlatformPlan } from "../lib/actions";
-import { Building2, Users, Database, CreditCard, Globe2, TrendingUp, ShieldAlert, Activity, Ban, Play, Image, Megaphone, FileText, ClipboardList, Receipt, HardDrive, Download, Search, ArrowUpDown, Mail, Phone, MapPin, Check, Layers, BarChart3, ShieldCheck, CheckCircle2, AlertTriangle, Info } from "lucide-react";
+import { X, Building2, Users, Database, CreditCard, Globe2, TrendingUp, ShieldAlert, Activity, Ban, Play, Image, Megaphone, FileText, ClipboardList, Receipt, HardDrive, Download, Search, ArrowUpDown, Mail, Phone, MapPin, Check, Layers, BarChart3, ShieldCheck, CheckCircle2, AlertTriangle, Info } from "lucide-react";
 import { toast } from "../lib/toast";
 import { bestTextOn } from "../lib/contrast";
+import { raisonListeCabinets, raisonPortefeuilleCabinet } from "../lib/videEspaces";
 
 // ============================================================================
 // HELPERS PARTAGÉS
@@ -116,6 +117,8 @@ export function AdminCabinets() {
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState<string | null>(null);
   const list = cabinets.filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()));
+  // P122 — deux vides : aucun cabinet inscrit, ou une recherche sans résultat.
+  const videCabinets = raisonListeCabinets(cabinets.length, list.length, q);
   const current = cabinets.find((c) => c.id === detail);
 
   return (
@@ -125,7 +128,18 @@ export function AdminCabinets() {
         <div className="relative w-64"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un cabinet" className="pl-9" placeholder="Rechercher un cabinet…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>
       {!current ? (
-        list.length === 0 ? <EmptyState icon={<Building2 />} title="Aucun cabinet" /> : (
+        list.length === 0 ? (
+          <EmptyState
+            icon={<Building2 />}
+            title={videCabinets?.titre ?? "Aucun cabinet"}
+            description={videCabinets?.description}
+            action={
+              videCabinets?.reinitialiser ? (
+                <Button size="sm" variant="secondary" onClick={() => setQ("")}><X size={14} /> Effacer la recherche</Button>
+              ) : undefined
+            }
+          />
+        ) : (
           <div className="space-y-3">{list.map((c) => {
             const st = cabinetStats(db, c.id);
             const suspended = st.sub?.status === "past_due";
@@ -167,6 +181,7 @@ export function AdminCabinets() {
 
 function CabinetDetail({ cabinetId, onBack }: { cabinetId: string; onBack: () => void }) {
   const db = useDB();
+  const videPortefeuille = raisonPortefeuilleCabinet();
   const org = db.organizations.find((o) => o.id === cabinetId);
   const st = cabinetStats(db, cabinetId);
   const suspended = st.sub?.status === "past_due";
@@ -209,7 +224,7 @@ function CabinetDetail({ cabinetId, onBack }: { cabinetId: string; onBack: () =>
       </div>
       <Card className="mt-6 p-5">
         <SectionHeading title={`Entreprises gérées (${st.companies.length})`} subtitle="Portefeuille du cabinet" />
-        {st.companies.length === 0 ? <EmptyState icon={<Database />} title="Aucune entreprise" /> : (
+        {st.companies.length === 0 ? <EmptyState icon={<Database />} title={videPortefeuille.titre} description={videPortefeuille.description} /> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Entreprise</th><th className="px-3 py-2">NIF</th><th className="px-3 py-2">Régime</th><th className="px-3 py-2 text-right">Écritures</th><th className="px-3 py-2">Accès portail</th></tr></thead>
             <tbody>{st.companies.map((c) => { const hasAccess = db.users.some((u) => u.companyId === c.id); return (

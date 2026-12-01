@@ -1099,3 +1099,13 @@
 | Vérifications | `tsc --noEmit` 0 erreur · `vitest` **942/942** (95 fichiers, 10 nouveaux) · build 13,61 s / 2 532,58 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (836 exports, 105 de test seul — `lireSelection` et `sAbonnerSelection` sont restés internes plutôt qu'exportés pour un test) · `audit:aria` **0** anomalie. |
 | Reste | Sélection dans les autres tableaux · ces commandes ne survivent pas à un changement d'écran (voulu) · aucune action de lot autre que valider/rejeter/effacer. |
 
+## P98 — Le dossier de démonstration ne s'ouvre pas sur des trous (PR #113)
+| Point | Détail |
+|---|---|
+| Symptôme | Le registre (point 18) laissait « les trous d'import du seed (ex. ACH 0106-0114) à expliquer pièce par pièce ». Mesuré : **377** trous au total (ACH 65, BAQ 64, PAI 71, VTE 68, ODV 56, IMM 53) sur 102 pièces. Cause : `let seq = 100` puis `seq += 1` à **chaque** écriture, tous journaux confondus — numéros uniques globalement, troués dans chaque journal. Le contrôle de numérotation (PR #20), livré pour ce travail précis, les signalait donc dans l'onglet Écritures. Le produit se contredisait : `nextEntryNumber` reprend « après le plus grand numéro **du journal** ». |
+| Décision | **Le seed applique la règle du produit** : une séquence par journal, repartant de 1, formatée avec le code du journal (`ACH-0001`). Une **pièce importée garde son numéro d'origine** (`AC-0001`, `VT-0001`, `OD-0001`, `BQ-0001`, `BQ-0002`, `SN-0001`) — c'est ce qui arrive à un dossier repris d'un autre logiciel, et chaque préfixe forme sa série continue, sans trou. Aucune exemption n'est ajoutée à `auditNumbering` : c'est la donnée qui a été corrigée. |
+| Livré | `src/lib/seed.ts` (`sequences` par code de journal, plus de compteur global) · `src/lib/__tests__/numerotationDemo.test.ts` (9 tests, dont deux qui prouvent que la garde échoue : ancien compteur global → **> 300** trous, pièce retirée → trou signalé). |
+| Mesures | Démonstration : `ok`, `gaps = []`, `duplicates = []`, `malformed = []` · séries générées de 1 à N sans interruption · 7 pièces importées intactes · chaque pièce générée porte le code de son journal · l'ancienne règle rejouée produit 377 trous · supprimer `ACH-0002` produit exactement `missing: [2]`. |
+| Vérifications | `tsc --noEmit` 0 erreur · `vitest` **951/951** (96 fichiers, 9 nouveaux) · build 13,01 s / 2 532,61 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (836 exports, 105 de test seul) · `audit:aria` **0** anomalie. |
+| Reste | L'`periodId` du seed pointe toujours la première période alors que les dates s'étalent sur l'année : défaut distinct, à mesurer avant d'y toucher · les pièces importées gardent leur préfixe d'origine (décision, pas oubli). |
+

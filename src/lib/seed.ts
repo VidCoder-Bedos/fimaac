@@ -467,11 +467,19 @@ export function seedDatabase(): DBState {
   function buildHistory(): JournalEntry[] {
     const out: JournalEntry[] = [];
     const rnd = mulberry(20260215);
-    let seq = 100;
+    /**
+     * P98 — la séquence est **par journal**, comme la règle que le produit
+     * applique (`nextEntryNumber` reprend après le plus grand numéro *du
+     * journal*). Un compteur global unique donnait des numéros uniques partout
+     * mais **troués dans chaque journal** : la démonstration s'ouvrait sur
+     * 65 trous ACH, 64 BAQ, 53 IMM… que le contrôle de numérotation signalait à
+     * juste titre. Une pièce importée garde son propre préfixe (`AC-0001`),
+     * les pièces générées suivent le code de leur journal.
+     */
+    const sequences = new Map<string, number>();
     const nid = () => uid();
 
     const mk = (journalId: string, date: string, label: string, reference: string, raw: { accountId: string; label: string; debit?: number; credit?: number }[]): JournalEntry => {
-      seq += 1;
       // Détection du code de journal depuis l'ID (format : j-vte, j-ach, j-baq…)
       const code = journalId.includes("-vte") ? "VTE" : journalId.includes("-ach") ? "ACH"
         : journalId.includes("-baq") ? "BAQ" : journalId.includes("-pai") ? "PAI"
@@ -483,9 +491,11 @@ export function seedDatabase(): DBState {
         : journalId.includes("-stk") ? "STK" : journalId.includes("-ran") ? "RAN"
         : journalId.includes("-trc") ? "TRC" : journalId.includes("-hao") ? "HAO"
         : "ODV";
+      const suite = (sequences.get(code) ?? 0) + 1;
+      sequences.set(code, suite);
       return {
         id: nid(), companyId: company.id, fiscalYearId: fy.id, periodId: periods[0].id,
-        journalId, number: `${code}-${String(seq).padStart(4, "0")}`,
+        journalId, number: `${code}-${String(suite).padStart(4, "0")}`,
         date, reference, label, sourceDocumentId: null,
         authorId: accountant.id, validatorId: cabinetAdmin.id, status: "validated", validatedAt: NOW(),
         attachmentDocIds: [],

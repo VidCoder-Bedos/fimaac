@@ -18,6 +18,7 @@ import type { Journal, Account, DocumentRequest, EntryTemplate, TaxPaymentReques
 import { toast } from "../lib/toast";
 import { useFiltreUrl, useOngletUrl } from "../lib/useOngletUrl";
 import { filtrerCatalogue, raisonListeVide } from "../lib/bibliotheque";
+import { raisonSansDossier, raisonVideDemandes } from "../lib/videDemandes";
 
 type Recurring = DocumentRequest["recurring"];
 
@@ -53,7 +54,10 @@ export default function Requests() {
   const templates = availableTemplates(db, companyId!);
   const taxPay = db.taxPaymentRequests.filter((r) => r.companyId === companyId);
   const clientReqs = db.clientRequests.filter((r) => r.companyId === companyId).sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt));
-  if (!company) return <Page><EmptyState icon={<ClipboardList />} title="Sélectionnez une entreprise" /></Page>;
+  if (!company) {
+    const sans = raisonSansDossier();
+    return <Page><EmptyState icon={<ClipboardList />} title={sans.titre} description={sans.description} /></Page>;
+  }
   return (
     <Page>
       <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Demandes & modèles — {company.tradeName || company.name}</h2><p className="text-sm text-slate-500">Demandes documentaires, modèles d'écritures, paiements fiscaux & demandes clients</p></div>
@@ -77,10 +81,19 @@ export default function Requests() {
 function DocRequestsTab({ companyId, items, journals }: { companyId: string; items: DocumentRequest[]; journals: Journal[] }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ category: "ventes", docType: "", periodLabel: "", journalId: "", accountCode: "", dueDate: new Date().toISOString().slice(0, 10), recurring: "monthly" as Recurring, message: "" });
+  // P116 — le vide dit ce qu'est la liste, d'où elle vient, et le geste.
+  const vide = raisonVideDemandes("docs");
   return (
     <Card className="p-5">
       <SectionHeading title="Demandes documentaires" subtitle="Sollicitez des pièces auprès du client via le portail" action={<Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> Demander</Button>} />
-      {items.length === 0 ? <EmptyState icon={<FileInput />} title="Aucune demande documentaire" /> : (
+      {items.length === 0 ? (
+        <EmptyState
+          icon={<FileInput />}
+          title={vide.titre}
+          description={vide.description}
+          action={vide.geste ? <Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> {vide.geste}</Button> : undefined}
+        />
+      ) : (
         <div className="space-y-2">{items.map((r) => (
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
             <div className="flex items-center gap-2"><Badge tone="indigo">{r.category}</Badge><div><p className="font-semibold text-slate-800">{r.docType}</p><p className="text-xs text-slate-500">Période {r.periodLabel} · échéance {formatDate(r.dueDate)} · {r.recurring}</p></div></div>
@@ -119,6 +132,7 @@ function DocRequestsTab({ companyId, items, journals }: { companyId: string; ite
 interface TplLine { accountId: string; label: string; debit: string; credit: string }
 function TemplatesTab({ companyId, items, accounts, journals }: { companyId: string; items: EntryTemplate[]; accounts: Account[]; journals: Journal[] }) {
   const [open, setOpen] = useState(false);
+  const vide = raisonVideDemandes("templates");
   const [name, setName] = useState("");
   const [journalId, setJournalId] = useState(journals[0]?.id || "");
   const [recurring, setRecurring] = useState<"none" | "monthly" | "yearly">("monthly");
@@ -141,7 +155,14 @@ function TemplatesTab({ companyId, items, accounts, journals }: { companyId: str
           </div>
         }
       />
-      {items.length === 0 ? <EmptyState icon={<Plus />} title="Aucun modèle" /> : (
+      {items.length === 0 ? (
+        <EmptyState
+          icon={<Plus />}
+          title={vide.titre}
+          description={vide.description}
+          action={vide.geste ? <Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> {vide.geste}</Button> : undefined}
+        />
+      ) : (
         <div className="space-y-2">{items.map((t) => (
           <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
             <div><p className="font-semibold text-slate-800">{t.name}</p><p className="text-xs text-slate-500">{t.recurring} · {t.lines.length} ligne(s){t.lastRun ? ` · dernière exécution ${relativeTime(t.lastRun)}` : ""}</p></div>
@@ -176,11 +197,19 @@ function TemplatesTab({ companyId, items, accounts, journals }: { companyId: str
 /* ---- Demandes de paiement fiscal ---- */
 function TaxPayTab({ companyId, items }: { companyId: string; items: TaxPaymentRequest[] }) {
   const [open, setOpen] = useState(false);
+  const vide = raisonVideDemandes("tax");
   const [form, setForm] = useState({ taxCode: "TVA", label: "", base: "", amount: "", dueDate: new Date().toISOString().slice(0, 10), method: "virement" });
   return (
     <Card className="p-5">
       <SectionHeading title="Paiements fiscaux" subtitle="Demandez au client de procéder à un règlement fiscal" action={<Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> Paiement</Button>} />
-      {items.length === 0 ? <EmptyState icon={<CreditCard />} title="Aucun paiement demandé" /> : (
+      {items.length === 0 ? (
+        <EmptyState
+          icon={<CreditCard />}
+          title={vide.titre}
+          description={vide.description}
+          action={vide.geste ? <Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> {vide.geste}</Button> : undefined}
+        />
+      ) : (
         <div className="space-y-2">{items.map((r) => (
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
             <div className="flex items-center gap-2"><Receipt size={16} className="text-indigo-600" /><div><p className="font-semibold text-slate-800">{r.label}</p><p className="text-xs text-slate-500">{r.taxCode} · {fcfa(r.amount)} · échéance {formatDate(r.dueDate)}</p></div></div>
@@ -205,10 +234,11 @@ function TaxPayTab({ companyId, items }: { companyId: string; items: TaxPaymentR
 
 /* ---- Demandes clients reçues (gestion cabinet) ---- */
 function ClientReqsTab({ items }: { items: ClientRequest[] }) {
+  const vide = raisonVideDemandes("client");
   return (
     <Card className="p-5">
       <SectionHeading title="Demandes clients reçues" subtitle="Formalités et actes demandés par le client via le portail" />
-      {items.length === 0 ? <EmptyState icon={<ClipboardList />} title="Aucune demande client" /> : (
+      {items.length === 0 ? <EmptyState icon={<ClipboardList />} title={vide.titre} description={vide.description} /> : (
         <div className="space-y-2">{items.map((r) => (
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
             <div className="min-w-0"><div className="flex items-center gap-2"><span className="font-mono text-xs text-slate-500">{r.number}</span><p className="truncate font-semibold text-slate-800">{r.title}</p></div><p className="text-xs text-slate-500">{relativeTime(r.createdAt)} · {r.messages.length} message(s)</p></div>

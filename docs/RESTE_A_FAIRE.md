@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #133.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #134.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -122,6 +122,7 @@
 | P115 | **Un lien s'écrit une fois** : `lienEcran` + `useLienEcran`, bouton « grand livre » par ligne de balance, lien qui se relit | #131 |
 | P116 | **Les vides de Demandes se nomment** : liste, origine, geste (bouton qui ouvre la même modale), et « rien à faire ici » pour les demandes du portail | #132 |
 | P117 | **Missions** : deux vides qui nomment (dossier absent → geste ailleurs), lignes qui portent leur dossier, tâche créée avec son client | #133 |
+| P118 | **Entreprises** : recherche sans résultat ≠ portefeuille vide (geste « Effacer la recherche »), fiches introuvable/hors périmètre avec retour, compteur « N sur M » | #134 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

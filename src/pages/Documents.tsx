@@ -7,6 +7,7 @@ import { Card, Button, Badge, EmptyState, Modal, Field, Input, Select } from "..
 import { addDocument, runOcr, postFromDocument, reclassifyDocument, setExtractionField, setDocCategory, setDocStatus } from "../lib/actions";
 import { relativeTime } from "../lib/format";
 import { OCR_FIELD_DEFS, type OcrFieldStatus } from "../lib/ocr";
+import { bilanConfiance } from "../lib/confiancePiece";
 import { DocumentViewer } from "../components/DocumentViewer";
 import type { DocFolder, DocStatus, DocumentItem } from "../lib/types";
 import type { BadgeTone } from "../components/ui";
@@ -178,9 +179,9 @@ export default function Documents() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filtered.map((d) => {
               const ex = d.extraction;
-              const readFields = Object.entries(ex?.readability || {});
-              const unreadable = readFields.filter(([, v]) => v.status === "unreadable").length;
-              const read = readFields.filter(([, v]) => v.status === "read" || v.status === "manual").length;
+              // P100 — le bilan de la pièce : ce qui est lu, ce qui reste à
+              // confirmer, et **le champ qui décide** (le plus faible).
+              const bilan = bilanConfiance(ex?.readability);
               return (
               <Card key={d.id} hover className="p-4">
                 <div className="flex items-start justify-between">
@@ -192,8 +193,8 @@ export default function Documents() {
                 {ex && (
                   <div className="mt-2 rounded-lg border border-slate-100 p-2">
                     <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Données lues</p>
-                    {read === 0 ? (
-                      <p className="mt-1 flex items-start gap-1 text-[11px] text-rose-700"><AlertOctagon size={11} className="mt-0.5 shrink-0" /> Aucune donnée lisible — {unreadable} zone(s) non déduite(s)</p>
+                    {bilan.lus === 0 ? (
+                      <p className="mt-1 flex items-start gap-1 text-[11px] text-rose-700"><AlertOctagon size={11} className="mt-0.5 shrink-0" /> Aucune donnée lisible — {bilan.illisibles} zone(s) non déduite(s)</p>
                     ) : (
                       <dl className="mt-1 space-y-0.5">
                         {Object.entries(ex.fields).slice(0, 4).map(([k, v]) => (
@@ -201,6 +202,15 @@ export default function Documents() {
                         ))}
                         {Object.keys(ex.fields).length > 4 && <p className="text-[10px] text-slate-500">+{Object.keys(ex.fields).length - 4} autre(s)</p>}
                       </dl>
+                    )}
+                    {/* P100 — la moyenne ne suffit pas à qualifier une pièce : le
+                        champ le plus faible est nommé, et le verdict est le sien. */}
+                    {bilan.lus > 0 && (
+                      <p className={`mt-1.5 flex flex-wrap items-center gap-1 text-[10px] ${bilan.verdict === "a_confirmer" ? "text-amber-700" : "text-slate-500"}`}>
+                        {bilan.aConfirmer > 0
+                          ? <><CircleQuestionMark size={10} /> {bilan.aConfirmer} à confirmer · plus faible : {bilan.plusFaible?.label} ({bilan.plusFaible?.confidence} %)</>
+                          : <>Plus faible : {bilan.plusFaible?.label} ({bilan.plusFaible?.confidence} %) · moyenne {bilan.moyenne} %</>}
+                      </p>
                     )}
                   </div>
                 )}
@@ -233,6 +243,7 @@ export default function Documents() {
 function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => void }) {
   const ex = doc.extraction;
   const read = ex?.readability || {};
+  const bilanEditor = bilanConfiance(read);
   const [values, setValues] = useState<Record<string, string>>(ex?.fields || {});
   return (
     <Modal open onClose={onClose} title={`Données de la pièce — ${doc.name}`} size="lg">
@@ -279,7 +290,15 @@ function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => 
         <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
           <p className="mb-1 text-xs font-bold uppercase text-slate-500">Diagnostic de l'extraction</p>
           {ex.warnings.map((w, i) => <p key={i} className="text-[11px] text-slate-500">· {w}</p>)}
-          <p className="mt-1 text-[11px] text-slate-500">Moteur : {ex.engine || "—"} · confiance moyenne {ex.confidence}%</p>
+          {/* P100 — la moyenne seule excuse le champ faible : ici, elle est
+              toujours accompagnée du champ qui décide. */}
+          <p className="mt-1 text-[11px] text-slate-500">
+            Moteur : {ex.engine || "—"} · moyenne {bilanEditor.moyenne ?? ex.confidence} %
+            {bilanEditor.plusFaible ? ` · plus faible : ${bilanEditor.plusFaible.label} (${bilanEditor.plusFaible.confidence} %)` : ""}
+          </p>
+          <p className={`mt-1 text-[11px] font-medium ${bilanEditor.verdict === "a_confirmer" ? "text-amber-700" : bilanEditor.verdict === "sur" ? "text-emerald-700" : "text-slate-600"}`}>
+            {bilanEditor.phrase}
+          </p>
         </div>
       )}
       <div className="mt-4 flex justify-end"><Button onClick={onClose}>Fermer</Button></div>

@@ -31,6 +31,7 @@ import { toast, toastError, toastSuccess } from "../lib/toast";
 import { useIntention, useOngletUrl } from "../lib/useOngletUrl";
 import { useLocation } from "react-router-dom";
 import { basculer, basculerPage, etatPage, phraseResultat, resumeSelection, retirerDeLaSelection, selectionnables, traiterEnLot } from "../lib/selection";
+import { basculerGroupe, basculerTousLesGroupes, cleGroupe, groupesSelectionnes, reparerLaSelection, resumeGroupes, tiersCommuns, type GroupeFautif } from "../lib/reparationGroupee";
 import { effacerSelection, publierSelection } from "../lib/selectionPartagee";
 import { politiqueTiersDe, libelleOrigine } from "../lib/politiqueTiers";
 
@@ -1044,6 +1045,13 @@ function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: strin
   const lignes = useMemo(() => lignesIncoherentes(entries, tiers, companyId), [entries, tiers, companyId]);
   const [choix, setChoix] = useState<Record<string, string>>({});
   const [choixCompte, setChoixCompte] = useState<Record<string, string>>({});
+  /**
+   * P101 — la sélection à la carte : plusieurs couples (compte, tiers fautif)
+   * réparés d'un geste, avec un seul tiers de remplacement. Le moteur ne gagne
+   * aucune règle : la sélection enchaîne les réparations unitaires existantes.
+   */
+  const [selGroupes, setSelGroupes] = useState<Set<string>>(() => new Set());
+  const [tiersLot, setTiersLot] = useState("");
   const groupes = useMemo(() => {
     const m = new Map<string, LigneIncoherente[]>();
     for (const l of lignes) {
@@ -1063,6 +1071,15 @@ function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: strin
     }
     return [...m.values()].sort((a, b) => b.lignes.length - a.lignes.length);
   };
+
+  /** Tous les couples (compte, tiers fautif), à plat : l'unité de la sélection. */
+  const groupesPlats: GroupeFautif[] = groupes.flatMap(([accountId, liste]) =>
+    fautifsDe(liste).map((f) => ({ accountId, tierId: f.tierId, tierCode: f.tierCode, tierName: f.tierName, lignes: f.lignes.length })),
+  );
+  const resumeLot = resumeGroupes(groupesPlats, selGroupes);
+  const eligiblesLot = (accountId: string) => tiersEligibles(tiers, accountId, companyId);
+  const communsLot = tiersCommuns(groupesSelectionnes(groupesPlats, selGroupes), eligiblesLot);
+  const lotComplet = resumeLot.groupes > 0;
 
   if (lignes.length === 0) {
     return (
@@ -1090,6 +1107,23 @@ function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: strin
     );
   };
 
+  /**
+   * P101 — applique le geste unitaire à chaque groupe sélectionné. Le bilan
+   * nomme les groupes traités et les refus ; la sélection est vidée des seuls
+   * groupes réussis (un refus reste coché pour être revu).
+   */
+  const appliquerLot = (versTierId: string | null) => {
+    const bilan = reparerLaSelection(groupesPlats, selGroupes, versTierId, (accountId, depuisTierId, tierId) =>
+      reparerGroupeTiers(companyId, accountId, depuisTierId, tierId),
+    );
+    if (bilan.refusees.length === 0) toast(bilan.phrase, "Le journal d'audit conserve chaque réparation.", "success");
+    else toast(bilan.phrase, undefined, "danger");
+    const restants = new Set(selGroupes);
+    for (const f of bilan.faites) restants.delete(f.cle);
+    setSelGroupes(restants);
+    setTiersLot("");
+  };
+
   return (
     <Card className="p-5">
       <SectionHeading
@@ -1097,6 +1131,52 @@ function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: strin
         subtitle={`${lignes.length} ligne(s) déjà enregistrée(s) sur ${groupes.length} compte(s) — la balance auxiliaire et le FEC les portent tels quels`}
         action={<Badge tone="rose">{lignes.length} ligne(s)</Badge>}
       />
+      {/* P101 — la barre de sélection : ce qu'elle traite, et avec quel tiers. */}
+      <div className="mb-4 rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2" aria-live="polite">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-xs font-semibold text-indigo-900">
+            <input
+              type="checkbox"
+              aria-label={`Sélectionner les ${groupesPlats.length} groupes de tiers fautifs`}
+              checked={groupesPlats.length > 0 && groupesPlats.every((g) => selGroupes.has(cleGroupe(g.accountId, g.tierId)))}
+              onChange={() => setSelGroupes(basculerTousLesGroupes(selGroupes, groupesPlats))}
+              className="h-4 w-4 rounded"
+            />
+            Sélectionner tous les groupes
+          </label>
+          <span className="text-xs text-indigo-700">
+            {lotComplet ? `${resumeLot.groupes} groupe(s) · ${resumeLot.lignes} ligne(s)` : "Aucun groupe sélectionné"}
+          </span>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Select
+              className="h-8 w-48 text-xs"
+              aria-label="Tiers de remplacement pour les groupes sélectionnés"
+              value={tiersLot}
+              disabled={!lotComplet || communsLot.length === 0}
+              onChange={(e) => setTiersLot(e.target.value)}
+            >
+              <option value="">{communsLot.length === 0 ? "Aucun tiers commun" : "Choisir un tiers…"}</option>
+              {communsLot.map((id) => {
+                const t = tiers.find((x) => x.id === id);
+                return <option key={id} value={id}>{t?.code} — {t?.name}</option>;
+              })}
+            </Select>
+            <Button
+              size="sm"
+              disabled={!lotComplet || !tiersLot || communsLot.length === 0}
+              onClick={() => appliquerLot(tiersLot)}
+            >
+              Réparer la sélection
+            </Button>
+            <Button size="sm" variant="outline" disabled={!lotComplet} onClick={() => appliquerLot(null)}>
+              Détacher la sélection
+            </Button>
+            {lotComplet && communsLot.length === 0 && (
+              <span className="text-[11px] text-amber-800">Aucun tiers ne convient à tous ces comptes : réparez compte par compte.</span>
+            )}
+          </div>
+        </div>
+      </div>
       <div className="space-y-4">
         {groupes.map(([accountId, liste]) => {
           const eligibles = tiersEligibles(tiers, accountId, companyId);
@@ -1114,7 +1194,14 @@ function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: strin
                   const seul = fautifs.length === 1;
                   return (
                     <div key={f.tierId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
-                      <p className="text-xs text-slate-600">
+                      <p className="flex items-center gap-2 text-xs text-slate-600">
+                        <input
+                          type="checkbox"
+                          aria-label={`Sélectionner le groupe ${accountId} / ${f.tierCode}`}
+                          checked={selGroupes.has(cleGroupe(accountId, f.tierId))}
+                          onChange={() => setSelGroupes(basculerGroupe(selGroupes, cleGroupe(accountId, f.tierId)))}
+                          className="h-4 w-4 rounded"
+                        />
                         Tiers posé à tort : <span className="font-mono font-semibold text-slate-800">{f.tierCode}</span> {f.tierName}
                         <span className="ml-2 text-slate-500">{f.lignes.length} ligne(s)</span>
                         {!seul && <span className="ml-2 text-slate-500">— réparation de ce tiers seulement</span>}

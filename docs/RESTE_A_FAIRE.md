@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #115.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #116.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -104,6 +104,7 @@
 | P98 | **Numérotation du dossier de démonstration** : compteur global → séquence par journal (377 trous signalés → 0), pièces importées gardant leur numéro, garde permanente qui rejoue l'ancienne règle en échec | #113 |
 | P99 | **Périodes du dossier de démonstration** : 102 pièces toutes en janvier (Clôture : 102/0/0…, 90 anomalies d'héritage), périodes finissant au 28 → chaque pièce suit le mois de sa date, périodes au dernier jour du mois, garde en échec vérifiée | #114 |
 | P100 | **Confiance d'une pièce** : la moyenne (94 %) excusait le champ faible et une pièce « toute à confirmer » était dite « aucune donnée lisible » → verdict du pire champ, plus faible nommé avec son %, illisibles comptés à part | #115 |
+| P101 | **Réparation groupée des tiers** : une case par couple (compte, tiers fautif), tiers limité à l'intersection des comptes sélectionnés, réparation/détachement en lot par les gestes unitaires, refus nommés | #116 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -336,8 +337,14 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     auxiliaires (tiers commun impossible) — le détail ligne à ligne reste le
     chemin sûr. ~~Réparation par groupe de tiers fautif~~ — **fait (PR #96)** :
     `reparerGroupeTiers` répare le couple (compte, tiers fautif), donc un
-    compte à plusieurs auxiliaires se répare sans mentir. Reste : sélection à
-    la carte entre plusieurs comptes.
+    compte à plusieurs auxiliaires se répare sans mentir.
+    ~~Sélection à la carte entre plusieurs comptes~~ — **fait (PR #116)** : une
+    case par couple (compte, tiers fautif), barre de sélection annonçant groupes
+    et lignes, tiers de remplacement limité à l'**intersection** des comptes
+    sélectionnés (aucun fournisseur sur un compte client), réparation ou
+    détachement en lot par les mêmes gestes unitaires, refus nommés un par un.
+    Reste : le sélecteur de tiers de la démonstration (62 lignes) reste une
+    décision de dossier, pas une donnée à inventer.
 17. **Mono-devise / mono-pays** — la promesse « espace OHADA » n'est pas tenue
     au-delà du Togo (country packs à prévoir). Première brique posée par la
     **PR #53** : le **pays du tiers** et le régime de TVA qui en découle.

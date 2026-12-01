@@ -30,7 +30,7 @@ import { useAuth } from "../lib/auth";
 import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components/DocumentViewer";
 import type { DocumentItem } from "../lib/types";
 import { toast, toastError, toastSuccess } from "../lib/toast";
-import { useFiltreUrl, useIntention, useOngletUrl } from "../lib/useOngletUrl";
+import { useFiltreUrl, useIntention, useLienEcran, useOngletUrl } from "../lib/useOngletUrl";
 import { useLocation } from "react-router-dom";
 import { basculer, basculerPage, etatPage, phraseResultat, resumeSelection, retirerDeLaSelection, selectionnables, traiterEnLot } from "../lib/selection";
 import { basculerGroupe, basculerTousLesGroupes, cleGroupe, groupesSelectionnes, reparerLaSelection, resumeGroupes, tiersCommuns, type GroupeFautif } from "../lib/reparationGroupee";
@@ -86,6 +86,15 @@ export default function Accounting() {
 
   const company = db.companies.find((c) => c.id === companyId);
   const postable = useMemo(() => db.accounts.filter((a) => a.postable).sort((a, b) => a.code.localeCompare(b.code)), [db.accounts]);
+  // P115 — de la balance au grand livre : un seul lien, une seule écriture
+  // d'URL (`?onglet=grand-livre&compte=401`), et le Retour revient à la balance.
+  const ouvrirGrandLivre = useLienEcran(
+    ONGLETS_IDS,
+    ONGLET_DEFAUT,
+    "compte",
+    useMemo(() => postable.map((a) => a.code), [postable]),
+    "",
+  );
   const journals = db.journals.filter((j) => j.companyId === companyId);
   const entries = db.entries.filter((e) => e.companyId === companyId).sort((a, b) => +new Date(b.date) - +new Date(a.date));
 
@@ -135,7 +144,7 @@ export default function Accounting() {
         </div>
       )}
       {tab === "ledger" && <LedgerView entries={entries} accounts={postable} />}
-      {tab === "balance" && <BalanceView entries={entries} accounts={db.accounts} onOpen={(c: string) => setInquiry({ code: c })} />}
+      {tab === "balance" && <BalanceView entries={entries} accounts={db.accounts} onOpen={(c: string) => setInquiry({ code: c })} onVoirGrandLivre={(code: string) => ouvrirGrandLivre("ledger", code)} />}
       {tab === "lettrage" && <LettrageView entries={entries} companyId={company.id} />}
       {tab === "cloture" && <ClosingView companyId={company.id} years={db.fiscalYears.filter((f) => f.companyId === company.id)} periods={db.periods.filter((p) => p.companyId === company.id)} entries={entries} />}
       <EntryEditor
@@ -940,7 +949,7 @@ function LedgerView({ entries, accounts }: { entries: JournalEntry[]; accounts: 
 }
 
 /* ---------------- Balance ---------------- */
-function BalanceView({ entries, accounts, onOpen }: { entries: JournalEntry[]; accounts: Account[]; onOpen?: (code: string) => void }) {
+function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries: JournalEntry[]; accounts: Account[]; onOpen?: (code: string) => void; onVoirGrandLivre?: (code: string) => void }) {
   const rows = trialBalance(entries, accounts);
   const classes = classTotals(entries, accounts);
   // P113 — la classe affichée vit dans l'adresse (`?classe=4`) : « la balance de
@@ -1029,7 +1038,7 @@ function BalanceView({ entries, accounts, onOpen }: { entries: JournalEntry[]; a
                 <SortableTh label="Solde C" sortKey="soldeCredit" state={sort} onToggle={setSort} align="right" />
               </tr></thead>
               <tbody>
-                {ordered.map((r) => <tr key={r.code} className="cursor-pointer border-b border-slate-50 hover:bg-indigo-50/40" onDoubleClick={onOpen ? () => onOpen(r.code) : undefined} title="Double-clic pour consulter le compte"><td className="px-3 py-2 font-mono font-semibold">{r.code}</td><td className="px-3 py-2 text-slate-600">{r.label}</td><td className="px-3 py-2 text-right tabular-nums">{r.debit ? fcfa(r.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.credit ? fcfa(r.credit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeDebit ? fcfa(r.soldeDebit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeCredit ? fcfa(r.soldeCredit) : "—"}</td></tr>)}
+                {ordered.map((r) => <tr key={r.code} className="cursor-pointer border-b border-slate-50 hover:bg-indigo-50/40" onDoubleClick={onOpen ? () => onOpen(r.code) : undefined} title="Double-clic pour consulter le compte"><td className="px-3 py-2 font-mono font-semibold">{r.code}</td><td className="px-3 py-2 text-slate-600"><span className="inline-flex items-center gap-1.5">{onVoirGrandLivre && <button type="button" aria-label={`Grand livre du compte ${r.code}`} title="Voir le grand livre de ce compte" onClick={(e) => { e.stopPropagation(); onVoirGrandLivre(r.code); }} className="rounded p-0.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700"><BookOpen size={13} /></button>}{r.label}</span></td><td className="px-3 py-2 text-right tabular-nums">{r.debit ? fcfa(r.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.credit ? fcfa(r.credit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeDebit ? fcfa(r.soldeDebit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeCredit ? fcfa(r.soldeCredit) : "—"}</td></tr>)}
                 <tr className="border-t-2 border-slate-200 font-bold text-slate-800"><td className="px-3 py-2" colSpan={2}>TOTAUX{classe ? ` — CLASSE ${classe}` : ""}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.debit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.credit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.soldeDebit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.soldeCredit)}</td></tr>
               </tbody>
             </table>

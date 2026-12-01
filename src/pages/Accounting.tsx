@@ -22,6 +22,7 @@ import { sortRows, compareCodes, type SortState } from "../lib/tableSort";
 import { SortableTh } from "../components/SortableTh";
 import { filtrerBalance, totauxBalance, videBalance } from "../lib/balanceAdressee";
 import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
+import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
 import AccountInquiry from "../components/AccountInquiry";
 import { EntryEditor } from "../components/EntryEditor";
 import { Can } from "../components/Can";
@@ -948,6 +949,17 @@ function LedgerView({ entries, accounts }: { entries: JournalEntry[]; accounts: 
   );
 }
 
+/** P123 — écrit un CSV dans le navigateur (même convention que les autres exports). */
+function telechargerCsv(nom: string, contenu: string) {
+  const blob = new Blob(["\uFEFF" + contenu], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nom;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
 /* ---------------- Balance ---------------- */
 function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries: JournalEntry[]; accounts: Account[]; onOpen?: (code: string) => void; onVoirGrandLivre?: (code: string) => void }) {
   const rows = trialBalance(entries, accounts);
@@ -975,6 +987,29 @@ function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries:
   // entière : un total filtré doit dire sur quoi il porte.
   const totaux = totauxBalance(affichees);
   const equilibre = totaux.debit === totaux.credit;
+  /**
+   * P123 — la sélection de comptes. Elle porte sur les lignes **affichées** :
+   * filtrer ne coche rien (P96), et la barre dit combien de comptes cochés sont
+   * sortis de la vue plutôt que de les emporter en silence.
+   */
+  const [sel, setSel] = useState<Set<string>>(() => new Set());
+  const codesAffiches = ordered.map((r) => r.code);
+  const etatEntete = etatPage(sel, codesAffiches);
+  const resumeSel = resumeSelectionBalance(sel, ordered, codesAffiches);
+  const enteteSelRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (enteteSelRef.current) enteteSelRef.current.indeterminate = etatEntete === "partielle";
+  }, [etatEntete]);
+  useEffect(() => {
+    if (sel.size === 0) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") setSel(new Set()); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [sel.size]);
+  const exporterSelection = () => {
+    const lignes = ordered.filter((r) => sel.has(r.code));
+    telechargerCsv(`balance_${lignes.length}_compte${lignes.length > 1 ? "s" : ""}.csv`, csvBalance(lignes));
+  };
   const vide = videBalance(rows.length, affichees.length, classe);
   const retour = () => choisirClasse("");
   return (
@@ -1015,6 +1050,21 @@ function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries:
         )}
       </Card>
       <Card className="p-5">
+        {resumeSel.total > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-800">
+            <span className="font-semibold">
+              {resumeSel.total} compte{resumeSel.total > 1 ? "s" : ""} coché{resumeSel.total > 1 ? "s" : ""}
+              {resumeSel.affiches !== resumeSel.total ? ` · ${resumeSel.affiches} affiché(s) seulement` : ""}
+            </span>
+            <span className="tabular-nums">débit {fcfa(resumeSel.debit)} · crédit {fcfa(resumeSel.credit)}</span>
+            <span className="ml-auto flex items-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => setSel(new Set())}>Effacer</Button>
+              <Button size="sm" onClick={exporterSelection} disabled={resumeSel.affiches === 0}>
+                <Download size={14} /> Exporter la sélection
+              </Button>
+            </span>
+          </div>
+        )}
         {affichees.length === 0 ? (
           vide ? (
             <EmptyState
@@ -1030,6 +1080,16 @@ function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries:
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
+                <th className="w-8 px-2 py-2">
+                  <input
+                    ref={enteteSelRef}
+                    type="checkbox"
+                    aria-label="Sélectionner tous les comptes affichés"
+                    checked={etatEntete === "toutes"}
+                    onChange={() => setSel(basculerPage(sel, codesAffiches))}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                </th>
                 <SortableTh label="Compte" sortKey="code" state={sort} onToggle={setSort} />
                 <SortableTh label="Libellé" sortKey="label" state={sort} onToggle={setSort} />
                 <SortableTh label="Débit" sortKey="debit" state={sort} onToggle={setSort} align="right" />
@@ -1038,8 +1098,8 @@ function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries:
                 <SortableTh label="Solde C" sortKey="soldeCredit" state={sort} onToggle={setSort} align="right" />
               </tr></thead>
               <tbody>
-                {ordered.map((r) => <tr key={r.code} className="cursor-pointer border-b border-slate-50 hover:bg-indigo-50/40" onDoubleClick={onOpen ? () => onOpen(r.code) : undefined} title="Double-clic pour consulter le compte"><td className="px-3 py-2 font-mono font-semibold">{r.code}</td><td className="px-3 py-2 text-slate-600"><span className="inline-flex items-center gap-1.5">{onVoirGrandLivre && <button type="button" aria-label={`Grand livre du compte ${r.code}`} title="Voir le grand livre de ce compte" onClick={(e) => { e.stopPropagation(); onVoirGrandLivre(r.code); }} className="rounded p-0.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700"><BookOpen size={13} /></button>}{r.label}</span></td><td className="px-3 py-2 text-right tabular-nums">{r.debit ? fcfa(r.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.credit ? fcfa(r.credit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeDebit ? fcfa(r.soldeDebit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeCredit ? fcfa(r.soldeCredit) : "—"}</td></tr>)}
-                <tr className="border-t-2 border-slate-200 font-bold text-slate-800"><td className="px-3 py-2" colSpan={2}>TOTAUX{classe ? ` — CLASSE ${classe}` : ""}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.debit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.credit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.soldeDebit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.soldeCredit)}</td></tr>
+                {ordered.map((r) => <tr key={r.code} className={`cursor-pointer border-b border-slate-50 hover:bg-indigo-50/40 ${sel.has(r.code) ? "bg-indigo-50/30" : ""}`} onDoubleClick={onOpen ? () => onOpen(r.code) : undefined} title="Double-clic pour consulter le compte"><td className="px-2 py-2"><input type="checkbox" aria-label={`Sélectionner le compte ${r.code}`} checked={sel.has(r.code)} onChange={() => setSel(basculer(sel, r.code))} onClick={(e) => e.stopPropagation()} className="h-4 w-4 rounded border-slate-300" /></td><td className="px-3 py-2 font-mono font-semibold">{r.code}</td><td className="px-3 py-2 text-slate-600"><span className="inline-flex items-center gap-1.5">{onVoirGrandLivre && <button type="button" aria-label={`Grand livre du compte ${r.code}`} title="Voir le grand livre de ce compte" onClick={(e) => { e.stopPropagation(); onVoirGrandLivre(r.code); }} className="rounded p-0.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700"><BookOpen size={13} /></button>}{r.label}</span></td><td className="px-3 py-2 text-right tabular-nums">{r.debit ? fcfa(r.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.credit ? fcfa(r.credit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeDebit ? fcfa(r.soldeDebit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeCredit ? fcfa(r.soldeCredit) : "—"}</td></tr>)}
+                <tr className="border-t-2 border-slate-200 font-bold text-slate-800"><td className="px-2 py-2" /><td className="px-3 py-2" colSpan={2}>TOTAUX{classe ? ` — CLASSE ${classe}` : ""}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.debit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.credit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.soldeDebit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.soldeCredit)}</td></tr>
               </tbody>
             </table>
           </div>

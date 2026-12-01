@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #136.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #137.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -125,6 +125,7 @@
 | P118 | **Entreprises** : recherche sans résultat ≠ portefeuille vide (geste « Effacer la recherche »), fiches introuvable/hors périmètre avec retour, compteur « N sur M » | #134 |
 | P119 | **Documents** : le vide nomme le dossier ouvert (exercice › mois › catégorie), la recherche et son geste, et réserve 🎉 au vrai « rien à classer » | #135 |
 | P120 | **Conformité** : un dossier sans écriture n'est plus « conforme », 🎉 réservé au vrai cas, écarts C1…C9 nommés dans l'onglet Anomalies | #136 |
+| P121 | **Portail client** : l'écran Factures lit enfin `db.invoices` (brouillons exclus mais nommés), six vides nommés avec geste selon l'auteur | #137 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

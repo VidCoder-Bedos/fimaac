@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #142.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #143.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -131,6 +131,7 @@
 | P124 | **Un tableau se parcourt au clavier** : roving tabindex + flèches bornées + `Home`/`End` + Entrée ouvre la fiche, sur la balance | #140 |
 | P125 | **Le parcours ne vole pas le clavier de ses boutons** : Entrée sur une case ne l'ouvre plus ; le plan des tiers se parcourt comme la balance | #141 |
 | P126 | **Le plan comptable se parcourt** : le clavier suit l'ordre affiché (classes ouvertes, recherche) ; un test de dépôt interdit tout tableau à double-clic sans parcours | #142 |
+| P127 | **Une tâche se rattache à une mission, et seulement à la bonne** : `missionId` est enfin écrit, filtré par dossier, et visible des deux côtés | #143 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

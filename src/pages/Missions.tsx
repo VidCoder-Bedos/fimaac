@@ -8,6 +8,7 @@ import { addMission, addTask, setTaskStatus } from "../lib/actions";
 import { formatDate } from "../lib/format";
 import type { Task } from "../lib/types";
 import { libelleDossier, raisonVideMissions, raisonVideTaches } from "../lib/videMissions";
+import { missionCompatible, missionDeTache, missionsDuDossier, tachesDeMission } from "../lib/rattachementTache";
 
 export default function Missions() {
   const db = useDB();
@@ -19,7 +20,9 @@ export default function Missions() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ companyId: companies[0]?.id || "", title: "", type: "révision", dueDate: "" });
   // P117 — une tâche porte son dossier : `""` = tâche de cabinet, jamais un trou.
-  const [taskForm, setTaskForm] = useState({ title: "", priority: "medium", dueDate: "", companyId: "" });
+  const [taskForm, setTaskForm] = useState({ title: "", priority: "medium", dueDate: "", companyId: "", missionId: "" });
+  // P127 — les missions proposées sont celles du dossier choisi, jamais celles d'un autre client.
+  const missionsTache = missionsDuDossier(missions, taskForm.companyId);
   const [taskOpen, setTaskOpen] = useState(false);
   // P117 — deux vides qui nomment (et qui disent quand le geste est ailleurs).
   const videMissions = raisonVideMissions(companies.length);
@@ -45,7 +48,7 @@ export default function Missions() {
             />
           ) : (
             <div className="space-y-3">{missions.map((m) => { const c = companies.find((x) => x.id === m.companyId); return (
-              <div key={m.id} className="rounded-xl border border-slate-100 p-4"><div className="flex items-center justify-between"><p className="font-bold text-slate-800">{m.title}</p><StatusBadge status={m.status} /></div><p className="text-xs text-slate-500">{libelleDossier(m.companyId, c?.name)} · {m.type} · {formatDate(m.dueDate)}</p><div className="mt-2 flex items-center gap-2"><ProgressBar value={m.progress} tone="violet" /><span className="text-xs font-semibold text-slate-500">{m.progress}%</span></div></div>
+              <div key={m.id} className="rounded-xl border border-slate-100 p-4"><div className="flex items-center justify-between"><p className="font-bold text-slate-800">{m.title}</p><StatusBadge status={m.status} /></div><p className="text-xs text-slate-500">{libelleDossier(m.companyId, c?.name)} · {m.type} · {formatDate(m.dueDate)} · {tachesDeMission(tasks, m.id).length} tâche(s)</p><div className="mt-2 flex items-center gap-2"><ProgressBar value={m.progress} tone="violet" /><span className="text-xs font-semibold text-slate-500">{m.progress}%</span></div></div>
             ); })}</div>
           )}
         </Card>
@@ -61,7 +64,7 @@ export default function Missions() {
             <div className="space-y-2">{tasks.map((t) => { const c = companies.find((x) => x.id === t.companyId); return (
               <div key={t.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-4 py-3">
                 <button onClick={() => setTaskStatus(t.id, t.status === "done" ? "todo" : "done")}>{t.status === "done" ? <CheckCircle2 size={18} className="text-emerald-700" /> : <Circle size={18} className="text-slate-500" />}</button>
-                <div className="flex-1"><p className={`text-sm font-medium ${t.status === "done" ? "text-slate-500 line-through" : "text-slate-800"}`}>{t.title}</p><p className="text-xs text-slate-500">{libelleDossier(t.companyId, c?.name)} · {formatDate(t.dueDate)}</p></div>
+                <div className="flex-1"><p className={`text-sm font-medium ${t.status === "done" ? "text-slate-500 line-through" : "text-slate-800"}`}>{t.title}</p><p className="text-xs text-slate-500">{libelleDossier(t.companyId, c?.name)} · {formatDate(t.dueDate)}{missionDeTache(t.missionId, missions) ? ` · mission « ${missionDeTache(t.missionId, missions)!.title} »` : ""}</p></div>
                 <Badge tone={t.priority === "high" ? "rose" : t.priority === "medium" ? "amber" : "slate"}>{t.priority}</Badge>
               </div>
             ); })}</div>
@@ -88,8 +91,13 @@ export default function Missions() {
           </div>
           {/* P117 — le dossier de la tâche : sans ce champ, toute tâche créée ici
               naissait sans dossier et sa ligne commençait par « · ». */}
-          <Field label="Client (optionnel)"><Select value={taskForm.companyId} onChange={(e) => setTaskForm({ ...taskForm, companyId: e.target.value })}><option value="">— Cabinet (aucun dossier) —</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
-          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setTaskOpen(false)}>Annuler</Button><Button onClick={() => { if (taskForm.title) { addTask(taskForm.companyId || null, taskForm.title, taskForm.priority as Task["priority"], taskForm.dueDate || new Date().toISOString().slice(0, 10)); setTaskOpen(false); } }}>Créer</Button></div>
+          <Field label="Client (optionnel)"><Select value={taskForm.companyId} onChange={(e) => setTaskForm({ ...taskForm, companyId: e.target.value, missionId: "" })}><option value="">— Cabinet (aucun dossier) —</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
+          {/* P127 — une tâche se rattache à une mission du dossier choisi ; sans
+              dossier, la liste est vide et le champ se désactive. */}
+          <Field label="Mission (optionnel)" hint={taskForm.companyId ? (missionsTache.length === 0 ? "Ce dossier n'a pas encore de mission." : undefined) : "Choisissez d'abord un client : une mission appartient toujours à un dossier."}>
+            <Select aria-label="Mission de la tâche" value={taskForm.missionId} disabled={!taskForm.companyId} onChange={(e) => setTaskForm({ ...taskForm, missionId: e.target.value })}><option value="">— Aucune mission —</option>{missionsTache.map((m) => <option key={m.id} value={m.id}>{m.title} · {m.type}</option>)}</Select>
+          </Field>
+          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setTaskOpen(false)}>Annuler</Button><Button onClick={() => { if (taskForm.title) { addTask(taskForm.companyId || null, taskForm.title, taskForm.priority as Task["priority"], taskForm.dueDate || new Date().toISOString().slice(0, 10), missionCompatible(taskForm.missionId, missions, taskForm.companyId)); setTaskForm({ ...taskForm, title: "", dueDate: "", missionId: "" }); setTaskOpen(false); } }}>Créer</Button></div>
         </div>
       </Modal>
     </Page>

@@ -711,6 +711,23 @@ export function seedDatabase(): DBState {
     ),
     warnings: [],
   });
+  /**
+   * P106 — une pièce **incomplète** : le scan a rendu la date et le fournisseur,
+   * mais la ligne du total est coupée. Le montant n'est pas « à confirmer à
+   * 40 % » : il est absent, et sans lui la pièce ne peut pas être comptabilisée.
+   * La démonstration doit montrer cet état, comme la P93 a montré « à confirmer ».
+   */
+  const ocrIncomplet = (fields: Record<string, string>, manquants: string[], conf = 80): DocumentItem["extraction"] => {
+    const base = ocrCSV(fields, conf)!;
+    return {
+      ...base,
+      readability: {
+        ...base.readability,
+        ...Object.fromEntries(manquants.map((k) => [k, { status: "missing" as const, confidence: 0, note: "Ligne du total coupée par le scan" }])),
+      },
+      warnings: ["La ligne du total est coupée : aucun montant n'a été deviné."],
+    };
+  };
   const ocrUnreadable: DocumentItem["extraction"] = {
     confidence: 0,
     ocrSimulated: true,
@@ -763,6 +780,8 @@ export function seedDatabase(): DBState {
     mkDoc("doc6", "SCANN_FACTURE_0392.jpg", "achat", 2, 1_840_000, ocrUnreadable, "a_traiter"),
     mkDoc("doc7", "FACTURE_FAC-1002_Alpha.csv", "vente", 2, 1510, ocrCSV({ numero: "FAC-1002", date: `${YEAR}-02-14`, client: "Société Alpha SARL", ht: "1200000", tva: "216000", ttc: "1416000", devise: "XOF" }), "a_traiter"),
     mkDoc("doc8", "STATUTS_SARL.pdf", "juridique", 1, 320_000, null, "archive", "Administrateur FIMAAC"),
+    // P106 — montant absent (pas faible) : la pièce attend une saisie manuelle.
+    mkDoc("doc9", "FF-5061_BricoDepot.csv", "achat", 2, 980, ocrIncomplet({ numero: "FF-5061", date: `${YEAR}-02-19`, fournisseur: "Brico Dépôt Lomé", designation: "Fournitures de chantier" }, ["ht", "ttc"]), "a_traiter"),
   ];
   // Rattachement bidirectionnel aux écritures officielles déjà seedées
   if (entries[1]) { entries[1].attachmentDocIds.push("doc1"); documents[0].linkedEntryId = entries[1].id; }

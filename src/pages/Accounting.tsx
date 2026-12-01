@@ -23,7 +23,7 @@ import { SortableTh } from "../components/SortableTh";
 import { filtrerBalance, totauxBalance, videBalance } from "../lib/balanceAdressee";
 import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
 import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
-import { estToucheTableau, prochainIndex } from "../lib/navigationTableau";
+import { gesteTableau, prochainIndex } from "../lib/navigationTableau";
 import AccountInquiry from "../components/AccountInquiry";
 import { EntryEditor } from "../components/EntryEditor";
 import { Can } from "../components/Can";
@@ -854,6 +854,23 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
   const blank: { code: string; collective: string; type: "customer" | "supplier"; name: string; city: string; nif: string; contact: string; phone: string; country: string; paymentTerms: string; creditLimit: string } = { code: "", collective: "411", type: "customer", name: "", city: "Lomé", nif: "", contact: "", phone: "", country: PAYS_DEFAUT, paymentTerms: "30 jours", creditLimit: "" };
   const [form, setForm] = useState<typeof blank>(blank);
   const list = tiers.filter((t) => !q || t.name.toLowerCase().includes(q.toLowerCase()) || t.code.toLowerCase().includes(q.toLowerCase()));
+  // P125 — le plan des tiers se parcourt comme la balance : une seule ligne
+  // tabulable, les flèches la déplacent, Entrée fait ce que fait « Consulter ».
+  const [ligneFocus, setLigneFocus] = useState(0);
+  const lignesTiersRef = useRef<(HTMLTableRowElement | null)[]>([]);
+  const parcourirTiers = (e: React.KeyboardEvent<HTMLTableRowElement>, index: number) => {
+    const geste = gesteTableau(e.key, e.target === e.currentTarget);
+    if (geste === "laisser") return;
+    e.preventDefault();
+    if (geste === "ouvrir") {
+      onOpen(list[index].collective, list[index].id);
+      return;
+    }
+    const suivant = prochainIndex(index, e.key, list.length);
+    if (suivant < 0) return;
+    setLigneFocus(suivant);
+    lignesTiersRef.current[suivant]?.focus();
+  };
   const openNew = () => { setEditId(null); setForm({ ...blank, code: "CLI" + String(tiers.length + 1).padStart(3, "0") }); setOpen(true); };
   const openEdit = (t: ThirdParty) => { setEditId(t.id); setForm({ code: t.code, collective: t.collective, type: t.type, name: t.name, city: t.city || "", nif: t.nif || "", contact: t.contact || "", phone: t.phone || "", country: paysDe(t), paymentTerms: t.paymentTerms || "", creditLimit: t.creditLimit ? String(t.creditLimit) : "" }); setOpen(true); };
   const save = () => { const payload = { ...form, creditLimit: parseInt(form.creditLimit || "0", 10) }; if (editId) updateThirdParty(editId, payload); else addThirdParty(companyId, payload); setOpen(false); };
@@ -866,10 +883,10 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
       <SectionHeading title="Plan des tiers" subtitle="Clients (411) et fournisseurs (401) — fiches auxiliaires rattachées aux comptes collectifs" action={<Button size="sm" onClick={openNew}><Plus size={15} /> Nouveau tiers</Button>} />
       <div className="mb-4 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un tiers" className="pl-9" placeholder="Rechercher un tiers…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
       {list.length === 0 ? <EmptyState icon={<Users />} title="Aucun tiers" description="Créez une fiche client ou fournisseur." /> : (
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm" aria-label="Plan des tiers — parcourez les lignes avec les flèches, ouvrez la fiche avec Entrée">
           <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Code</th><th className="px-3 py-2">Nom</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">NIF</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th><th className="px-3 py-2 text-right">Actions</th></tr></thead>
-          <tbody>{list.map((t) => { const s = accountSituation(entries, t.collective, journals, t.id); return (
-            <tr key={t.id} className="border-b border-slate-50 hover:bg-indigo-50/40">
+          <tbody>{list.map((t, index) => { const s = accountSituation(entries, t.collective, journals, t.id); return (
+            <tr key={t.id} ref={(el) => { lignesTiersRef.current[index] = el; }} tabIndex={index === Math.min(ligneFocus, list.length - 1) ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => parcourirTiers(e, index)} title="Flèches pour parcourir, Entrée pour consulter la fiche" className="border-b border-slate-50 hover:bg-indigo-50/40 focus:bg-indigo-50/60 focus:outline-none">
               <td className="px-3 py-2.5 font-mono font-semibold text-slate-700">{t.code}</td>
               <td className="px-3 py-2.5"><p className="font-semibold text-slate-800">{t.name}</p><p className="text-xs text-slate-500">{t.city}{t.contact ? ` · ${t.contact}` : ""}</p></td>
               <td className="px-3 py-2.5"><Badge tone={t.type === "customer" ? "indigo" : "sky"}>{t.type === "customer" ? "Client" : "Fournisseur"} · {t.collective}</Badge></td>
@@ -1015,13 +1032,15 @@ function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries:
   const [ligneFocus, setLigneFocus] = useState(0);
   const lignesRef = useRef<(HTMLTableRowElement | null)[]>([]);
   const deplacerFocus = (e: React.KeyboardEvent<HTMLTableRowElement>, index: number) => {
-    if (e.key === "Enter" && onOpen) {
-      e.preventDefault();
-      onOpen(ordered[index].code);
+    // P125 — `target === currentTarget` : la ligne ne prend la main que si c'est
+    // elle qui a le focus. Entrée sur la case à cocher coche, et n'ouvre pas.
+    const geste = gesteTableau(e.key, e.target === e.currentTarget);
+    if (geste === "laisser") return;
+    e.preventDefault();
+    if (geste === "ouvrir") {
+      if (onOpen) onOpen(ordered[index].code);
       return;
     }
-    if (!estToucheTableau(e.key)) return;
-    e.preventDefault();
     const suivant = prochainIndex(index, e.key, ordered.length);
     if (suivant < 0) return;
     setLigneFocus(suivant);

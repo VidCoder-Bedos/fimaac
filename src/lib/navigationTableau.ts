@@ -23,7 +23,7 @@ type ToucheTableau = "ArrowDown" | "ArrowUp" | "Home" | "End";
  * encore le focus » : la première flèche entre dans le tableau par l'extrémité
  * correspondante (bas → première ligne, haut → dernière).
  */
-export function prochainIndex(courant: number, touche: ToucheTableau, total: number): number {
+export function prochainIndex(courant: number, touche: string, total: number): number {
   if (total <= 0) return -1;
   if (courant < 0) return touche === "ArrowUp" ? total - 1 : 0;
   switch (touche) {
@@ -35,10 +35,33 @@ export function prochainIndex(courant: number, touche: ToucheTableau, total: num
       return 0;
     case "End":
       return total - 1;
+    default:
+      // une touche qui n'appartient pas au parcours ne déplace rien
+      return courant;
   }
 }
 
-/** La touche est-elle une touche de parcours ? (le reste repart au navigateur) */
-export function estToucheTableau(touche: string): touche is ToucheTableau {
+/** La touche est-elle une touche de parcours ? (interne : `gesteTableau` est la seule porte) */
+function estToucheTableau(touche: string): touche is ToucheTableau {
   return touche === "ArrowDown" || touche === "ArrowUp" || touche === "Home" || touche === "End";
+}
+
+/**
+ * P125 — Le parcours ne vole pas le clavier de ce que la ligne contient.
+ *
+ * Une ligne porte des contrôles : la case à cocher de la balance, le bouton
+ * « grand livre », et dans le plan des tiers « Consulter », modifier, supprimer.
+ * Quand l'un d'eux a le focus, la touche lui appartient : Entrée sur une case
+ * doit cocher, pas ouvrir la fiche ; une flèche sur un bouton ne doit pas
+ * téléporter le focus dans une autre ligne.
+ *
+ * `focusSurLaLigne` est l'égalité `target === currentTarget` de l'événement :
+ * la ligne n'a la main que si c'est elle-même qui a le focus.
+ */
+type GesteTableau = "deplacer" | "ouvrir" | "laisser";
+
+export function gesteTableau(touche: string, focusSurLaLigne: boolean): GesteTableau {
+  if (!focusSurLaLigne) return "laisser";
+  if (touche === "Enter") return "ouvrir";
+  return estToucheTableau(touche) ? "deplacer" : "laisser";
 }

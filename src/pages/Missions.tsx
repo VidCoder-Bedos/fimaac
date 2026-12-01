@@ -7,6 +7,7 @@ import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Modal, Fi
 import { addMission, addTask, setTaskStatus } from "../lib/actions";
 import { formatDate } from "../lib/format";
 import type { Task } from "../lib/types";
+import { libelleDossier, raisonVideMissions, raisonVideTaches } from "../lib/videMissions";
 
 export default function Missions() {
   const db = useDB();
@@ -17,8 +18,12 @@ export default function Missions() {
   const tasks = db.tasks.filter((t) => t.organizationId === orgId);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ companyId: companies[0]?.id || "", title: "", type: "révision", dueDate: "" });
-  const [taskForm, setTaskForm] = useState({ title: "", priority: "medium", dueDate: "" });
+  // P117 — une tâche porte son dossier : `""` = tâche de cabinet, jamais un trou.
+  const [taskForm, setTaskForm] = useState({ title: "", priority: "medium", dueDate: "", companyId: "" });
   const [taskOpen, setTaskOpen] = useState(false);
+  // P117 — deux vides qui nomment (et qui disent quand le geste est ailleurs).
+  const videMissions = raisonVideMissions(companies.length);
+  const videTaches = raisonVideTaches(missions.length);
 
   return (
     <Page>
@@ -31,18 +36,32 @@ export default function Missions() {
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5"><SectionHeading title="Missions" />
-          {missions.length === 0 ? <EmptyState icon={<Briefcase />} title="Aucune mission" /> : (
+          {missions.length === 0 ? (
+            <EmptyState
+              icon={<Briefcase />}
+              title={videMissions.titre}
+              description={videMissions.description}
+              action={videMissions.geste ? <Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> {videMissions.geste}</Button> : undefined}
+            />
+          ) : (
             <div className="space-y-3">{missions.map((m) => { const c = companies.find((x) => x.id === m.companyId); return (
-              <div key={m.id} className="rounded-xl border border-slate-100 p-4"><div className="flex items-center justify-between"><p className="font-bold text-slate-800">{m.title}</p><StatusBadge status={m.status} /></div><p className="text-xs text-slate-500">{c?.name} · {m.type} · {formatDate(m.dueDate)}</p><div className="mt-2 flex items-center gap-2"><ProgressBar value={m.progress} tone="violet" /><span className="text-xs font-semibold text-slate-500">{m.progress}%</span></div></div>
+              <div key={m.id} className="rounded-xl border border-slate-100 p-4"><div className="flex items-center justify-between"><p className="font-bold text-slate-800">{m.title}</p><StatusBadge status={m.status} /></div><p className="text-xs text-slate-500">{libelleDossier(m.companyId, c?.name)} · {m.type} · {formatDate(m.dueDate)}</p><div className="mt-2 flex items-center gap-2"><ProgressBar value={m.progress} tone="violet" /><span className="text-xs font-semibold text-slate-500">{m.progress}%</span></div></div>
             ); })}</div>
           )}
         </Card>
         <Card className="p-5"><SectionHeading title="Tâches" />
-          {tasks.length === 0 ? <EmptyState icon={<Flag />} title="Aucune tâche" /> : (
+          {tasks.length === 0 ? (
+            <EmptyState
+              icon={<Flag />}
+              title={videTaches.titre}
+              description={videTaches.description}
+              action={videTaches.geste ? <Button size="sm" variant="outline" onClick={() => setTaskOpen(true)}><Plus size={15} /> {videTaches.geste}</Button> : undefined}
+            />
+          ) : (
             <div className="space-y-2">{tasks.map((t) => { const c = companies.find((x) => x.id === t.companyId); return (
               <div key={t.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-4 py-3">
                 <button onClick={() => setTaskStatus(t.id, t.status === "done" ? "todo" : "done")}>{t.status === "done" ? <CheckCircle2 size={18} className="text-emerald-700" /> : <Circle size={18} className="text-slate-500" />}</button>
-                <div className="flex-1"><p className={`text-sm font-medium ${t.status === "done" ? "text-slate-500 line-through" : "text-slate-800"}`}>{t.title}</p><p className="text-xs text-slate-500">{c?.name} · {formatDate(t.dueDate)}</p></div>
+                <div className="flex-1"><p className={`text-sm font-medium ${t.status === "done" ? "text-slate-500 line-through" : "text-slate-800"}`}>{t.title}</p><p className="text-xs text-slate-500">{libelleDossier(t.companyId, c?.name)} · {formatDate(t.dueDate)}</p></div>
                 <Badge tone={t.priority === "high" ? "rose" : t.priority === "medium" ? "amber" : "slate"}>{t.priority}</Badge>
               </div>
             ); })}</div>
@@ -67,7 +86,10 @@ export default function Missions() {
             <Field label="Priorité"><Select value={taskForm.priority} onChange={(e) => setTaskForm({ ...taskForm, priority: e.target.value as Task["priority"] })}><option value="low">Basse</option><option value="medium">Moyenne</option><option value="high">Haute</option></Select></Field>
             <Field label="Échéance"><Input type="date" value={taskForm.dueDate} onChange={(e) => setTaskForm({ ...taskForm, dueDate: e.target.value })} /></Field>
           </div>
-          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setTaskOpen(false)}>Annuler</Button><Button onClick={() => { if (taskForm.title) { addTask(null, taskForm.title, taskForm.priority as Task["priority"], taskForm.dueDate || new Date().toISOString().slice(0, 10)); setTaskOpen(false); } }}>Créer</Button></div>
+          {/* P117 — le dossier de la tâche : sans ce champ, toute tâche créée ici
+              naissait sans dossier et sa ligne commençait par « · ». */}
+          <Field label="Client (optionnel)"><Select value={taskForm.companyId} onChange={(e) => setTaskForm({ ...taskForm, companyId: e.target.value })}><option value="">— Cabinet (aucun dossier) —</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
+          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setTaskOpen(false)}>Annuler</Button><Button onClick={() => { if (taskForm.title) { addTask(taskForm.companyId || null, taskForm.title, taskForm.priority as Task["priority"], taskForm.dueDate || new Date().toISOString().slice(0, 10)); setTaskOpen(false); } }}>Créer</Button></div>
         </div>
       </Modal>
     </Page>

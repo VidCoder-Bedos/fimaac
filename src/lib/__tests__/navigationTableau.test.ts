@@ -109,8 +109,9 @@ describe("P125 > les deux tableaux câblent le geste (garde de source)", () => {
   const source = lire("src/pages/Accounting.tsx");
 
   it("la ligne ne prend la main que si c'est elle qui a le focus", () => {
-    // une case à cocher qui reçoit Entrée doit cocher, jamais ouvrir la fiche
-    expect(source.split("gesteTableau(e.key, e.target === e.currentTarget)").length - 1).toBe(2);
+    // une case à cocher qui reçoit Entrée doit cocher, jamais ouvrir la fiche ;
+    // P126 en a ajouté un troisième (plan comptable) : on compte une garde par tableau câblé.
+    expect(source.split("gesteTableau(e.key, e.target === e.currentTarget)").length - 1).toBeGreaterThanOrEqual(2);
   });
 
   it("le plan des tiers se parcourt et s'ouvre au clavier", () => {

@@ -17,7 +17,7 @@ import { toast } from "../lib/toast";
 // P33 — le tri s'étend aux échéances : mêmes en-têtes, même annonce d'état.
 import { sortRows, type SortState } from "../lib/tableSort";
 import { SortableTh } from "../components/SortableTh";
-import { useOngletUrl } from "../lib/useOngletUrl";
+import { useFiltreUrl, useOngletUrl } from "../lib/useOngletUrl";
 
 const STATUS_META: Record<string, { tone: BadgeTone; label: string; icon: React.ReactNode }> = {
   a_venir: { tone: "slate", label: "À venir", icon: <Clock size={12} /> },
@@ -89,8 +89,6 @@ export default function Obligations() {
   const { user } = useAuth();
   const { id: scopeCompanyId } = useCompanyScope();
   const [tab, choisirOnglet] = useOngletUrl(ONGLETS, ONGLETS_DEFAUT);
-  const [filterCat, setFilterCat] = useState("all");
-  const [filterStatus, setFilterStatus] = useState("all");
   const [sort, setSort] = useState<SortState>(null);
   const [calMonth, setCalMonth] = useState(new Date());
   const [horizon, setHorizon] = useState(12);
@@ -160,7 +158,17 @@ export default function Obligations() {
     return out.sort((a, b) => +new Date(a.dueDate) - +new Date(b.dueDate));
   }, [db, companies, scopeCompanyId]);
 
-  // Filtres
+  const categories = [...new Set(allObligations.map((o) => o.category))];
+
+  /**
+   * P104 — les deux filtres de l'écran sont des adresses : `?categorie=`,
+   * `?etat=`. Les valeurs valides viennent des données (catégories réelles du
+   * portefeuille) et du vocabulaire de statut ; une valeur inconnue retombe sur
+   * « tous » — un vieux lien ne montre pas une liste vide sans l'expliquer.
+   */
+  const [filterCat, setFilterCat] = useFiltreUrl("categorie", ["all", ...categories], "all");
+  const [filterStatus, setFilterStatus] = useFiltreUrl("etat", ["all", ...Object.keys(STATUS_META)], "all");
+
   const filtered = useMemo(() => {
     let list = allObligations;
     if (filterCat !== "all") list = list.filter((o) => o.category === filterCat);
@@ -209,8 +217,6 @@ export default function Obligations() {
     while (days.length % 7 !== 0) days.push({ date: null, obligations: [] });
     return days;
   }, [calMonth, allObligations]);
-
-  const categories = [...new Set(allObligations.map((o) => o.category))];
 
   // Calendrier réglementaire — moteur des obligations (catalogue Togo 2026),
   // jusque-là généré mais jamais affiché. Échéances légales reportées aux jours

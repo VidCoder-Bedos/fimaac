@@ -56,3 +56,29 @@ export function ecrireDossier(dossier: DossierAdresse, dossiersValides: readonly
   const texte = p.toString();
   return texte ? `?${texte}` : "";
 }
+
+/* ---------------------------------------------------------------------------
+ * P104 — un filtre simple (une valeur choisie dans une liste), pour les écrans
+ * qui n'ont pas de dossier : statut du journal, catégorie et état d'une
+ * obligation. Même contrat que le dossier : valeur validée, défaut non écrit,
+ * autres paramètres conservés.
+ * ------------------------------------------------------------------------- */
+
+/** Lit un filtre : une valeur hors liste retombe sur le défaut, sans erreur. */
+export function lireValeur(recherche: string, cle: string, valides: readonly string[], defaut: string): string {
+  const demande = (params(recherche).get(cle) || "").trim();
+  return valides.includes(demande) ? demande : defaut;
+}
+
+/**
+ * Écrit un filtre. Le défaut **retire** le paramètre (une URL propre reste
+ * propre) ; les autres paramètres sont conservés ; rend `""` s'il ne reste rien.
+ */
+export function ecrireValeur(valeur: string, cle: string, valides: readonly string[], defaut: string, recherche = ""): string {
+  const p = params(recherche);
+  const retenue = valides.includes(valeur) ? valeur : defaut;
+  if (retenue === defaut) p.delete(cle);
+  else p.set(cle, retenue);
+  const texte = p.toString();
+  return texte ? `?${texte}` : "";
+}

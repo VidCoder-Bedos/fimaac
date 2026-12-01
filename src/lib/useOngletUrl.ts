@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ecrireOnglet, lireOnglet } from "./ongletUrl";
-import { ecrireDossier, lireDossier, type DossierAdresse } from "./filtresUrl";
+import { ecrireDossier, ecrireValeur, lireDossier, lireValeur, type DossierAdresse } from "./filtresUrl";
 
 /**
  * `[onglet, choisirOnglet]` — l'onglet actif est lu dans `?onglet=` (validé
@@ -80,4 +80,30 @@ export function useDossierUrl(dossiersValides: readonly string[]): [DossierAdres
     [recherche, setParams, dossiersValides],
   );
   return [dossier, choisirDossier];
+}
+
+/**
+ * P104 — un filtre simple vit dans l'URL (`?statut=draft`, `?etat=en_retard`).
+ *
+ * Différence assumée avec `useDossierUrl` : un filtre **remplace** l'entrée
+ * d'historique (ce n'est pas une navigation, on ne veut pas un Retour par
+ * valeur de filtre), tandis qu'ouvrir un dossier en **pousse** une.
+ */
+export function useFiltreUrl(cle: string, valides: readonly string[], defaut: string): [string, (valeur: string) => void] {
+  const [params, setParams] = useSearchParams();
+  const recherche = params.toString();
+  // La liste des valeurs valides vient souvent des données : sa stabilité se
+  // mesure sur son contenu, pas sur son identité.
+  const signature = valides.join("\u0000");
+  const [valeur, setValeur] = useState(() => lireValeur(recherche, cle, valides, defaut));
+  const choisir = useCallback(
+    (nouvelle: string) => {
+      setValeur(nouvelle);
+      const q = ecrireValeur(nouvelle, cle, valides, defaut, recherche);
+      setParams(new URLSearchParams(q.slice(1)), { replace: true });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recherche, setParams, cle, signature, defaut],
+  );
+  return [valeur, choisir];
 }

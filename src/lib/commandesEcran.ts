@@ -15,11 +15,16 @@
 
 import type { Command } from "./commands";
 
-/** Une commande propre à un écran, adossée à un lien profond réel. */
+/**
+ * Une commande propre à un écran, adossée à un lien profond réel : soit un
+ * onglet déclaré (`?onglet=`), soit une **intention** consommée par l'écran
+ * (`?televerser=1` → `useIntention("televerser", …)`). P102 : la palette ne
+ * s'arrête plus aux écrans à onglets.
+ */
 interface CommandeEcran {
   id: string;
   label: string;
-  /** Destination complète, `?onglet=` inclus. */
+  /** Destination complète, `?onglet=` ou `?<intention>=1` inclus. */
   to: string;
   /** Fichier de l'écran qui honore le lien : sert de preuve au test. */
   fichier: string;
@@ -120,6 +125,53 @@ const ECRANS: Ecran[] = [
     commandes: [
       { id: "ecr-atl-bal", label: "Balances de l'atelier", to: "/app/atelier-etats?onglet=balances", fichier: "src/pages/StatementsWorkshop.tsx" },
       { id: "ecr-atl-ctrl", label: "Contrôles de l'atelier", to: "/app/atelier-etats?onglet=controles", fichier: "src/pages/StatementsWorkshop.tsx" },
+    ],
+  },
+  {
+    // P102 — les écrans sans onglets : leurs gestes n'ont pas d'onglet, mais ils
+    // ont une intention (`?televerser=1`…), consommée par `useIntention`.
+    route: "/app/documents",
+    nom: "Documents",
+    commandes: [
+      { id: "ecr-doc-upload", label: "Téléverser une pièce", to: "/app/documents?televerser=1", fichier: "src/pages/Documents.tsx", keywords: "ajouter import fichier scanner" },
+      { id: "ecr-doc-classer", label: "Pièces à classer", to: "/app/documents?a_classer=1", fichier: "src/pages/Documents.tsx", keywords: "inbox non classe" },
+      { id: "ecr-doc-demande", label: "Demander une pièce au client", to: "/app/demandes?onglet=docs", fichier: "src/pages/Requests.tsx", keywords: "relance manquante" },
+    ],
+  },
+  {
+    route: "/app/banque",
+    nom: "Banque",
+    commandes: [
+      { id: "ecr-banque-tx", label: "Saisir une transaction", to: "/app/banque?saisir=1", fichier: "src/pages/Operations.tsx", keywords: "releve operation" },
+      { id: "ecr-banque-regles", label: "Règles de rapprochement", to: "/app/banque?regles=1", fichier: "src/pages/Operations.tsx", keywords: "automatique pointage" },
+    ],
+  },
+  {
+    route: "/app/immobilisations",
+    nom: "Immobilisations",
+    commandes: [
+      { id: "ecr-immo-new", label: "Nouvelle immobilisation", to: "/app/immobilisations?nouvelle=1", fichier: "src/pages/Operations.tsx", keywords: "actif amortissement" },
+    ],
+  },
+  {
+    route: "/app/stocks",
+    nom: "Stocks",
+    commandes: [
+      { id: "ecr-stock-new", label: "Nouvel article", to: "/app/stocks?nouveau=1", fichier: "src/pages/Operations.tsx", keywords: "inventaire valorisation" },
+    ],
+  },
+  {
+    route: "/app/paie",
+    nom: "Paie",
+    commandes: [
+      { id: "ecr-paie-taux", label: "Paramétrer les taux de paie", to: "/app/paie?taux=1", fichier: "src/pages/Operations.tsx", keywords: "cnss amu irpp bareme" },
+    ],
+  },
+  {
+    route: "/app/entreprises",
+    nom: "Entreprises",
+    commandes: [
+      { id: "ecr-societe-new", label: "Nouvelle entreprise", to: "/app/entreprises?nouvelle=1", fichier: "src/pages/Companies.tsx", keywords: "dossier client creer" },
     ],
   },
   {

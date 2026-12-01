@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useIntention } from "../lib/useOngletUrl";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Plus, Search, Building2, FileText, Receipt, ArrowRight, MapPin, CreditCard, Briefcase, ShieldAlert, X, AlertTriangle, KeyRound, Mail, Clock } from "lucide-react";
@@ -26,6 +27,8 @@ export function Companies() {
   const [form, setForm] = useState<{ name: string; tradeName: string; legalForm: string; nif: string; sector: string; activity: string; city: string; capital: string; taxRegime: TaxRegime; vatPayer: boolean; riskLevel: "low" | "medium" | "high"; email: string; phone: string }>({ name: "", tradeName: "", legalForm: "SARL", nif: "", sector: "", activity: "", city: "Lomé", capital: "", taxRegime: "ri", vatPayer: true, riskLevel: "low", email: "", phone: "" });
   /** LOT 2 — identifiants générés, affichés UNE SEULE fois (invariant I5). */
   const [access, setAccess] = useState<{ email: string; tempPassword: string } | null>(null);
+  // P102 — « Nouvelle entreprise » depuis la palette.
+  useIntention("nouvelle", () => setOpen(true));
   const [accessError, setAccessError] = useState<string | null>(null);
   const list = companiesForUser(db, user).filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()) || c.nif.includes(q));
   const resetForm = () => setForm({ name: "", tradeName: "", legalForm: "SARL", nif: "", sector: "", activity: "", city: "Lomé", capital: "", taxRegime: "ri", vatPayer: true, riskLevel: "low", email: "", phone: "" });

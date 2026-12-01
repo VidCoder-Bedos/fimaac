@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #116.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #117.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -105,6 +105,7 @@
 | P99 | **Périodes du dossier de démonstration** : 102 pièces toutes en janvier (Clôture : 102/0/0…, 90 anomalies d'héritage), périodes finissant au 28 → chaque pièce suit le mois de sa date, périodes au dernier jour du mois, garde en échec vérifiée | #114 |
 | P100 | **Confiance d'une pièce** : la moyenne (94 %) excusait le champ faible et une pièce « toute à confirmer » était dite « aucune donnée lisible » → verdict du pire champ, plus faible nommé avec son %, illisibles comptés à part | #115 |
 | P101 | **Réparation groupée des tiers** : une case par couple (compte, tiers fautif), tiers limité à l'intersection des comptes sélectionnés, réparation/détachement en lot par les gestes unitaires, refus nommés | #116 |
+| P102 | **Palette sur les écrans sans onglets** : six écrans répondent par une intention (`?televerser=1`, `?saisir=1`, `?regles=1`, `?nouvelle=1`, `?nouveau=1`, `?taux=1`, `?a_classer=1`) consommée par `useIntention`, et la garde vérifie désormais onglet **ou** intention | #117 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -301,9 +302,15 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     (5 dernières commandes, relançables, stockage local tolérant). Chaque lien
     profond est vérifié contre l'écran qui le déclare : un onglet inventé fait
     échouer la suite. « Saisir une écriture » agit vraiment (`?nouvelle=1` ouvre
-    l'éditeur puis se consomme). Reste : **agir sur une sélection** (valider
-    l'écriture sélectionnée) — aucune sélection de ligne persistante n'existe
-    encore, cela suppose une P dédiée à la sélection.
+    l'éditeur puis se consomme). ~~Agir sur une sélection~~ — **fait (PR #97)** :
+    la palette commande la sélection publiée par l'écran. ~~Écrans sans
+    onglets~~ — **fait (PR #117)** : six écrans de plus répondent à la palette
+    par une **intention** (`?televerser=1`, `?saisir=1`, `?regles=1`,
+    `?nouvelle=1`, `?nouveau=1`, `?taux=1`, `?a_classer=1`), consommée une fois
+    par `useIntention` — téléverser une pièce, pièces à classer, saisir une
+    transaction, règles de rapprochement, immobilisation, article, taux de paie,
+    nouvelle entreprise. Reste : l'assistant IA et les paramètres n'ont pas de
+    geste à proposer.
 16. ~~**`alert()` natifs restants**~~ — **fait (PR #27)** : 41 `alert()` et le
     dernier `confirm()` remplacés par des notifications non bloquantes et un
     dialogue de confirmation explicite. ~~Erreurs au niveau du champ~~ —

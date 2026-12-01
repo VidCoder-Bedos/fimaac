@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useIntention } from "../lib/useOngletUrl";
 import { Landmark, Boxes, Users, Plus, Check, AlertTriangle, Calculator, X, Wand2, FileText, Trash2 } from "lucide-react";
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
@@ -25,6 +26,9 @@ export function Bank() {
   const [ruleOpen, setRuleOpen] = useState(false);
   const [form, setForm] = useState({ date: new Date().toISOString().slice(0, 10), label: "", amount: "" });
   const [rule, setRule] = useState({ label: "", pattern: "", accountId: "62" });
+  // P102 — intentions de la palette : saisir une transaction, régler les règles.
+  useIntention("saisir", () => setOpen(true));
+  useIntention("regles", () => setRuleOpen(true));
   const expenseAccounts = db.accounts.filter((a) => a.postable && a.classNumber === 6).slice(0, 12);
   if (!company) return <Page><EmptyState icon={<Landmark />} title="Sélectionnez une entreprise" /></Page>;
   const unreconciled = txs.filter((t) => !t.reconciled).length;
@@ -122,6 +126,8 @@ export function FixedAssets() {
   const accounts = db.accounts.filter((a) => a.postable && a.classNumber === 2).slice(0, 10);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", accountCode: "218", cost: "", usefulLifeYears: "5", residualValue: "0", acquisitionDate: new Date().toISOString().slice(0, 10) });
+  // P102 — « Nouvelle immobilisation » depuis la palette.
+  useIntention("nouvelle", () => setOpen(true));
   if (!company) return <Page><EmptyState icon={<Boxes />} title="Sélectionnez une entreprise" /></Page>;
   const total = assets.reduce((s, a) => s + a.cost, 0);
   return (
@@ -164,6 +170,8 @@ export function Inventory() {
   const items = db.stockItems.filter((i) => i.companyId === companyId);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", category: "Fournitures", qty: "", unitPrice: "", warehouse: "Lomé" });
+  // P102 — « Nouvel article » depuis la palette.
+  useIntention("nouveau", () => setOpen(true));
   if (!company) return <Page><EmptyState icon={<Boxes />} title="Sélectionnez une entreprise" /></Page>;
   const total = items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
   return (
@@ -209,6 +217,8 @@ export function Payroll() {
     amuPlafond: String(cfg.amuPlafond),
   });
   const irppTranches = db.taxBrackets.filter((b) => b.taxCode === "IRPP").length;
+  // P102 — « Paramétrer les taux » depuis la palette.
+  useIntention("taux", () => setEdit(true));
   if (!company) return <Page><EmptyState icon={<Users />} title="Sélectionnez une entreprise" /></Page>;
   const totalGross = employees.reduce((s, e) => s + e.grossSalary, 0);
   const totalNet = payslips.filter((p) => p.periodLabel === period).reduce((s, p) => s + p.net, 0);

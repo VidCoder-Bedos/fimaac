@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ecrireOnglet, lireOnglet } from "./ongletUrl";
 import { ecrireDossier, ecrireValeur, lireDossier, lireValeur, type DossierAdresse } from "./filtresUrl";
+import { dossierAffiche, ongletAffiche, valeurAffichee } from "./adresseVivante";
 
 /**
  * `[onglet, choisirOnglet]` — l'onglet actif est lu dans `?onglet=` (validé
@@ -21,7 +22,11 @@ import { ecrireDossier, ecrireValeur, lireDossier, lireValeur, type DossierAdres
 export function useOngletUrl(valides: readonly string[], defaut: string): [string, (id: string) => void] {
   const [params, setParams] = useSearchParams();
   const recherche = params.toString();
-  const [onglet, setOnglet] = useState(() => lireOnglet(recherche, valides, defaut));
+  const [ongletChoisi, setOnglet] = useState(() => lireOnglet(recherche, valides, defaut));
+  // P112 — l'état local n'est qu'une avance au moment du clic : **l'adresse fait
+  // foi**. Sans cela, un lien de la palette vers un onglet de l'écran courant
+  // (même route, autre recherche) ne changeait rien à l'écran.
+  const onglet = ongletAffiche(ongletChoisi, recherche, valides, defaut);
   const choisirOnglet = useCallback(
     (id: string) => {
       setOnglet(id);
@@ -70,7 +75,11 @@ export function useIntention(nom: string, jouer: () => void, actif = true): void
 export function useDossierUrl(dossiersValides: readonly string[]): [DossierAdresse, (dossier: DossierAdresse) => void] {
   const [params, setParams] = useSearchParams();
   const recherche = params.toString();
-  const [dossier, setDossierEtat] = useState<DossierAdresse>(() => lireDossier(recherche, dossiersValides));
+  const [dossierChoisi, setDossierEtat] = useState<DossierAdresse>(() => lireDossier(recherche, dossiersValides));
+  // P112 — même règle que l'onglet : ouvrir un dossier par un lien pendant qu'un
+  // autre est affiché doit l'ouvrir. L'objet garde son identité quand rien ne
+  // change (les `useMemo` des écrans ne se réveillent pas).
+  const dossier = dossierAffiche(dossierChoisi, recherche, dossiersValides);
   const choisirDossier = useCallback(
     (nouveau: DossierAdresse) => {
       setDossierEtat(nouveau);
@@ -95,7 +104,10 @@ export function useFiltreUrl(cle: string, valides: readonly string[], defaut: st
   // La liste des valeurs valides vient souvent des données : sa stabilité se
   // mesure sur son contenu, pas sur son identité.
   const signature = valides.join("\u0000");
-  const [valeur, setValeur] = useState(() => lireValeur(recherche, cle, valides, defaut));
+  const [valeurChoisie, setValeur] = useState(() => lireValeur(recherche, cle, valides, defaut));
+  // P112 — un lien `?statut=draft` ouvert depuis l'écran déjà affiché change le
+  // filtre : c'est l'adresse qui décide, pas l'état local.
+  const valeur = valeurAffichee(valeurChoisie, recherche, cle, valides, defaut);
   const choisir = useCallback(
     (nouvelle: string) => {
       setValeur(nouvelle);

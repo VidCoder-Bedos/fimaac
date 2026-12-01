@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ecrireOnglet, lireOnglet } from "./ongletUrl";
+import { ecrireDossier, lireDossier, type DossierAdresse } from "./filtresUrl";
 
 /**
  * `[onglet, choisirOnglet]` — l'onglet actif est lu dans `?onglet=` (validé
@@ -56,4 +57,27 @@ export function useIntention(nom: string, jouer: () => void, actif = true): void
     // si le paramètre revient dans l'URL, pas à chaque rendu de l'écran.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demade, nom, actif, params, setParams]);
+}
+
+/**
+ * P103 — le dossier ouvert vit dans l'URL (`?exercice=2026&mois=3&dossier=achat`).
+ *
+ * Même mécanique que `useOngletUrl`, et au même endroit : un écran ne réécrit
+ * pas sa propre lecture de `searchParams` (garde de la P82). Ici l'écriture
+ * **pousse** une entrée d'historique — contrairement à l'onglet qui la remplace :
+ * ouvrir un dossier est une navigation, et le bouton Retour doit y revenir.
+ */
+export function useDossierUrl(dossiersValides: readonly string[]): [DossierAdresse, (dossier: DossierAdresse) => void] {
+  const [params, setParams] = useSearchParams();
+  const recherche = params.toString();
+  const [dossier, setDossierEtat] = useState<DossierAdresse>(() => lireDossier(recherche, dossiersValides));
+  const choisirDossier = useCallback(
+    (nouveau: DossierAdresse) => {
+      setDossierEtat(nouveau);
+      const q = ecrireDossier(nouveau, dossiersValides, recherche);
+      setParams(new URLSearchParams(q.slice(1)));
+    },
+    [recherche, setParams, dossiersValides],
+  );
+  return [dossier, choisirDossier];
 }

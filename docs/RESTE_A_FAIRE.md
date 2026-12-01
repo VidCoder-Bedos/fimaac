@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #117.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #118.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -106,6 +106,7 @@
 | P100 | **Confiance d'une pièce** : la moyenne (94 %) excusait le champ faible et une pièce « toute à confirmer » était dite « aucune donnée lisible » → verdict du pire champ, plus faible nommé avec son %, illisibles comptés à part | #115 |
 | P101 | **Réparation groupée des tiers** : une case par couple (compte, tiers fautif), tiers limité à l'intersection des comptes sélectionnés, réparation/détachement en lot par les gestes unitaires, refus nommés | #116 |
 | P102 | **Palette sur les écrans sans onglets** : six écrans répondent par une intention (`?televerser=1`, `?saisir=1`, `?regles=1`, `?nouvelle=1`, `?nouveau=1`, `?taux=1`, `?a_classer=1`) consommée par `useIntention`, et la garde vérifie désormais onglet **ou** intention | #117 |
+| P103 | **Le dossier de pièces a une adresse** : `?exercice=&mois=&dossier=` (validés, défaut non écrit, autres paramètres conservés, historique), « À classer » restant une vue locale | #118 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -283,8 +284,13 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     focus suiveur. ~~`Tabs` non groupé hors URL~~ — **fait (PR #97)** :
     `useOngletUrl` migre les huit autres écrans, la liste affichée est celle
     qui valide ; ~~`layoutId` global~~ — **fait (PR #97)** : une pilule par
-    instance (`useId`). Reste : le sous-niveau coûte toujours un clic ; les
-    sous-vues qui ne sont pas des `Tabs` (filtres) restent hors URL.
+    instance (`useId`). ~~Les filtres hors URL~~ — **fait (PR #118)** pour le
+    dossier de pièces : `?exercice=2026&mois=3&dossier=achat` ouvre le dossier
+    au chargement, les valeurs inconnues sont ignorées, la racine reste propre,
+    les autres paramètres survivent et ouvrir un dossier pousse une entrée
+    d'historique (« À classer » reste une vue locale). Reste : le sous-niveau
+    coûte toujours un clic ; les filtres des autres écrans (journal, obligations)
+    restent hors URL.
 14. ~~**Parcours d'amorçage**~~ — **fait (PR #38)** : six étapes **déduites de
     l'état réel** (organisation, NIF, exercice ouvert, écritures, équilibre de la
     balance, liasse), chacune avec sa raison et son lien ; la carte disparaît

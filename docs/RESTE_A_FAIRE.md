@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #125.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #126.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -114,6 +114,7 @@
 | P107 | **Une ligne de tiers porte un tiers, même en démonstration** : 62 lignes de comptes collectifs sans auxiliaire → `attribuerTiersDemo` (tiers nommé par le libellé, bon collectif), libellés nominatifs, dettes réparties à somme constante, 9 tiers utilisés ; une seule ligne reste « à ventiler » à dessein | #123 |
 | P108 | **Un groupe d'onglets se souvient, et se parcourt** : la mémoire du dernier onglet de chaque groupe (`ongletCible`/`memoriser`) fait passer le sous-niveau de deux clics à un, et la rangée de groupes reçoit les règles clavier de la P77 (flèches, Début/Fin, focus suiveur) | #124 |
 | P109 | **Une pièce incomplète se demande** : le verdict `incomplet` de la P106 produit un projet de demande (période des pièces, échéance à 7 jours, corps nommant chaque manque), montré avant envoi, créé par `createDocumentRequest` — les scans entièrement illisibles en sont exclus | #125 |
+| P110 | **La palette sait demander à l'assistant, et ouvrir les paramètres** : l'agent devient une adresse (`?onglet=tax`, six agents égaux à `AGENTS`), `?demander=1` place le curseur, quatre onglets de paramètres nommés — 53 commandes, garde de palette étendue aux listes passées au hook d'URL | #126 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -334,8 +335,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     `?nouvelle=1`, `?nouveau=1`, `?taux=1`, `?a_classer=1`), consommée une fois
     par `useIntention` — téléverser une pièce, pièces à classer, saisir une
     transaction, règles de rapprochement, immobilisation, article, taux de paie,
-    nouvelle entreprise. Reste : l'assistant IA et les paramètres n'ont pas de
-    geste à proposer.
+    nouvelle entreprise. ~~L'assistant IA et les paramètres n'ont pas de geste~~ —
+    **fait (PR #126)** : six agents adressables (`?onglet=tax`…), `?demander=1`
+    pour écrire une question, quatre onglets de paramètres nommés (dont
+    « Sauvegarde des données ») — 53 commandes au total.
 16. ~~**`alert()` natifs restants**~~ — **fait (PR #27)** : 41 `alert()` et le
     dernier `confirm()` remplacés par des notifications non bloquantes et un
     dialogue de confirmation explicite. ~~Erreurs au niveau du champ~~ —

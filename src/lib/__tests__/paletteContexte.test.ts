@@ -50,6 +50,31 @@ const DESTINATIONS: Record<string, string> = {
   "/app/conformite": "src/pages/ConformityWorkshop.tsx",
   "/app/atelier-etats": "src/pages/StatementsWorkshop.tsx",
   "/app/demandes": "src/pages/Requests.tsx",
+  // P110 — l'assistant et les paramètres ont enfin des gestes.
+  "/app/ia": "src/pages/AIAssistant.tsx",
+  "/app/parametres": "src/pages/Settings.tsx",
+};
+
+/**
+ * P110 — les identifiants d'onglet qu'un écran honore réellement : ceux qu'il
+ * écrit comme onglets (`id: "…"`, cas des `Tabs`), ceux de la liste littérale
+ * passée au hook d'URL (`useOngletUrl([…])`), et ceux de la constante qu'il lui
+ * passe (`useOngletUrl(ONGLETS, …)` → `const ONGLETS = […]`).
+ *
+ * Sans cette résolution, un écran qui déclare ses sous-vues en données — les six
+ * agents de l'assistant — ne pouvait pas être vérifié.
+ */
+const ongletsDeclares = (source: string): Set<string> => {
+  const ids = new Set<string>();
+  for (const m of source.matchAll(/id:\s*"([^"]+)"/g)) ids.add(m[1]);
+  const litteral = /use(?:Onglet|Filtre)Url\(\s*\[([^\]]*)\]/.exec(source);
+  if (litteral) for (const m of litteral[1].matchAll(/"([^"]+)"/g)) ids.add(m[1]);
+  const constante = /use(?:Onglet|Filtre)Url\(\s*([A-Za-z_$][\w$]*)\s*,/.exec(source)?.[1];
+  if (constante) {
+    const decl = new RegExp(`(?:const|let)\\s+${constante}\\b[^=]*=\\s*\\[([^\\]]*)\\]`).exec(source);
+    if (decl) for (const m of decl[1].matchAll(/"([^"]+)"/g)) ids.add(m[1]);
+  }
+  return ids;
 };
 
 /**
@@ -64,7 +89,7 @@ const lienHonore = (commande: CommandeEcran, source: string) => {
   // Soit l'onglet est déclaré par l'écran (P95), soit le paramètre est une
   // intention réellement consommée (`useIntention("…")`, P102).
   const onglet = /[?&]onglet=([^&]+)/.exec(commande.to)?.[1];
-  if (onglet) return source.includes(`id: "${onglet}"`);
+  if (onglet) return ongletsDeclares(source).has(onglet);
   const intention = /[?&]([a-z_]+)=1/.exec(commande.to)?.[1];
   if (!intention) return false;
   return new RegExp(`useIntention\\(\\s*"${intention}"`).test(source);
@@ -77,6 +102,9 @@ describe("P95 > la table des commandes d'écran", () => {
     );
     for (const route of [
       "/app/comptabilite",
+      // P110 — deux écrans de plus répondent à la palette.
+      "/app/ia",
+      "/app/parametres",
       "/app/liasse",
       "/app/fiscalite",
       "/app/etats-financiers",
@@ -109,6 +137,12 @@ describe("P95 > la table des commandes d'écran", () => {
     // Une intention que l'écran ne consomme pas est refusée (P102).
     expect(lienHonore({ id: "z", label: "z", to: "/app/documents?televerser=1", fichier: "src/pages/Documents.tsx" }, lire("src/pages/Documents.tsx"))).toBe(true);
     expect(lienHonore({ id: "z2", label: "z2", to: "/app/documents?imprimer=1", fichier: "src/pages/Documents.tsx" }, lire("src/pages/Documents.tsx"))).toBe(false);
+    // P110 — les agents déclarés en liste sont honorés ; un agent inventé ne l'est pas.
+    const ia = lire("src/pages/AIAssistant.tsx");
+    expect(lienHonore({ id: "t", label: "t", to: "/app/ia?onglet=reporting", fichier: "src/pages/AIAssistant.tsx" }, ia)).toBe(true);
+    expect(lienHonore({ id: "t2", label: "t2", to: "/app/ia?onglet=comptable", fichier: "src/pages/AIAssistant.tsx" }, ia)).toBe(false);
+    expect(lienHonore({ id: "t3", label: "t3", to: "/app/parametres?onglet=data", fichier: "src/pages/Settings.tsx" }, lire("src/pages/Settings.tsx"))).toBe(true);
+    expect(lienHonore({ id: "t4", label: "t4", to: "/app/parametres?onglet=facturation", fichier: "src/pages/Settings.tsx" }, lire("src/pages/Settings.tsx"))).toBe(false);
     // Mauvais écran déclaré pour la destination : la garde le voit aussi.
     const malRattache: CommandeEcran = { ...vrai, fichier: "src/pages/Tax.tsx" };
     expect(lienHonore(malRattache, lire("src/pages/Tax.tsx"))).toBe(false);

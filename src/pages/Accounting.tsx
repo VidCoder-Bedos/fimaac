@@ -21,6 +21,7 @@ import { missingFor } from "../lib/emptyStates";
 import { sortRows, compareCodes, type SortState } from "../lib/tableSort";
 import { SortableTh } from "../components/SortableTh";
 import { filtrerBalance, totauxBalance, videBalance } from "../lib/balanceAdressee";
+import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
 import AccountInquiry from "../components/AccountInquiry";
 import { EntryEditor } from "../components/EntryEditor";
 import { Can } from "../components/Can";
@@ -899,20 +900,37 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
 
 /* ---------------- Ledger ---------------- */
 function LedgerView({ entries, accounts }: { entries: JournalEntry[]; accounts: Account[] }) {
-  const [acc, setAcc] = useState(accounts[0]?.code || "");
-  const lines = ledgerForAccount(entries, acc);
+  // P114 — le compte vit dans l'adresse (`?compte=401`) : le grand livre d'un
+  // compte est un lien qu'on envoie. À l'arrivée, on ouvre sur le premier compte
+  // **mouvementé** (et non sur `accounts[0]`, souvent vide).
+  const mouvementes = new Set<string>();
+  for (const e of entries) {
+    if (e.status !== "validated") continue;
+    for (const l of e.lines) mouvementes.add(l.accountId);
+  }
+  const codes = accounts.map((a) => a.code);
+  const defaut = compteParDefaut(codes, mouvementes);
+  const [acc, choisirCompte] = useFiltreUrl("compte", codes, defaut);
+  const lines = acc ? ledgerForAccount(entries, acc) : [];
   const totalD = lines.reduce((s, l) => s + l.debit, 0);
   const totalC = lines.reduce((s, l) => s + l.credit, 0);
+  const vide = videGrandLivre(acc, lines.length, codes.length);
   return (
     <Card className="p-5">
-      <SectionHeading title="Grand livre" subtitle="Mouvements par compte (écritures validées)" action={<Select aria-label="Compte du grand livre" value={acc} onChange={(e) => setAcc(e.target.value)} className="w-64"><option value="">— Sélectionner —</option>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.label}</option>)}</Select>} />
-      {lines.length === 0 ? <EmptyState icon={<ListTree />} title="Aucun mouvement" /> : (
+      <SectionHeading
+        title="Grand livre"
+        subtitle={acc ? `Mouvements du compte ${acc} — écritures validées, adresse ?compte=${acc}` : "Mouvements par compte (écritures validées)"}
+        action={<Select aria-label="Compte du grand livre" value={acc} onChange={(e) => choisirCompte(e.target.value)} className="w-64"><option value="">— Sélectionner —</option>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.label}</option>)}</Select>}
+      />
+      {lines.length === 0 ? (
+        <EmptyState icon={<ListTree />} title={vide?.titre ?? "Aucun mouvement"} description={vide?.description} />
+      ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Libellé</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th></tr></thead>
             <tbody>
               {lines.map((l) => <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2 text-slate-700">{l.label}</td><td className="px-3 py-2 text-right tabular-nums">{l.debit ? fcfa(l.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{l.credit ? fcfa(l.credit) : "—"}</td></tr>)}
-              <tr className="border-t-2 font-bold text-slate-800"><td className="px-3 py-2">Totaux</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalD)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalC)}</td></tr>
+              <tr className="border-t-2 font-bold text-slate-800"><td className="px-3 py-2">Totaux ({lines.length} mouvement{lines.length > 1 ? "s" : ""})</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalD)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalC)}</td></tr>
             </tbody>
           </table>
         </div>

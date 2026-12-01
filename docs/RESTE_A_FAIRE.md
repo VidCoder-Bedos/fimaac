@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #119.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #120.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -108,6 +108,7 @@
 | P102 | **Palette sur les écrans sans onglets** : six écrans répondent par une intention (`?televerser=1`, `?saisir=1`, `?regles=1`, `?nouvelle=1`, `?nouveau=1`, `?taux=1`, `?a_classer=1`) consommée par `useIntention`, et la garde vérifie désormais onglet **ou** intention | #117 |
 | P103 | **Le dossier de pièces a une adresse** : `?exercice=&mois=&dossier=` (validés, défaut non écrit, autres paramètres conservés, historique), « À classer » restant une vue locale | #118 |
 | P102b | **Archive du prompt P102** : le lot (PR #117) avait été mergé sans son `docs/PROMPT_P102_*.md` — reconstitué depuis le journal, règle « un lot = un prompt archivé » rétablie | #119 |
+| P104 | **Les filtres aussi ont une adresse** : `?statut=` au journal, `?categorie=`/`?etat=` aux obligations (validés contre les valeurs réelles, défaut non écrit, valeur inconnue → défaut, autres paramètres conservés, remplace l'historique) | #120 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -289,9 +290,13 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     dossier de pièces : `?exercice=2026&mois=3&dossier=achat` ouvre le dossier
     au chargement, les valeurs inconnues sont ignorées, la racine reste propre,
     les autres paramètres survivent et ouvrir un dossier pousse une entrée
-    d'historique (« À classer » reste une vue locale). Reste : le sous-niveau
-    coûte toujours un clic ; les filtres des autres écrans (journal, obligations)
-    restent hors URL.
+    d'historique (« À classer » reste une vue locale). ~~Les filtres hors URL~~ —
+    **fait (PR #120)** pour le journal (`?statut=`) et les obligations
+    (`?categorie=`, `?etat=`) : validés contre les valeurs réelles, défaut non
+    écrit (revenir à « Toutes » retire le paramètre), valeur inconnue retombant
+    sur le défaut, autres paramètres conservés, changement de filtre remplaçant
+    l'entrée d'historique. Reste : le sous-niveau coûte toujours un clic ; les
+    filtres de l'écran **Demandes** et des autres écrans restent hors URL.
 14. ~~**Parcours d'amorçage**~~ — **fait (PR #38)** : six étapes **déduites de
     l'état réel** (organisation, NIF, exercice ouvert, écritures, équilibre de la
     balance, liasse), chacune avec sa raison et son lien ; la carte disparaît

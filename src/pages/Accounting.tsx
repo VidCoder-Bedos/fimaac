@@ -28,7 +28,7 @@ import { useAuth } from "../lib/auth";
 import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components/DocumentViewer";
 import type { DocumentItem } from "../lib/types";
 import { toast, toastError, toastSuccess } from "../lib/toast";
-import { useIntention, useOngletUrl } from "../lib/useOngletUrl";
+import { useFiltreUrl, useIntention, useOngletUrl } from "../lib/useOngletUrl";
 import { useLocation } from "react-router-dom";
 import { basculer, basculerPage, etatPage, phraseResultat, resumeSelection, retirerDeLaSelection, selectionnables, traiterEnLot } from "../lib/selection";
 import { basculerGroupe, basculerTousLesGroupes, cleGroupe, groupesSelectionnes, reparerLaSelection, resumeGroupes, tiersCommuns, type GroupeFautif } from "../lib/reparationGroupee";
@@ -300,6 +300,9 @@ function JournalsView({ journals, companyId }: { journals: Journal[]; companyId:
 }
 
 /* ---------------- Entries ---------------- */
+/** Les statuts filtrables du journal ; `all` n'est pas écrit dans l'URL. */
+const FILTRES_JOURNAL = ["all", "draft", "in_review", "validated", "rejected"];
+
 function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttachments, onViewDoc }: {
   entries: JournalEntry[];
   companyId: string;
@@ -310,7 +313,9 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
   onViewDoc: (d: DocumentItem) => void;
 }) {
   const db = useDB();
-  const [filter, setFilter] = useState("all");
+  // P104 — le filtre de statut est une adresse (`?statut=draft`) : il survit au
+  // rechargement et se partage, comme l'onglet (P77) et le dossier de pièces (P103).
+  const [filter, setFilter] = useFiltreUrl("statut", FILTRES_JOURNAL, "all");
   const [expanded, setExpanded] = useState<string | null>(null);
   // P41/P42 — import en lot : fichier ou collage, PRÉVISUALISATION avant écriture,
   // puis rapport. Rien n'entre dans le dossier sans avoir été annoncé.
@@ -426,7 +431,7 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
   return (
     <Card className="p-5">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {["all", "draft", "in_review", "validated", "rejected"].map((s) => (
+        {FILTRES_JOURNAL.map((s) => (
           <button key={s} onClick={() => setFilter(s)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${filter === s ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"}`}>{s === "all" ? "Toutes" : s === "draft" ? "Brouillons" : s === "validated" ? "Validées" : s === "rejected" ? "Rejetées" : "En revue"}</button>
         ))}
         <Button size="sm" variant="outline" className="ml-auto" onClick={() => { resetImport(); setImportOpen(true); }}><Upload size={14} /> Importer</Button>

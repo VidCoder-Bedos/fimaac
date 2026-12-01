@@ -20,6 +20,7 @@ import { readWorkbookGrid } from "../lib/xlsxGrid";
 import { missingFor } from "../lib/emptyStates";
 import { sortRows, compareCodes, type SortState } from "../lib/tableSort";
 import { SortableTh } from "../components/SortableTh";
+import { filtrerBalance, totauxBalance, videBalance } from "../lib/balanceAdressee";
 import AccountInquiry from "../components/AccountInquiry";
 import { EntryEditor } from "../components/EntryEditor";
 import { Can } from "../components/Can";
@@ -923,10 +924,16 @@ function LedgerView({ entries, accounts }: { entries: JournalEntry[]; accounts: 
 /* ---------------- Balance ---------------- */
 function BalanceView({ entries, accounts, onOpen }: { entries: JournalEntry[]; accounts: Account[]; onOpen?: (code: string) => void }) {
   const rows = trialBalance(entries, accounts);
+  const classes = classTotals(entries, accounts);
+  // P113 — la classe affichée vit dans l'adresse (`?classe=4`) : « la balance de
+  // la classe 4 » s'envoie à un collègue au lieu de se refaire à la main. Les
+  // cartes de classe du haut ne sont plus décoratives : ce sont les filtres.
+  const [classe, choisirClasse] = useFiltreUrl("classe", ["1", "2", "3", "4", "5", "6", "7", "8", "9"], "");
+  const affichees = filtrerBalance(rows, classe);
   // P33 — la balance se trie, et ses codes se comparent comme des codes :
   // « 401 » avant « 4011 » avant « 601 », pas l'inverse.
   const [sort, setSort] = useState<SortState>(null);
-  const ordered = sortRows(rows, sort, (r, key) => {
+  const ordered = sortRows(affichees, sort, (r, key) => {
     switch (key) {
       case "code": return r.code;
       case "label": return r.label;
@@ -937,21 +944,62 @@ function BalanceView({ entries, accounts, onOpen }: { entries: JournalEntry[]; a
       default: return "";
     }
   }, { code: compareCodes });
-  const classes = classTotals(entries, accounts);
-  const tDebit = rows.reduce((s, r) => s + r.debit, 0);
-  const tCredit = rows.reduce((s, r) => s + r.credit, 0);
-  const tSoldeD = rows.reduce((s, r) => s + r.soldeDebit, 0);
-  const tSoldeC = rows.reduce((s, r) => s + r.soldeCredit, 0);
+  // P113 — les totaux sont ceux des lignes **affichées**, pas de la balance
+  // entière : un total filtré doit dire sur quoi il porte.
+  const totaux = totauxBalance(affichees);
+  const equilibre = totaux.debit === totaux.credit;
+  const vide = videBalance(rows.length, affichees.length, classe);
+  const retour = () => choisirClasse("");
   return (
     <div className="space-y-6">
       <Card className="p-5">
-        <SectionHeading title="Balance générale" subtitle="Récapitulatif des comptes (écritures validées)" />
+        <SectionHeading title="Balance générale" subtitle="Récapitulatif des comptes (écritures validées) — une classe se filtre et s'adresse" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {classes.map((c) => <div key={c.classe} className="rounded-xl border border-slate-100 p-3"><p className="text-xs text-slate-500">Classe {c.classe}</p><p className="font-bold text-slate-800">{fcfa(Math.abs(c.solde))}</p></div>)}
+          <button
+            type="button"
+            aria-pressed={!classe}
+            onClick={retour}
+            className={`rounded-xl border p-3 text-left transition ${!classe ? "border-indigo-300 bg-indigo-50/60" : "border-slate-100 hover:border-slate-200"}`}
+          >
+            <p className="text-xs text-slate-500">Toutes les classes</p>
+            <p className="font-bold text-slate-800">{rows.length} compte{rows.length > 1 ? "s" : ""}</p>
+          </button>
+          {classes.map((c) => {
+            const active = classe === String(c.classe);
+            return (
+              <button
+                key={c.classe}
+                type="button"
+                aria-pressed={active}
+                onClick={() => (active ? retour() : choisirClasse(String(c.classe)))}
+                className={`rounded-xl border p-3 text-left transition ${active ? "border-indigo-300 bg-indigo-50/60" : "border-slate-100 hover:border-slate-200"}`}
+              >
+                <p className="text-xs text-slate-500">Classe {c.classe}</p>
+                <p className="font-bold text-slate-800">{fcfa(Math.abs(c.solde))}</p>
+              </button>
+            );
+          })}
         </div>
+        {classe && (
+          <p className="mt-3 text-xs text-slate-500">
+            Comptes affichés : classe {classe} · {affichees.length} sur {rows.length} ·{" "}
+            <button type="button" onClick={retour} className="font-medium text-indigo-600 underline underline-offset-2">retirer le filtre</button>
+          </p>
+        )}
       </Card>
       <Card className="p-5">
-        {rows.length === 0 ? <EmptyState icon={<Scale />} title="Aucune donnée" /> : (
+        {affichees.length === 0 ? (
+          vide ? (
+            <EmptyState
+              icon={<Scale />}
+              title={vide.titre}
+              description={vide.description}
+              action={<Button variant="secondary" size="sm" onClick={retour}>Retirer le filtre</Button>}
+            />
+          ) : (
+            <EmptyState icon={<Scale />} title="Aucune donnée" description="Aucune écriture validée sur cet exercice : la balance se remplit à la validation des pièces." />
+          )
+        ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
@@ -964,13 +1012,18 @@ function BalanceView({ entries, accounts, onOpen }: { entries: JournalEntry[]; a
               </tr></thead>
               <tbody>
                 {ordered.map((r) => <tr key={r.code} className="cursor-pointer border-b border-slate-50 hover:bg-indigo-50/40" onDoubleClick={onOpen ? () => onOpen(r.code) : undefined} title="Double-clic pour consulter le compte"><td className="px-3 py-2 font-mono font-semibold">{r.code}</td><td className="px-3 py-2 text-slate-600">{r.label}</td><td className="px-3 py-2 text-right tabular-nums">{r.debit ? fcfa(r.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.credit ? fcfa(r.credit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeDebit ? fcfa(r.soldeDebit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeCredit ? fcfa(r.soldeCredit) : "—"}</td></tr>)}
-                <tr className="border-t-2 border-slate-200 font-bold text-slate-800"><td className="px-3 py-2" colSpan={2}>TOTAUX</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(tDebit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(tCredit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(tSoldeD)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(tSoldeC)}</td></tr>
+                <tr className="border-t-2 border-slate-200 font-bold text-slate-800"><td className="px-3 py-2" colSpan={2}>TOTAUX{classe ? ` — CLASSE ${classe}` : ""}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.debit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.credit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.soldeDebit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.soldeCredit)}</td></tr>
               </tbody>
             </table>
           </div>
         )}
-        <div className="mt-4 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"><Check size={14} /> {tDebit === tCredit ? `Balance équilibrée : ${fcfa(tDebit)}` : "Balance déséquilibrée"}</div>
-        <div className="mt-3"><p className="mb-1 text-xs font-medium text-slate-500">Contrôle d'équilibre</p><ProgressBar value={tDebit && tCredit ? (1 - Math.abs(tDebit - tCredit) / Math.max(tDebit, tCredit)) * 100 : 0} tone="emerald" /></div>
+        <div className={`mt-4 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium ${equilibre ? "bg-emerald-50 text-emerald-700" : classe ? "bg-slate-50 text-slate-600" : "bg-red-50 text-red-700"}`}>
+          {equilibre ? <Check size={14} /> : <AlertTriangle size={14} />}
+          {classe
+            ? `Comptes affichés (classe ${classe}) — débit ${fcfa(totaux.debit)}, crédit ${fcfa(totaux.credit)}${equilibre ? "" : " : une classe seule ne s'équilibre pas"}`
+            : equilibre ? `Balance équilibrée : ${fcfa(totaux.debit)}` : "Balance déséquilibrée"}
+        </div>
+        <div className="mt-3"><p className="mb-1 text-xs font-medium text-slate-500">Contrôle d'équilibre{classe ? " (comptes affichés)" : ""}</p><ProgressBar value={totaux.debit && totaux.credit ? (1 - Math.abs(totaux.debit - totaux.credit) / Math.max(totaux.debit, totaux.credit)) * 100 : 0} tone="emerald" /></div>
       </Card>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Sparkles, Send, ShieldAlert, CheckCircle2, Bot } from "lucide-react";
 import { motion } from "framer-motion";
 import { companiesForUser } from "../lib/scope";
@@ -7,6 +7,7 @@ import { useAuth } from "../lib/auth";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, EmptyState } from "../components/ui";
 import { AGENTS, aiRespond } from "../lib/ai";
+import { useIntention, useOngletUrl } from "../lib/useOngletUrl";
 
 interface Msg { role: "user" | "assistant"; content: string; sources: string[]; verified: boolean; agent: string }
 
@@ -14,7 +15,14 @@ export default function AIAssistant() {
   const db = useDB();
   const { user } = useAuth();
   const { id: companyId } = useCompanyScope();
-  const [agent, setAgent] = useState("assistant");
+  // P110 — l'agent actif est une **adresse** (`?onglet=tax`), validée contre la
+  // liste réelle : on peut envoyer « l'agent fiscal » à un collègue, et le
+  // Retour y revient comme pour tout autre sous-niveau (P77, P104).
+  const [agent, choisirAgent] = useOngletUrl(["assistant", "accountant", "tax", "auditor", "reporting", "document"], "assistant");
+  const champ = useRef<HTMLInputElement | null>(null);
+  // P110 — le geste utile de cet écran est d'écrire : `?demander=1` y place le
+  // curseur, puis se consomme (P102).
+  useIntention("demander", () => champ.current?.focus());
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const company = useMemo(() => db.companies.find((c) => c.id === companyId) || companiesForUser(db, user)[0], [db.companies, companyId, user]);
@@ -45,7 +53,7 @@ export default function AIAssistant() {
         <Card className="p-4 lg:col-span-1">
           <p className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">Agents</p>
           <div className="space-y-1">{AGENTS.map((a) => (
-            <button key={a.id} onClick={() => setAgent(a.id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${agent === a.id ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg" : "hover:bg-slate-100"}`}>
+            <button key={a.id} onClick={() => choisirAgent(a.id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${agent === a.id ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg" : "hover:bg-slate-100"}`}>
               <span className="text-xl">{a.icon}</span><div><p className="text-sm font-semibold">{a.name}</p><p className={`text-[10px] ${agent === a.id ? "text-indigo-100" : "text-slate-500"}`}>{a.desc}</p></div>
             </button>
           ))}</div>
@@ -78,7 +86,7 @@ export default function AIAssistant() {
           </div>
           <div className="border-t border-slate-100 p-3">
             <div className="flex items-center gap-2">
-              <input aria-label="Poser une question à l'assistant" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send(input)} placeholder="Écrivez votre question…" className="h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100" />
+              <input ref={champ} aria-label="Poser une question à l'assistant" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send(input)} placeholder="Écrivez votre question…" className="h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100" />
               <Button onClick={() => send(input)}> aria-label="Envoyer la question"<Send size={16} /></Button>
             </div>
           </div>

@@ -183,6 +183,32 @@ const ECRANS: Ecran[] = [
       { id: "ecr-dem-tax", label: "Paiements fiscaux", to: "/app/demandes?onglet=tax", fichier: "src/pages/Requests.tsx" },
     ],
   },
+  // P110 — le registre laissait « l'assistant IA et les paramètres n'ont pas de
+  // geste à proposer ». L'agent est une sous-vue adressable (`?onglet=`), et le
+  // geste utile de l'assistant — écrire une question — a son intention.
+  {
+    route: "/app/ia",
+    nom: "Assistant IA",
+    commandes: [
+      { id: "ecr-ia-assistant", label: "Assistant FIMAAC", to: "/app/ia?onglet=assistant", fichier: "src/pages/AIAssistant.tsx", keywords: "aide generale" },
+      { id: "ecr-ia-accountant", label: "AI Accountant", to: "/app/ia?onglet=accountant", fichier: "src/pages/AIAssistant.tsx", keywords: "operations comptables" },
+      { id: "ecr-ia-tax", label: "AI Tax", to: "/app/ia?onglet=tax", fichier: "src/pages/AIAssistant.tsx", keywords: "tva is fiscalite" },
+      { id: "ecr-ia-auditor", label: "AI Auditor", to: "/app/ia?onglet=auditor", fichier: "src/pages/AIAssistant.tsx", keywords: "anomalies controle" },
+      { id: "ecr-ia-reporting", label: "AI Reporting", to: "/app/ia?onglet=reporting", fichier: "src/pages/AIAssistant.tsx", keywords: "etats financiers" },
+      { id: "ecr-ia-document", label: "AI Document", to: "/app/ia?onglet=document", fichier: "src/pages/AIAssistant.tsx", keywords: "pieces lecture" },
+      { id: "ecr-ia-demander", label: "Poser une question à l'assistant", to: "/app/ia?demander=1", fichier: "src/pages/AIAssistant.tsx", keywords: "question ecrire chat" },
+    ],
+  },
+  {
+    route: "/app/parametres",
+    nom: "Paramètres",
+    commandes: [
+      { id: "ecr-par-profil", label: "Profil utilisateur", to: "/app/parametres?onglet=profile", fichier: "src/pages/Settings.tsx", keywords: "compte email" },
+      { id: "ecr-par-securite", label: "Sécurité du compte", to: "/app/parametres?onglet=security", fichier: "src/pages/Settings.tsx", keywords: "mot de passe 2fa" },
+      { id: "ecr-par-org", label: "Organisation", to: "/app/parametres?onglet=org", fichier: "src/pages/Settings.tsx", keywords: "cabinet nif politique tiers" },
+      { id: "ecr-par-donnees", label: "Sauvegarde des données", to: "/app/parametres?onglet=data", fichier: "src/pages/Settings.tsx", keywords: "export import json sauvegarde" },
+    ],
+  },
 ];
 
 /** Toutes les commandes contextuelles, à plat (le test les vérifie une à une). */

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { cn } from "../utils/cn";
 import { FOCUSABLE_SELECTOR, nextFocusIndex, shouldTrapKey, isEscapeKey, dialogLabel } from "../lib/focusTrap";
 import { bestTextOn } from "../lib/contrast";
+import { memoriser, ongletCible } from "../lib/ongletsGroupes";
 
 /* ---------------- Button ---------------- */
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "outline" | "success";
@@ -352,20 +353,52 @@ export interface TabGroupe {
  * les contenus (`tab === "…"`) restent exactement les mêmes.
  */
 export function GroupedTabs({ groups, active, onChange }: { groups: TabGroupe[]; active: string; onChange: (id: string) => void }) {
+  // P108 — la mémoire du dernier onglet de chaque groupe. C'est une préférence
+  // de session, pas une adresse : l'URL ne porte que l'onglet actif (P77).
+  const [memoire, setMemoire] = useState<Record<string, string>>({});
   if (groups.length === 0) return null;
   const groupe = groups.find((g) => g.tabs.some((t) => t.id === active)) ?? groups[0];
+  /** Choisir un onglet, et le retenir pour son groupe. */
+  const choisir = (id: string) => {
+    setMemoire((m) => memoriser(groups, id, m));
+    onChange(id);
+  };
+  // P108 — le sous-niveau se parcourt comme le niveau du dessus (règles P77) :
+  // flèches, Début/Fin, et le focus qui suit la sélection.
+  const deplacer = (e: React.KeyboardEvent) => {
+    const index = groups.findIndex((g) => g.id === groupe.id);
+    if (index < 0) return;
+    let cible = -1;
+    if (e.key === "ArrowRight") cible = (index + 1) % groups.length;
+    else if (e.key === "ArrowLeft") cible = (index - 1 + groups.length) % groups.length;
+    else if (e.key === "Home") cible = 0;
+    else if (e.key === "End") cible = groups.length - 1;
+    if (cible < 0) return;
+    e.preventDefault();
+    const id = ongletCible(groups, groups[cible].id, active, memoire);
+    if (!id) return;
+    choisir(id);
+    requestAnimationFrame(() => document.getElementById(`groupe-onglet-${groups[cible].id}`)?.focus());
+  };
   return (
     <div className="space-y-2">
-      <div role="tablist" aria-label="Sections" className="flex flex-wrap items-center gap-1">
+      <div role="tablist" aria-label="Sections" onKeyDown={deplacer} className="flex flex-wrap items-center gap-1">
         {groups.map((g) => {
           const actif = g.id === groupe.id;
           return (
             <button
               key={g.id}
+              id={`groupe-onglet-${g.id}`}
               role="tab"
               aria-selected={actif}
               aria-controls={`groupe-${g.id}`}
-              onClick={() => onChange(g.tabs[0].id)}
+              tabIndex={actif ? 0 : -1}
+              onClick={() => {
+                // P108 — un groupe rouvre l'onglet où l'on travaillait, pas
+                // systématiquement le premier.
+                const id = ongletCible(groups, g.id, active, memoire);
+                if (id) choisir(id);
+              }}
               className={cn(
                 "rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors",
                 actif ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800",
@@ -383,7 +416,7 @@ export function GroupedTabs({ groups, active, onChange }: { groups: TabGroupe[];
         className="focus:outline-none"
         tabIndex={-1}
       >
-        <Tabs tabs={groupe.tabs} active={active} onChange={onChange} />
+        <Tabs tabs={groupe.tabs} active={active} onChange={choisir} />
       </div>
     </div>
   );

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #123.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #124.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -112,6 +112,7 @@
 | P105 | **Un filtre qui ne filtre rien** : le select de catégorie de la bibliothèque de modèles n'était jamais lu (`return true;`) → `filtrerCatalogue` pur (catégorie résolue par l'identifiant du catalogue), `?categorie=` en URL, écran vide qui dit la vraie raison | #121 |
 | P106 | **Ce qui manque n'est pas ce qui est incertain** : poids par importance comptable (décisif/important/accessoire), moyenne pondérée, départage par poids à confiance égale, et verdict `incomplet` quand le montant ou la date n'existe pas — la démo montre l'état | #122 |
 | P107 | **Une ligne de tiers porte un tiers, même en démonstration** : 62 lignes de comptes collectifs sans auxiliaire → `attribuerTiersDemo` (tiers nommé par le libellé, bon collectif), libellés nominatifs, dettes réparties à somme constante, 9 tiers utilisés ; une seule ligne reste « à ventiler » à dessein | #123 |
+| P108 | **Un groupe d'onglets se souvient, et se parcourt** : la mémoire du dernier onglet de chaque groupe (`ongletCible`/`memoriser`) fait passer le sous-niveau de deux clics à un, et la rangée de groupes reçoit les règles clavier de la P77 (flèches, Début/Fin, focus suiveur) | #124 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -303,8 +304,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     l'entrée d'historique. ~~Filtre de la bibliothèque de modèles~~ — **fait
     (PR #121)** : le select de catégorie ne filtrait rien ; il filtre maintenant
     par `filtrerCatalogue` (catégorie résolue par l'identifiant du catalogue) et
-    vit dans `?categorie=`, l'écran vide nommant la vraie raison. Reste : le
-    sous-niveau coûte toujours un clic ; la recherche `q` reste une frappe.
+    vit dans `?categorie=`, l'écran vide nommant la vraie raison. ~~Le
+    sous-niveau coûte toujours un clic~~ — **fait (PR #124)** : `GroupedTabs`
+    retient le dernier onglet de chaque groupe (`ongletCible`/`memoriser`) et se
+    parcourt au clavier comme la rangée du dessous. Reste : la recherche `q`
+    reste une frappe.
 14. ~~**Parcours d'amorçage**~~ — **fait (PR #38)** : six étapes **déduites de
     l'état réel** (organisation, NIF, exercice ouvert, écritures, équilibre de la
     balance, liasse), chacune avec sa raison et son lien ; la carte disparaît

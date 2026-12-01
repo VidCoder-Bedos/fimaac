@@ -16,9 +16,13 @@ import { availableTemplates } from "../lib/actions";
 import { fcfa, formatDate, relativeTime } from "../lib/format";
 import type { Journal, Account, DocumentRequest, EntryTemplate, TaxPaymentRequest, ClientRequest, ClientRequestStatus } from "../lib/types";
 import { toast } from "../lib/toast";
-import { useOngletUrl } from "../lib/useOngletUrl";
+import { useFiltreUrl, useOngletUrl } from "../lib/useOngletUrl";
+import { filtrerCatalogue, raisonListeVide } from "../lib/bibliotheque";
 
 type Recurring = DocumentRequest["recurring"];
+
+/** P105 — les catégories du catalogue, valeurs valides du filtre `?categorie=`. */
+const CATEGORIES_MODELE = TEMPLATE_CATEGORIES.map((c) => c.id);
 
 const CATS = [
   { id: "ventes", label: "Ventes" }, { id: "achats", label: "Achats" }, { id: "banque", label: "Banque" },
@@ -226,7 +230,10 @@ function LibraryTab({ companyId, active, all }: { companyId: string; active: Ent
   // P29 — `runAllEntryTemplates` existait sous le nom trompeur de
   // `runAllSubscriptions` et n'était appelée par aucun écran : générer d'un coup
   // les écritures récurrentes du mois n'était donc pas possible.
-  const [cat, setCat] = useState("all");
+  // P105 — le filtre de catégorie filtrait rien (`cat` n'était jamais lu) : il
+  // passe par la fonction pure et devient une adresse, comme les filtres de la
+  // P104 (défaut non écrit, valeur inconnue retombant sur le défaut).
+  const [cat, setCat] = useFiltreUrl("categorie", ["all", ...CATEGORIES_MODELE], "all");
   const [q, setQ] = useState("");
   const [runTpl, setRunTpl] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
@@ -236,10 +243,8 @@ function LibraryTab({ companyId, active, all }: { companyId: string; active: Ent
   const activeIds = new Set(active.map((t) => t.name));
   // Modèles du catalogue pas encore activés pour cette entreprise
   const catalog = all.filter((t) => t.companyId === null && !activeIds.has(t.name));
-  const list = catalog.filter((t) => {
-    if (q && !t.name.toLowerCase().includes(q.toLowerCase())) return false;
-    return true;
-  });
+  const list = filtrerCatalogue(catalog, { categorie: cat, recherche: q });
+  const vide = list.length === 0 ? raisonListeVide(catalog, { categorie: cat, recherche: q }) : null;
   const doActivate = (id: string) => {
     const r = activateTemplate(id, companyId);
     setMsg(r.ok ? "Modèle activé — retrouvez-le dans l'onglet « Mes modèles » pour l'exécuter." : r.error || "Erreur");
@@ -257,7 +262,14 @@ function LibraryTab({ companyId, active, all }: { companyId: string; active: Ent
         <Badge tone="indigo">{list.length} disponible(s)</Badge>
         <Badge tone="slate">{active.length} activé(s)</Badge>
       </div>
-      {list.length === 0 ? <EmptyState icon={<Library />} title="Tous les modèles sont activés" description="Retrouvez-les dans l'onglet « Mes modèles »." /> : (
+      {vide ? (
+        <EmptyState
+          icon={<Library />}
+          title={vide.titre}
+          description={vide.description}
+          action={vide.reinitialiser ? <Button size="sm" variant="outline" onClick={() => { setCat("all"); setQ(""); }}>Retirer les filtres</Button> : undefined}
+        />
+      ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((t) => {
             const d = t.lines.reduce((a, l) => a + l.debit, 0);

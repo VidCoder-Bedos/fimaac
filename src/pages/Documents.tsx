@@ -7,7 +7,7 @@ import { Card, Button, Badge, EmptyState, Modal, Field, Input, Select } from "..
 import { addDocument, runOcr, postFromDocument, reclassifyDocument, setExtractionField, setDocCategory, setDocStatus } from "../lib/actions";
 import { relativeTime } from "../lib/format";
 import { OCR_FIELD_DEFS, type OcrFieldStatus } from "../lib/ocr";
-import { useIntention } from "../lib/useOngletUrl";
+import { useDossierUrl, useIntention } from "../lib/useOngletUrl";
 import { bilanConfiance } from "../lib/confiancePiece";
 import { DocumentViewer } from "../components/DocumentViewer";
 import type { DocFolder, DocStatus, DocumentItem } from "../lib/types";
@@ -29,6 +29,8 @@ const FOLDERS: { id: DocFolder; label: string; icon: string }[] = [
   { id: "immobilisations", label: "Immobilisations", icon: "🏗️" },
   { id: "autre", label: "Autres pièces", icon: "📄" },
 ];
+/** Identifiants de dossiers valides : ce que l'adresse `?dossier=` a le droit d'ouvrir. */
+const DOC_FOLDER_IDS = FOLDERS.map((f) => f.id as string);
 const folderLabel = (id: string | null) => FOLDERS.find((f) => f.id === id)?.label || "—";
 const folderIcon = (id: string | null) => FOLDERS.find((f) => f.id === id)?.icon || "📄";
 const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
@@ -53,14 +55,21 @@ export default function Documents() {
   const db = useDB();
   const { id: companyId } = useCompanyScope();
   const company = db.companies.find((c) => c.id === companyId);
-  const [sel, setSel] = useState<{ exercise?: string; month?: number; folder?: DocFolder; toclass?: boolean }>({});
+  /**
+   * P103 — le dossier ouvert est une **adresse** (`?exercice=2026&mois=3&dossier=achat`) :
+   * il survit au rechargement, se partage, et le bouton Retour y revient.
+   * « À classer » reste une vue locale : c'est une boîte de réception, pas un
+   * dossier (un paramètre d'intention qui se réécrirait bouclerait dans l'URL).
+   */
+  const [sel, setSel] = useDossierUrl(DOC_FOLDER_IDS);
+  const [aClasser, setAClasser] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [q, setQ] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
   // P102 — la palette peut demander le téléversement ou la vue « À classer » :
   // deux intentions, consommées une fois (même mécanique que `?nouvelle=1`).
   useIntention("televerser", () => setUploadOpen(true));
-  useIntention("a_classer", () => setSel({ toclass: true }));
+  useIntention("a_classer", () => { setAClasser(true); setSel({}); });
   const [reclassify, setReclassify] = useState<string | null>(null);
   /** Pièce en cours de complétion manuelle. */
   const [editDoc, setEditDoc] = useState<DocumentItem | null>(null);
@@ -73,7 +82,7 @@ export default function Documents() {
   const nonClasse = docs.filter((d) => d.docStatus === "non_classe");
   const filtered = useMemo(() => {
     let list = docs;
-    if (sel.toclass) list = nonClasse;
+    if (aClasser) list = nonClasse;
     else {
       if (sel.exercise) list = list.filter((d) => d.exercise === sel.exercise);
       if (sel.month != null) list = list.filter((d) => d.month === sel.month);
@@ -81,14 +90,14 @@ export default function Documents() {
     }
     if (q.trim()) { const ql = q.toLowerCase(); list = list.filter((d) => d.name.toLowerCase().includes(ql) || (d.uploadedBy || "").toLowerCase().includes(ql) || Object.values(d.extraction?.fields || {}).some((v) => v.toLowerCase().includes(ql))); }
     return list.sort((a, b) => +new Date(b.uploadedAt) - +new Date(a.uploadedAt));
-  }, [docs, sel, q, nonClasse]);
+  }, [docs, sel, aClasser, q, nonClasse]);
   if (!company) return <Page><EmptyState icon={<FileText />} title="Sélectionnez une entreprise" /></Page>;
   const toggle = (k: string) => setExpanded((p) => ({ ...p, [k]: !p[k] }));
   const monthsFor = (ex: string) => [...new Set(docs.filter((d) => d.exercise === ex && d.month != null).map((d) => d.month!))].sort((a, b) => a - b);
   const foldersFor = (ex: string, m: number) => FOLDERS.filter((f) => docs.some((d) => d.exercise === ex && d.month === m && d.folder === f.id));
   const count = (ex: string) => docs.filter((d) => d.exercise === ex).length;
-  const crumb: { label: string; onClick: () => void }[] = [{ label: company.name, onClick: () => setSel({}) }];
-  if (sel.toclass) crumb.push({ label: "À classer", onClick: () => setSel({ toclass: true }) });
+  const crumb: { label: string; onClick: () => void }[] = [{ label: company.name, onClick: () => { setAClasser(false); setSel({}); } }];
+  if (aClasser) crumb.push({ label: "À classer", onClick: () => setAClasser(true) });
   if (sel.exercise) crumb.push({ label: `Exercice ${sel.exercise}`, onClick: () => setSel({ exercise: sel.exercise }) });
   if (sel.month != null) crumb.push({ label: MONTHS[sel.month - 1], onClick: () => setSel({ exercise: sel.exercise, month: sel.month }) });
   if (sel.folder) crumb.push({ label: folderLabel(sel.folder), onClick: () => setSel({ exercise: sel.exercise, month: sel.month, folder: sel.folder }) });
@@ -139,11 +148,11 @@ export default function Documents() {
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
         {/* Tree */}
         <Card className="h-fit p-3">
-          <button onClick={() => setSel({ toclass: true })} className={`mb-1 flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm font-semibold ${sel.toclass ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-slate-50"}`}><span className="flex items-center gap-2"><Inbox size={15} /> À classer</span>{nonClasse.length > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-700 px-1 text-[10px] font-bold text-white">{nonClasse.length}</span>}</button>
+          <button onClick={() => { setAClasser(true); setSel({}); }} className={`mb-1 flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm font-semibold ${aClasser ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-slate-50"}`}><span className="flex items-center gap-2"><Inbox size={15} /> À classer</span>{nonClasse.length > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-700 px-1 text-[10px] font-bold text-white">{nonClasse.length}</span>}</button>
           <div className="my-1 border-t border-slate-100" />
           {exercises.map((ex) => (
             <div key={ex}>
-              <button onClick={() => { toggle(ex); setSel({ exercise: ex }); }} className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              <button onClick={() => { toggle(ex); setAClasser(false); setSel({ exercise: ex }); }} className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 {expanded[ex] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 <FolderOpen size={15} className="text-amber-700" /> Exercice {ex} <span className="ml-auto text-xs text-slate-500">{count(ex)}</span>
               </button>
@@ -152,7 +161,7 @@ export default function Documents() {
                   <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden pl-4">
                     {monthsFor(ex).map((m) => (
                       <div key={m}>
-                        <button onClick={() => { toggle(`${ex}-${m}`); setSel({ exercise: ex, month: m }); }} className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-50">
+                        <button onClick={() => { toggle(`${ex}-${m}`); setAClasser(false); setSel({ exercise: ex, month: m }); }} className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-slate-600 hover:bg-slate-50">
                           {expanded[`${ex}-${m}`] ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                           <Folder size={14} className="text-slate-500" /> {MONTHS[m - 1]}
                         </button>
@@ -160,7 +169,7 @@ export default function Documents() {
                           {expanded[`${ex}-${m}`] && (
                             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden pl-4">
                               {foldersFor(ex, m).map((f) => (
-                                <button key={f.id} onClick={() => setSel({ exercise: ex, month: m, folder: f.id })} className={`flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs ${sel.folder === f.id && sel.month === m ? "bg-indigo-50 font-semibold text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}>
+                                <button key={f.id} onClick={() => { setAClasser(false); setSel({ exercise: ex, month: m, folder: f.id }); }} className={`flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs ${sel.folder === f.id && sel.month === m ? "bg-indigo-50 font-semibold text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}>
                                   <span>{f.icon}</span> {f.label}
                                 </button>
                               ))}
@@ -180,7 +189,7 @@ export default function Documents() {
         <div>
           <div className="mb-3 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un document" className="pl-9" placeholder="Rechercher (nom ou donnée lue)…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
           {filtered.length === 0 ? (
-            <EmptyState icon={sel.toclass ? <CheckCircle2 /> : <Layers />} title={sel.toclass ? "Rien à classer 🎉" : "Aucune pièce dans ce dossier"} description={sel.toclass ? "Toutes les pièces sont classées." : "Téléversez ou sélectionnez un dossier."} />
+            <EmptyState icon={aClasser ? <CheckCircle2 /> : <Layers />} title={aClasser ? "Rien à classer 🎉" : "Aucune pièce dans ce dossier"} description={aClasser ? "Toutes les pièces sont classées." : "Téléversez ou sélectionnez un dossier."} />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filtered.map((d) => {
               const ex = d.extraction;

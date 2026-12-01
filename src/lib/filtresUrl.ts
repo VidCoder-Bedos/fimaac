@@ -1,0 +1,58 @@
+// ============================================================================
+// FIMAAC — Les filtres aussi ont une adresse (P103)
+//
+// Le registre (point 13) laissait écrit : « les sous-vues qui ne sont pas des
+// Tabs (filtres) restent hors URL ». C'était le cas du dossier ouvert dans
+// l'écran Documents : un `useState` qui ne survit pas au rechargement et qu'on
+// ne peut pas envoyer à un collègue.
+//
+// Ici, deux fonctions pures, dans l'esprit de `ongletUrl.ts` (P77) :
+//   · **lire** un dossier depuis la chaîne de recherche, en validant chaque
+//     valeur contre ce que l'écran sait afficher (une valeur inconnue est
+//     ignorée, jamais une erreur) ;
+//   · **écrire** un dossier sans détruire les autres paramètres, et sans écrire
+//     le défaut (une URL propre reste propre).
+// ============================================================================
+
+/** Les clés d'adresse d'un dossier. */
+const CLE_EXERCICE = "exercice";
+const CLE_MOIS = "mois";
+const CLE_DOSSIER = "dossier";
+
+export interface DossierAdresse {
+  exercise?: string;
+  month?: number;
+  folder?: string;
+}
+
+const params = (recherche: string) => new URLSearchParams(recherche.startsWith("?") ? recherche.slice(1) : recherche);
+
+/** Lit un dossier : exercice libre, mois 1-12, dossier parmi ceux de l'écran. */
+export function lireDossier(recherche: string, dossiersValides: readonly string[]): DossierAdresse {
+  const p = params(recherche);
+  const out: DossierAdresse = {};
+  const exercice = (p.get(CLE_EXERCICE) || "").trim();
+  if (/^\d{4}$/.test(exercice)) out.exercise = exercice;
+  const mois = Number.parseInt(p.get(CLE_MOIS) ?? "", 10);
+  if (Number.isInteger(mois) && mois >= 1 && mois <= 12) out.month = mois;
+  const dossier = (p.get(CLE_DOSSIER) || "").trim();
+  if (dossiersValides.includes(dossier)) out.folder = dossier;
+  return out;
+}
+
+/**
+ * Écrit un dossier dans la chaîne de recherche, en conservant les autres
+ * paramètres. Les valeurs vides ou invalides sont retirées (pas de
+ * `?dossier=` muet) ; rend `""` quand il ne reste rien.
+ */
+export function ecrireDossier(dossier: DossierAdresse, dossiersValides: readonly string[], recherche = ""): string {
+  const p = params(recherche);
+  if (dossier.exercise && /^\d{4}$/.test(dossier.exercise)) p.set(CLE_EXERCICE, dossier.exercise);
+  else p.delete(CLE_EXERCICE);
+  if (dossier.month && Number.isInteger(dossier.month) && dossier.month >= 1 && dossier.month <= 12) p.set(CLE_MOIS, String(dossier.month));
+  else p.delete(CLE_MOIS);
+  if (dossier.folder && dossiersValides.includes(dossier.folder)) p.set(CLE_DOSSIER, dossier.folder);
+  else p.delete(CLE_DOSSIER);
+  const texte = p.toString();
+  return texte ? `?${texte}` : "";
+}

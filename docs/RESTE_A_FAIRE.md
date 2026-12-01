@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #118.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #119.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -107,6 +107,7 @@
 | P101 | **Réparation groupée des tiers** : une case par couple (compte, tiers fautif), tiers limité à l'intersection des comptes sélectionnés, réparation/détachement en lot par les gestes unitaires, refus nommés | #116 |
 | P102 | **Palette sur les écrans sans onglets** : six écrans répondent par une intention (`?televerser=1`, `?saisir=1`, `?regles=1`, `?nouvelle=1`, `?nouveau=1`, `?taux=1`, `?a_classer=1`) consommée par `useIntention`, et la garde vérifie désormais onglet **ou** intention | #117 |
 | P103 | **Le dossier de pièces a une adresse** : `?exercice=&mois=&dossier=` (validés, défaut non écrit, autres paramètres conservés, historique), « À classer » restant une vue locale | #118 |
+| P102b | **Archive du prompt P102** : le lot (PR #117) avait été mergé sans son `docs/PROMPT_P102_*.md` — reconstitué depuis le journal, règle « un lot = un prompt archivé » rétablie | #119 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

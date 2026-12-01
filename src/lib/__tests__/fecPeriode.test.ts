@@ -20,7 +20,9 @@ describe("FEC — périmètre d'exercice", () => {
     const fec = buildFec(entries, journals, accounts, db.tiers, scope2026);
     expect(fec.scope).toEqual(scope2026);
     expect(fec.entryCount).toBe(102);
-    expect(fec.lineCount).toBe(281);
+    // P107 — les dettes agrégées ont été réparties par fournisseur : 9 lignes de
+    // plus, à montants constants (les totaux ne bougent pas).
+    expect(fec.lineCount).toBe(304);
     expect(fec.totals).toEqual({ debit: 80_951_571, credit: 80_951_571, ecart: 0 });
     expect(fec.excludedCount).toBe(0);
   });

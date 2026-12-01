@@ -44,15 +44,17 @@ async function activerPolitique() {
 describe("P79 — le réglage refuse de se retourner contre le dossier", () => {
   beforeEach(() => resetDB());
 
-  it("activé sur la démonstration, il est refusé : 62 pièces validées portent une ligne de tiers muette", () => {
+  it("activé sur la démonstration, il est refusé : une pièce validée porte une ligne de tiers muette", () => {
+    // P107 — la démonstration ne laisse qu'une pièce fautive (règlements de
+    // décembre non rapprochés) : une seule suffit, et elle est nommée.
     const cid = getDB().companies[0].id;
     const validees = getDB().entries.filter((e) => e.companyId === cid && e.status === "validated");
     const fautives = validees.filter((e) => missingThirdPartyLines([e], cid).length > 0);
-    expect(fautives).toHaveLength(62);
+    expect(fautives).toHaveLength(1);
 
     const r = setExigerTiers(cid, true);
     expect(r.ok).toBe(false);
-    expect(r.error).toContain("62 pièce(s)");
+    expect(r.error).toContain("1 pièce(s)");
     expect(r.error).toContain(fautives[0].number);
     expect(r.error).toContain("ne vaudrait que pour les pièces suivantes");
     // Le réglage n'a pas bougé.

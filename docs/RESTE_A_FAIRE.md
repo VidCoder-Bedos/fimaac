@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #114.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #115.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -103,6 +103,7 @@
 | P97 | **Palette sur la sélection** : état de sélection partagé (publier/effacer, appartenance à un écran), commandes ⌘K « Valider / Rejeter les N sélectionnées » et « Effacer », même moteur que la barre de la P96 | #112 |
 | P98 | **Numérotation du dossier de démonstration** : compteur global → séquence par journal (377 trous signalés → 0), pièces importées gardant leur numéro, garde permanente qui rejoue l'ancienne règle en échec | #113 |
 | P99 | **Périodes du dossier de démonstration** : 102 pièces toutes en janvier (Clôture : 102/0/0…, 90 anomalies d'héritage), périodes finissant au 28 → chaque pièce suit le mois de sa date, périodes au dernier jour du mois, garde en échec vérifiée | #114 |
+| P100 | **Confiance d'une pièce** : la moyenne (94 %) excusait le champ faible et une pièce « toute à confirmer » était dite « aucune donnée lisible » → verdict du pire champ, plus faible nommé avec son %, illisibles comptés à part | #115 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

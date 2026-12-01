@@ -213,6 +213,12 @@ export function seedDatabase(): DBState {
     endDate: `${YEAR}-12-31`,
     status: "open",
   };
+  /**
+   * P99 — une période mensuelle va du 1er au **dernier jour du mois** (le seed
+   * s'arrêtait au 28, ce qui laissait hors période toute pièce datée du 29 au
+   * 31 : la seule pièce du 31 janvier tombait hors de sa propre période).
+   */
+  const dernierJour = (m: number) => String(new Date(YEAR, m, 0).getDate()).padStart(2, "0");
   const periods: AccountingPeriod[] = [];
   for (let m = 1; m <= 12; m++) {
     periods.push({
@@ -223,10 +229,21 @@ export function seedDatabase(): DBState {
       month: m,
       year: YEAR,
       startDate: `${YEAR}-${String(m).padStart(2, "0")}-01`,
-      endDate: `${YEAR}-${String(m).padStart(2, "0")}-28`,
+      endDate: `${YEAR}-${String(m).padStart(2, "0")}-${dernierJour(m)}`,
       status: "open",
     });
   }
+
+  /**
+   * P99 — chaque pièce est rattachée à la **période qui contient sa date**.
+   * Le seed les mettait toutes en janvier (`periods[0]`) alors que les dates
+   * s'étalent sur les douze mois : l'onglet Clôture affichait 102 écritures en
+   * janvier et 0 ailleurs, et le contrôle d'héritage (P76) signalait **90**
+   * pièces « période 2026-01 » pour un mois de juillet. Une démonstration ne
+   * doit pas mentir sur le mois où elle a écrit.
+   */
+  const periodeDeLaDate = (date: string): AccountingPeriod =>
+    periods.find((p) => p.startDate.slice(0, 7) === String(date).slice(0, 7)) ?? periods[0];
 
   // M9 — les périodes existaient uniquement pour `company` : toute écriture sur
   // `company2` tombait en `periodId: ""`, l'onglet Clôture était vide pour cette
@@ -248,7 +265,7 @@ export function seedDatabase(): DBState {
       month: m,
       year: YEAR,
       startDate: `${YEAR}-${String(m).padStart(2, "0")}-01`,
-      endDate: `${YEAR}-${String(m).padStart(2, "0")}-28`,
+      endDate: `${YEAR}-${String(m).padStart(2, "0")}-${dernierJour(m)}`,
       status: "open",
     });
   }
@@ -266,7 +283,7 @@ export function seedDatabase(): DBState {
     id,
     companyId: company.id,
     fiscalYearId: fy.id,
-    periodId: periods[0].id,
+    periodId: periodeDeLaDate(date).id,
     journalId,
     number,
     date,
@@ -494,7 +511,7 @@ export function seedDatabase(): DBState {
       const suite = (sequences.get(code) ?? 0) + 1;
       sequences.set(code, suite);
       return {
-        id: nid(), companyId: company.id, fiscalYearId: fy.id, periodId: periods[0].id,
+        id: nid(), companyId: company.id, fiscalYearId: fy.id, periodId: periodeDeLaDate(date).id,
         journalId, number: `${code}-${String(suite).padStart(4, "0")}`,
         date, reference, label, sourceDocumentId: null,
         authorId: accountant.id, validatorId: cabinetAdmin.id, status: "validated", validatedAt: NOW(),

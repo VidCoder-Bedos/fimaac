@@ -1109,3 +1109,13 @@
 | Vérifications | `tsc --noEmit` 0 erreur · `vitest` **951/951** (96 fichiers, 9 nouveaux) · build 13,01 s / 2 532,61 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (836 exports, 105 de test seul) · `audit:aria` **0** anomalie. |
 | Reste | L'`periodId` du seed pointe toujours la première période alors que les dates s'étalent sur l'année : défaut distinct, à mesurer avant d'y toucher · les pièces importées gardent leur préfixe d'origine (décision, pas oubli). |
 
+## P99 — La démonstration rattache chaque pièce au mois qu'elle porte (PR #114)
+| Point | Détail |
+|---|---|
+| Symptôme | Le registre promet un contrôle d'héritage (`auditFiscalYearPlacement`, P76). Mesuré sur la démonstration : **102 pièces sur 102** rattachées à janvier alors que leurs dates couvrent **12** mois — l'onglet Clôture affichait 102 écritures en janvier et 0 de février à décembre, et le contrôle signalait **90** pièces mal rattachées. Deux causes : `periodId: periods[0].id` dans les deux constructeurs de pièces, et des périodes mensuelles s'arrêtant au **28** (la seule pièce du 31 janvier tombait hors de sa propre période, tolérée par le contrôle). |
+| Décision | **Une seule fonction décide de la période** : celle dont les bornes contiennent la date (`periodeDeLaDate`), sinon la première — et la garde vérifie qu'aucune pièce n'est hors période. **Une période mensuelle va du 1er au dernier jour du mois**, calculé. Le contrôle d'héritage, lui, ne change pas : sa tolérance sert aux dossiers importés d'ailleurs, c'est la démonstration qui devait être juste. |
+| Livré | `src/lib/seed.ts` (`periodeDeLaDate`, `dernierJour`) · `src/lib/__tests__/periodesDemo.test.ts` (8 tests, dont deux cas fabriqués). |
+| Mesures | Placement : `ok`, `anomalies = []`, `wrongPeriod = 0`, `wrongFiscalYear = 0`, `unassigned = 0` · répartition réelle : 14 en janvier, 8 en février, 8 en mars, 9 en avril, 7 en mai, 8 en juin, 7 en juillet, 7 en août, 10 en septembre, 7 en octobre, 9 en novembre, 8 en décembre · périodes du 1er au dernier jour · cas fabriqués : tout en janvier → **90** anomalies ; une pièce de juillet déplacée → exactement **1** anomalie, nommée. |
+| Vérifications | `tsc --noEmit` 0 erreur · `vitest` **959/959** (97 fichiers, 8 nouveaux) · build 12,75 s / 2 532,77 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (836 exports, 105 de test seul) · `audit:aria` **0** anomalie. |
+| Reste | La tolérance du contrôle d'héritage reste (dossiers importés) · `company2` n'a aucune écriture, ses périodes ne sont donc pas exercées · aucune date de clôture réelle dans la démonstration. |
+

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #113.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #114.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -102,6 +102,7 @@
 | P96 | **Sélection de ligne au journal** : case par ligne, case d'en-tête indéterminée, barre annonçant nombre/débit/statuts, actions en lot par `setEntryStatus` avec refus nommés, Échap efface, seules les lignes affichées sont traitées | #111 |
 | P97 | **Palette sur la sélection** : état de sélection partagé (publier/effacer, appartenance à un écran), commandes ⌘K « Valider / Rejeter les N sélectionnées » et « Effacer », même moteur que la barre de la P96 | #112 |
 | P98 | **Numérotation du dossier de démonstration** : compteur global → séquence par journal (377 trous signalés → 0), pièces importées gardant leur numéro, garde permanente qui rejoue l'ancienne règle en échec | #113 |
+| P99 | **Périodes du dossier de démonstration** : 102 pièces toutes en janvier (Clôture : 102/0/0…, 90 anomalies d'héritage), périodes finissant au 28 → chaque pièce suit le mois de sa date, périodes au dernier jour du mois, garde en échec vérifiée | #114 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -369,7 +370,13 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     de démonstration apprenait que les trous sont normaux. La séquence est
     désormais **par journal** (la règle de `nextEntryNumber`), les pièces
     importées gardent leur numéro d'origine, et la suite refuse tout trou dans la
-    démonstration (0 trou, 0 doublon, 0 illisible).
+    démonstration (0 trou, 0 doublon, 0 illisible). ~~Périodes du seed~~ — **fait
+    (PR #114)** : les 102 pièces étaient toutes rattachées à janvier alors que
+    leurs dates couvrent les douze mois (l'onglet Clôture affichait 102 en
+    janvier, 0 ailleurs ; le contrôle d'héritage signalait 90 pièces) et les
+    périodes s'arrêtaient au 28. Chaque pièce suit désormais le mois de sa date,
+    les périodes vont au dernier jour du mois, et la suite refuse tout écart
+    (0 anomalie de placement, ≥ 10 mois représentés).
 19. ~~**Écriture hors exercice**~~ — **fait (PR #24)** : l'exercice et la période
     qui contiennent la date sont résolus, sinon refus explicite nommant la date
     et les bornes ; période mensuelle absente créée et auditée. ~~Saisie en

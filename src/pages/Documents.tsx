@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { UploadCloud, FileText, Search, Folder, FolderOpen, ChevronRight, ChevronDown, AlertTriangle, Wand2, CheckCircle2, RefreshCw, Inbox, Layers, Eye, Pencil, Check, AlertOctagon, Archive, CircleQuestionMark } from "lucide-react";
+import { UploadCloud, FileText, Search, Folder, FolderOpen, ChevronRight, ChevronDown, AlertTriangle, Wand2, CheckCircle2, RefreshCw, Inbox, Layers, Eye, Pencil, Check, AlertOctagon, Archive, CircleQuestionMark, X, ArrowLeft } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
@@ -14,6 +14,7 @@ import { DocumentViewer } from "../components/DocumentViewer";
 import type { DocFolder, DocStatus, DocumentItem } from "../lib/types";
 import type { BadgeTone } from "../components/ui";
 import { toast } from "../lib/toast";
+import { raisonSansDossierDocumente, raisonVideDocuments } from "../lib/videDocuments";
 
 const FOLDERS: { id: DocFolder; label: string; icon: string }[] = [
   { id: "achat", label: "Factures d'achat", icon: "🧾" },
@@ -94,7 +95,10 @@ export default function Documents() {
     if (q.trim()) { const ql = q.toLowerCase(); list = list.filter((d) => d.name.toLowerCase().includes(ql) || (d.uploadedBy || "").toLowerCase().includes(ql) || Object.values(d.extraction?.fields || {}).some((v) => v.toLowerCase().includes(ql))); }
     return list.sort((a, b) => +new Date(b.uploadedAt) - +new Date(a.uploadedAt));
   }, [docs, sel, aClasser, q, nonClasse]);
-  if (!company) return <Page><EmptyState icon={<FileText />} title="Sélectionnez une entreprise" /></Page>;
+  if (!company) {
+    const sans = raisonSansDossierDocumente();
+    return <Page><EmptyState icon={<FileText />} title={sans.titre} description={sans.description} /></Page>;
+  }
   // P109 — ce que le verdict de la P106 permet enfin de faire : réclamer en une
   // fois ce qui manque aux pièces de la vue. Sans pièce incomplète, rien.
   const incompletes = piecesIncompletes(filtered);
@@ -123,6 +127,20 @@ export default function Documents() {
   if (sel.month != null) crumb.push({ label: MONTHS[sel.month - 1], onClick: () => setSel({ exercise: sel.exercise, month: sel.month }) });
   if (sel.folder) crumb.push({ label: folderLabel(sel.folder), onClick: () => setSel({ exercise: sel.exercise, month: sel.month, folder: sel.folder }) });
   const tauxTraite = docs.length ? Math.round((docs.filter((d) => ["traite", "comptabilise", "archive"].includes(d.docStatus)).length / docs.length) * 100) : 0;
+  // P119 — le vide de la liste nomme **quel** dossier est vide et **pourquoi**.
+  const libelleSelection = [
+    sel.exercise ? `Exercice ${sel.exercise}` : "",
+    sel.month != null ? MONTHS[sel.month - 1] : "",
+    sel.folder ? folderLabel(sel.folder) : "",
+  ].filter(Boolean).join(" › ");
+  const videDocuments = raisonVideDocuments({
+    total: docs.length,
+    filtrees: filtered.length,
+    nonClasse: nonClasse.length,
+    aClasser,
+    recherche: q,
+    libelleSelection,
+  });
   /** Lancement de la lecture réelle d'une pièce. */
   const doExtract = async (d: DocumentItem) => {
     const res = await runOcr(d.id);
@@ -220,7 +238,20 @@ export default function Documents() {
         <div>
           <div className="mb-3 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un document" className="pl-9" placeholder="Rechercher (nom ou donnée lue)…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
           {filtered.length === 0 ? (
-            <EmptyState icon={aClasser ? <CheckCircle2 /> : <Layers />} title={aClasser ? "Rien à classer 🎉" : "Aucune pièce dans ce dossier"} description={aClasser ? "Toutes les pièces sont classées." : "Téléversez ou sélectionnez un dossier."} />
+            <EmptyState
+              icon={videDocuments?.geste === null ? <CheckCircle2 /> : <Layers />}
+              title={videDocuments?.titre ?? "Aucune pièce"}
+              description={videDocuments?.description}
+              action={
+                videDocuments?.geste === "televerser" ? (
+                  <Button size="sm" onClick={() => setUploadOpen(true)}><UploadCloud size={15} /> Téléverser</Button>
+                ) : videDocuments?.geste === "effacer_recherche" ? (
+                  <Button size="sm" variant="secondary" onClick={() => setQ("")}><X size={14} /> Effacer la recherche</Button>
+                ) : videDocuments?.geste === "vider_selection" ? (
+                  <Button size="sm" variant="secondary" onClick={() => { setAClasser(false); setSel({}); }}><ArrowLeft size={14} /> Revenir au dossier entier</Button>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filtered.map((d) => {
               const ex = d.extraction;

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #131.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #132.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -120,6 +120,7 @@
 | P113 | **La balance a une adresse** : `?classe=4`, cartes de classe cliquables, totaux sur les lignes affichées, vide nommé | #129 |
 | P114 | **Un compte a une adresse** : `?compte=401`, arrivée sur un compte mouvementé, trois vides nommés | #130 |
 | P115 | **Un lien s'écrit une fois** : `lienEcran` + `useLienEcran`, bouton « grand livre » par ligne de balance, lien qui se relit | #131 |
+| P116 | **Les vides de Demandes se nomment** : liste, origine, geste (bouton qui ouvre la même modale), et « rien à faire ici » pour les demandes du portail | #132 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

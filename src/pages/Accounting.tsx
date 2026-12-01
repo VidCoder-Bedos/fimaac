@@ -24,6 +24,7 @@ import { filtrerBalance, totauxBalance, videBalance } from "../lib/balanceAdress
 import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
 import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
 import { gesteTableau, prochainIndex } from "../lib/navigationTableau";
+import { comptesAffiches } from "../lib/planComptableVisible";
 import AccountInquiry from "../components/AccountInquiry";
 import { EntryEditor } from "../components/EntryEditor";
 import { Can } from "../components/Can";
@@ -228,6 +229,28 @@ function ChartView({ accounts, onOpen }: { accounts: Account[]; onOpen?: (code: 
   const [openClass, setOpenClass] = useState<number | null>(1);
   const filtered = accounts.filter((a) => !q || a.code.includes(q) || a.label.toLowerCase().includes(q.toLowerCase()));
   const byClass = (c: number) => filtered.filter((a) => a.classNumber === c).sort((a, b) => a.code.localeCompare(b.code));
+  // P126 — le parcours au clavier suit l'ordre **affiché** (classes ouvertes ou
+  // toutes si une recherche est active), jamais les lignes repliées.
+  const visibles = comptesAffiches(accounts, q ? null : openClass, q);
+  const rang = new Map(visibles.map((a, i) => [a.code, i]));
+  const [ligneFocus, setLigneFocus] = useState(0);
+  const lignesRef = useRef<(HTMLTableRowElement | null)[]>([]);
+  const parcourir = (e: React.KeyboardEvent<HTMLTableRowElement>, compte: Account) => {
+    const geste = gesteTableau(e.key, e.target === e.currentTarget);
+    if (geste === "laisser") return;
+    const index = rang.get(compte.code) ?? -1;
+    if (index < 0) return;
+    e.preventDefault();
+    if (geste === "ouvrir") {
+      if (compte.postable && onOpen) onOpen(compte.code);
+      return;
+    }
+    const suivant = prochainIndex(index, e.key, visibles.length);
+    if (suivant < 0) return;
+    setLigneFocus(suivant);
+    lignesRef.current[suivant]?.focus();
+  };
+  const focusCourant = Math.min(ligneFocus, visibles.length - 1);
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center gap-2">
@@ -253,10 +276,10 @@ function ChartView({ accounts, onOpen }: { accounts: Account[]; onOpen?: (code: 
               </button>
               {isOpen && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} className="overflow-hidden">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-sm" aria-label={`Comptes de la classe ${c} — parcourez avec les flèches, ouvrez avec Entrée`}>
                     <tbody>
                       {list.map((a) => (
-                        <tr key={a.code} className={`border-t border-slate-50 ${a.postable ? "cursor-pointer hover:bg-indigo-50/40" : ""}`} onDoubleClick={a.postable && onOpen ? () => onOpen(a.code) : undefined} title={a.postable ? "Double-clic pour consulter le compte" : ""}>
+                        <tr key={a.code} ref={(el) => { const i = rang.get(a.code); if (i !== undefined) lignesRef.current[i] = el; }} tabIndex={(rang.get(a.code) ?? -1) === focusCourant ? 0 : -1} onFocus={() => { const i = rang.get(a.code); if (i !== undefined) setLigneFocus(i); }} onKeyDown={(e) => parcourir(e, a)} className={`border-t border-slate-50 ${a.postable ? "cursor-pointer hover:bg-indigo-50/40" : ""} focus:bg-indigo-50/60 focus:outline-none`} onDoubleClick={a.postable && onOpen ? () => onOpen(a.code) : undefined} title={a.postable ? "Flèches pour parcourir, Entrée (ou double-clic) pour consulter le compte" : ""}>
                           <td className="w-24 px-4 py-2 font-mono font-semibold text-slate-700">{a.code}</td>
                           <td className="px-4 py-2 text-slate-700">{a.label}</td>
                           <td className="w-28 px-4 py-2 text-right"><Badge tone={a.normalBalance === "debit" ? "sky" : "emerald"}>{a.normalBalance === "debit" ? "Débit" : "Crédit"}</Badge></td>

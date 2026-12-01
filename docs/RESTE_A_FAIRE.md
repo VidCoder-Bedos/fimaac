@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #120.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #121.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -109,6 +109,7 @@
 | P103 | **Le dossier de pièces a une adresse** : `?exercice=&mois=&dossier=` (validés, défaut non écrit, autres paramètres conservés, historique), « À classer » restant une vue locale | #118 |
 | P102b | **Archive du prompt P102** : le lot (PR #117) avait été mergé sans son `docs/PROMPT_P102_*.md` — reconstitué depuis le journal, règle « un lot = un prompt archivé » rétablie | #119 |
 | P104 | **Les filtres aussi ont une adresse** : `?statut=` au journal, `?categorie=`/`?etat=` aux obligations (validés contre les valeurs réelles, défaut non écrit, valeur inconnue → défaut, autres paramètres conservés, remplace l'historique) | #120 |
+| P105 | **Un filtre qui ne filtre rien** : le select de catégorie de la bibliothèque de modèles n'était jamais lu (`return true;`) → `filtrerCatalogue` pur (catégorie résolue par l'identifiant du catalogue), `?categorie=` en URL, écran vide qui dit la vraie raison | #121 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -295,8 +296,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     (`?categorie=`, `?etat=`) : validés contre les valeurs réelles, défaut non
     écrit (revenir à « Toutes » retire le paramètre), valeur inconnue retombant
     sur le défaut, autres paramètres conservés, changement de filtre remplaçant
-    l'entrée d'historique. Reste : le sous-niveau coûte toujours un clic ; les
-    filtres de l'écran **Demandes** et des autres écrans restent hors URL.
+    l'entrée d'historique. ~~Filtre de la bibliothèque de modèles~~ — **fait
+    (PR #121)** : le select de catégorie ne filtrait rien ; il filtre maintenant
+    par `filtrerCatalogue` (catégorie résolue par l'identifiant du catalogue) et
+    vit dans `?categorie=`, l'écran vide nommant la vraie raison. Reste : le
+    sous-niveau coûte toujours un clic ; la recherche `q` reste une frappe.
 14. ~~**Parcours d'amorçage**~~ — **fait (PR #38)** : six étapes **déduites de
     l'état réel** (organisation, NIF, exercice ouvert, écritures, équilibre de la
     balance, liasse), chacune avec sa raison et son lien ; la carte disparaît

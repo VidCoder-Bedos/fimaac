@@ -7,6 +7,7 @@ import { Card, Button, Badge, EmptyState, Modal, Field, Input, Select } from "..
 import { addDocument, runOcr, postFromDocument, reclassifyDocument, setExtractionField, setDocCategory, setDocStatus } from "../lib/actions";
 import { relativeTime } from "../lib/format";
 import { OCR_FIELD_DEFS, type OcrFieldStatus } from "../lib/ocr";
+import { useIntention } from "../lib/useOngletUrl";
 import { bilanConfiance } from "../lib/confiancePiece";
 import { DocumentViewer } from "../components/DocumentViewer";
 import type { DocFolder, DocStatus, DocumentItem } from "../lib/types";
@@ -56,6 +57,10 @@ export default function Documents() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [q, setQ] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
+  // P102 — la palette peut demander le téléversement ou la vue « À classer » :
+  // deux intentions, consommées une fois (même mécanique que `?nouvelle=1`).
+  useIntention("televerser", () => setUploadOpen(true));
+  useIntention("a_classer", () => setSel({ toclass: true }));
   const [reclassify, setReclassify] = useState<string | null>(null);
   /** Pièce en cours de complétion manuelle. */
   const [editDoc, setEditDoc] = useState<DocumentItem | null>(null);

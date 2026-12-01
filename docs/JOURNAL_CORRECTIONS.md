@@ -1139,3 +1139,13 @@
 | Vérifications | `tsc --noEmit` 0 erreur · `vitest` **982/982** (99 fichiers, 14 nouveaux) · build 14,28 s / 2 538,07 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (845 exports, 105 de test seul) · `audit:aria` **0** anomalie. |
 | Reste | Les 62 lignes de la démonstration restent à affecter : décision de dossier, pas une donnée à inventer · pas de sélection persistante entre écrans · l'écran « Tiers manquants » garde son propre parcours. |
 
+## P102 — La palette part aussi des écrans sans onglets (PR #117)
+| Point | Détail |
+|---|---|
+| Symptôme | La P95 avait donné à la palette les gestes de l'écran courant, mais **seulement des écrans à onglets** : neuf routes, toutes adossées à un `?onglet=` déclaré. Ailleurs — Documents, Banque, Immobilisations, Stocks, Paie, Entreprises — ⌘K ne proposait que d'aller à la page. Or ce sont précisément les écrans où le geste utile est un bouton en haut à droite : téléverser, saisir, créer. |
+| Décision | **Une intention plutôt qu'un onglet.** Là où l'écran n'a pas d'onglet, la commande porte un paramètre que l'écran consomme une fois (`?televerser=1` → `useIntention("televerser", …)`), exactement le mécanisme de la P95 : l'action se joue à l'arrivée, le paramètre disparaît, et recharger la page ne rejoue rien. La garde du test accepte désormais un lien profond **soit** par onglet déclaré, **soit** par intention réellement consommée par l'écran visé — une intention inventée fait échouer la suite. |
+| Livré | `src/lib/commandesEcran.ts` (6 écrans, 9 commandes de plus : 42 au total) · `src/pages/Documents.tsx` (`televerser`, `a_classer`) · `src/pages/Operations.tsx` (`saisir`, `regles`, `nouvelle`, `nouveau`, `taux`) · `src/pages/Companies.tsx` (`nouvelle`) · `src/lib/__tests__/paletteContexte.test.ts` (garde étendue + cas fabriqué). |
+| Mesures | 42 liens profonds, **tous** honorés par l'écran qu'ils déclarent · une intention non consommée (`?imprimer=1`) est refusée · une fiche entreprise hérite des gestes de son écran et ramène à la liste · écrans sans geste (`/app`, `/portail`) → aucune commande · `audit:aria` : 0 anomalie. |
+| Vérifications | `tsc --noEmit` 0 erreur · `vitest` **983/983** (99 fichiers) · build 12,13 s / 2 539,95 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (845 exports, 105 de test seul) · `audit:aria` **0** anomalie. |
+| Reste | L'assistant IA et les paramètres n'ont pas de geste à proposer depuis la palette · les commandes d'écran restent sans paramètre métier (pas de « valider la pièce 2026-0007 »). |
+

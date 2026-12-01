@@ -35,6 +35,13 @@ const lire = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 /** La source qui honore chaque destination (deux écrans vivent dans Financials). */
 const DESTINATIONS: Record<string, string> = {
   "/app/comptabilite": "src/pages/Accounting.tsx",
+  // P102 — les écrans sans onglets répondent par une intention (`?<geste>=1`).
+  "/app/documents": "src/pages/Documents.tsx",
+  "/app/banque": "src/pages/Operations.tsx",
+  "/app/immobilisations": "src/pages/Operations.tsx",
+  "/app/stocks": "src/pages/Operations.tsx",
+  "/app/paie": "src/pages/Operations.tsx",
+  "/app/entreprises": "src/pages/Companies.tsx",
   "/app/liasse": "src/pages/Liasse.tsx",
   "/app/fiscalite": "src/pages/Tax.tsx",
   "/app/etats-financiers": "src/pages/Financials.tsx",
@@ -52,10 +59,15 @@ const DESTINATIONS: Record<string, string> = {
  */
 const lienHonore = (commande: CommandeEcran, source: string) => {
   const route = commande.to.split("?")[0];
-  const onglet = /[?&]onglet=([^&]+)/.exec(commande.to)?.[1];
-  if (!onglet || !commande.to.startsWith("/app/")) return false;
+  if (!commande.to.startsWith("/app/")) return false;
   if (DESTINATIONS[route] !== commande.fichier) return false;
-  return source.includes(`id: "${onglet}"`);
+  // Soit l'onglet est déclaré par l'écran (P95), soit le paramètre est une
+  // intention réellement consommée (`useIntention("…")`, P102).
+  const onglet = /[?&]onglet=([^&]+)/.exec(commande.to)?.[1];
+  if (onglet) return source.includes(`id: "${onglet}"`);
+  const intention = /[?&]([a-z_]+)=1/.exec(commande.to)?.[1];
+  if (!intention) return false;
+  return new RegExp(`useIntention\\(\\s*"${intention}"`).test(source);
 };
 
 describe("P95 > la table des commandes d'écran", () => {
@@ -94,6 +106,9 @@ describe("P95 > la table des commandes d'écran", () => {
     expect(lienHonore(faux, AccountingSource)).toBe(false);
     // Un lien sans onglet n'est pas un lien profond.
     expect(lienHonore({ ...vrai, to: "/app/comptabilite" }, AccountingSource)).toBe(false);
+    // Une intention que l'écran ne consomme pas est refusée (P102).
+    expect(lienHonore({ id: "z", label: "z", to: "/app/documents?televerser=1", fichier: "src/pages/Documents.tsx" }, lire("src/pages/Documents.tsx"))).toBe(true);
+    expect(lienHonore({ id: "z2", label: "z2", to: "/app/documents?imprimer=1", fichier: "src/pages/Documents.tsx" }, lire("src/pages/Documents.tsx"))).toBe(false);
     // Mauvais écran déclaré pour la destination : la garde le voit aussi.
     const malRattache: CommandeEcran = { ...vrai, fichier: "src/pages/Tax.tsx" };
     expect(lienHonore(malRattache, lire("src/pages/Tax.tsx"))).toBe(false);
@@ -124,10 +139,17 @@ describe("P95 > la commande de l'écran courant", () => {
   });
 
   it("ne prétend rien pour un écran qui n'en déclare pas", () => {
-    for (const chemin of ["/app/entreprises/c-1", "/app/documents", "/portail", "/", "/app"]) {
+    for (const chemin of ["/portail", "/", "/app"]) {
       expect(commandesDeLEcran(chemin), chemin).toEqual([]);
       expect(nomEcran(chemin), chemin).toBeNull();
     }
+  });
+
+  it("une fiche entreprise reste sur l'écran Entreprises", () => {
+    // P102 — la sous-route hérite des gestes de son écran : « Nouvelle
+    // entreprise » reste proposé depuis une fiche, et le lien ramène à la liste.
+    expect(nomEcran("/app/entreprises/c-1")).toBe("Entreprises");
+    expect(commandesDeLEcran("/app/entreprises/c-1")[0].to).toBe("/app/entreprises?nouvelle=1");
   });
 
   it("la saisie demandée par la palette est honorée par l'écran Comptabilité", () => {

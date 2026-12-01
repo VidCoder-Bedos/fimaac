@@ -15,6 +15,7 @@ import { canAccessCompany } from "../lib/scope";
 import { fcfa, fcfaCompact, formatDate } from "../lib/format";
 import { calendrierReglementaire } from "../lib/calendrierReglementaire";
 import type { TaxRegime } from "../lib/types";
+import { raisonFicheEntreprise, raisonListeEntreprises } from "../lib/videEntreprises";
 
 const REGIMES: Record<string, string> = { rs: "Réel simplifié", ri: "Réel normal", rsmi: "RSMI", rnc: "Résultat net comptable", exempt: "Exonéré" };
 
@@ -30,7 +31,11 @@ export function Companies() {
   // P102 — « Nouvelle entreprise » depuis la palette.
   useIntention("nouvelle", () => setOpen(true));
   const [accessError, setAccessError] = useState<string | null>(null);
-  const list = companiesForUser(db, user).filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()) || c.nif.includes(q));
+  const portefeuille = companiesForUser(db, user);
+  const list = portefeuille.filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()) || c.nif.includes(q));
+  // P118 — trois vides, trois phrases : la recherche qui ne trouve rien n'est pas
+  // un portefeuille vide, et elle ne propose pas de créer une entreprise.
+  const videListe = raisonListeEntreprises(portefeuille.length, list.length, q);
   const resetForm = () => setForm({ name: "", tradeName: "", legalForm: "SARL", nif: "", sector: "", activity: "", city: "Lomé", capital: "", taxRegime: "ri", vatPayer: true, riskLevel: "low", email: "", phone: "" });
   /** LOT 2 — création + génération des identifiants portail de l'entreprise. */
   const save = () => {
@@ -44,11 +49,24 @@ export function Companies() {
   return (
     <Page>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-xl font-black tracking-tight text-slate-900">Entreprises clientes</h2><p className="text-sm text-slate-500">{list.length} client(s) du portefeuille</p></div>
+        <div><h2 className="text-xl font-black tracking-tight text-slate-900">Entreprises clientes</h2><p className="text-sm text-slate-500">{q ? `${list.length} sur ${portefeuille.length} client(s)` : `${list.length} client(s) du portefeuille`}</p></div>
         <Button onClick={() => setOpen(true)}><Plus size={15} /> Nouvelle entreprise</Button>
       </div>
       <div className="mb-4 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher une société" className="pl-9" placeholder="Rechercher (nom, NIF)…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
-      {list.length === 0 ? <EmptyState icon={<Building2 />} title="Aucune entreprise" description="Ajoutez votre première entreprise cliente." /> : (
+      {list.length === 0 ? (
+        <EmptyState
+          icon={<Building2 />}
+          title={videListe?.titre ?? "Aucune entreprise"}
+          description={videListe?.description}
+          action={
+            videListe?.reinitialiser ? (
+              <Button size="sm" variant="secondary" onClick={() => setQ("")}><X size={14} /> Effacer la recherche</Button>
+            ) : videListe ? (
+              <Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> Nouvelle entreprise</Button>
+            ) : undefined
+          }
+        />
+      ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((c, i) => (
             <motion.div key={c.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
@@ -149,11 +167,33 @@ export function CompanyDetail() {
     setEmailOpen(false);
     setAccessMsg(`E-mail de connexion mis à jour : ${newEmail}`);
   };
-  if (!company) return <Page><EmptyState icon={<Building2 />} title="Entreprise introuvable" /></Page>;
+  if (!company) {
+    const r = raisonFicheEntreprise("introuvable");
+    return (
+      <Page>
+        <EmptyState
+          icon={<Building2 />}
+          title={r.titre}
+          description={r.description}
+          action={<Button size="sm" variant="secondary" onClick={() => navigate("/app/entreprises")}><ArrowRight size={14} /> Retour au portefeuille</Button>}
+        />
+      </Page>
+    );
+  }
   // Correction isolation : un cabinet ne peut ouvrir (même par URL) que les
   // entreprises qui lui sont rattachées ; un client, uniquement la sienne.
   if (!canAccessCompany(db, user, company.id)) {
-    return <Page><EmptyState icon={<ShieldAlert />} title="Accès non autorisé" description="Cette entreprise n'est pas rattachée à votre cabinet." /></Page>;
+    const r = raisonFicheEntreprise("hors_perimetre");
+    return (
+      <Page>
+        <EmptyState
+          icon={<ShieldAlert />}
+          title={r.titre}
+          description={r.description}
+          action={<Button size="sm" variant="secondary" onClick={() => navigate("/app/entreprises")}><ArrowRight size={14} /> Retour au portefeuille</Button>}
+        />
+      </Page>
+    );
   }
   const permanentDocs = db.permanentDocs.filter((d) => d.companyId === company.id);
   // LOT 3 — compte portail lié à cette entreprise (calculé après le early-return)

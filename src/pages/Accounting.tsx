@@ -23,6 +23,7 @@ import { SortableTh } from "../components/SortableTh";
 import { filtrerBalance, totauxBalance, videBalance } from "../lib/balanceAdressee";
 import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
 import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
+import { estToucheTableau, prochainIndex } from "../lib/navigationTableau";
 import AccountInquiry from "../components/AccountInquiry";
 import { EntryEditor } from "../components/EntryEditor";
 import { Can } from "../components/Can";
@@ -1006,6 +1007,26 @@ function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries:
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [sel.size]);
+  /**
+   * P124 — le parcours au clavier : une seule ligne dans l'ordre de tabulation,
+   * les flèches la déplacent, Entrée ouvre la fiche du compte (comme le
+   * double-clic). Le focus est suivi par son index dans les lignes affichées.
+   */
+  const [ligneFocus, setLigneFocus] = useState(0);
+  const lignesRef = useRef<(HTMLTableRowElement | null)[]>([]);
+  const deplacerFocus = (e: React.KeyboardEvent<HTMLTableRowElement>, index: number) => {
+    if (e.key === "Enter" && onOpen) {
+      e.preventDefault();
+      onOpen(ordered[index].code);
+      return;
+    }
+    if (!estToucheTableau(e.key)) return;
+    e.preventDefault();
+    const suivant = prochainIndex(index, e.key, ordered.length);
+    if (suivant < 0) return;
+    setLigneFocus(suivant);
+    lignesRef.current[suivant]?.focus();
+  };
   const exporterSelection = () => {
     const lignes = ordered.filter((r) => sel.has(r.code));
     telechargerCsv(`balance_${lignes.length}_compte${lignes.length > 1 ? "s" : ""}.csv`, csvBalance(lignes));
@@ -1078,7 +1099,7 @@ function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries:
           )
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm" aria-label="Balance générale — parcourez les lignes avec les flèches, ouvrez avec Entrée">
               <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
                 <th className="w-8 px-2 py-2">
                   <input
@@ -1098,7 +1119,7 @@ function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries:
                 <SortableTh label="Solde C" sortKey="soldeCredit" state={sort} onToggle={setSort} align="right" />
               </tr></thead>
               <tbody>
-                {ordered.map((r) => <tr key={r.code} className={`cursor-pointer border-b border-slate-50 hover:bg-indigo-50/40 ${sel.has(r.code) ? "bg-indigo-50/30" : ""}`} onDoubleClick={onOpen ? () => onOpen(r.code) : undefined} title="Double-clic pour consulter le compte"><td className="px-2 py-2"><input type="checkbox" aria-label={`Sélectionner le compte ${r.code}`} checked={sel.has(r.code)} onChange={() => setSel(basculer(sel, r.code))} onClick={(e) => e.stopPropagation()} className="h-4 w-4 rounded border-slate-300" /></td><td className="px-3 py-2 font-mono font-semibold">{r.code}</td><td className="px-3 py-2 text-slate-600"><span className="inline-flex items-center gap-1.5">{onVoirGrandLivre && <button type="button" aria-label={`Grand livre du compte ${r.code}`} title="Voir le grand livre de ce compte" onClick={(e) => { e.stopPropagation(); onVoirGrandLivre(r.code); }} className="rounded p-0.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700"><BookOpen size={13} /></button>}{r.label}</span></td><td className="px-3 py-2 text-right tabular-nums">{r.debit ? fcfa(r.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.credit ? fcfa(r.credit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeDebit ? fcfa(r.soldeDebit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeCredit ? fcfa(r.soldeCredit) : "—"}</td></tr>)}
+                {ordered.map((r, index) => <tr key={r.code} ref={(el) => { lignesRef.current[index] = el; }} tabIndex={index === Math.min(ligneFocus, ordered.length - 1) ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => deplacerFocus(e, index)} className={`cursor-pointer border-b border-slate-50 hover:bg-indigo-50/40 focus:bg-indigo-50/60 focus:outline-none ${sel.has(r.code) ? "bg-indigo-50/30" : ""}`} onDoubleClick={onOpen ? () => onOpen(r.code) : undefined} title="Double-clic (ou Entrée) pour consulter le compte"><td className="px-2 py-2"><input type="checkbox" aria-label={`Sélectionner le compte ${r.code}`} checked={sel.has(r.code)} onChange={() => setSel(basculer(sel, r.code))} onClick={(e) => e.stopPropagation()} className="h-4 w-4 rounded border-slate-300" /></td><td className="px-3 py-2 font-mono font-semibold">{r.code}</td><td className="px-3 py-2 text-slate-600"><span className="inline-flex items-center gap-1.5">{onVoirGrandLivre && <button type="button" aria-label={`Grand livre du compte ${r.code}`} title="Voir le grand livre de ce compte" onClick={(e) => { e.stopPropagation(); onVoirGrandLivre(r.code); }} className="rounded p-0.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700"><BookOpen size={13} /></button>}{r.label}</span></td><td className="px-3 py-2 text-right tabular-nums">{r.debit ? fcfa(r.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.credit ? fcfa(r.credit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeDebit ? fcfa(r.soldeDebit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{r.soldeCredit ? fcfa(r.soldeCredit) : "—"}</td></tr>)}
                 <tr className="border-t-2 border-slate-200 font-bold text-slate-800"><td className="px-2 py-2" /><td className="px-3 py-2" colSpan={2}>TOTAUX{classe ? ` — CLASSE ${classe}` : ""}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.debit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.credit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.soldeDebit)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totaux.soldeCredit)}</td></tr>
               </tbody>
             </table>

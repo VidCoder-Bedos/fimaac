@@ -13,6 +13,7 @@ import { useSearchParams } from "react-router-dom";
 import { ecrireOnglet, lireOnglet } from "./ongletUrl";
 import { ecrireDossier, ecrireValeur, lireDossier, lireValeur, type DossierAdresse } from "./filtresUrl";
 import { dossierAffiche, ongletAffiche, valeurAffichee } from "./adresseVivante";
+import { lienEcran } from "./lienEcran";
 
 /**
  * `[onglet, choisirOnglet]` — l'onglet actif est lu dans `?onglet=` (validé
@@ -118,4 +119,32 @@ export function useFiltreUrl(cle: string, valides: readonly string[], defaut: st
     [recherche, setParams, cle, signature, defaut],
   );
   return [valeur, choisir];
+}
+
+/**
+ * P115 — un geste qui change d'onglet **et** pose un filtre, en **une** écriture.
+ *
+ * Deux `setParams` successifs partent de la même chaîne : le second écrase le
+ * premier, et l'on arrive sur l'onglet sans son filtre. Ce hook compose l'URL
+ * avec `lienEcran` (pure) et **pousse** une entrée d'historique — c'est une
+ * navigation, le Retour doit revenir à l'écran de départ.
+ */
+export function useLienEcran(
+  ongletValides: readonly string[],
+  ongletDefaut: string,
+  cle: string,
+  valeursValides: readonly string[],
+  valeurDefaut: string,
+): (onglet: string, valeur: string) => void {
+  const [params, setParams] = useSearchParams();
+  const recherche = params.toString();
+  const signature = valeursValides.join("\u0000");
+  return useCallback(
+    (onglet: string, valeur: string) => {
+      const q = lienEcran(onglet, ongletValides, ongletDefaut, cle, valeur, valeursValides, valeurDefaut, recherche);
+      setParams(new URLSearchParams(q.slice(1)));
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recherche, setParams, ongletValides, ongletDefaut, cle, signature, valeurDefaut],
+  );
 }

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #122.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #123.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -111,6 +111,7 @@
 | P104 | **Les filtres aussi ont une adresse** : `?statut=` au journal, `?categorie=`/`?etat=` aux obligations (validés contre les valeurs réelles, défaut non écrit, valeur inconnue → défaut, autres paramètres conservés, remplace l'historique) | #120 |
 | P105 | **Un filtre qui ne filtre rien** : le select de catégorie de la bibliothèque de modèles n'était jamais lu (`return true;`) → `filtrerCatalogue` pur (catégorie résolue par l'identifiant du catalogue), `?categorie=` en URL, écran vide qui dit la vraie raison | #121 |
 | P106 | **Ce qui manque n'est pas ce qui est incertain** : poids par importance comptable (décisif/important/accessoire), moyenne pondérée, départage par poids à confiance égale, et verdict `incomplet` quand le montant ou la date n'existe pas — la démo montre l'état | #122 |
+| P107 | **Une ligne de tiers porte un tiers, même en démonstration** : 62 lignes de comptes collectifs sans auxiliaire → `attribuerTiersDemo` (tiers nommé par le libellé, bon collectif), libellés nominatifs, dettes réparties à somme constante, 9 tiers utilisés ; une seule ligne reste « à ventiler » à dessein | #123 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -152,10 +153,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    `updatedAt`) ; `DateLet` seulement si le code de lettrage a une trace unique.
    Reste : porter les **identifiants de ligne** dans la trace de lettrage, et
    ~~renseigner les tiers~~ — **outil livré (PR #29)** :
-   l'écran « Tiers manquants » liste les **62 lignes sur 67**, propose les tiers
-   du bon collectif et affecte par compte ou ligne à ligne, avec audit. Reste :
-   **affecter effectivement** le dossier de démonstration (c'est une décision de
-   dossier, pas une donnée à inventer).
+   l'écran « Tiers manquants » liste les lignes fautives, propose les tiers du
+   bon collectif et affecte par compte ou ligne à ligne, avec audit.
+   ~~Affecter le dossier de démonstration~~ — **fait (PR #123)** : la règle est
+   appliquée aux données (`attribuerTiersDemo`), 62 lignes sans auxiliaire
+   deviennent **1**, laissée « à ventiler » à dessein pour que l'écran garde un
+   cas à montrer.
 8. ~~**Obligations : règles de report**~~ — **fait (PR #18)** : jours fériés
    togolais (fixes + Pâques/Ascension/Pentecôte), report au jour ouvré suivant,
    trimestre T4 au 15 janvier N+1, fenêtre glissante 12/24 mois, moteur branché
@@ -347,8 +350,9 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     **fait (PR #93)** : `lignesIncoherentes` les nomme (pièce, ligne, compte,
     motif), `corrigerTiersLigne` / `detacherTiersLigne` les réparent, bloc
     dédié dans l'onglet Tiers. Reste : `Auth` et `WorkbookExtractor` (message
-    global assumé), les 62 lignes anciennes à traiter par l'écran Comptabilité,
-    et une correction **en masse** du balayage (une ligne à la fois).
+    global assumé), ~~les 62 lignes anciennes~~ — **traitées en PR #123** (une
+    seule reste « à ventiler »), et une correction **en masse** du balayage (une
+    ligne à la fois).
     ~~Bloquer les lignes de tiers sans auxiliaire à la validation~~ — **fait
     (PR #94)** : `exigerTiersALaValidation` (par dossier, tracé) refuse la
     validation en nommant les comptes, et refuse de s'activer si les pièces
@@ -367,8 +371,9 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     et lignes, tiers de remplacement limité à l'**intersection** des comptes
     sélectionnés (aucun fournisseur sur un compte client), réparation ou
     détachement en lot par les mêmes gestes unitaires, refus nommés un par un.
-    Reste : le sélecteur de tiers de la démonstration (62 lignes) reste une
-    décision de dossier, pas une donnée à inventer.
+    ~~Le sélecteur de tiers de la démonstration (62 lignes)~~ — **fait
+    (PR #123)** : les tiers sont nommés par les libellés et rattachés par
+    `attribuerTiersDemo` ; reste une ligne « à ventiler », que l'écran traite.
 17. **Mono-devise / mono-pays** — la promesse « espace OHADA » n'est pas tenue
     au-delà du Togo (country packs à prévoir). Première brique posée par la
     **PR #53** : le **pays du tiers** et le régime de TVA qui en découle.

@@ -28,6 +28,7 @@ import type {
 import { CHART_OF_ACCOUNTS } from "./chartOfAccounts";
 import { JOURNAL_CATALOG } from "./journals";
 import { TEMPLATE_CATALOG } from "./entryTemplates";
+import { attribuerTiersDemo } from "./tiersDemo";
 import { hashPassword } from "./hash";
 import { uid } from "./format";
 import { statutDepuisConfiance } from "./ocr";
@@ -338,7 +339,20 @@ export function seedDatabase(): DBState {
     { id: "tier-client-1", organizationId: cabinet.id, companyId: company.id, code: "CLI001", collective: "4111", type: "customer", name: "Société Alpha SARL", address: "Rue des Commerces", city: "Lomé", nif: "1199000111", contact: "M. Kossi", phone: "+228 90 11 11 11", vatRegime: "TVA 18%", paymentTerms: "30 jours", creditLimit: 5_000_000, createdAt: NOW() },
     { id: "tier-fourn-1", organizationId: cabinet.id, companyId: company.id, code: "FOU001", collective: "4011", type: "supplier", name: "MatInfo SARL", address: "Bd. du Mono", city: "Lomé", nif: "1199000222", contact: "Mme Awa", phone: "+228 90 22 22 22", paymentTerms: "Comptant", createdAt: NOW() },
     { id: "tier-fourn-2", organizationId: cabinet.id, companyId: company.id, code: "FOU002", collective: "4011", type: "supplier", name: "Bailleur Marina", city: "Lomé", paymentTerms: "Mensuel", createdAt: NOW() },
+    // P107 — le dossier de démonstration avait 3 tiers pour 102 écritures, donc
+    // 62 lignes de comptes collectifs sans auxiliaire. Un vrai dossier a des
+    // clients et des fournisseurs nommés : les voici, et chaque libellé
+    // d'historique les nomme pour que la règle s'applique d'elle-même.
+    { id: "tier-client-2", organizationId: cabinet.id, companyId: company.id, code: "CLI002", collective: "4111", type: "customer", name: "Distribution Golfe SARL", city: "Lomé", nif: "1199000333", contact: "Mme Adjo", phone: "+228 90 33 33 33", paymentTerms: "45 jours", createdAt: NOW() },
+    { id: "tier-client-3", organizationId: cabinet.id, companyId: company.id, code: "CLI003", collective: "4111", type: "customer", name: "Hôtel Palm Beach Lomé", city: "Lomé", nif: "1199000444", contact: "M. Yao", paymentTerms: "30 jours", createdAt: NOW() },
+    { id: "tier-fourn-3", organizationId: cabinet.id, companyId: company.id, code: "FOU003", collective: "4011", type: "supplier", name: "SDE — Électricité", city: "Lomé", nif: "1199000555", paymentTerms: "Comptant", createdAt: NOW() },
+    { id: "tier-fourn-4", organizationId: cabinet.id, companyId: company.id, code: "FOU004", collective: "4011", type: "supplier", name: "Bâtir Togo SARL", city: "Lomé", nif: "1199000666", paymentTerms: "30 jours", createdAt: NOW() },
+    { id: "tier-fourn-5", organizationId: cabinet.id, companyId: company.id, code: "FOU005", collective: "4011", type: "supplier", name: "Cloud Africa SARL", city: "Lomé", paymentTerms: "Annuel", createdAt: NOW() },
+    { id: "tier-fourn-6", organizationId: cabinet.id, companyId: company.id, code: "FOU006", collective: "4011", type: "supplier", name: "Cabinet Expertise Togo", city: "Lomé", paymentTerms: "30 jours", createdAt: NOW() },
   ];
+
+  /** P107 — rotation des clients de l'historique : une facture par mois, un client par facture. */
+  const CLIENTS_HISTOIRE = ["Société Alpha SARL", "Distribution Golfe SARL", "Hôtel Palm Beach Lomé"];
 
   entries[1].lines[0].thirdPartyId = "tier-client-1"; // vente FAC-1001
   entries[4].lines[1].thirdPartyId = "tier-client-1"; // encaissement FAC-1001
@@ -547,7 +561,9 @@ export function seedDatabase(): DBState {
       const caMois = Math.round((ca * season) / 10000) * 10000;
       const tvaCol = Math.round(caMois * 0.18);
       out.push(mk(jId("VTE"), d(12), `Facturation services — ${MONTH_FR[m - 1]}`, `FAC-${YEAR}${mm}-VT`, bal([
-        { accountId: "4111", label: "Clients", amount: caMois + tvaCol, side: "d" },
+        // P107 — le libellé nomme le client : c'est ce qui permet au tiers d'être
+        // rattaché par la règle, et c'est ce qu'un comptable écrit.
+        { accountId: "4111", label: `Clients — ${CLIENTS_HISTOIRE[(m - 1) % CLIENTS_HISTOIRE.length]}`, amount: caMois + tvaCol, side: "d" },
         { accountId: "7061", label: "Services vendus — dans la Région", amount: caMois, side: "c" },
         { accountId: "4431", label: "TVA facturée sur ventes (18 %)", amount: tvaCol, side: "c" },
       ])));
@@ -556,7 +572,7 @@ export function seedDatabase(): DBState {
       const encaisse = Math.round(caMois * (0.72 + rnd() * 0.14));
       out.push(mk(jId("BAQ"), d(24), `Encaissements clients — ${MONTH_FR[m - 1]}`, `REM-${YEAR}${mm}`, bal([
         { accountId: "5211", label: "Banques locales", amount: encaisse, side: "d" },
-        { accountId: "4111", label: "Clients", amount: encaisse, side: "c" },
+        { accountId: "4111", label: `Clients — ${CLIENTS_HISTOIRE[(m + 1) % CLIENTS_HISTOIRE.length]}`, amount: encaisse, side: "c" },
       ])));
 
       // ---- Paie : masse salariale + charges sociales ----
@@ -579,20 +595,33 @@ export function seedDatabase(): DBState {
       const soustraitance = Math.round(90_000 + rnd() * 110_000);
       out.push(mk(jId("ACH"), d(5), `Loyer bureaux — ${MONTH_FR[m - 1]}`, `LOY-${YEAR}${mm}`, bal([
         { accountId: "6222", label: "Locations de bâtiments", amount: loyer, side: "d" },
-        { accountId: "4011", label: "Fournisseurs (bailleur)", amount: loyer, side: "c" },
+        { accountId: "4011", label: "Fournisseurs — Bailleur Marina", amount: loyer, side: "c" },
       ])));
       const achTva = Math.round((fournitures + soustraitance) * 0.18);
+      // P107 — une dette, deux fournisseurs : la TVA est répartie au prorata des
+      // montants, la somme des deux lignes reste exactement la dette d'origine.
+      const tvaSde = Math.round((achTva * fournitures) / (fournitures + soustraitance));
       out.push(mk(jId("ACH"), d(8), `Fournitures & sous-traitance — ${MONTH_FR[m - 1]}`, `ACH-${YEAR}${mm}`, bal([
         { accountId: "6052", label: "Fournitures non stockables — Électricité", amount: fournitures, side: "d" },
         { accountId: "621", label: "Sous-traitance générale", amount: soustraitance, side: "d" },
         { accountId: "4452", label: "TVA récupérable sur achats", amount: achTva, side: "d" },
-        { accountId: "4011", label: "Fournisseurs", amount: fournitures + soustraitance + achTva, side: "c" },
+        { accountId: "4011", label: "Fournisseurs — SDE — Électricité", amount: fournitures + tvaSde, side: "c" },
+        { accountId: "4011", label: "Fournisseurs — Bâtir Togo SARL", amount: soustraitance + (achTva - tvaSde), side: "c" },
       ])));
 
       // ---- Paiement fournisseurs (~70 % des dettes du mois) ----
       const payFourn = Math.round((loyer + fournitures + soustraitance + achTva) * (0.6 + rnd() * 0.25));
+      // P107 — les règlements sont ventilés par fournisseur, **sauf ceux de
+      // décembre** : ils ne sont pas encore rapprochés des factures et restent
+      // donc, à juste titre, dans « Tiers manquants » (la démo montre l'état).
+      const dette = m === 12
+        ? [{ accountId: "4011", label: "Fournisseurs (à ventiler)", amount: payFourn, side: "d" as const }]
+        : [
+            { accountId: "4011", label: "Fournisseurs — Bailleur Marina", amount: loyer, side: "d" as const },
+            { accountId: "4011", label: "Fournisseurs — SDE — Électricité", amount: payFourn - loyer, side: "d" as const },
+          ];
       out.push(mk(jId("BAQ"), d(20), `Règlements fournisseurs — ${MONTH_FR[m - 1]}`, `VIR-${YEAR}${mm}`, bal([
-        { accountId: "4011", label: "Fournisseurs", amount: payFourn, side: "d" },
+        ...dette,
         { accountId: "5211", label: "Banques locales", amount: payFourn, side: "c" },
       ])));
 
@@ -664,7 +693,7 @@ export function seedDatabase(): DBState {
         // Abonnement logiciel
         out.push(mk(jId("ACH"), d(9), "Abonnements logiciels & cloud", `ABS-${YEAR}${mm}`, bal([
           { accountId: "6343", label: "Redevances pour logiciels", amount: 145_000, side: "d" },
-          { accountId: "4011", label: "Fournisseurs", amount: 145_000, side: "c" },
+          { accountId: "4011", label: "Fournisseurs — Cloud Africa SARL", amount: 145_000, side: "c" },
         ])));
       }
       if (m === 12) {
@@ -672,7 +701,7 @@ export function seedDatabase(): DBState {
         out.push(mk(jId("ACH"), d(11), "Honoraires experts-comptables & formation", `HON-${YEAR}${mm}`, bal([
           { accountId: "6324", label: "Honoraires", amount: 210_000, side: "d" },
           { accountId: "633", label: "Frais de formation du personnel", amount: 130_000, side: "d" },
-          { accountId: "4011", label: "Fournisseurs", amount: 340_000, side: "c" },
+          { accountId: "4011", label: "Fournisseurs — Cabinet Expertise Togo", amount: 340_000, side: "c" },
         ])));
       }
     }
@@ -682,7 +711,10 @@ export function seedDatabase(): DBState {
   const historyEntries = buildHistory();
 
   // ---- Écritures officielles du seed + historique 12 mois ----
-  const allEntries = [...entries, ...historyEntries];
+  // P107 — la règle du produit appliquée aux données de démonstration : chaque
+  // ligne collective reçoit le tiers que son libellé nomme. Ce qui ne nomme
+  // personne (« Fournisseurs (à ventiler) ») restera dans « Tiers manquants ».
+  const allEntries = attribuerTiersDemo([...entries, ...historyEntries], tiers);
 
   // ============================================================================
   // M10 — DOCUMENTS DE DÉMONSTRATION

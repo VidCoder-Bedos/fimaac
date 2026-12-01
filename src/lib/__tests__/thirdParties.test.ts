@@ -42,19 +42,22 @@ describe("Tiers — lignes à compléter sur le seed", () => {
   const entries = db.entries.filter((e) => e.companyId === cid);
   const missing = missingThirdPartyLines(entries, cid);
 
-  it("compte 62 lignes sans auxiliaire, sur 67 lignes de tiers", () => {
-    expect(missing).toHaveLength(62);
-    const withTier = entries.flatMap((e) => e.lines).filter((l) => /^(40|41)/.test(l.accountId));
-    expect(withTier.length).toBe(67);
+  // P107 — la démonstration respecte désormais la règle du produit : 62 lignes
+  // sans auxiliaire sont devenues 1, laissée à dessein (règlements de décembre
+  // non rapprochés, libellé « Fournisseurs (à ventiler) »). Les lignes de tiers
+  // passent de 67 à 90 : les dettes agrégées ont été réparties par fournisseur.
+  it("ne laisse qu'une ligne sans auxiliaire, sur 90 lignes de tiers", () => {
+    expect(missing).toHaveLength(1);
+    const withTier = entries.flatMap((e) => e.lines).filter((l) => /^(40|41)/.test(l.accountId) && (l.debit || l.credit));
+    expect(withTier.length).toBe(90);
+    expect(missing[0].label).toContain("à ventiler");
   });
 
-  it("regroupe 38 lignes fournisseurs et 24 lignes clients", () => {
+  it("l'unique reste est un compte fournisseur, à un seul endroit de l'année", () => {
     const groups = groupMissingTiers(missing);
-    expect(groups.map((g) => [g.accountId, g.lines.length])).toEqual([["4011", 38], ["4111", 24]]);
+    expect(groups.map((g) => [g.accountId, g.lines.length])).toEqual([["4011", 1]]);
     expect(groups[0].expectedType).toBe("supplier");
-    expect(groups[1].expectedType).toBe("customer");
-    expect(groups[0].totalAmount).toBe(11_157_286);
-    expect(groups[1].totalAmount).toBe(37_704_751);
+    expect(groups[0].totalAmount).toBe(369_709);
   });
 
   it("ne retient pas les lignes nulles ni les lignes déjà rattachées", () => {
@@ -113,11 +116,12 @@ describe("Tiers — affectation tracée", () => {
     const cid = getDB().companies[0].id;
     const r = assignThirdPartyToAccount(cid, "4011", "tier-fourn-1");
     expect(r.ok).toBe(true);
-    expect(r.count).toBe(38);
+    // P107 — une seule ligne fournisseur reste à affecter dans la démonstration.
+    expect(r.count).toBe(1);
     await new Promise((res) => setTimeout(res, 150));
     const remaining = missingThirdPartyLines(getDB().entries, cid);
     expect(remaining.every((l) => l.accountId !== "4011")).toBe(true);
-    expect(remaining).toHaveLength(24); // les lignes clients n'ont pas bougé
+    expect(remaining).toHaveLength(0); // les lignes clients portaient déjà leur tiers
   });
 
   it("ne réaffecte jamais silencieusement une ligne déjà rattachée", async () => {
@@ -147,9 +151,10 @@ describe("Tiers — affectation tracée", () => {
     // ne propose pas les fournisseurs. Avant : trois tiers pour les deux comptes.
     const fournisseurs = tiersEligibles(db.tiers, "4011", cid);
     const clients = tiersEligibles(db.tiers, "4111", cid);
-    expect(fournisseurs.map((t) => t.code).sort()).toEqual(["FOU001", "FOU002"]);
-    expect(clients.map((t) => t.code)).toEqual(["CLI001"]);
-    expect(tiersForAccount(db.tiers, "4011", cid)).toHaveLength(3); // la liste d'affectation reste complète
+    // P107 — la démonstration a maintenant 6 fournisseurs et 3 clients nommés.
+    expect(fournisseurs.map((t) => t.code).sort()).toEqual(["FOU001", "FOU002", "FOU003", "FOU004", "FOU005", "FOU006"]);
+    expect(clients.map((t) => t.code).sort()).toEqual(["CLI001", "CLI002", "CLI003"]);
+    expect(tiersForAccount(db.tiers, "4011", cid)).toHaveLength(db.tiers.length); // la liste d'affectation reste complète
 
     // La compatibilité est une seule règle : collectif, sinon nature.
     expect(tierCompatibleAvecCompte(tier({ collective: "4011", type: "customer" }), "4011")).toBe(true);

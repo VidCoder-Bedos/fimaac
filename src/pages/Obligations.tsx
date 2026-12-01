@@ -18,6 +18,7 @@ import { toast } from "../lib/toast";
 import { sortRows, type SortState } from "../lib/tableSort";
 import { SortableTh } from "../components/SortableTh";
 import { useFiltreUrl, useOngletUrl } from "../lib/useOngletUrl";
+import { raisonVideObligations } from "../lib/videObligations";
 
 const STATUS_META: Record<string, { tone: BadgeTone; label: string; icon: React.ReactNode }> = {
   a_venir: { tone: "slate", label: "À venir", icon: <Clock size={12} /> },
@@ -176,6 +177,18 @@ export default function Obligations() {
     return list;
   }, [allObligations, filterCat, filterStatus]);
 
+  /**
+   * P111 — la phrase de l'écran vide dépend du cas. Féliciter pour un filtre
+   * actif est le défaut corrigé en P105 ailleurs, et il restait ici.
+   */
+  const videObligations = useMemo(
+    () => raisonVideObligations(allObligations.length, filtered.length, { categorie: filterCat, etat: filterStatus }, {
+      categorie: filterCat === "all" ? "toutes" : filterCat,
+      etat: filterStatus === "all" ? "tous" : (STATUS_META[filterStatus]?.label || filterStatus),
+    }),
+    [allObligations.length, filtered.length, filterCat, filterStatus],
+  );
+
   // Statistiques
   const stats = useMemo(() => {
     return {
@@ -297,7 +310,16 @@ export default function Obligations() {
       {tab === "matrix" && (
         <div className="space-y-6">
           {filtered.length === 0 ? (
-            <EmptyState icon={<CheckCircle2 />} title="Aucune obligation" description="Toutes les obligations sont à jour. 🎉" />
+            // P111 — trois vides, trois phrases : rien du tout, un filtre qui
+            // cache tout (il se nomme, et un bouton le retire), ou tout terminé.
+            <EmptyState
+              icon={videObligations?.reinitialiser ? <Filter /> : <CheckCircle2 />}
+              title={videObligations?.titre || "Aucune obligation"}
+              description={videObligations?.description}
+              action={videObligations?.reinitialiser
+                ? <Button size="sm" variant="outline" onClick={() => { setFilterCat("all"); setFilterStatus("all"); }}>Retirer les filtres</Button>
+                : undefined}
+            />
           ) : (
             Object.entries(byCategory).map(([cat, items]) => (
               <Card key={cat} className="overflow-hidden p-0">

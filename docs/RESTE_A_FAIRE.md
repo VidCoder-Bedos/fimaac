@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #135.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #136.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -124,6 +124,7 @@
 | P117 | **Missions** : deux vides qui nomment (dossier absent → geste ailleurs), lignes qui portent leur dossier, tâche créée avec son client | #133 |
 | P118 | **Entreprises** : recherche sans résultat ≠ portefeuille vide (geste « Effacer la recherche »), fiches introuvable/hors périmètre avec retour, compteur « N sur M » | #134 |
 | P119 | **Documents** : le vide nomme le dossier ouvert (exercice › mois › catégorie), la recherche et son geste, et réserve 🎉 au vrai « rien à classer » | #135 |
+| P120 | **Conformité** : un dossier sans écriture n'est plus « conforme », 🎉 réservé au vrai cas, écarts C1…C9 nommés dans l'onglet Anomalies | #136 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

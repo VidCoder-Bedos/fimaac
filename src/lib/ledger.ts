@@ -2,6 +2,7 @@ import type { JournalEntry, Account, ThirdParty, AuditLog } from "./types";
 import { accountSituation } from "./accounting";
 import { daysUntil } from "./format";
 import { LIBELLES_TRANCHES, echeanceDuTiers, joursDeRetard, trancheAge } from "./ageBalance";
+import { compenserOuverts } from "./compensationOuverts";
 import { buildFec, fecFileName, type FecScope } from "./fec";
 
 function dl(name: string, content: string, type: string) {
@@ -38,9 +39,13 @@ export function agedBalance(entries: JournalEntry[], tiers: ThirdParty[], now = 
         }
       }
     }
+    // P133 — règlements et factures se compensent (FIFO par échéance) : seul ce
+    // qui reste vraiment ouvert vieillit, à l'échéance de sa propre pièce.
+    const restes = compenserOuverts(open.map((o) => ({ date: o.date, due: o.due, montant: o.solde })))
+      .map((r) => ({ date: r.date, due: r.due, solde: r.montant, days: joursDeRetard(r.due, now) }));
     const tranches = LIBELLES_TRANCHES.map(() => 0);
-    for (const o of open) tranches[trancheAge(o.days)] += o.solde;
-    return { tier: t, total: open.reduce((s, o) => s + o.solde, 0), tranches, open };
+    for (const o of restes) tranches[trancheAge(o.days)] += o.solde;
+    return { tier: t, total: restes.reduce((s, o) => s + o.solde, 0), tranches, open: restes };
   }).filter((r) => r.total !== 0);
 }
 

@@ -24,6 +24,8 @@ interface OuvertCompensable {
   due: string;
   /** Montant signé : positif = débit (facture), négatif = crédit (règlement). */
   montant: number;
+  /** P134 — ce que le reste doit retrouver à l'écran (n° de pièce, libellé…). */
+  ref?: string;
 }
 
 const parEcheance = (a: OuvertCompensable, b: OuvertCompensable) =>

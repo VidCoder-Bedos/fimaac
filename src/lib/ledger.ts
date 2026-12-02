@@ -1,6 +1,5 @@
 import type { JournalEntry, Account, ThirdParty, AuditLog } from "./types";
 import { accountSituation } from "./accounting";
-import { daysUntil } from "./format";
 import { LIBELLES_TRANCHES, echeanceDuTiers, joursDeRetard, trancheAge } from "./ageBalance";
 import { compenserOuverts } from "./compensationOuverts";
 import { buildFec, fecFileName, type FecScope } from "./fec";
@@ -49,22 +48,38 @@ export function agedBalance(entries: JournalEntry[], tiers: ThirdParty[], now = 
   }).filter((r) => r.total !== 0);
 }
 
-/** Échéancier : factures ouvertes (à payer / à recevoir) avec date d'échéance calculée. */
+/**
+ * Échéancier : factures ouvertes (à payer / à recevoir) avec leur échéance.
+ * P134 — mêmes règles que la balance âgée : les lignes non lettrées se
+ * compensent par tiers (P133), et l'échéance vient des conditions du tiers (P132).
+ * Une facture réglée ne figure donc plus dans l'échéancier, et une facture
+ * partiellement réglée n'y figure que pour son reste.
+ */
 interface Echeance { type: string; tier: string; date: string; due: string; number: string; label: string; amount: number; days: number; overdue: boolean }
 
-export function echeancier(entries: JournalEntry[], tiers: ThirdParty[]): Echeance[] {
+export function echeancier(entries: JournalEntry[], tiers: ThirdParty[], now = new Date()): Echeance[] {
   const out: Echeance[] = [];
-  for (const e of entries) {
-    if (e.status !== "validated") continue;
-    for (const l of e.lines) {
-      if (l.letter || !l.thirdPartyId) continue;
-      const t = tiers.find((x) => x.id === l.thirdPartyId);
-      if (!t) continue;
-      const amount = l.debit - l.credit;
-      if (!amount) continue;
-      const due = echeanceDuTiers(e.date, t.paymentTerms);
-      const days = daysUntil(due);
-      out.push({ type: t.type, tier: t.name, date: e.date, due, number: e.number, label: l.label, amount, days, overdue: days < 0 });
+  for (const t of tiers) {
+    const pieces: { ouvert: { date: string; due: string; montant: number; ref: string }; number: string; label: string }[] = [];
+    for (const e of entries) {
+      if (e.status !== "validated") continue;
+      for (const l of e.lines) {
+        if (l.letter || l.thirdPartyId !== t.id || l.accountId !== t.collective) continue;
+        const montant = l.debit - l.credit;
+        if (!montant) continue;
+        pieces.push({
+          ouvert: { date: e.date, due: echeanceDuTiers(e.date, t.paymentTerms), montant, ref: `${e.id}:${l.id}` },
+          number: e.number,
+          label: l.label,
+        });
+      }
+    }
+    for (const reste of compenserOuverts(pieces.map((p) => p.ouvert))) {
+      const piece = pieces.find((p) => p.ouvert.ref === reste.ref);
+      if (!piece) continue;
+      // `days` reste exprimé en jours **restants** (positif = à venir), comme l'écran l'affiche.
+      const days = -joursDeRetard(reste.due, now);
+      out.push({ type: t.type, tier: t.name, date: reste.date, due: reste.due, number: piece.number, label: piece.label, amount: reste.montant, days, overdue: days < 0 });
     }
   }
   return out.sort((a, b) => +new Date(a.due) - +new Date(b.due));

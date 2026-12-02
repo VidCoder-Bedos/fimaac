@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #150.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #151.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -139,6 +139,7 @@
 | P132 | **La balance âgée vieillit par échéance** : échéance = pièce + conditions du tiers, tranche « Non échu » en tête, libellés partagés tableau/CSV | #148 |
 | P133 | **Un encours réglé ne vieillit plus** : compensation FIFO par échéance des lignes non lettrées ; reste à l'échéance d'origine, avance en négatif | #149 |
 | P134 | **L'échéancier lit le même encours que la balance âgée** : compensation FIFO partagée, facture soldée absente, reste seul proposé | #150 |
+| P135 | **La balance âgée tombe juste, ou elle dit pourquoi** : réconciliation avec le solde des comptes 411/401, cause de l'écart nommée | #151 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

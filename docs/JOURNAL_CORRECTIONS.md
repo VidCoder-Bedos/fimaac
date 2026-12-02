@@ -1429,3 +1429,13 @@
 | Mesures | `(0 écriture, 100, 100, 0) → null` ; une écriture → `100` ; `(100, 50, 0) → 85` ; démo `(80, 100, 1) → 87` · anomalies `88/64/0` (−12) · `scoreMoyen([100, null, 50]) → 75`, `[null, null] → null` · `libelleScore(null) → "—"`, `(0) → "0%"` · garde en échec : garde retirée + `null` comptés zéro + libellé forcé → **4 tests** tombent ; restauré → 12/12. |
 | Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1337/1337** (125 fichiers, 12 nouveaux) · build 13,19 s / 2 580,46 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (913 exports, 105 de test seul) · `audit:aria` **0** (239 contrôles, 294 boutons). |
 | Reste | moyenne non pondérée par la taille des dossiers (assumé, comme avant) · double garde volontaire « Conformes » (écritures **et** score). |
+
+## P131 — Le compte qu'on regardait se retrouve dans la balance (PR #147)
+| Point | Détail |
+|---|---|
+| Symptôme | Le grand livre s'ouvre depuis la balance (`?compte=401`, P115) et **n'avait aucun retour** : pour revoir le compte dans la balance, il fallait retrouver l'onglet, la classe, puis la ligne au milieu d'une centaine. |
+| Décision | **Un aller-retour ne perd pas ce qu'on regardait** : le retour pose la balance **de la classe du compte** (`?onglet=balance&classe=4`) et **garde `compte=401`**, ce qui permet à la balance de surligner la ligne. Et **on ne surligne que ce qui est visible** : compte hors filtre → aucun surlignage, la phrase de rappel disparaît (même règle que la sélection de P123). |
+| Livré | `src/lib/balanceAdressee.ts` (`compteSurligne`, pure) · `src/pages/Accounting.tsx` (`LedgerView` : bouton « Voir dans la balance » ; `retourBalance` via `useLienEcran` + `classeDuCompte` ; `BalanceView` : relecture de `?compte=`, `aria-current`, anneau, phrase de rappel) · `src/lib/__tests__/lienBalance.test.ts` (8 tests). |
+| Mesures | `lienEcran(… "classe", "4", …, "onglet=grand-livre&compte=401")` → `?onglet=balance&classe=4&compte=401` · `classeDuCompte("601") → "6"`, `("X99") → ""` · `compteSurligne("401", ["401"]) → "401"`, `("401", ["601"]) → ""` · garde en échec : surlignage détourné + `aria-current` retiré → **2 tests** tombent ; restauré → 8/8. |
+| Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1345/1345** (126 fichiers, 8 nouveaux) · build 13,58 s / 2 581,12 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (914 exports, 104 de test seul) · `audit:aria` **0** (239 contrôles, 295 boutons). |
+| Reste | la balance surligne mais ne défile pas jusqu'à la ligne · le retour ne porte ni exercice ni période (le grand livre n'en a pas d'adresse). |

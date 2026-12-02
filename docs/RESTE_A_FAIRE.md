@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #146.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #147.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -135,6 +135,7 @@
 | P128 | **Le grand livre se lit dans l'ordre du journal** : date, numéro d'écriture et **solde courant** par ligne ; la dette « pas de tri » devient une règle | #144 |
 | P129 | **Le grand livre s'exporte tel qu'il se lit** : CSV avec date, n°, libellé, débit, crédit, solde signé et sens | #145 |
 | P130 | **Un dossier sans écriture n'a pas de score** : la formule 60/30/10 rend `null` au lieu de 100, la moyenne n'exclut plus rien en silence | #146 |
+| P131 | **Le compte qu'on regardait se retrouve dans la balance** : retour depuis le grand livre, classe posée, `compte` conservé et ligne surlignée | #147 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

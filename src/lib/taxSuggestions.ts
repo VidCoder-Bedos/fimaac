@@ -12,50 +12,10 @@
 import type { BalanceRow } from "./liasse";
 import type { TaxAdjustment } from "./types";
 
-interface SuggestionRule {
-  id: string;
-  /** Libellé proposé pour le retraitement. */
-  label: string;
-  type: "reintegration" | "deduction";
-  /** Comptes à examiner (préfixes). */
-  prefixes: string[];
-  /** Raison, affichée telle quelle : elle doit tenir sans juriste. */
-  rationale: string;
-  /** Valeur par défaut de la référence justificative. */
-  reference: string;
-}
+import { NATURES_RETRAITEMENT } from "./naturesRetraitement";
 
-/**
- * Catalogue volontairement court : seules les natures qui sont **en principe**
- * non déductibles. Un compte dont la déductibilité dépend d'une pièce (dons avec
- * reçu, par exemple) est proposé quand même — c'est le fiscaliste qui tranche.
- */
-export const SUGGESTION_RULES: SuggestionRule[] = [
-  {
-    id: "penalites",
-    label: "Pénalités et amendes fiscales — non déductibles",
-    type: "reintegration",
-    prefixes: ["647"],
-    rationale: "Les pénalités et amendes fiscales ne concourent pas à la formation du résultat imposable.",
-    reference: "Comptes 647x",
-  },
-  {
-    id: "dons",
-    label: "Dons et mécénat — à justifier pour être déductibles",
-    type: "reintegration",
-    prefixes: ["6582", "6583", "835"],
-    rationale: "Un don n'est déductible que dans les conditions et limites prévues, justificatifs à l'appui.",
-    reference: "Comptes 6582/6583/835",
-  },
-  {
-    id: "jetons",
-    label: "Jetons de présence et rémunérations d'administrateurs",
-    type: "reintegration",
-    prefixes: ["6581"],
-    rationale: "Les rémunérations d'administrateurs sont déductibles dans la limite fixée par l'assemblée ; l'excédent ne l'est pas.",
-    reference: "Compte 6581",
-  },
-];
+/** P136 — les natures « par compte » viennent d'un catalogue unique, pas d'une copie. */
+const REGLES_COMPTE = NATURES_RETRAITEMENT.filter((n) => n.origine === "compte");
 
 export interface TaxSuggestion {
   /** Identifiant stable : il permet de savoir qu'une proposition a déjà été reprise. */
@@ -80,7 +40,7 @@ export function suggestAdjustments(
   exercise: string,
 ): TaxSuggestion[] {
   const out: TaxSuggestion[] = [];
-  for (const rule of SUGGESTION_RULES) {
+  for (const rule of REGLES_COMPTE) {
     const accounts = balances
       .filter((r) => rule.prefixes.some((p) => r.code === p || r.code.startsWith(p)))
       .map((r) => ({ code: r.code, label: r.label || r.code, amount: Math.round((r.debit || 0) - (r.credit || 0)) }))

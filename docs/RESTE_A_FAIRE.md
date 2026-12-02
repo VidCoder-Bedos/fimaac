@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #151.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #152.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -140,6 +140,7 @@
 | P133 | **Un encours réglé ne vieillit plus** : compensation FIFO par échéance des lignes non lettrées ; reste à l'échéance d'origine, avance en négatif | #149 |
 | P134 | **L'échéancier lit le même encours que la balance âgée** : compensation FIFO partagée, facture soldée absente, reste seul proposé | #150 |
 | P135 | **La balance âgée tombe juste, ou elle dit pourquoi** : réconciliation avec le solde des comptes 411/401, cause de l'écart nommée | #151 |
+| P136 | **Une nature sans compte se déclare** : catalogue des retraitements, « charges non justifiées » avec référence obligatoire | #152 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -247,8 +248,9 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     « Liquidation ». ~~Déficits reportables~~ — **fait (PR #61)** : le résultat
     fiscal est stocké **signé**, `deficitsReportablesAt` refait le chaînage des
     reports, le déficit s'impute après les retraitements et la liasse porte les
-    lignes `D52`/`D53`. Reste : les **charges non justifiées** n'ont aucun compte
-    dédié, ~~la limite d'ancienneté du report~~ — **fait (PR #78)** : fenêtre de
+    lignes `D52`/`D53`. ~~Charges non justifiées sans compte dédié~~ — **fait (PR #152)** :
+    elles se déclarent depuis un catalogue de natures, référence obligatoire.
+    ~~La limite d'ancienneté du report~~ — **fait (PR #78)** : fenêtre de
     report appliquée pendant le chaînage (5 ans par défaut, **valeur de travail
     non vérifiée**, paramétrable, `null` = historique), avec un contrôle
     `deficit-expire` informatif —, et les acomptes antérieurs hors solde 441

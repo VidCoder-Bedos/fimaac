@@ -7,7 +7,8 @@
  * sa décision est tracée.
  */
 import { describe, it, expect, beforeEach } from "vitest";
-import { suggestAdjustments, describeSuggestions, SUGGESTION_RULES, type TaxSuggestion } from "../taxSuggestions";
+import { suggestAdjustments, describeSuggestions, type TaxSuggestion } from "../taxSuggestions";
+import { NATURES_RETRAITEMENT } from "../naturesRetraitement";
 import { addTaxAdjustment } from "../actions";
 import { seedDatabase } from "../seed";
 import { getDB, resetDB } from "../store";
@@ -65,8 +66,9 @@ describe("Propositions — détection", () => {
   });
 
   it("le catalogue ne propose que des réintégrations et cite ses comptes", () => {
-    expect(SUGGESTION_RULES.length).toBeGreaterThanOrEqual(2);
-    for (const r of SUGGESTION_RULES) {
+    const regles = NATURES_RETRAITEMENT.filter((n) => n.origine === "compte");
+    expect(regles.length).toBeGreaterThanOrEqual(2);
+    for (const r of regles) {
       expect(r.type).toBe("reintegration");
       expect(r.prefixes.length).toBeGreaterThan(0);
       expect(r.rationale.length).toBeGreaterThan(20);

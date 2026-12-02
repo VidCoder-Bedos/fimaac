@@ -4,6 +4,7 @@ import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Tabs, Field, Select, Textarea } from "../components/ui";
 import { computeTax } from "../lib/tax";
+import { NATURES_RETRAITEMENT, natureRetraitement, validerDeclaration } from "../lib/naturesRetraitement";
 import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
 import { entriesDeExercice, entriesForExercise, entriesForMonth, entriesForQuarter, exerciceDe, exerciceOuvert, libelleExercice, quarterOf } from "../lib/periods";
 import { fcfa, formatDate } from "../lib/format";
@@ -59,7 +60,10 @@ export default function Tax() {
     () => exerciceDe(db.fiscalYears, companyId || "", exercise),
     [db.fiscalYears, companyId, exercise],
   );
-  const [adj, setAdj] = useState({ type: "reintegration" as "reintegration" | "deduction", label: "", amount: "", reference: "" });
+  // P136 — un retraitement porte sa **nature** : celles qui ont un compte sont
+  // proposées plus haut, celles qui n'en ont pas se déclarent ici, avec leur référence.
+  const [adj, setAdj] = useState({ nature: "", type: "reintegration" as "reintegration" | "deduction", label: "", amount: "", reference: "" });
+  const natureAdj = adj.nature ? natureRetraitement(adj.nature) : undefined;
   const adjustments = useMemo(() => {
     const list = db.taxAdjustments.filter((a) => a.companyId === companyId && a.exercise === exercise);
     return { reintegrations: totalAdjustments(list, "reintegration"), deductions: totalAdjustments(list, "deduction") };
@@ -329,16 +333,38 @@ export default function Tax() {
                 </table>
               </div>
             )}
-            <div className="grid gap-3 sm:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-6">
+              <Field label="Nature" hint={natureAdj ? natureAdj.rationale : "Retraitement libre : ce n'est pas une nature du catalogue."}>
+                <Select aria-label="Nature du retraitement" value={adj.nature} onChange={(e) => {
+                  const nature = natureRetraitement(e.target.value);
+                  setAdj({
+                    ...adj,
+                    nature: e.target.value,
+                    type: nature ? nature.type : adj.type,
+                    label: nature ? nature.label : "",
+                    reference: nature ? nature.reference : "",
+                  });
+                }}>
+                  <option value="">— Libre —</option>
+                  {NATURES_RETRAITEMENT.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+                </Select>
+              </Field>
               <Field label="Type"><Select value={adj.type} onChange={(e) => setAdj({ ...adj, type: e.target.value as "reintegration" | "deduction" })}><option value="reintegration">Réintégration</option><option value="deduction">Déduction</option></Select></Field>
               <Field label="Libellé" required><Input value={adj.label} onChange={(e) => setAdj({ ...adj, label: e.target.value })} placeholder="Amendes fiscales, dons…" /></Field>
               <Field label="Montant (FCFA)" required><Input value={adj.amount} onChange={(e) => setAdj({ ...adj, amount: e.target.value })} inputMode="numeric" /></Field>
-              <Field label="Référence"><Input value={adj.reference} onChange={(e) => setAdj({ ...adj, reference: e.target.value })} placeholder="Pièce, article CGI" /></Field>
+              <Field label="Référence" required={natureAdj?.referenceRequise} hint={natureAdj?.referenceRequise ? "Obligatoire : nommez la pièce manquante." : undefined}><Input value={adj.reference} onChange={(e) => setAdj({ ...adj, reference: e.target.value })} placeholder={natureAdj?.referenceRequise ? "Pièce absente, exercice concerné" : "Pièce, article CGI"} /></Field>
               <div className="flex items-end">
                 <Button className="w-full" onClick={() => {
-                  const res = addTaxAdjustment(company.id, { exercise, type: adj.type, label: adj.label, amount: Number(adj.amount.replace(/\s/g, "").replace(",", ".")), reference: adj.reference });
+                  const montant = Number(adj.amount.replace(/\s/g, "").replace(",", "."));
+                  // P136 — une nature sans compte se déclare : elle exige son libellé,
+                  // son montant et, si elle est « non justifiée », la pièce qui manque.
+                  if (adj.nature) {
+                    const verdict = validerDeclaration({ natureId: adj.nature, label: adj.label, montant, reference: adj.reference });
+                    if (!verdict.ok) { toast(verdict.error ?? "Déclaration incomplète."); return; }
+                  }
+                  const res = addTaxAdjustment(company.id, { exercise, type: adj.type, label: adj.label, amount: montant, reference: adj.reference });
                   if (!res.ok) { toast(res.error); return; }
-                  setAdj({ ...adj, label: "", amount: "", reference: "" });
+                  setAdj({ ...adj, nature: "", label: "", amount: "", reference: "" });
                 }}>Ajouter</Button>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import type { JournalEntry, Account, ThirdParty, AuditLog } from "./types";
 import { accountSituation } from "./accounting";
 import { daysUntil } from "./format";
+import { LIBELLES_TRANCHES, echeanceDuTiers, joursDeRetard, trancheAge } from "./ageBalance";
 import { buildFec, fecFileName, type FecScope } from "./fec";
 
 function dl(name: string, content: string, type: string) {
@@ -13,46 +14,32 @@ function dl(name: string, content: string, type: string) {
 
 const fc = (n: number) => new Intl.NumberFormat("fr-FR").format(n || 0);
 
-function parseDays(terms?: string): number {
-  if (!terms) return 30;
-  const m = terms.match(/(\d+)/);
-  if (m) return parseInt(m[1], 10);
-  if (/comptant/i.test(terms)) return 0;
-  if (/mensuel/i.test(terms)) return 30;
-  return 30;
-}
-
-function addDays(iso: string, n: number): string {
-  const d = new Date(iso);
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
 /** Grand livre auxiliaire : situation de chaque tiers. */
 export function auxiliaryLedger(entries: JournalEntry[], journals: { id: string; code: string; type: string }[], tiers: ThirdParty[]) {
   return tiers.map((t) => ({ tier: t, ...accountSituation(entries, t.collective, journals, t.id) }));
 }
 
-/** Balance âgée : lignes ouvertes (non lettrées) par tranches d'échéance. */
-interface AgedRow { tier: ThirdParty; total: number; tranches: number[]; open: { date: string; solde: number; days: number }[] }
+/**
+ * Balance âgée : lignes ouvertes (non lettrées) par tranches **de retard**.
+ * P132 — l'échéance vient des conditions du tiers, et la première tranche est
+ * « non échu » : un encours récent n'est pas un encours en retard de zéro jour.
+ */
+interface AgedRow { tier: ThirdParty; total: number; tranches: number[]; open: { date: string; due: string; solde: number; days: number }[] }
 
 export function agedBalance(entries: JournalEntry[], tiers: ThirdParty[], now = new Date()): AgedRow[] {
   return tiers.map((t) => {
-    const open: { date: string; solde: number; days: number }[] = [];
+    const open: { date: string; due: string; solde: number; days: number }[] = [];
     for (const e of entries) {
       if (e.status !== "validated") continue;
       for (const l of e.lines) {
         if (l.accountId === t.collective && l.thirdPartyId === t.id && !l.letter && (l.debit || l.credit)) {
-          const days = Math.floor((now.getTime() - new Date(e.date).getTime()) / 86400000);
-          open.push({ date: e.date, solde: l.debit - l.credit, days });
+          const due = echeanceDuTiers(e.date, t.paymentTerms);
+          open.push({ date: e.date, due, solde: l.debit - l.credit, days: joursDeRetard(due, now) });
         }
       }
     }
-    const tranches = [0, 0, 0, 0];
-    for (const o of open) {
-      const idx = o.days <= 30 ? 0 : o.days <= 60 ? 1 : o.days <= 90 ? 2 : 3;
-      tranches[idx] += o.solde;
-    }
+    const tranches = LIBELLES_TRANCHES.map(() => 0);
+    for (const o of open) tranches[trancheAge(o.days)] += o.solde;
     return { tier: t, total: open.reduce((s, o) => s + o.solde, 0), tranches, open };
   }).filter((r) => r.total !== 0);
 }
@@ -70,7 +57,7 @@ export function echeancier(entries: JournalEntry[], tiers: ThirdParty[]): Echean
       if (!t) continue;
       const amount = l.debit - l.credit;
       if (!amount) continue;
-      const due = addDays(e.date, parseDays(t.paymentTerms));
+      const due = echeanceDuTiers(e.date, t.paymentTerms);
       const days = daysUntil(due);
       out.push({ type: t.type, tier: t.name, date: e.date, due, number: e.number, label: l.label, amount, days, overdue: days < 0 });
     }
@@ -99,8 +86,8 @@ export function exportFEC(
 }
 
 export function exportAgedCSV(rows: AgedRow[], name: string) {
-  const header = ["Tiers", "Type", "0-30 j", "31-60 j", "61-90 j", "+90 j", "Total"];
-  const body = rows.map((r) => [r.tier.name, r.tier.type === "customer" ? "Client" : "Fournisseur", r.tranches[0], r.tranches[1], r.tranches[2], r.tranches[3], r.total]);
+  const header = ["Tiers", "Type", ...LIBELLES_TRANCHES, "Total"];
+  const body = rows.map((r) => [r.tier.name, r.tier.type === "customer" ? "Client" : "Fournisseur", ...r.tranches, r.total]);
   const csv = [header, ...body].map((r) => r.map((c) => `"${fc(Number(c))}"`).join(";")).join("\n");
   dl(name, "\uFEFF" + csv, "text/csv;charset=utf-8");
 }

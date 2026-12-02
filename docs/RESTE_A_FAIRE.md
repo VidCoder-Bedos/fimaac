@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #148.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #149.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -137,6 +137,7 @@
 | P130 | **Un dossier sans écriture n'a pas de score** : la formule 60/30/10 rend `null` au lieu de 100, la moyenne n'exclut plus rien en silence | #146 |
 | P131 | **Le compte qu'on regardait se retrouve dans la balance** : retour depuis le grand livre, classe posée, `compte` conservé et ligne surlignée | #147 |
 | P132 | **La balance âgée vieillit par échéance** : échéance = pièce + conditions du tiers, tranche « Non échu » en tête, libellés partagés tableau/CSV | #148 |
+| P133 | **Un encours réglé ne vieillit plus** : compensation FIFO par échéance des lignes non lettrées ; reste à l'échéance d'origine, avance en négatif | #149 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

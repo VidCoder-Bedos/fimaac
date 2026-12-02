@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #144.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #145.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -133,6 +133,7 @@
 | P126 | **Le plan comptable se parcourt** : le clavier suit l'ordre affiché (classes ouvertes, recherche) ; un test de dépôt interdit tout tableau à double-clic sans parcours | #142 |
 | P127 | **Une tâche se rattache à une mission, et seulement à la bonne** : `missionId` est enfin écrit, filtré par dossier, et visible des deux côtés | #143 |
 | P128 | **Le grand livre se lit dans l'ordre du journal** : date, numéro d'écriture et **solde courant** par ligne ; la dette « pas de tri » devient une règle | #144 |
+| P129 | **Le grand livre s'exporte tel qu'il se lit** : CSV avec date, n°, libellé, débit, crédit, solde signé et sens | #145 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

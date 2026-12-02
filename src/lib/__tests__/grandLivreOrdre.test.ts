@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mouvementsDuCompte, sensSolde, soldeGrandLivre } from "../grandLivreOrdre";
+import { csvGrandLivre, mouvementsDuCompte, sensSolde, soldeGrandLivre } from "../grandLivreOrdre";
 import type { JournalEntry, JournalEntryLine } from "../types";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -138,5 +138,56 @@ describe("P128 > l'écran câble l'ordre et le solde (garde de source)", () => {
 
   it("le sous-titre dit l'ordre et le solde courant", () => {
     expect(page).toContain("ordre du journal, solde courant");
+  });
+});
+
+describe("P129 > le grand livre s'exporte tel qu'il se lit", () => {
+  const mouvements = mouvementsDuCompte(ecritures, "401");
+
+  it("l'en-tête nomme les sept colonnes, dans l'ordre de l'écran", () => {
+    expect(csvGrandLivre([])).toBe('"Date";"N°";"Libellé";"Débit";"Crédit";"Solde";"Sens"');
+  });
+
+  it("une ligne par mouvement, dans l'ordre du journal", () => {
+    const lignes = csvGrandLivre(mouvements).split("\n");
+    expect(lignes).toHaveLength(4);
+    expect(lignes[1]).toBe('"2026-01-15";"1";"Ligne l1";"1000000";"0";"1000000";"D"');
+    expect(lignes[3]).toBe('"2026-03-31";"3";"Ligne l3";"0";"400000";"100000";"D"');
+  });
+
+  it("le solde part signé, le sens part en clair", () => {
+    const credit = mouvementsDuCompte([ecriture("x", "1", "2026-01-01", [ligne("x1", "401", 0, 750_000)])], "401");
+    const derniere = csvGrandLivre(credit).split("\n")[1];
+    expect(derniere).toContain('"-750000";"C"');
+  });
+
+  it("un solde nul ne s'invente pas un sens", () => {
+    const nul = mouvementsDuCompte(
+      [ecriture("n", "1", "2026-01-01", [ligne("n1", "401", 100, 100)])],
+      "401",
+    );
+    expect(csvGrandLivre(nul).split("\n")[1]).toContain('"0";"—"');
+  });
+
+  it("un libellé à guillemets ne casse pas le fichier", () => {
+    const piege = mouvementsDuCompte(
+      [ecriture("p", "1", "2026-01-01", [{ ...ligne("p1", "401", 10, 0), label: 'Fournisseur "divers"' }])],
+      "401",
+    );
+    expect(csvGrandLivre(piege).split("\n")[1]).toContain('"Fournisseur ""divers"""');
+  });
+
+  it("aucun mouvement : l'en-tête seul, pas un fichier tronqué", () => {
+    expect(csvGrandLivre([]).split("\n")).toHaveLength(1);
+  });
+});
+
+describe("P129 > l'écran branche l'export (garde de source)", () => {
+  const page = lire("src/pages/Accounting.tsx");
+
+  it("le bouton exporte le grand livre affiché et se désactive à vide", () => {
+    expect(page).toContain("csvGrandLivre(lines)");
+    expect(page).toContain('disabled={lines.length === 0}');
+    expect(page).toContain("grand_livre_${acc || \"aucun\"}_${lines.length}_mouvement");
   });
 });

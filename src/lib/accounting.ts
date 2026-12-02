@@ -109,17 +109,6 @@ function mapToSorted(m: Map<string, { debit: number; credit: number }>) {
   return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 }
 
-export function ledgerForAccount(entries: JournalEntry[], accountCode: string): JournalEntryLine[] {
-  const out: JournalEntryLine[] = [];
-  for (const e of entries) {
-    if (e.status !== "validated") continue;
-    for (const l of e.lines) {
-      if (l.accountId === accountCode) out.push({ ...l, label: `${l.label} — ${e.number}` });
-    }
-  }
-  return out;
-}
-
 interface FinancialSummary {
   produits: number; // classes 7 et 8 (produits HAO)
   ca: number; // M4 — chiffre d'affaires strict (701-707), = sii.XB du SIG

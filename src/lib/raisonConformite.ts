@@ -23,8 +23,8 @@
  */
 
 /** Ce qu'il faut pour dire qu'un dossier est conforme — et le vide n'y suffit pas. */
-export function estConformeDossier(d: { entries: number; score: number; issues: number }): boolean {
-  if (d.entries <= 0) return false;
+export function estConformeDossier(d: { entries: number; score: number | null; issues: number }): boolean {
+  if (d.entries <= 0 || d.score === null) return false;
   return d.score >= 80 && d.issues === 0;
 }
 

@@ -10,6 +10,7 @@ import { usePortfolioCoherence, useLiveCoherence } from "../lib/liveCoherence";
 import { seuilInk } from "../lib/palette";
 import { useOngletUrl } from "../lib/useOngletUrl";
 import { estConformeDossier, raisonAnomalies, raisonPortefeuilleVide } from "../lib/raisonConformite";
+import { libelleScore, scoreMoyen } from "../lib/scoreDossier";
 
 /** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
 const ONGLETS: string[] = ["coherence", "normatif", "anomalies"];
@@ -21,7 +22,9 @@ export default function ConformityWorkshop() {
   const [selected, setSelected] = useState<string | null>(null);
   const portfolio = usePortfolioCoherence(user?.organizationId || "");
   const companies = companiesForUser(db, user);
-  const avgScore = portfolio.length ? Math.round(portfolio.reduce((s, p) => s + p.score, 0) / portfolio.length) : 0;
+  // P130 — la moyenne ne porte que sur les dossiers **évalués** : un dossier sans
+  // écriture n'a pas de score et ne peut pas tirer la moyenne vers le haut.
+  const avgScore = scoreMoyen(portfolio.map((p) => p.score));
   // P120 — un dossier sans écriture n'est pas « conforme » : ses contrôles passent
   // sur le vide. Le compteur l'exclut, et la carte le dit.
   const conforme = portfolio.filter((p) => estConformeDossier({ entries: p.entries, score: p.score, issues: p.issues })).length;
@@ -34,7 +37,7 @@ export default function ConformityWorkshop() {
       <div className="mb-5 flex items-center gap-2"><Radio size={16} className="text-emerald-700 live-dot" /><div><h2 className="text-xl font-black tracking-tight text-slate-900">Atelier de conformité & cohérence</h2><p className="text-sm text-slate-500">Évaluation découplée par entreprise · cohérence recalculée en direct</p></div></div>
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard title="Entreprises" value={String(portfolio.length)} icon={<ShieldCheck size={18} />} tone="indigo" />
-        <StatCard title="Score moyen" value={`${avgScore}%`} icon={<Activity size={18} />} tone={avgScore >= 80 ? "emerald" : "amber"} />
+        <StatCard title="Score moyen" value={libelleScore(avgScore)} icon={<Activity size={18} />} tone={avgScore !== null && avgScore >= 80 ? "emerald" : "amber"} />
         <StatCard title="Conformes" value={String(conforme)} icon={<CheckCircle2 size={18} />} tone="emerald" />
         <StatCard title="Anomalies critiques" value={String(critiques)} icon={<AlertTriangle size={18} />} tone={critiques ? "rose" : "emerald"} />
       </div>
@@ -43,14 +46,14 @@ export default function ConformityWorkshop() {
           <EmptyState icon={<ShieldCheck />} title={videPortefeuille.titre} description={videPortefeuille.description} />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{portfolio.map((p) => {
-            const tone = seuilInk(p.score);
+            const tone = p.score === null ? seuilInk(0) : seuilInk(p.score);
             return (
               <Card key={p.company.id} hover className="cursor-pointer p-5" onClick={() => setSelected(p.company.id)} {...touchesClavier(() => setSelected(p.company.id))}>
                 <div className="flex items-start justify-between"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white"><ShieldCheck size={18} /></div><div><p className="font-bold text-slate-800">{p.company.name}</p><p className="text-xs text-slate-500">{p.entries} écritures</p></div></div>{p.critical > 0 && <Badge tone="rose">{p.critical} critique</Badge>}</div>
                 <div className="mt-4 flex items-center justify-between text-xs text-slate-500"><span>Score de conformité</span><span className="flex items-center gap-1 text-emerald-700"><span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-600" /> en direct</span></div>
-                {p.entries === 0 ? (
+                {p.score === null ? (
                   <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                    Aucune écriture : rien à évaluer. Les contrôles passent sur le vide, et un score de 100 % sur un dossier vide ne dit rien.
+                    Aucune écriture : rien à évaluer, donc pas de score — ni 100 % ni 0 %. Les contrôles passent sur le vide, et un dossier qui n'a jamais comptabilisé ne peut pas être jugé.
                   </p>
                 ) : (
                 <div className="mt-2 flex items-center gap-3">
@@ -88,7 +91,7 @@ function SessionDetail({ companyId, companyName, onBack }: { companyId: string; 
       <button onClick={onBack} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-indigo-600"><ArrowLeft size={15} /> Portefeuille</button>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div><h2 className="text-xl font-black tracking-tight text-slate-900">{companyName}</h2><p className="flex items-center gap-1.5 text-sm text-slate-500"><span className="live-dot h-2 w-2 rounded-full bg-emerald-600" /> Cohérence en direct · recalculée à chaque modification</p></div>
-        <div className="ml-auto flex items-center gap-2"><Badge tone={live.score >= 80 ? "emerald" : live.score >= 60 ? "amber" : "rose"}>Score {live.score}%</Badge><Badge tone="sky">Cohérence {live.coherence.score}%</Badge><Badge tone="violet">Normatif {live.normative.score}%</Badge></div>
+        <div className="ml-auto flex items-center gap-2"><Badge tone={live.score === null ? "slate" : live.score >= 80 ? "emerald" : live.score >= 60 ? "amber" : "rose"}>{live.score === null ? "Score — (aucune écriture)" : `Score ${live.score}%`}</Badge><Badge tone="sky">Cohérence {live.coherence.score}%</Badge><Badge tone="violet">Normatif {live.normative.score}%</Badge></div>
       </div>
       <div className="mb-6"><Tabs active={tab} onChange={choisirOnglet} tabs={[{ id: "coherence", label: `Contrôles C1…C9 (${live.coherence.lines.length})` }, { id: "normatif", label: `Plan normatif (${live.normative.checks.length})` }, { id: "anomalies", label: `Anomalies (${live.openIssues})` }]} /></div>
       {tab === "coherence" && (

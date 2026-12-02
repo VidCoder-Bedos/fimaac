@@ -1419,3 +1419,13 @@
 | Mesures | `"2026-01-15";"1";"Ligne l1";"1000000";"0";"1000000";"D"` · compte créditeur → `"-750000";"C"` · solde nul → `"0";"—"` · libellé `Fournisseur "divers"` → `"Fournisseur ""divers"""` · aucun mouvement → une seule ligne · garde en échec : solde vidé + colonne `Sens` retirée → **4 tests** tombent ; restauré → 20/20. |
 | Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1325/1325** (124 fichiers, 7 nouveaux) · build 12,35 s / 2 580,03 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (910 exports, 105 de test seul) · `audit:aria` **0** (239 contrôles, 294 boutons). |
 | Reste | pas de ligne de totaux dans le fichier (le solde final est celui de la dernière ligne) · pas de lien inverse grand livre → balance (assumé P115). |
+
+## P130 — Un dossier sans écriture n'a pas de score (PR #146)
+| Point | Détail |
+|---|---|
+| Symptôme | P120 avait neutralisé l'**affichage**, pas la **formule** : sur un dossier vide, `100×0,6 + 100×0,3 + 100×0,1 = 100` — un nombre qui existait, qui s'affichait « — » mais continuait de remonter dans la moyenne (portefeuille 70 + vide → **85**). |
+| Décision | **Le score d'un dossier sans écriture est « aucun »** : ni 100, ni 0, ni un zéro déguisé. Il ne tire pas la moyenne, il ne s'affiche pas, et l'écran écrit « — ». La pondération 60/30/10 reste **inchangée** pour un dossier qui a des écritures : ce lot ne change pas la note, il dit quand il n'y a pas de note. |
+| Livré | `src/lib/scoreDossier.ts` (nouveau, pur : `scoreConformite`, `scoreMoyen`, `libelleScore` ; `scoreAnomalies` et `PartsScore` internes) · `src/lib/liveCoherence.ts` (`score: number \| null`, plus aucune formule `* 0.6` recopiée) · `src/lib/raisonConformite.ts` (`estConformeDossier` accepte `null`) · `src/pages/ConformityWorkshop.tsx` (moyenne, tuile, carte sans anneau, badge de détail) · `src/lib/__tests__/scoreDossier.test.ts` (12 tests). |
+| Mesures | `(0 écriture, 100, 100, 0) → null` ; une écriture → `100` ; `(100, 50, 0) → 85` ; démo `(80, 100, 1) → 87` · anomalies `88/64/0` (−12) · `scoreMoyen([100, null, 50]) → 75`, `[null, null] → null` · `libelleScore(null) → "—"`, `(0) → "0%"` · garde en échec : garde retirée + `null` comptés zéro + libellé forcé → **4 tests** tombent ; restauré → 12/12. |
+| Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1337/1337** (125 fichiers, 12 nouveaux) · build 13,19 s / 2 580,46 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (913 exports, 105 de test seul) · `audit:aria` **0** (239 contrôles, 294 boutons). |
+| Reste | moyenne non pondérée par la taille des dossiers (assumé, comme avant) · double garde volontaire « Conformes » (écritures **et** score). |

@@ -4,6 +4,7 @@ import { runCoherenceChecks, mappingCoverage } from "./liasseEngine";
 import { auditNormativeCoherence } from "./normative";
 import { CHART_OF_ACCOUNTS } from "./chartOfAccounts";
 import { movementsByAccount } from "./accounting";
+import { scoreConformite } from "./scoreDossier";
 import type { JournalEntry } from "./types";
 import type { BalanceRow } from "./liasse";
 // ============================================================================
@@ -18,8 +19,8 @@ interface LiveCoherence {
   // Anomalies de conformité ouvertes
   openIssues: number;
   criticalIssues: number;
-  // Score global (moyenne pondérée cohérence + normatif)
-  score: number;
+  /** Score global (60/30/10) — `null` quand le dossier n'a aucune écriture. */
+  score: number | null;
   isLive: boolean;
   /** Construit une balance N (un exercice) à partir des écritures validées. */
   syntheticBalance: BalanceRow[];
@@ -56,9 +57,8 @@ export function useLiveCoherence(companyId: string): LiveCoherence {
     const normative = auditNormativeCoherence(entries, CHART_OF_ACCOUNTS, coverage.missing);
     const openIssues = issues.length;
     const criticalIssues = issues.filter((i) => i.severity === "critical").length;
-    // Score global : 60% cohérence + 30% normatif + 10% anomalies
-    const anomalyScore = issues.length ? Math.max(0, 100 - issues.length * 12) : 100;
-    const score = Math.round(coherence.score * 0.6 + normative.score * 0.3 + anomalyScore * 0.1);
+    // P130 — le score passe par la règle pure : un dossier sans écriture n'a pas de score.
+    const score = scoreConformite({ ecritures: entries.length, coherence: coherence.score, normative: normative.score, anomalies: issues.length });
     return { coherence, normative, openIssues, criticalIssues, score, isLive: true, syntheticBalance };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entrySignature, accountIds, issues.length, companyId]);
@@ -76,7 +76,7 @@ export function usePortfolioCoherence(organizationId: string) {
       const coh = runCoherenceChecks([], synthetic);
       const norm = auditNormativeCoherence(entries, CHART_OF_ACCOUNTS, mappingCoverage(CHART_OF_ACCOUNTS).missing);
       const issues = db.complianceIssues.filter((i) => i.companyId === c.id && !i.resolved);
-      const score = Math.round(coh.score * 0.6 + norm.score * 0.3 + (issues.length ? Math.max(0, 100 - issues.length * 12) : 100) * 0.1);
+      const score = scoreConformite({ ecritures: entries.length, coherence: coh.score, normative: norm.score, anomalies: issues.length });
       const critical = issues.filter((i) => i.severity === "critical").length;
       return { company: c, score, coherence: coh, normative: norm, issues: issues.length, critical, entries: entries.length };
     });

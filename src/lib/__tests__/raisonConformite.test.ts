@@ -138,7 +138,8 @@ describe("P120 > l'écran passe par ces fonctions (garde de source)", () => {
   });
 
   it("la carte d'un dossier vide le dit au lieu d'afficher 100 %", () => {
-    expect(source).toContain("Aucune écriture : rien à évaluer.");
+    // P130 : la phrase dit désormais aussi qu'il n'y a **pas de score** du tout.
+    expect(source).toContain("Aucune écriture : rien à évaluer, donc pas de score");
   });
 
   it("l'onglet Anomalies est piloté par la raison", () => {

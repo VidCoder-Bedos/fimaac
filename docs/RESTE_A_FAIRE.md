@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #152.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #153.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -141,6 +141,7 @@
 | P134 | **L'échéancier lit le même encours que la balance âgée** : compensation FIFO partagée, facture soldée absente, reste seul proposé | #150 |
 | P135 | **La balance âgée tombe juste, ou elle dit pourquoi** : réconciliation avec le solde des comptes 411/401, cause de l'écart nommée | #151 |
 | P136 | **Une nature sans compte se déclare** : catalogue des retraitements, « charges non justifiées » avec référence obligatoire | #152 |
+| P137 | **Un module qui ne dort plus est un module qui compte** : garde sur les fichiers de `lib/` et `components/`, oracles justifiés et vérifiés par un test | #153 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -474,7 +475,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     (244 l.) — et sont désormais **archivés** dans `src/lib/archive/` avec leur
     en-tête, la notice des remplaçants, et un test qui échoue si l'un d'eux
     revient dans le chemin d'exécution. Reste : `modules morts` (point 21).
-21. **Modules morts** — **en cours (PR #41, refondu PR #98, refermé PR #102)** :
+21. ~~**Modules morts**~~ — **refermé (PR #41, refondu PR #98, refermé #102, garde
+    de fichiers #137)** : `audit:dead` compte les **exports** ; la P137 ajoute la
+    mesure des **fichiers** (`src/lib` 128 modules / 1 orphelin justifié, `src/
+    components` 17 / 0), avec une liste d'oracles que chaque test doit réellement
+    importer. Détail historique :
     mesure rejouable (`npm run audit:dead`) → ~~386 exports sur 932 sans usage
     applicatif~~ — l'audit mélangeait trois cas ; il classe désormais et rend
     **0 export mort**, ~~223 exports dont seul le mot `export` est inutile~~
@@ -502,8 +507,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     nature corrigeable dans la modale, statut de demande côté cabinet) ;
     `runAllSubscriptions` renommée `runAllEntryTemplates` — son nom mentait, elle
     exécute les modèles d'écriture — et branchée en « Tout exécuter » ;
-    `togglePlanActive` **supprimée** (audit sans effet). Reste : `analytics`,
-    `production`, `etatsMapping`.
+    `togglePlanActive` **supprimée** (audit sans effet). ~~Reste : `analytics`,
+    `production`, `etatsMapping`.~~ — **mesuré (PR #137)** : `analytics` est
+    importé par `Dashboard.tsx`, `etatsMapping` par `liasse.ts`, et
+    `production.ts` n'existe plus ; il n'y avait plus de reste.
 22. ~~**Balance 6 colonnes**~~ — **fait (PR #37)** : `parseBalance6` passe par
     `balance6.ts`, entrée = grille de texte (testable sans fichier). Les **soldes**
     sont préférés aux mouvements (une balance « Débit · Crédit · SD · SC » était

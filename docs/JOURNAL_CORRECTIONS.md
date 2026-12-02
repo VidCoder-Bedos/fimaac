@@ -1409,3 +1409,13 @@
 | Mesures | écritures reçues 3→1 → mouvements `["l1","l2","l3"]` (la plus ancienne d'abord) · brouillon exclu · même jour : n° 9 avant n° 12 · soldes `[1 000 000, 500 000, 100 000]`, final `100 000 D`, créditeur négatif · garde en échec : tri inversé + solde non cumulé + colonne retirée → **5 tests** tombent ; restauré → 13/13. |
 | Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1318/1318** (124 fichiers, 13 nouveaux) · build 13,71 s / 2 579,36 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (909 exports, 105 de test seul — `MouvementGrandLivre` interne) · `audit:aria` **0** (239 contrôles, 293 boutons). |
 | Reste | pas d'export du grand livre (la balance en a un depuis P123) · pas de lien inverse grand livre → balance (assumé P115). |
+
+## P129 — Le grand livre s'exporte tel qu'il se lit (PR #145)
+| Point | Détail |
+|---|---|
+| Symptôme | Le grand livre (remis dans l'ordre du journal et doté du solde courant en P128) **ne pouvait pas sortir de l'écran** : la balance exporte depuis P123, le grand livre non. Le cabinet recopiait, ou exportait la balance et perdait les mouvements. |
+| Décision | **Un export dit ce qu'il emporte, et il l'emporte sans le recalculer** : même ordre, même solde courant, même sens. Le solde part **signé** (négatif = créditeur) et le sens part en clair (`D`, `C`, `—`) : le fichier se relit au tableur comme à l'œil. |
+| Livré | `src/lib/grandLivreOrdre.ts` (`csvGrandLivre` : `"Date";"N°";"Libellé";"Débit";"Crédit";"Solde";"Sens"`, `;`, guillemets `""`, en-tête seul si vide) · `src/pages/Accounting.tsx` (bouton « Exporter » dans l'en-tête, `disabled` sans mouvement, `title` explicite, nom de fichier daté par compte et par nombre) · `src/lib/__tests__/grandLivreOrdre.test.ts` (20 tests). |
+| Mesures | `"2026-01-15";"1";"Ligne l1";"1000000";"0";"1000000";"D"` · compte créditeur → `"-750000";"C"` · solde nul → `"0";"—"` · libellé `Fournisseur "divers"` → `"Fournisseur ""divers"""` · aucun mouvement → une seule ligne · garde en échec : solde vidé + colonne `Sens` retirée → **4 tests** tombent ; restauré → 20/20. |
+| Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1325/1325** (124 fichiers, 7 nouveaux) · build 12,35 s / 2 580,03 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (910 exports, 105 de test seul) · `audit:aria` **0** (239 contrôles, 294 boutons). |
+| Reste | pas de ligne de totaux dans le fichier (le solde final est celui de la dernière ligne) · pas de lien inverse grand livre → balance (assumé P115). |

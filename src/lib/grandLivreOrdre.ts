@@ -73,3 +73,25 @@ export function sensSolde(solde: number): "debiteur" | "crediteur" | "nul" {
   if (solde < 0) return "crediteur";
   return "nul";
 }
+
+const ENTETE_GRAND_LIVRE = ["Date", "N°", "Libellé", "Débit", "Crédit", "Solde", "Sens"];
+const cellule = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+
+/**
+ * P129 — Le grand livre s'exporte tel qu'il se lit.
+ *
+ * Un export qui réordonnerait les lignes, oublierait le solde courant ou
+ * arrondirait le sens du solde ne serait plus le grand livre : il serait une
+ * seconde vérité. Ici, l'ordre reçu est conservé, le solde part **signé** (comme
+ * dans le calcul) et le sens part en clair (`D`, `C`, `—`) pour la lecture
+ * humaine — le fichier se relit dans les deux.
+ */
+export function csvGrandLivre(mouvements: readonly MouvementGrandLivre[]): string {
+  const entete = ENTETE_GRAND_LIVRE.map(cellule).join(";");
+  const corps = mouvements.map((m) =>
+    [m.date, m.numero, m.label, m.debit, m.credit, m.solde, sensSolde(m.solde) === "nul" ? "—" : sensSolde(m.solde) === "debiteur" ? "D" : "C"]
+      .map(cellule)
+      .join(";"),
+  );
+  return [entete, ...corps].join("\n");
+}

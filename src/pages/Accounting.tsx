@@ -22,7 +22,7 @@ import { sortRows, compareCodes, type SortState } from "../lib/tableSort";
 import { SortableTh } from "../components/SortableTh";
 import { filtrerBalance, totauxBalance, videBalance } from "../lib/balanceAdressee";
 import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
-import { mouvementsDuCompte, sensSolde, soldeGrandLivre } from "../lib/grandLivreOrdre";
+import { csvGrandLivre, mouvementsDuCompte, sensSolde, soldeGrandLivre } from "../lib/grandLivreOrdre";
 import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
 import { gesteTableau, prochainIndex } from "../lib/navigationTableau";
 import { comptesAffiches } from "../lib/planComptableVisible";
@@ -971,12 +971,17 @@ function LedgerView({ entries, accounts }: { entries: JournalEntry[]; accounts: 
   const soldeFin = soldeGrandLivre(lines);
   const sens = sensSolde(soldeFin);
   const vide = videGrandLivre(acc, lines.length, codes.length);
+  // P129 — l'export emporte ce que l'écran montre : l'ordre du journal et le
+  // solde courant, sans les recalculer autrement.
+  const exporter = () => {
+    telechargerCsv(`grand_livre_${acc || "aucun"}_${lines.length}_mouvement${lines.length > 1 ? "s" : ""}.csv`, csvGrandLivre(lines));
+  };
   return (
     <Card className="p-5">
       <SectionHeading
         title="Grand livre"
         subtitle={acc ? `Mouvements du compte ${acc} — ordre du journal, solde courant ; écritures validées, adresse ?compte=${acc}` : "Mouvements par compte (écritures validées)"}
-        action={<Select aria-label="Compte du grand livre" value={acc} onChange={(e) => choisirCompte(e.target.value)} className="w-64"><option value="">— Sélectionner —</option>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.label}</option>)}</Select>}
+        action={<div className="flex items-center gap-2"><Select aria-label="Compte du grand livre" value={acc} onChange={(e) => choisirCompte(e.target.value)} className="w-64"><option value="">— Sélectionner —</option>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.label}</option>)}</Select><Button size="sm" variant="outline" onClick={exporter} disabled={lines.length === 0} title={lines.length === 0 ? "Aucun mouvement à exporter" : `Exporter les ${lines.length} mouvements du compte ${acc}`}>Exporter</Button></div>}
       />
       {lines.length === 0 ? (
         <EmptyState icon={<ListTree />} title={vide?.titre ?? "Aucun mouvement"} description={vide?.description} />

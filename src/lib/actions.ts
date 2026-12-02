@@ -1182,10 +1182,11 @@ export function addMission(companyId: string, title: string, type: string, dueDa
   });
 }
 
-export function addTask(companyId: string | null, title: string, priority: "low" | "medium" | "high", dueDate: string): void {
+/** P127 — une tâche peut se rattacher à une mission du **même** dossier. */
+export function addTask(companyId: string | null, title: string, priority: "low" | "medium" | "high", dueDate: string, missionId: string | null = null): void {
   const orgId = currentOrgId() || "";
   mutate((s) => {
-    s.tasks.push({ id: uid(), companyId, organizationId: orgId, missionId: null, title, status: "todo", priority, dueDate, assigneeId: currentUserId() });
+    s.tasks.push({ id: uid(), companyId, organizationId: orgId, missionId, title, status: "todo", priority, dueDate, assigneeId: currentUserId() });
   });
 }
 

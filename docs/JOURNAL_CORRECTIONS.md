@@ -1399,3 +1399,13 @@
 | Mesures | missions `cli-1 → ["m1","m3"]`, `cli-2 → ["m2"]`, cabinet `→ []` · `missionCompatible("m2", …, "cli-1") → null` (autre client), inconnue/vide/sans dossier → `null` · `tachesDeMission("m1") → ["t1","t3"]` · garde en échec : compatibilité neutralisée + `select` actif sans dossier + bouton hors règle → **3 tests** tombent ; restauré → 14/14. |
 | Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1305/1305** (123 fichiers, 14 nouveaux) · build 12,81 s / 2 578,18 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (907 exports, 105 de test seul) · `audit:aria` **0** (239 contrôles, 293 boutons). |
 | Reste | les tâches **déjà** créées restent sans mission (le geste n'existe qu'à la création) · la carte de mission compte, mais ne déplie pas ses tâches. |
+
+## P128 — Le grand livre se lit dans l'ordre du journal, et il porte son solde (PR #144)
+| Point | Détail |
+|---|---|
+| Symptôme | `ledgerForAccount` recopiait les lignes **dans l'ordre de l'écran** (date décroissante) : le grand livre se lisait à l'envers, sans date, sans numéro d'écriture en colonne (collé au libellé), et **sans solde courant**. Une liste de lignes, pas un grand livre. |
+| Décision | **Chronologique** (date croissante puis numéro comparé en nombres), **stable** à date et numéro égaux, **solde courant** après chaque ligne (positif = débiteur, affiché « D »/« C »). Et la dette « pas de tri » de P114 est refermée **en règle** : trier par montant ferait mentir le solde courant. |
+| Livré | `src/lib/grandLivreOrdre.ts` (nouveau, pur : `mouvementsDuCompte`, `soldeGrandLivre`, `sensSolde`) · `src/lib/accounting.ts` (`ledgerForAccount` retiré) · `src/pages/Accounting.tsx` (colonnes Date, N°, Libellé, Débit, Crédit, **Solde** ; total avec solde final et son sens ; sous-titre) · `src/lib/__tests__/grandLivreOrdre.test.ts` (13 tests) · `grandLivreAdresse.test.ts` migré. |
+| Mesures | écritures reçues 3→1 → mouvements `["l1","l2","l3"]` (la plus ancienne d'abord) · brouillon exclu · même jour : n° 9 avant n° 12 · soldes `[1 000 000, 500 000, 100 000]`, final `100 000 D`, créditeur négatif · garde en échec : tri inversé + solde non cumulé + colonne retirée → **5 tests** tombent ; restauré → 13/13. |
+| Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1318/1318** (124 fichiers, 13 nouveaux) · build 13,71 s / 2 579,36 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (909 exports, 105 de test seul — `MouvementGrandLivre` interne) · `audit:aria` **0** (239 contrôles, 293 boutons). |
+| Reste | pas d'export du grand livre (la balance en a un depuis P123) · pas de lien inverse grand livre → balance (assumé P115). |

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compteParDefaut, videGrandLivre } from "../grandLivreAdresse";
-import { ledgerForAccount } from "../accounting";
+import { mouvementsDuCompte } from "../grandLivreOrdre";
 import { seedDatabase } from "../seed";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -32,14 +32,14 @@ describe("P114 > le compte d'arrivée n'est pas vide", () => {
   it("le défaut d'avant : le premier compte du plan n'a aucun mouvement", () => {
     const { db, codes } = demo();
     expect(codes[0]).toBe("1011");
-    expect(ledgerForAccount(db.entries, codes[0])).toHaveLength(0);
+    expect(mouvementsDuCompte(db.entries, codes[0])).toHaveLength(0);
   });
 
   it("on ouvre sur le premier compte réellement mouvementé", () => {
     const { db, codes, mouvementes } = demo();
     const defaut = compteParDefaut(codes, mouvementes);
     expect(defaut).toBe("1013");
-    expect(ledgerForAccount(db.entries, defaut).length).toBeGreaterThan(0);
+    expect(mouvementsDuCompte(db.entries, defaut).length).toBeGreaterThan(0);
   });
 
   it("sans mouvement du tout, on retombe sur le premier compte du plan", () => {
@@ -77,7 +77,7 @@ describe("P114 > le vide dit ce qu'il manque", () => {
 
   it("sur la démo : le compte 1011 est bien le cas « choisi mais calme »", () => {
     const { db } = demo();
-    const lignes = ledgerForAccount(db.entries, "1011").length;
+    const lignes = mouvementsDuCompte(db.entries, "1011").length;
     expect(lignes).toBe(0);
     expect(videGrandLivre("1011", lignes, 990)!.titre).toContain("1011");
   });

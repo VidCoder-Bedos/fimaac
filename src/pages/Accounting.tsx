@@ -5,7 +5,7 @@ import { useDB } from "../lib/store";
 import { controlerClotureExercice } from "../lib/clotureExercice";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, GroupedTabs, type TabGroupe, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
-import { entryTotals, trialBalance, ledgerForAccount, classTotals, accountSituation } from "../lib/accounting";
+import { entryTotals, trialBalance, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
 import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne, reparerTiersDuCompte, reparerGroupeTiers, setExigerTiers } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
@@ -22,6 +22,7 @@ import { sortRows, compareCodes, type SortState } from "../lib/tableSort";
 import { SortableTh } from "../components/SortableTh";
 import { filtrerBalance, totauxBalance, videBalance } from "../lib/balanceAdressee";
 import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
+import { mouvementsDuCompte, sensSolde, soldeGrandLivre } from "../lib/grandLivreOrdre";
 import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
 import { gesteTableau, prochainIndex } from "../lib/navigationTableau";
 import { comptesAffiches } from "../lib/planComptableVisible";
@@ -962,15 +963,19 @@ function LedgerView({ entries, accounts }: { entries: JournalEntry[]; accounts: 
   const codes = accounts.map((a) => a.code);
   const defaut = compteParDefaut(codes, mouvementes);
   const [acc, choisirCompte] = useFiltreUrl("compte", codes, defaut);
-  const lines = acc ? ledgerForAccount(entries, acc) : [];
+  // P128 — l'ordre est celui du journal (date puis numéro), et chaque ligne
+  // porte le solde du compte après elle : c'est ce qui fait un grand livre.
+  const lines = acc ? mouvementsDuCompte(entries, acc) : [];
   const totalD = lines.reduce((s, l) => s + l.debit, 0);
   const totalC = lines.reduce((s, l) => s + l.credit, 0);
+  const soldeFin = soldeGrandLivre(lines);
+  const sens = sensSolde(soldeFin);
   const vide = videGrandLivre(acc, lines.length, codes.length);
   return (
     <Card className="p-5">
       <SectionHeading
         title="Grand livre"
-        subtitle={acc ? `Mouvements du compte ${acc} — écritures validées, adresse ?compte=${acc}` : "Mouvements par compte (écritures validées)"}
+        subtitle={acc ? `Mouvements du compte ${acc} — ordre du journal, solde courant ; écritures validées, adresse ?compte=${acc}` : "Mouvements par compte (écritures validées)"}
         action={<Select aria-label="Compte du grand livre" value={acc} onChange={(e) => choisirCompte(e.target.value)} className="w-64"><option value="">— Sélectionner —</option>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.label}</option>)}</Select>}
       />
       {lines.length === 0 ? (
@@ -978,10 +983,10 @@ function LedgerView({ entries, accounts }: { entries: JournalEntry[]; accounts: 
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Libellé</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th></tr></thead>
+            <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Date</th><th className="px-3 py-2">N°</th><th className="px-3 py-2">Libellé</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th></tr></thead>
             <tbody>
-              {lines.map((l) => <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2 text-slate-700">{l.label}</td><td className="px-3 py-2 text-right tabular-nums">{l.debit ? fcfa(l.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{l.credit ? fcfa(l.credit) : "—"}</td></tr>)}
-              <tr className="border-t-2 font-bold text-slate-800"><td className="px-3 py-2">Totaux ({lines.length} mouvement{lines.length > 1 ? "s" : ""})</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalD)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalC)}</td></tr>
+              {lines.map((l) => <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2 whitespace-nowrap text-slate-500">{formatDate(l.date)}</td><td className="px-3 py-2 font-mono text-xs text-slate-500">{l.numero}</td><td className="px-3 py-2 text-slate-700">{l.label}</td><td className="px-3 py-2 text-right tabular-nums">{l.debit ? fcfa(l.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{l.credit ? fcfa(l.credit) : "—"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-700">{fcfa(Math.abs(l.solde))} {l.solde === 0 ? "" : l.solde > 0 ? "D" : "C"}</td></tr>)}
+              <tr className="border-t-2 font-bold text-slate-800"><td className="px-3 py-2" colSpan={3}>Totaux ({lines.length} mouvement{lines.length > 1 ? "s" : ""})</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalD)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalC)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(Math.abs(soldeFin))} {sens === "nul" ? "—" : sens === "debiteur" ? "D" : "C"}</td></tr>
             </tbody>
           </table>
         </div>

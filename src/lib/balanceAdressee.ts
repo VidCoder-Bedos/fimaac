@@ -77,3 +77,22 @@ export function videBalance(
     reinitialiser: true,
   };
 }
+
+/**
+ * P131 — Le compte qu'on regardait se retrouve dans la balance.
+ *
+ * Le grand livre s'ouvre depuis la balance (`?compte=401`, P115) ; il n'avait
+ * aucun retour. Le retour pose l'adresse de la classe du compte
+ * (`?onglet=balance&classe=4`) **et garde `compte=401`** : la balance surligne
+ * alors la ligne de ce compte, sans quoi l'aller-retour ferait perdre ce qu'on
+ * cherchait au milieu de cent lignes.
+ *
+ * `compteSurligne` dit seulement ce que l'écran peut honorer : un compte qui
+ * n'apparaît pas dans les lignes affichées n'est **pas** surligné (même règle
+ * que la sélection de P123, qui ne cochant qu'à vue).
+ */
+export function compteSurligne(recu: string, codesAffiches: readonly string[]): string {
+  const voulu = (recu || "").trim();
+  if (!voulu) return "";
+  return codesAffiches.includes(voulu) ? voulu : "";
+}

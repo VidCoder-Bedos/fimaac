@@ -1638,3 +1638,15 @@
 | Gardes | lettrage partiel sortant la ligne entière → **5 rouges** · bouton rebloqué sur écart → **1 rouge** · restauré → 20/20. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1597/1597** (145 fichiers) · build 14,71 s / 2 611,75 kB · `check:conflicts` propre · `audit:dead` **964 exports, 820 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | part partielle invisible au grand livre · FEC sans montant partiel · `autoLetter` n'apparie que des montants égaux · pas de « délettrage partiel ». |
+
+## P151 — La lettre se voit dans le grand livre, et l'export la porte (PR #167)
+| Point | Détail |
+|---|---|
+| Symptôme | Suite de la P150 : le lettrage partiel existait en base, mais `MouvementGrandLivre` ne portait pas `letter`, la colonne n'existait pas à l'écran et l'export du grand livre n'en disait rien. Une ligne soldée et une ligne réglée à 60 % se lisaient pareil. |
+| Décision | **Un mouvement dit s'il est lettré, et de combien.** `lettre` (code) et `lettrePartielle` (montant réglé strictement inférieur à la ligne) ; badge vert pour un lettrage entier, ambre pour un partiel ; export `""`/`A`/`A (60000/100000)`. |
+| Livré | `src/lib/grandLivreOrdre.ts` (champs + `csvGrandLivre` à **8 colonnes**, « Lettrage » entre « Crédit » et « Solde », `lettreEnClair` interne) · `src/pages/Accounting.tsx` (colonne, badge, part, « N lettrée(s) », `colSpan`) · `src/lib/__tests__/lettrageGrandLivre.test.ts` (13 tests) · gardes P129/P146 **réécrites** (7 → 8 colonnes, sélection toujours à 5). |
+| Mesures | Entier → `{A, null}` · partiel → `{B, 60 000}` · non lettré → `{null, null}` · `letteredAmount` égal à la ligne → `null` · ordre et soldes `[100 000, 200 000, 160 000, 210 000]` intacts · CSV colonne 5 = `"A"` / `"B (60000/100000)"` / `""`, solde et sens inchangés · en-têtes de l'écran dans l'ordre · démo : **aucune** ligne lettrée (fait figé par test). |
+| Défauts trouvés | `text-slate-300` (1,48:1) refusé par la garde de contraste → `slate-500` · `lettreEnClair` exporté pour rien (106 > 105) → **interne** · la démo n'a aucun lettrage → constat figé. |
+| Gardes | export sans la part + lettrage complet déclaré partiel + badge unique → **5 rouges** ; restauré → 13/13. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1610/1610** (146 fichiers) · build 11,88 s / 2 612,71 kB · `check:conflicts` propre · `audit:dead` **965 exports, 820 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0** · contraste **0**. |
+| Reste | FEC sans la part lettrée · démo sans aucun lettrage · export de sélection toujours à 5 colonnes (décision P146) · pas de filtre par lettre. |

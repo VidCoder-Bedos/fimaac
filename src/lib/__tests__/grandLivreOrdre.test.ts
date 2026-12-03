@@ -146,15 +146,15 @@ describe("P128 > l'écran câble l'ordre et le solde (garde de source)", () => {
 describe("P129 > le grand livre s'exporte tel qu'il se lit", () => {
   const mouvements = mouvementsDuCompte(ecritures, "401");
 
-  it("l'en-tête nomme les sept colonnes, dans l'ordre de l'écran", () => {
-    expect(csvGrandLivre([])).toBe('"Date";"N°";"Libellé";"Débit";"Crédit";"Solde";"Sens"');
+  it("l'en-tête nomme les huit colonnes, dans l'ordre de l'écran (P151 : le lettrage)", () => {
+    expect(csvGrandLivre([])).toBe('"Date";"N°";"Libellé";"Débit";"Crédit";"Lettrage";"Solde";"Sens"');
   });
 
   it("une ligne par mouvement, dans l'ordre du journal", () => {
     const lignes = csvGrandLivre(mouvements).split("\n");
     expect(lignes).toHaveLength(4);
-    expect(lignes[1]).toBe('"2026-01-15";"1";"Ligne l1";"1000000";"0";"1000000";"D"');
-    expect(lignes[3]).toBe('"2026-03-31";"3";"Ligne l3";"0";"400000";"100000";"D"');
+    expect(lignes[1]).toBe('"2026-01-15";"1";"Ligne l1";"1000000";"0";"";"1000000";"D"');
+    expect(lignes[3]).toBe('"2026-03-31";"3";"Ligne l3";"0";"400000";"";"100000";"D"');
   });
 
   it("le solde part signé, le sens part en clair", () => {

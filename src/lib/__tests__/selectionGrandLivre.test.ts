@@ -93,7 +93,7 @@ describe("P146 — ce que l'export d'une sélection contient", () => {
     expect(lignesCsv[3]).toBe('"2026-05-02";"OD-003";"Rectification";"0";"5000"');
   });
 
-  it("hors sélection, l'export du compte garde ses sept colonnes et son solde", () => {
+  it("hors sélection, l'export du compte garde ses huit colonnes et son solde", () => {
     const compte = csvGrandLivre(LIGNES).split("\n")[0];
     expect(compte).toContain('"Solde"');
     expect(compte).toContain('"Sens"');
@@ -154,7 +154,9 @@ describe("P146 — sur la démonstration", () => {
       expect(r.affiches).toBe(ids.length);
       // L'export de la sélection n'a jamais plus de colonnes que l'export du compte.
       expect(csvGrandLivreCoches(lignes).split("\n")[0].split(";")).toHaveLength(5);
-      expect(csvGrandLivre(lignes).split("\n")[0].split(";")).toHaveLength(7);
+      // P151 — le lettrage ajoute une colonne au grand livre du compte (8), la
+      // sélection reste à 5 : elle n'emporte ni solde ni lettrage.
+      expect(csvGrandLivre(lignes).split("\n")[0].split(";")).toHaveLength(8);
       verifie += 1;
     }
     expect(verifie).toBeGreaterThan(0);

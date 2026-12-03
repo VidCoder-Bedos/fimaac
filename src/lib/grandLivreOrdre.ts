@@ -21,6 +21,12 @@
  *
  * P144 — chaque mouvement porte aussi l'**écriture** qui le contient : c'est
  * elle que la touche Entrée ouvre depuis la ligne, comme dans le journal.
+ *
+ * P151 — chaque mouvement dit enfin s'il est **lettré**, et de combien. La P150
+ * a rendu le lettrage partiel explicite (une ligne lettrée à 60 % reste ouverte
+ * de 40 %), mais le grand livre ne montrait rien : une ligne « soldée » et une
+ * ligne « à moitié soldée » se lisaient pareil. La lettre voyage donc avec le
+ * mouvement, avec le montant lettré quand il est partiel.
  */
 import type { JournalEntry } from "./types";
 
@@ -37,6 +43,13 @@ export interface MouvementGrandLivre {
   credit: number;
   /** Solde du compte après ce mouvement : positif = débiteur. */
   solde: number;
+  /** Code de lettrage de la ligne, `null` si elle n'est pas lettrée (P151). */
+  lettre: string | null;
+  /**
+   * Montant réellement lettré quand le lettrage est **partiel** (P150),
+   * `null` pour un lettrage entier ou une ligne non lettrée.
+   */
+  lettrePartielle: number | null;
 }
 
 /** Les mouvements d'un compte, dans l'ordre du journal, solde courant compris. */
@@ -49,7 +62,18 @@ export function mouvementsDuCompte(entries: readonly JournalEntry[], accountCode
     for (const l of e.lines) {
       if (l.accountId !== accountCode) continue;
       lignes.push({
-        mouvement: { id: l.id, entryId: e.id, date: e.date, numero: e.number, label: l.label, debit: l.debit, credit: l.credit },
+        mouvement: {
+          id: l.id,
+          entryId: e.id,
+          date: e.date,
+          numero: e.number,
+          label: l.label,
+          debit: l.debit,
+          credit: l.credit,
+          lettre: l.letter || null,
+          // Une partielle est un montant strictement inférieur à la ligne.
+          lettrePartielle: l.letter && l.letteredAmount && l.letteredAmount < Math.abs(l.debit - l.credit) ? l.letteredAmount : null,
+        },
         rang: rang++,
       });
     }
@@ -79,7 +103,7 @@ export function sensSolde(solde: number): "debiteur" | "crediteur" | "nul" {
   return "nul";
 }
 
-const ENTETE_GRAND_LIVRE = ["Date", "N°", "Libellé", "Débit", "Crédit", "Solde", "Sens"];
+const ENTETE_GRAND_LIVRE = ["Date", "N°", "Libellé", "Débit", "Crédit", "Lettrage", "Solde", "Sens"];
 const cellule = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
 
 /**
@@ -94,9 +118,20 @@ const cellule = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
 export function csvGrandLivre(mouvements: readonly MouvementGrandLivre[]): string {
   const entete = ENTETE_GRAND_LIVRE.map(cellule).join(";");
   const corps = mouvements.map((m) =>
-    [m.date, m.numero, m.label, m.debit, m.credit, m.solde, sensSolde(m.solde) === "nul" ? "—" : sensSolde(m.solde) === "debiteur" ? "D" : "C"]
+    [m.date, m.numero, m.label, m.debit, m.credit, lettreEnClair(m), m.solde, sensSolde(m.solde) === "nul" ? "—" : sensSolde(m.solde) === "debiteur" ? "D" : "C"]
       .map(cellule)
       .join(";"),
   );
   return [entete, ...corps].join("\n");
+}
+
+/**
+ * La lettre telle qu'elle s'écrit : vide, le code seul, ou le code **et** la part
+ * quand le lettrage est partiel — « A (60000/100000) ». Un export qui n'écrirait
+ * que « A » ferait passer une ligne à moitié lettrée pour une ligne soldée.
+ */
+function lettreEnClair(m: Pick<MouvementGrandLivre, "lettre" | "lettrePartielle" | "debit" | "credit">): string {
+  if (!m.lettre) return "";
+  if (m.lettrePartielle === null) return m.lettre;
+  return `${m.lettre} (${m.lettrePartielle}/${Math.abs(m.debit - m.credit)})`;
 }

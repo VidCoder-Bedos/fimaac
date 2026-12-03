@@ -8,7 +8,7 @@ import { addMission, addTask, setTaskMission, setTaskStatus } from "../lib/actio
 import { formatDate } from "../lib/format";
 import type { Task } from "../lib/types";
 import { libelleDossier, raisonVideMissions, raisonVideTaches } from "../lib/videMissions";
-import { missionCompatible, missionDeTache, missionsDuDossier, resumeTachesDeMission, tachesDeMission } from "../lib/rattachementTache";
+import { ecartProgression, missionCompatible, missionDeTache, missionsDuDossier, resumeTachesDeMission, tachesDeMission } from "../lib/rattachementTache";
 
 export default function Missions() {
   const db = useDB();
@@ -55,11 +55,16 @@ export default function Missions() {
               const sesTaches = tachesDeMission(tasks, m.id);
               const resume = resumeTachesDeMission(sesTaches);
               const ouverte = missionOuverte === m.id;
+              // P169 — la progression déclarée est confrontée aux tâches faites.
+              const progression = ecartProgression(m.progress, sesTaches);
               return (
                 <div key={m.id} className="rounded-xl border border-slate-100 p-4">
                   <div className="flex items-center justify-between"><p className="font-bold text-slate-800">{m.title}</p><StatusBadge status={m.status} /></div>
                   <p className="text-xs text-slate-500">{libelleDossier(m.companyId, c?.name)} · {m.type} · {formatDate(m.dueDate)}</p>
                   <div className="mt-2 flex items-center gap-2"><ProgressBar value={m.progress} tone="violet" /><span className="text-xs font-semibold text-slate-500">{m.progress}%</span></div>
+                  {progression.phrase && (
+                    <p className="mt-1 text-xs text-amber-700">{progression.phrase}</p>
+                  )}
                   {resume.totales === 0 ? (
                     <p className="mt-2 text-xs text-slate-500">{resume.phrase} — une tâche se rattache depuis la liste des tâches.</p>
                   ) : (

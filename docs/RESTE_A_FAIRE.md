@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #184.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #185.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -173,6 +173,7 @@
 | P166 | **Le second dossier de la démonstration a ses tiers** : `Distribution Golfe SARL` avait 0 tiers — plan des tiers vide, sélecteur de saisie vide ; il porte désormais 6 tiers nommés (3 clients `4111`, 3 fournisseurs `4011`), codes propres au dossier, **aucune écriture ajoutée** (dossier 1 : 102 écritures, 9 tiers) | #182 |
 | P167 | **Une tâche se rattache à une mission, même après coup** : `missionId` ne s'écrivait qu'à la création — impossible de rattacher une tâche existante, de la détacher ou de corriger une mauvaise mission ; `setTaskMission` refuse la mission d'un autre dossier ou une tâche de cabinet (refus nommés), détache toujours, trace `AFFECT_TASK_MISSION` et ne trace rien quand rien ne change ; un sélecteur par tâche dans l'écran Missions | #183 |
 | P168 | **Une mission s'ouvre sur ses tâches** : la carte affichait « 1 tâche(s) » et rien ne permettait de les voir (`tachesDeMission` n'était lue que pour ce nombre) ; un bouton `aria-expanded` déplie la liste (une seule à la fois), chaque tâche porte son état et son échéance, et le résumé s'accorde en français (« 3 tâches · 2 terminées · 1 à faire ») | #184 |
+| P169 | **La progression d'une mission ne contredit pas ses tâches en silence** : `progress` est saisi et n'était confronté à rien — la démonstration affichait 60 %, 10 % et 40 % avec **zéro** tâche terminée ; l'écart est désormais calculé et **nommé** sous la barre (« 60 % déclaré · 0 % fait selon les tâches — l'écart est nommé, pas corrigé »), jamais corrigé, et silence quand les deux se valent | #185 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

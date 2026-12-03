@@ -38,11 +38,35 @@ export function scoreConformite(parts: PartsScore): number | null {
   return Math.round(parts.coherence * 0.6 + parts.normative * 0.3 + scoreAnomalies(parts.anomalies) * 0.1);
 }
 
-/** La moyenne des dossiers **évalués** ; `null` si aucun ne l'est. */
-export function scoreMoyen(scores: readonly (number | null)[]): number | null {
-  const evalues = scores.filter((s): s is number => s !== null);
+/**
+ * P158 — un dossier du portefeuille pèse ce qu'il comptabilise.
+ *
+ * Avant : la moyenne était **arithmétique** — 2 écritures pesaient autant que
+ * 2 000. Mesuré sur un portefeuille de deux dossiers (100 % sur 2 écritures,
+ * 20 % sur 2 000), l'écran annonçait « 60 % » alors qu'un millier d'écritures
+ * sur mille deux étaient non conformes.
+ *
+ * Règle : **une moyenne de portefeuille dit ce qu'elle pèse** — elle est
+ * pondérée par le nombre d'écritures évaluées, et l'écran nomme le poids.
+ */
+interface ScorePondere {
+  score: number | null;
+  ecritures: number;
+}
+
+/** Écritures réellement pesées dans la moyenne (les dossiers sans score sortent). */
+export function poidsMoyenne(dossiers: readonly ScorePondere[]): number {
+  return dossiers
+    .filter((d): d is ScorePondere & { score: number } => d.score !== null && d.ecritures > 0)
+    .reduce((t, d) => t + d.ecritures, 0);
+}
+
+/** La moyenne **pondérée par les écritures** des dossiers évalués ; `null` si aucun. */
+export function scoreMoyen(dossiers: readonly ScorePondere[]): number | null {
+  const evalues = dossiers.filter((d): d is ScorePondere & { score: number } => d.score !== null && d.ecritures > 0);
   if (evalues.length === 0) return null;
-  return Math.round(evalues.reduce((t, s) => t + s, 0) / evalues.length);
+  const poids = poidsMoyenne(evalues);
+  return Math.round(evalues.reduce((t, d) => t + d.score * d.ecritures, 0) / poids);
 }
 
 /** Ce que l'écran écrit : un pourcentage, ou le tiret de ce qui n'existe pas. */

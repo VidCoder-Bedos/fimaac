@@ -10,7 +10,7 @@ import { usePortfolioCoherence, useLiveCoherence } from "../lib/liveCoherence";
 import { seuilInk } from "../lib/palette";
 import { useOngletUrl } from "../lib/useOngletUrl";
 import { estConformeDossier, raisonAnomalies, raisonPortefeuilleVide } from "../lib/raisonConformite";
-import { libelleScore, scoreMoyen } from "../lib/scoreDossier";
+import { libelleScore, poidsMoyenne, scoreMoyen } from "../lib/scoreDossier";
 
 /** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
 const ONGLETS: string[] = ["coherence", "normatif", "anomalies"];
@@ -24,7 +24,11 @@ export default function ConformityWorkshop() {
   const companies = companiesForUser(db, user);
   // P130 — la moyenne ne porte que sur les dossiers **évalués** : un dossier sans
   // écriture n'a pas de score et ne peut pas tirer la moyenne vers le haut.
-  const avgScore = scoreMoyen(portfolio.map((p) => p.score));
+  // P158 — la moyenne pèse ce que les dossiers comptabilisent : un dossier de
+  // 2 écritures ne tire plus la moyenne autant qu'un dossier de 2 000.
+  const dossiers = portfolio.map((p) => ({ score: p.score, ecritures: p.entries }));
+  const avgScore = scoreMoyen(dossiers);
+  const poidsAverage = poidsMoyenne(dossiers);
   // P120 — un dossier sans écriture n'est pas « conforme » : ses contrôles passent
   // sur le vide. Le compteur l'exclut, et la carte le dit.
   const conforme = portfolio.filter((p) => estConformeDossier({ entries: p.entries, score: p.score, issues: p.issues })).length;
@@ -37,10 +41,16 @@ export default function ConformityWorkshop() {
       <div className="mb-5 flex items-center gap-2"><Radio size={16} className="text-emerald-700 live-dot" /><div><h2 className="text-xl font-black tracking-tight text-slate-900">Atelier de conformité & cohérence</h2><p className="text-sm text-slate-500">Évaluation découplée par entreprise · cohérence recalculée en direct</p></div></div>
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard title="Entreprises" value={String(portfolio.length)} icon={<ShieldCheck size={18} />} tone="indigo" />
-        <StatCard title="Score moyen" value={libelleScore(avgScore)} icon={<Activity size={18} />} tone={avgScore !== null && avgScore >= 80 ? "emerald" : "amber"} />
+        <StatCard title="Score moyen pondéré" value={libelleScore(avgScore)} icon={<Activity size={18} />} tone={avgScore !== null && avgScore >= 80 ? "emerald" : "amber"} />
         <StatCard title="Conformes" value={String(conforme)} icon={<CheckCircle2 size={18} />} tone="emerald" />
         <StatCard title="Anomalies critiques" value={String(critiques)} icon={<AlertTriangle size={18} />} tone={critiques ? "rose" : "emerald"} />
       </div>
+      {avgScore !== null && (
+        <p className="-mt-3 mb-5 text-xs text-slate-500">
+          Moyenne pondérée par les écritures : <strong className="text-slate-700">{poidsAverage.toLocaleString("fr-FR")}</strong> écritures évaluées
+          — un dossier de 2 écritures ne pèse pas comme un dossier de 2 000.
+        </p>
+      )}
       {!current ? (
         portfolio.length === 0 ? (
           <EmptyState icon={<ShieldCheck />} title={videPortefeuille.titre} description={videPortefeuille.description} />

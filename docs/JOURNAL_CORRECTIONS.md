@@ -1747,3 +1747,14 @@
 | Gardes | trace retirée + réserve rendue inconditionnelle → **6 rouges** ; restauré → 8/8. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1657/1657** (150 fichiers) · `npm run verify` vert · build 13,76 s / 2 619,83 kB · `audit:dead` **969 / 825 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | traces démo **non chaînées** (`seq`/`prevHash`/`hash` absents) · aucun exemple de **délettrage** · date = celle du règlement seulement · codes tracés une seule fois (cas ambigu non montré). |
+
+## P161 — Un relevé dit d'où il part et ce qu'il totalise (PR #177)
+| Point | Détail |
+|---|---|
+| Symptôme | `csvGrandLivre` écrivait huit colonnes et rien d'autre : un fichier relu hors de l'écran affichait « Solde 1 350 000 D » sans dire si le compte partait de zéro ou de deux millions. Ni solde d'ouverture, ni total du débit, ni total du crédit. L'export ne se vérifiait pas lui-même. |
+| Décision | **Un relevé dit d'où il part et ce qu'il totalise.** Ligne « Solde d'ouverture » avant les mouvements, ligne « Totaux (N mouvements) » à la fin (débit, crédit, solde final, sens). L'ouverture se **déduit** du premier mouvement (`solde − (débit − crédit)`) : une valeur saisie pourrait contredire la ligne qui la suit. Export vide = en-tête seul. La sélection cochée (P146) reste sans solde ni totaux. |
+| Livré | `src/lib/grandLivreOrdre.ts` · `src/pages/Accounting.tsx` (sous-titre + infobulle) · `src/lib/__tests__/grandLivreReleve.test.ts` (9 tests) · gardes P129/P151 recalées. |
+| Mesures | démo `4111` : ouverture `0 D`, `Totaux (4 mouvements)`, solde final `1 350 000 D` · `RELEVE` de test : ouverture `1 200 000 D`, débit `400 000`, crédit `250 000`, final `1 350 000 D` · créditeur → `C`, nul → `—` · `1 mouvement` au singulier · export vide : 1 ligne · sélection : ni ouverture ni totaux. |
+| Gardes | ouverture forcée à `0` + totaux supprimés → **6 rouges** ; restauré → 9/9 et 33/33. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1666/1666** (151 fichiers) · `npm run verify` vert · build 14,34 s / 2 620,23 kB · `audit:dead` **969 / 825 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | ouverture = celle de la **fenêtre** filtrée, pas de l'exercice · totaux sur les lignes affichées seulement · CSV `;` sans en-tête de dossier · pas de rappel du montant de ligne dans la colonne de lettrage. |

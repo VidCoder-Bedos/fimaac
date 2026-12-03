@@ -151,15 +151,16 @@ describe("P129 > le grand livre s'exporte tel qu'il se lit", () => {
   });
 
   it("une ligne par mouvement, dans l'ordre du journal", () => {
+    // En-tête, solde d'ouverture, trois mouvements, totaux (P161).
     const lignes = csvGrandLivre(mouvements).split("\n");
-    expect(lignes).toHaveLength(4);
-    expect(lignes[1]).toBe('"2026-01-15";"1";"Ligne l1";"1000000";"0";"";"1000000";"D"');
-    expect(lignes[3]).toBe('"2026-03-31";"3";"Ligne l3";"0";"400000";"";"100000";"D"');
+    expect(lignes).toHaveLength(6);
+    expect(lignes[2]).toBe('"2026-01-15";"1";"Ligne l1";"1000000";"0";"";"1000000";"D"');
+    expect(lignes[4]).toBe('"2026-03-31";"3";"Ligne l3";"0";"400000";"";"100000";"D"');
   });
 
   it("le solde part signé, le sens part en clair", () => {
     const credit = mouvementsDuCompte([ecriture("x", "1", "2026-01-01", [ligne("x1", "401", 0, 750_000)])], "401");
-    const derniere = csvGrandLivre(credit).split("\n")[1];
+    const derniere = csvGrandLivre(credit).split("\n")[2];
     expect(derniere).toContain('"-750000";"C"');
   });
 
@@ -168,7 +169,7 @@ describe("P129 > le grand livre s'exporte tel qu'il se lit", () => {
       [ecriture("n", "1", "2026-01-01", [ligne("n1", "401", 100, 100)])],
       "401",
     );
-    expect(csvGrandLivre(nul).split("\n")[1]).toContain('"0";"—"');
+    expect(csvGrandLivre(nul).split("\n")[2]).toContain('"0";"—"');
   });
 
   it("un libellé à guillemets ne casse pas le fichier", () => {
@@ -176,7 +177,7 @@ describe("P129 > le grand livre s'exporte tel qu'il se lit", () => {
       [ecriture("p", "1", "2026-01-01", [{ ...ligne("p1", "401", 10, 0), label: 'Fournisseur "divers"' }])],
       "401",
     );
-    expect(csvGrandLivre(piege).split("\n")[1]).toContain('"Fournisseur ""divers"""');
+    expect(csvGrandLivre(piege).split("\n")[2]).toContain('"Fournisseur ""divers"""');
   });
 
   it("aucun mouvement : l'en-tête seul, pas un fichier tronqué", () => {

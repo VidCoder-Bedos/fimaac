@@ -183,9 +183,21 @@ export function rapportTexte({ anomalies, compte }) {
   return lignes.join("\n");
 }
 
+/** P155 — `--dir` : auditer un dépôt fabriqué (la sortie en échec se prouve). */
+const dossierAudite = () => {
+  const i = process.argv.indexOf("--dir");
+  return i >= 0 ? resolve(process.argv[i + 1]) : undefined;
+};
+
 const direct = process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname);
 if (direct) {
-  const audit = auditerNomsAccessibles();
+  const audit = auditerNomsAccessibles(dossierAudite());
   if (process.argv.includes("--json")) console.log(JSON.stringify(audit, null, 2));
   else console.log(rapportTexte(audit));
+  // P155 — un audit qui ne peut pas échouer n'audite rien : il sort en échec
+  // dès la première anomalie, pour que `npm run verify` s'arrête là.
+  if (audit.anomalies.length > 0) {
+    console.error(`audit:aria — ${audit.anomalies.length} anomalie(s) : nommer ce qui se lit, sinon l'écran est muet.`);
+    process.exit(1);
+  }
 }

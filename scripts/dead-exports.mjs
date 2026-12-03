@@ -136,9 +136,25 @@ export function rapportTexte({ resultat, compte }, seulementMorts = false) {
   return lignes.join("\n");
 }
 
+/** P155 — `--dir` : auditer un dépôt fabriqué (la sortie en échec se prouve). */
+const dossierAudite = () => {
+  const i = process.argv.indexOf("--dir");
+  return i >= 0 ? resolve(process.argv[i + 1]) : undefined;
+};
+
 const direct = process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname);
 if (direct) {
-  const analyse = analyserExports();
+  const analyse = analyserExports(dossierAudite());
   if (process.argv.includes("--json")) console.log(JSON.stringify(analyse.resultat, null, 2));
   else console.log(rapportTexte(analyse, process.argv.includes("--morts")));
+  // P155 — deux cas doivent faire échouer la vérification : un export que
+  // personne n'utilise (promesse morte) et un `export` inutile (le mot promet
+  // quelque chose que le fichier n'offre pas). L'export de test seul reste
+  // compté, mais il est vivant : il ne fait pas échouer.
+  const morts = analyse.compte.mort;
+  const inutiles = analyse.compte.interne;
+  if (morts > 0 || inutiles > 0) {
+    console.error(`audit:dead — ${morts} export(s) mort(s), ${inutiles} export(s) inutile(s) : supprimer ou rendre interne.`);
+    process.exit(1);
+  }
 }

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #170.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #171.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -159,6 +159,7 @@
 | P152 | **Le dossier de démonstration est lettré** : une paire entière (`A`) et une paire partielle (`P`, 300 000 sur 590 000), retrouvées par référence, équilibrées — elles montrent la colonne du grand livre sans déplacer un franc d'encours | #168 |
 | P153 | **Le dossier de démonstration a une note annexe saisie** : `NOTE_23` (effectif moyen) complète, datée, attribuée — la liasse la calcule depuis la saisie (`entered`, `enteredAt`) et la phrase de complétion progresse d'une note | #169 |
 | P154 | **La règle qui calcule est celle qui est annoncée** : `computeTax` reçoit la règle résolue, la version de l'exercice décide (versions futures écartées et nommées), les déclarations IS/TVA passent la règle annoncée, et un dossier sans impôt n'affiche plus de détail chiffré | #170 |
+| P155 | **Un audit qui ne peut pas échouer n'audite rien** : `audit:aria` et `audit:dead` sortaient toujours en 0 et aucun audit n'était dans `verify` — les deux échouent désormais sur ce qu'ils dénoncent, les trois sont branchés **avant** Vitest, et `--dir` permet de prouver la sortie en échec sur un dépôt fabriqué | #171 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -476,6 +477,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     l'importation. Reste : les **country packs** (taux, plan comptable, devise).
 
 ## 4. Qualité technique (audit §F)
+
+> Les trois audits (`audit:dead`, `audit:aria`, `audit:tables`) sont **branchés**
+> dans `npm run verify` et **échouent** sur ce qu'ils dénoncent depuis la P155.
+> Reste : aucune CI ne lance `verify` sur une PR.
 
 18. ~~**Numérotation des pièces**~~ — **fait (PR #20)** : séquence reprise après
     le maximum du journal, unicité vérifiée, extournes exclues, contrôle

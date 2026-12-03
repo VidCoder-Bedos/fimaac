@@ -99,9 +99,16 @@ export function analyserTables(dossier = join(ROOT, "src")) {
   };
 }
 
+/** P155 — `--dir` : auditer un dépôt fabriqué (la sortie en échec se prouve). */
+const dossierAudite = () => {
+  const i = process.argv.indexOf("--dir");
+  return i >= 0 ? resolve(process.argv[i + 1]) : undefined;
+};
+
 const invocationDirecte = process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname);
 if (invocationDirecte) {
-  const r = analyserTables();
+  const racineAuditee = dossierAudite();
+  const r = analyserTables(racineAuditee ? join(racineAuditee, "src") : undefined);
   if (process.argv.includes("--json")) {
     console.log(JSON.stringify(r, null, 2));
   } else {

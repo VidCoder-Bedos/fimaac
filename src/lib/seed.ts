@@ -32,6 +32,7 @@ import { attribuerTiersDemo } from "./tiersDemo";
 import { hashPassword } from "./hash";
 import { uid } from "./format";
 import { statutDepuisConfiance } from "./ocr";
+import { resumerLettrage } from "./lettrageTrace";
 
 const NOW = () => new Date().toISOString();
 const YEAR = new Date().getFullYear();
@@ -736,17 +737,46 @@ export function seedDatabase(): DBState {
   const lettrer = (reference: string, compte: string) => {
     for (const e of allEntries) {
       if (e.reference !== reference) continue;
-      for (const l of e.lines) if (l.accountId === compte) return l;
+      for (const l of e.lines) if (l.accountId === compte) return { entry: e, line: l };
     }
     return null;
   };
+  /**
+   * P160 — un lettrage de démonstration **se date comme un vrai**.
+   *
+   * La P152 avait lettré deux paires en écrivant directement sur les lignes :
+   * la démonstration montrait donc quatre lignes portant un code `EcritureLet`
+   * sans qu'aucune trace d'audit ne dise quand, ni par qui. Mesure : l'export
+   * FEC du dossier de démonstration annonçait « 4 ligne(s) lettrée(s) ; 0
+   * datée(s) » — la démonstration produisait elle-même l'écart qu'elle prétend
+   * expliquer. Le lettrage réel écrit une trace `LETTER` (P138) : la
+   * démonstration fait pareil, à la date du règlement qui solde la pièce.
+   */
   const paire = (refA: string, refB: string, compte: string, code: string, montant?: number) => {
+    const refs: { entryId: string; lineId: string }[] = [];
+    let dateLettrage = "";
     for (const ref of [refA, refB]) {
-      const l = lettrer(ref, compte);
-      if (!l) continue;
-      l.letter = code;
-      l.letteredAmount = montant ?? null;
+      const trouve = lettrer(ref, compte);
+      if (!trouve) continue;
+      trouve.line.letter = code;
+      trouve.line.letteredAmount = montant ?? null;
+      refs.push({ entryId: trouve.entry.id, lineId: trouve.line.id });
+      // Le lettrage se fait quand la pièce est soldée : la date du règlement.
+      if (ref === refB) dateLettrage = trouve.entry.date;
     }
+    if (refs.length === 0) return;
+    auditLogs.push({
+      id: uid(),
+      userId: accountant.id,
+      organizationId: cabinet.id,
+      action: "LETTER",
+      entity: "JournalEntryLine",
+      entityId: code,
+      before: null,
+      after: resumerLettrage(code, refs),
+      ip: "127.0.0.1",
+      createdAt: `${dateLettrage || `${YEAR}-01-01`}T10:30:00.000Z`,
+    });
   };
   paire("FAC-1001", "VIR-20252", "4111", "A");
   paire("FF-5050", "VIR-20251", "4011", "P", 300_000);

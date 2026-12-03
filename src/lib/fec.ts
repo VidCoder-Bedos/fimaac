@@ -312,7 +312,12 @@ export function buildFec(
       level: lignesLettrees === 0 || lignesLettreesDatees === lignesLettrees ? "ok" : "warning",
       detail: lignesLettrees === 0
         ? "Aucune ligne lettrée dans le périmètre : rien à dater."
-        : `${lignesLettrees} ligne(s) lettrée(s) ; ${lignesLettreesDatees} datée(s) (${lignesDateesParTrace} par la trace de leur propre ligne, ${lignesLettreesDatees - lignesDateesParTrace} par un code de lettrage unique), ${lignesLettrees - lignesLettreesDatees} sans date (code réutilisé ou historique${lettres.codesAmbigus.length ? ` : ${lettres.codesAmbigus.slice(0, 5).join(", ")}` : ""}) — le code est exporté, la date reste vide.`,
+        // P160 — la phrase ne dit « la date reste vide » que s'il en manque une :
+        // un dossier entièrement daté portait la réserve quand même.
+        : `${lignesLettrees} ligne(s) lettrée(s) ; ${lignesLettreesDatees} datée(s) (${lignesDateesParTrace} par la trace de leur propre ligne, ${lignesLettreesDatees - lignesDateesParTrace} par un code de lettrage unique)`
+          + (lignesLettrees === lignesLettreesDatees
+            ? " — chaque ligne lettrée porte sa date de lettrage."
+            : `, ${lignesLettrees - lignesLettreesDatees} sans date (code réutilisé ou historique${lettres.codesAmbigus.length ? ` : ${lettres.codesAmbigus.slice(0, 5).join(", ")}` : ""}) — le code est exporté, la date reste vide.`),
     },
   ];
 

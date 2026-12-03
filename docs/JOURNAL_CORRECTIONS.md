@@ -1736,3 +1736,14 @@
 | Gardes | ajout seul (plus de décochage) + bouton retiré → **2 rouges** ; restauré → 22/22. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1649/1649** (149 fichiers) · `npm run verify` vert · build 14,07 s / 2 619,44 kB · `audit:dead` **969 / 825 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | geste disponible **seulement** dans le grand livre (journal et balance cochent encore ligne par ligne) · aucun raccourci clavier (Maj+clic) · sélection volatile. |
+
+## P160 — Le lettrage de la démonstration est daté comme un vrai (PR #176)
+| Point | Détail |
+|---|---|
+| Symptôme | La P152 avait lettré deux paires **en écrivant sur les lignes**, sans trace d'audit. Mesure sur le FEC du dossier démo : « 4 ligne(s) lettrée(s) ; **0 datée(s)** … 4 sans date (code réutilisé ou historique) — le code est exporté, la date reste vide », contrôle en `warning`. La démonstration produisait l'écart qu'elle prétend expliquer. Second défaut : la phrase du contrôle portait **toujours** la réserve, même quand tout était daté. |
+| Décision | **Une démonstration lettre comme le produit lettre : avec une trace, datée.** `paire()` écrit une trace `LETTER` par code, à la date du règlement qui solde la pièce, nommant ses lignes (P138). Le contrôle du FEC ne réserve « la date reste vide » que s'il manque une date. |
+| Livré | `src/lib/seed.ts` · `src/lib/fec.ts` · `src/lib/__tests__/demoLettrageDate.test.ts` (8 tests dont un contrôle négatif). |
+| Mesures | 2 traces `LETTER` (`A`, `P`), `texteSansRefs` = « 2 ligne(s) lettrées : A » · dates `A: 2026-01-28`, `P: 2026-01-25`, aucun code ambigu · FEC : `FAC-1001`/`VIR-20252` sur `4111` → `A` + `20260128`, `FF-5050`/`VIR-20251` sur `4011` → `P` + `20260125` · contrôle « 4 lettrée(s) ; 4 datée(s) … chaque ligne lettrée porte sa date de lettrage », niveau **ok** · sans les traces : « 0 datée(s) », réserve, **warning**. |
+| Gardes | trace retirée + réserve rendue inconditionnelle → **6 rouges** ; restauré → 8/8. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1657/1657** (150 fichiers) · `npm run verify` vert · build 13,76 s / 2 619,83 kB · `audit:dead` **969 / 825 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | traces démo **non chaînées** (`seq`/`prevHash`/`hash` absents) · aucun exemple de **délettrage** · date = celle du règlement seulement · codes tracés une seule fois (cas ambigu non montré). |

@@ -132,8 +132,11 @@ describe("P134 > l'échéancier passe par la compensation (garde de source)", ()
   const ledger = lire("src/lib/ledger.ts");
 
   it("les restes viennent de la fonction pure de P133", () => {
-    expect(ledger).toContain("for (const reste of compenserOuverts(pieces.map((p) => p.ouvert)))");
-    expect(ledger).toContain("amount: reste.montant");
+    // P149 — l'échéancier ne compense plus lui-même : il lit les pièces ouvertes
+    // du moteur commun, qui porte numéro et libellé.
+    expect(ledger).toContain("for (const { tier, pieces } of encoursParTiers(entries, tiers, now))");
+    expect(ledger).toContain("amount: p.montant");
+    expect(lire("src/lib/encoursOuverts.ts")).toContain("const restes = compenserOuverts(pieces.map((p) => p.ouvert));");
   });
 
   it("plus aucune somme de lignes non compensées", () => {

@@ -1616,3 +1616,14 @@
 | Gardes | `aria-label` retiré d'un tableau + un `scope` retiré → script **exit 1 / 2 anomalies**, test **4 rouges** ; restauré → 0 anomalie, 6/6. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1561/1561** (143 fichiers) · build 11,94 s / 2 609,29 kB (gzip 740,67) · `check:conflicts` propre · `audit:dead` **959 exports, 815 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** (249 contrôles, 303 boutons) · `audit:tables` **0 anomalie**. |
 | Reste | `<thead>` absent de quatre écrans · la liasse n'offre pas de sélection (décision du lot) · `audit:tables` hors de `verify`/CI. |
+
+## P149 — Un seul calcul d'encours, deux présentations (PR #165)
+| Point | Détail |
+|---|---|
+| Symptôme | Promesse 16 : `agedBalance` et `echeancier` parcouraient chacun les écritures, filtraient, compensaient et projetaient. Les règles P132 (échéance du tiers) et P133 (compensation FIFO) étaient écrites **deux fois**, et aucune assertion ne comparait les deux totaux : les écrans pouvaient diverger en silence. |
+| Décision | **Un encours se calcule une fois ; ce qui change, c'est la présentation.** Le moteur rend les pièces ouvertes avec leur identité, leur échéance, leur reste **signé** et leur retard ; la balance âgée en fait des tranches, l'échéancier une liste triée. |
+| Livré | `src/lib/encoursOuverts.ts` (`encoursParTiers`) · `src/lib/ledger.ts` (`agedBalance`/`echeancier` deviennent des projections, plus de boucle sur `entries` ni de `compenserOuverts`) · `src/lib/__tests__/encoursOuverts.test.ts` (16 tests) · gardes P132/P133/P134 **réécrites** vers le moteur. |
+| Mesures | Client : 1 pièce, reste 60 000, échéance 09/02, retard 70 j · fournisseur : −50 000 · lettrée et brouillon exclues · par tiers `total` balance = somme échéancier, nombre de pièces identique · globalement mêmes sommes · tranches `[0,0,0,60 000]` = total · échéancier `days = −70` (restants) contre balance `days = 70` (retard) · démo : coïncidence vérifiée sur **toutes** les fiches, somme non nulle. |
+| Gardes | moteur ignorant `line.letter` + sens des jours inversé → **8 rouges** ; restauré → 16/16 et 77/77 sur les six fichiers d'encours. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1577/1577** (144 fichiers) · build 12,00 s / 2 609,32 kB · `check:conflicts` propre · `audit:dead` **961 exports, 817 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | échéancier plat (pas de regroupement par fiche) · pas de pièces lettrées dans le moteur · la balance âgée ne nomme pas la pièce qui vieillit dans une tranche · ni sélection ni export par ligne sur ces deux écrans. |

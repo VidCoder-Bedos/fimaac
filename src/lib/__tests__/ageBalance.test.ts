@@ -157,7 +157,8 @@ describe("P132 > l'écran et l'export suivent les cinq tranches (garde de source
   });
 
   it("la balance âgée passe par l'échéance du tiers", () => {
-    expect(ledger).toContain("const due = echeanceDuTiers(e.date, t.paymentTerms);");
+    // P149 — l'échéance se calcule dans le moteur commun d'encours.
+    expect(lire("src/lib/encoursOuverts.ts")).toContain("due: echeanceDuTiers(e.date, tier.paymentTerms)");
     expect(ledger).not.toContain("new Date(e.date).getTime()) / 86400000");
   });
 

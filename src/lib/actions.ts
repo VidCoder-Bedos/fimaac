@@ -1475,14 +1475,22 @@ function verrouLettrage(targets: { entryId: string; lineId: string }[], db: DBSt
   return `${liste.slice(0, 3).join(", ")}${liste.length > 3 ? ` et ${liste.length - 3} autre(s)` : ""} — réouvrez la période (Comptabilité › Clôture) pour lettrer.`;
 }
 
-export function letterLines(targets: { entryId: string; lineId: string }[], letter: string): ActionIssue {
+export function letterLines(targets: { entryId: string; lineId: string; montant?: number }[], letter: string): ActionIssue {
   const verrou = verrouLettrage(targets, getDB());
   if (verrou) return refus("Lettrage refusé : période clôturée pour", verrou);
   mutate((s) => {
     for (const t of targets) {
       const e = s.entries.find((x) => x.id === t.entryId);
       const l = e?.lines.find((x) => x.id === t.lineId);
-      if (l) l.letter = letter;
+      if (!l) continue;
+      l.letter = letter;
+      /**
+       * P150 — un montant déclaré et **inférieur** à la ligne fait un lettrage
+       * partiel : la ligne reste ouverte de son reste. Un montant égal (ou absent)
+       * laisse un lettrage entier — et efface tout partiel précédent.
+       */
+      const total = Math.abs((l.debit || 0) - (l.credit || 0));
+      l.letteredAmount = t.montant !== undefined && t.montant > 0 && t.montant < total ? t.montant : null;
     }
     // P138 — la trace nomme les lignes qu'elle a touchées : un code réutilisé
     // ne rend plus la date indevinable, et l'audit dit *quoi*, pas seulement *combien*.
@@ -1504,6 +1512,9 @@ export function unletterLines(targets: { entryId: string; lineId: string }[]): A
       if (!l || !l.letter) continue;
       const code = l.letter;
       l.letter = null;
+      // P150 — délettrer rend la ligne ouverte **en entier** : le montant partiel
+      // n'a plus de sens sans le code qui le portait.
+      l.letteredAmount = null;
       parCode.set(code, [...(parCode.get(code) ?? []), { entryId: t.entryId, lineId: t.lineId }]);
     }
     for (const [code, refs] of parCode) {

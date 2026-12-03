@@ -43,6 +43,7 @@ import { useFiltreUrl, useIntention, useLienEcran, useOngletUrl, useRechercheUrl
 import { basculer, basculerPage, etatPage, phraseResultat, resumeSelection, retirerDeLaSelection, selectionnables, traiterEnLot } from "../lib/selection";
 import { basculerGroupe, basculerTousLesGroupes, cleGroupe, groupesSelectionnes, reparerLaSelection, resumeGroupes, tiersCommuns, type GroupeFautif } from "../lib/reparationGroupee";
 import { usePublierSelection } from "../lib/usePublierSelection";
+import { montantLettre, repartirLettrage } from "../lib/lettragePartiel";
 import { politiqueTiersDe, libelleOrigine } from "../lib/politiqueTiers";
 
 /** P77 — les onglets vivent aussi dans l'URL : `#/accounting?onglet=balance`. */
@@ -884,11 +885,26 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
   const selDebit = selRows.reduce((s, r) => s + r.line.debit, 0);
   const selCredit = selRows.reduce((s, r) => s + r.line.credit, 0);
   const ecart = selDebit - selCredit;
+  /**
+   * P150 — le lettrage partiel se **déclare**. Tant que la case n'est pas
+   * cochée, l'écart doit être nul (règle de la P96) ; cochée, le côté le plus
+   * petit part en entier et l'autre du plus ancien au plus récent, et le reste
+   * est annoncé avant le clic.
+   */
+  const [partiel, setPartiel] = useState(false);
+  const repartition = partiel ? repartirLettrage(selRows.map((r) => ({ ref: r.line.id, date: r.entry.date, montant: r.line.debit - r.line.credit }))) : null;
+  const peutLettrer = sel.size >= 2 && letter !== "" && (ecart === 0 || (partiel && (repartition?.allocations.length ?? 0) > 0));
   const doLetter = () => {
-    const targets = [...sel].map((x) => { const [entryId, lineId] = x.split("|"); return { entryId, lineId }; });
+    // Le montant déclaré ne vaut que pour un lettrage partiel : à écart nul, la
+    // ligne est lettrée en entier, comme avant.
+    const montants = new Map((repartition?.allocations ?? []).map((a) => [a.ref, a.lettre]));
+    const targets = [...sel].map((x) => {
+      const [entryId, lineId] = x.split("|");
+      return { entryId, lineId, montant: partiel ? montants.get(lineId) : undefined };
+    });
     const r = letterLines(targets, letter.toUpperCase() || "A");
     if (!r.ok) { toastError(r.error!); return; }
-    setSel(new Set()); setLetter("");
+    setSel(new Set()); setLetter(""); setPartiel(false);
   };
   const unletter = (code: string) => {
     const targets = lettered.filter((r) => r.line.letter === code).map((r) => ({ entryId: r.entry.id, lineId: r.line.id }));
@@ -924,13 +940,25 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 p-3">
         <Input aria-label="Code de lettrage" value={letter} onChange={(e) => setLetter(e.target.value)} placeholder="Code (ex. A)" className="h-9 w-32" />
-        <Button size="sm" onClick={doLetter} disabled={sel.size < 2 || !letter || ecart !== 0}><Link2 size={14} /> Lettrer ({sel.size})</Button>
+        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+          <input type="checkbox" aria-label="Lettrer partiellement (le reste reste ouvert)" checked={partiel} onChange={(e) => setPartiel(e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
+          Lettrage partiel
+        </label>
+        <Button size="sm" onClick={doLetter} disabled={!peutLettrer} title={ecart === 0 ? "Les deux côtés s'équilibrent" : partiel ? "Lettrage partiel : le reste restera ouvert" : "L'écart doit être nul, ou cocher « Lettrage partiel »"}><Link2 size={14} /> Lettrer ({sel.size})</Button>
         <div className="ml-auto flex items-center gap-4 text-sm">
           <span className="text-slate-500">Débit sel. : <b className="tabular-nums text-slate-800">{fcfa(selDebit)}</b></span>
           <span className="text-slate-500">Crédit sel. : <b className="tabular-nums text-slate-800">{fcfa(selCredit)}</b></span>
           <span className={`font-bold tabular-nums ${ecart === 0 ? "text-emerald-700" : "text-rose-700"}`}>Écart : {fcfa(ecart)}</span>
         </div>
       </div>
+      {partiel && repartition && repartition.allocations.length > 0 && (
+        <p className="mt-2 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+          <span>
+            Lettrage partiel : {repartition.allocations.length} ligne(s) lettrée(s), reste ouvert {fcfa(repartition.reste)} (le côté le plus petit part en entier, l'autre du plus ancien au plus récent).
+          </span>
+        </p>
+      )}
       {letterGroups.length > 0 && (
         <div className="mt-6">
           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Lignes lettrées ({letterGroups.length})</p>
@@ -940,7 +968,7 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
             const gc = g.reduce((s, r) => s + r.line.credit, 0);
             return (
               <div key={code} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-2.5">
-                <div className="flex items-center gap-2"><Badge tone="emerald">{code}</Badge><span className="text-xs text-slate-500">{g.length} ligne(s) · D {fcfa(gd)} / C {fcfa(gc)}</span></div>
+                <div className="flex items-center gap-2"><Badge tone="emerald">{code}</Badge><span className="text-xs text-slate-500">{g.length} ligne(s) · D {fcfa(gd)} / C {fcfa(gc)}</span>{g.some((r) => (r.line.letteredAmount ?? 0) > 0 && (r.line.letteredAmount ?? 0) < Math.abs(r.line.debit - r.line.credit)) && <Badge tone="amber">partiel {fcfa(g.reduce((s, r) => s + montantLettre(r.line), 0))}</Badge>}</div>
                 <button onClick={() => unletter(code || "")} className="text-xs font-semibold text-rose-700 hover:text-rose-700">Délettrer</button>
               </div>
             );

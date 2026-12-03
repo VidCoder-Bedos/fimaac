@@ -21,6 +21,7 @@
  * Aucune fonction de ce module n'écrit en base, ni ne formate pour l'écran.
  */
 import type { JournalEntry, ThirdParty } from "./types";
+import { montantLettre } from "./lettragePartiel";
 
 const PREFIXES_DEFAUT = ["40", "41"] as const;
 
@@ -98,7 +99,10 @@ export function partitionnerEnCours(
       const fiche = tiers.find((t) => t.id === l.thirdPartyId)!;
       const cumul = soldes.get(fiche.id) ?? { solde: 0, lettres: 0, malImputees: 0, comptes: new Set<string>() };
       cumul.solde += montantLigne;
-      if (l.letter) cumul.lettres += montantLigne;
+      // P150 — une ligne partiellement lettrée ne sort de l'encours que de sa
+      // part lettrée : le motif de l'écart doit dire la même chose.
+      const lettre = montantLettre(l);
+      if (lettre > 0) cumul.lettres += montantLigne > 0 ? lettre : -lettre;
       if (l.accountId !== fiche.collective) {
         cumul.malImputees += montantLigne;
         cumul.comptes.add(l.accountId);

@@ -22,6 +22,7 @@
 import type { JournalEntry, ThirdParty } from "./types";
 import { echeanceDuTiers, joursDeRetard } from "./ageBalance";
 import { compenserOuverts } from "./compensationOuverts";
+import { montantOuvert } from "./lettragePartiel";
 
 /** Une pièce encore ouverte, telle que les deux écrans la lisent. */
 interface PieceOuverte {
@@ -52,9 +53,10 @@ interface EncoursTiers {
 /**
  * Les encours de chaque tiers à une date donnée.
  *
- * Seules les lignes **validées, non lettrées** et portant un montant entrent dans
- * le calcul : le lettrage explicite a déjà dit ce qui était réglé, et la
- * compensation FIFO (P133) s'applique à tout le reste.
+ * Seules les lignes **validées** et portant un montant **encore ouvert** entrent
+ * dans le calcul : le lettrage explicite a déjà dit ce qui était réglé — en
+ * entier (P96) ou **en partie** (P150, la ligne reste ouverte de son reste) — et
+ * la compensation FIFO (P133) s'applique à tout le reste.
  */
 export function encoursParTiers(
   entries: readonly JournalEntry[],
@@ -66,8 +68,10 @@ export function encoursParTiers(
     for (const e of entries) {
       if (e.status !== "validated") continue;
       for (const l of e.lines) {
-        if (l.letter || l.thirdPartyId !== tier.id || l.accountId !== tier.collective) continue;
-        const montant = l.debit - l.credit;
+        if (l.thirdPartyId !== tier.id || l.accountId !== tier.collective) continue;
+        // P150 — une ligne lettrée en entier ne pèse plus ; lettrée en partie,
+        // elle reste ouverte de son reste (le montant du lettrage est déclaré).
+        const montant = montantOuvert(l);
         if (!montant) continue;
         pieces.push({
           ouvert: { date: e.date, due: echeanceDuTiers(e.date, tier.paymentTerms), montant, ref: `${e.id}:${l.id}` },

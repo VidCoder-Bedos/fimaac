@@ -1780,3 +1780,14 @@
 | Gardes | trace `UNLETTER` retirée + lettres laissées posées → **7** rouges (P163) **+ 3** (P160) ; restauré → 8/8 et 8/8. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1681/1681** (153 fichiers) · `npm run verify` vert · build 12,84 s / 2 625,31 kB · `audit:dead` **972 / 828 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | délettrage **total** seulement (pas de partiel) · traces démo **non chaînées** · pas de **relettrage** après délettrage · aucun **motif** dans la trace du geste inverse. |
+
+## P164 — La chaîne de vérification tourne sur chaque PR (PR #180)
+| Point | Détail |
+|---|---|
+| Symptôme | `npm run verify` (7 étapes : conflits, `tsc`, `audit:dead`, `audit:aria`, `audit:tables`, tests, build) n'était lancé par **personne** à la réception d'une PR : le dépôt n'avait aucun `.github/`, et `install-hooks.sh` ne protège que les commits locaux. Une PR ne pouvait donc pas être « verte sans vérification » — elle l'était toujours. |
+| Décision | **Une PR ne se dit pas verte : elle a été vérifiée.** Workflow GitHub `verify.yml` : `npm ci` puis `npm run verify` sur `pull_request` et sur `push: main`, même majeure de Node que le poste (22), une exécution par référence. Une **garde de dérive** dans la suite échoue si une étape disparaît de `verify`, si le workflow cesse de l'appeler, ou si la version de Node diverge. |
+| Livré | `.github/workflows/verify.yml` (nouveau) · `src/lib/__tests__/chaineDeVerification.test.ts` (4 tests). |
+| Mesures | `verify` contient ses **7** étapes · les 3 audits sont des scripts réels · le workflow déclenche sur `pull_request`, installe par `npm ci`, ne contient **pas** `npm install` · poste `v22.22.3` / CI `node-version: 22`. |
+| Gardes | `audit:tables` retiré de `verify` → 1 rouge · `node-version: 20` → 1 rouge · workflow supprimé → 2 rouges · restauré → 4/4. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1685/1685** (154 fichiers) · `npm run verify` vert · build 12,81 s / 2 625,31 kB · `audit:dead` **972 / 828 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | la CI ne **bloque** pas la fusion (statut non requis côté dépôt) · pas de couverture de tests mesurée · un seul OS et une seule version de Node · un commit direct sur `main` sans PR ne passe par aucun contrôle. |

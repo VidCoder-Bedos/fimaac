@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { verifyAuditChain } from "../lib/auditChain";
+import { libelleActionAudit, libelleEntiteAudit } from "../lib/auditLibelles";
 import { texteSansRefs } from "../lib/lettrageTrace";
 import { touchesClavier } from "../lib/clavier";
 import { useDB } from "../lib/store";
@@ -101,7 +102,7 @@ export function AdminOverview() {
         </Card>
         <Card className="p-5"><SectionHeading title="Activité système" />
           <div className="space-y-2">{recentLogs.map((l) => { const u = db.users.find((x) => x.id === l.userId); return (
-            <div key={l.id} className="flex items-start gap-2 text-xs"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" /><div><p className="text-slate-700"><span className="font-semibold">{u?.firstName || "Système"}</span> · {l.action.replace(/_/g, " ").toLowerCase()}</p><p className="text-slate-500">{formatDateTime(l.createdAt)} · {texteSansRefs(l.after)}</p></div></div>
+            <div key={l.id} className="flex items-start gap-2 text-xs"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" /><div><p className="text-slate-700"><span className="font-semibold">{u?.firstName || "Système"}</span> · {libelleActionAudit(l.action)}</p><p className="text-slate-500">{formatDateTime(l.createdAt)} · {texteSansRefs(l.after)}</p></div></div>
           ); })}</div>
         </Card>
       </div>
@@ -376,7 +377,12 @@ export function AdminAudit() {
   const db = useDB();
   const [q, setQ] = useState("");
   const [verif, setVerif] = useState<ReturnType<typeof verifyAuditChain> | null>(null);
-  const list = db.auditLogs.filter((l) => !q || l.action.toLowerCase().includes(q.toLowerCase()) || l.after?.toLowerCase().includes(q.toLowerCase()));
+  // P162 — on cherche ce que l'écran **montre** : taper « lettrage » doit trouver
+  // les traces dont l'action s'affiche « Lettrage », pas seulement le code `LETTER`.
+  const list = db.auditLogs.filter((l) => {
+    const texte = [libelleActionAudit(l.action), libelleEntiteAudit(l.entity), l.action, l.entity, l.after ?? ""].join(" ").toLowerCase();
+    return !q || texte.includes(q.toLowerCase());
+  });
   return (
     <Page>
       <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Journal d&apos;audit</h2><p className="text-sm text-slate-500">{db.auditLogs.length} événement(s) — traçabilité complète</p></div>
@@ -399,9 +405,9 @@ export function AdminAudit() {
         Chaque trace est scellée par un SHA-256 enchaîné au précédent : toute modification, insertion ou suppression locale casse la chaîne à cet endroit.
         Ce contrôle détecte l&apos;altération ; il ne l&apos;empêche pas — l&apos;inviolabilité réelle exige un ancrage serveur.
       </div>
-      <Card className="overflow-x-auto p-5"><table className="w-full text-sm" aria-label="Country packs disponibles"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Date</th><th scope="col" className="px-3 py-2">Utilisateur</th><th scope="col" className="px-3 py-2">Action</th><th scope="col" className="px-3 py-2">Entité</th><th scope="col" className="px-3 py-2">Détail</th></tr></thead>
+      <Card className="overflow-x-auto p-5"><table className="w-full text-sm" aria-label="Journal d'audit"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Date</th><th scope="col" className="px-3 py-2">Utilisateur</th><th scope="col" className="px-3 py-2">Action</th><th scope="col" className="px-3 py-2">Entité</th><th scope="col" className="px-3 py-2">Détail</th></tr></thead>
         <tbody>{list.map((l) => { const u = db.users.find((x) => x.id === l.userId); return (
-          <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-500">{formatDateTime(l.createdAt)}</td><td className="px-3 py-2.5 font-medium text-slate-700">{u?.firstName || "Système"} {u?.lastName}</td><td className="px-3 py-2.5"><Badge tone="indigo">{l.action}</Badge></td><td className="px-3 py-2.5 text-slate-500">{l.entity}</td><td className="px-3 py-2.5 text-slate-500">{texteSansRefs(l.after)}</td></tr>
+          <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-500">{formatDateTime(l.createdAt)}</td><td className="px-3 py-2.5 font-medium text-slate-700">{u?.firstName || "Système"} {u?.lastName}</td><td className="px-3 py-2.5"><Badge tone="indigo">{libelleActionAudit(l.action)}</Badge></td><td className="px-3 py-2.5 text-slate-500">{libelleEntiteAudit(l.entity)}</td><td className="px-3 py-2.5 text-slate-500">{texteSansRefs(l.after)}</td></tr>
         ); })}</tbody>
       </table></Card>
     </Page>

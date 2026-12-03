@@ -1694,3 +1694,13 @@
 | Gardes | retour au « toujours 0 » sur les deux scripts + `audit:aria` retiré de `verify` → **3 rouges** ; restauré → 6/6. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1631/1631** (149 fichiers) · `npm run verify` vert de bout en bout · `check:conflicts` propre · `audit:dead` **0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | pas de CI sur les PR · `audit:dead` lit les exports **au texte** (une chaîne `export function …` est comptée) · les audits ne lisent que `src`. |
+
+## P156 — La garde des modules ne voyait que la moitié du dépôt (PR #172)
+| Point | Détail |
+|---|---|
+| Symptôme | La garde P137 ne parcourait que `src/lib` + `src/components` (**150** fichiers sur **183**), ne lisait que `from "./…"` (un module chargé par `import()` ou par effet de bord passait pour mort), et comparait des **noms de fichier** : le dépôt compte **3** `types.ts` et **2** `fiscalite.ts`, donc un `types.ts` mort restait couvert par un vivant. Preuve exécutée : deux orphelins déposés (`src/pages/Morte.tsx`, `src/utils/orphelin.ts`) laissaient l'ancienne garde **5/5 verte**. |
+| Décision | **Une garde de modules compte des chemins, lit les trois formes d'import et regarde tout `src`.** Résolution vers un fichier réel (`.ts`, `.tsx`, `index.ts(x)`), imports de type exclus, deux exceptions nommées : `src/main.tsx` (point d'entrée) et l'oracle `engine/index.ts`. |
+| Livré | `src/lib/__tests__/modulesVivants.test.ts` réécrit : 10 tests dont 4 sur dépôt fabriqué (écran orphelin, import dynamique + effet de bord, homonymes, résolution `index.ts`). |
+| Mesures | **183** fichiers analysés, **0** orphelin hors liste, `pages` 23 · injections → **ancienne 5/5 verte**, **nouvelle 1 rouge** nommant les deux fichiers · fixture : `paresseux.ts` (import dynamique) et `styles-effet.ts` (effet de bord) vivants, `vraimentMort.ts` orphelin · `lib/types.ts` ne couvre plus `engine/types.ts` · `./boite` résout `boite/index.ts`. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1636/1636** (149 fichiers) · `npm run verify` vert · build 12,61 s / 2 614,78 kB · `audit:dead` **964 / 820 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | imports par **alias** non résolus · imports **de type** comptés comme usage · seuls `.ts`/`.tsx` sont jugés. |

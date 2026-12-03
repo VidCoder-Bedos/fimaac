@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #171.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #172.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -160,6 +160,7 @@
 | P153 | **Le dossier de démonstration a une note annexe saisie** : `NOTE_23` (effectif moyen) complète, datée, attribuée — la liasse la calcule depuis la saisie (`entered`, `enteredAt`) et la phrase de complétion progresse d'une note | #169 |
 | P154 | **La règle qui calcule est celle qui est annoncée** : `computeTax` reçoit la règle résolue, la version de l'exercice décide (versions futures écartées et nommées), les déclarations IS/TVA passent la règle annoncée, et un dossier sans impôt n'affiche plus de détail chiffré | #170 |
 | P155 | **Un audit qui ne peut pas échouer n'audite rien** : `audit:aria` et `audit:dead` sortaient toujours en 0 et aucun audit n'était dans `verify` — les deux échouent désormais sur ce qu'ils dénoncent, les trois sont branchés **avant** Vitest, et `--dir` permet de prouver la sortie en échec sur un dépôt fabriqué | #171 |
+| P156 | **La garde des modules voit tout le dépôt** : 183 fichiers analysés (150 avant), trois formes d'import lues (dont `import()` et l'effet de bord), résolution par **chemin** (3 `types.ts` et 2 `fiscalite.ts` ne se confondent plus), et deux modules orphelins injectés font passer la garde de **5/5 vert** à **1 rouge** | #172 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -522,7 +523,11 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     de fichiers #137)** : `audit:dead` compte les **exports** ; la P137 ajoute la
     mesure des **fichiers** (`src/lib` 128 modules / 1 orphelin justifié, `src/
     components` 17 / 0), avec une liste d'oracles que chaque test doit réellement
-    importer. Détail historique :
+    importer. ~~Périmètre partiel~~ — **refermé (PR #172)** : la garde couvrait
+    150 fichiers sur 183 et ne lisait que les imports relatifs `from` ; elle couvre
+    désormais `src` entier, lit aussi `import()` et l'effet de bord, et compare des
+    **chemins** (un `types.ts` mort n'est plus couvert par un `types.ts` vivant).
+    Détail historique :
     mesure rejouable (`npm run audit:dead`) → ~~386 exports sur 932 sans usage
     applicatif~~ — l'audit mélangeait trois cas ; il classe désormais et rend
     **0 export mort**, ~~223 exports dont seul le mot `export` est inutile~~

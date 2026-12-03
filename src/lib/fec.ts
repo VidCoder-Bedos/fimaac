@@ -14,6 +14,7 @@ import { parseDate } from "./date";
 
 import type { Account, AuditLog, JournalEntry, ThirdParty } from "./types";
 import { resolveLetteringDates, resolveValidationDates } from "./fecDates";
+import { datesDeLettrageParLigne } from "./lettrageTrace";
 
 /** Colonnes du fichier, dans l'ordre de référence. */
 export const FEC_COLUMNS = [
@@ -140,6 +141,9 @@ export function buildFec(
   const tierById = new Map(tiers.map((t) => [t.id, t]));
   // P62 — les deux dates dites « de contrôle » sont relues, pas inventées.
   const lettres = resolveLetteringDates(auditLogs);
+  // P138 — quand la trace nomme ses lignes, c'est elle qui date ; le code ne
+  // sert plus que de repli pour l'historique écrit avant la P138.
+  const datesParLigne = datesDeLettrageParLigne(auditLogs);
 
   const validatedAll = entries.filter((e) => e.status === "validated");
   const validated = (scope ? entriesInScope(validatedAll, scope) : validatedAll)
@@ -156,6 +160,7 @@ export function buildFec(
   let tierAccountMissing = 0;
   let lignesLettrees = 0;
   let lignesLettreesDatees = 0;
+  let lignesDateesParTrace = 0;
   let totalDebit = 0;
   let totalCredit = 0;
 
@@ -196,8 +201,12 @@ export function buildFec(
       const credit = l.credit || 0;
       totalDebit += debit;
       totalCredit += credit;
-      // P62 — DateLet : seulement si le code de lettrage n'a qu'une trace.
-      const dateLettrage = l.letter ? lettres.dates.get(l.letter) ?? "" : "";
+      // P62 puis P138 — DateLet : la trace de la ligne d'abord, le code unique
+      // ensuite ; sans l'un ni l'autre, la colonne reste vide.
+      const dateLettrage = !l.letter
+        ? ""
+        : datesParLigne.get(`${e.id}:${l.id}`) ?? lettres.dates.get(l.letter) ?? "";
+      if (l.letter && datesParLigne.has(`${e.id}:${l.id}`)) lignesDateesParTrace += 1;
       if (l.letter) {
         lignesLettrees += 1;
         if (dateLettrage) lignesLettreesDatees += 1;
@@ -303,7 +312,7 @@ export function buildFec(
       level: lignesLettrees === 0 || lignesLettreesDatees === lignesLettrees ? "ok" : "warning",
       detail: lignesLettrees === 0
         ? "Aucune ligne lettrée dans le périmètre : rien à dater."
-        : `${lignesLettrees} ligne(s) lettrée(s) ; ${lignesLettreesDatees} datée(s) par une trace de lettrage unique, ${lignesLettrees - lignesLettreesDatees} sans date (code réutilisé ou historique${lettres.codesAmbigus.length ? ` : ${lettres.codesAmbigus.slice(0, 5).join(", ")}` : ""}) — le code est exporté, la date reste vide.`,
+        : `${lignesLettrees} ligne(s) lettrée(s) ; ${lignesLettreesDatees} datée(s) (${lignesDateesParTrace} par la trace de leur propre ligne, ${lignesLettreesDatees - lignesDateesParTrace} par un code de lettrage unique), ${lignesLettrees - lignesLettreesDatees} sans date (code réutilisé ou historique${lettres.codesAmbigus.length ? ` : ${lettres.codesAmbigus.slice(0, 5).join(", ")}` : ""}) — le code est exporté, la date reste vide.`,
     },
   ];
 

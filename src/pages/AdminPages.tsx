@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { verifyAuditChain } from "../lib/auditChain";
+import { texteSansRefs } from "../lib/lettrageTrace";
 import { touchesClavier } from "../lib/clavier";
 import { useDB } from "../lib/store";
 import { Page } from "../components/Layout";
@@ -100,7 +101,7 @@ export function AdminOverview() {
         </Card>
         <Card className="p-5"><SectionHeading title="Activité système" />
           <div className="space-y-2">{recentLogs.map((l) => { const u = db.users.find((x) => x.id === l.userId); return (
-            <div key={l.id} className="flex items-start gap-2 text-xs"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" /><div><p className="text-slate-700"><span className="font-semibold">{u?.firstName || "Système"}</span> · {l.action.replace(/_/g, " ").toLowerCase()}</p><p className="text-slate-500">{formatDateTime(l.createdAt)} · {l.after}</p></div></div>
+            <div key={l.id} className="flex items-start gap-2 text-xs"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" /><div><p className="text-slate-700"><span className="font-semibold">{u?.firstName || "Système"}</span> · {l.action.replace(/_/g, " ").toLowerCase()}</p><p className="text-slate-500">{formatDateTime(l.createdAt)} · {texteSansRefs(l.after)}</p></div></div>
           ); })}</div>
         </Card>
       </div>
@@ -400,7 +401,7 @@ export function AdminAudit() {
       </div>
       <Card className="overflow-x-auto p-5"><table className="w-full text-sm"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Date</th><th className="px-3 py-2">Utilisateur</th><th className="px-3 py-2">Action</th><th className="px-3 py-2">Entité</th><th className="px-3 py-2">Détail</th></tr></thead>
         <tbody>{list.map((l) => { const u = db.users.find((x) => x.id === l.userId); return (
-          <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-500">{formatDateTime(l.createdAt)}</td><td className="px-3 py-2.5 font-medium text-slate-700">{u?.firstName || "Système"} {u?.lastName}</td><td className="px-3 py-2.5"><Badge tone="indigo">{l.action}</Badge></td><td className="px-3 py-2.5 text-slate-500">{l.entity}</td><td className="px-3 py-2.5 text-slate-500">{l.after}</td></tr>
+          <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-500">{formatDateTime(l.createdAt)}</td><td className="px-3 py-2.5 font-medium text-slate-700">{u?.firstName || "Système"} {u?.lastName}</td><td className="px-3 py-2.5"><Badge tone="indigo">{l.action}</Badge></td><td className="px-3 py-2.5 text-slate-500">{l.entity}</td><td className="px-3 py-2.5 text-slate-500">{texteSansRefs(l.after)}</td></tr>
         ); })}</tbody>
       </table></Card>
     </Page>

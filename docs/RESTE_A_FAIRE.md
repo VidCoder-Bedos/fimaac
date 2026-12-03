@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #153.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #154.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -142,6 +142,7 @@
 | P135 | **La balance âgée tombe juste, ou elle dit pourquoi** : réconciliation avec le solde des comptes 411/401, cause de l'écart nommée | #151 |
 | P136 | **Une nature sans compte se déclare** : catalogue des retraitements, « charges non justifiées » avec référence obligatoire | #152 |
 | P137 | **Un module qui ne dort plus est un module qui compte** : garde sur les fichiers de `lib/` et `components/`, oracles justifiés et vérifiés par un test | #153 |
+| P138 | **Une trace de lettrage nomme ses lignes** : `DateLet` daté par la ligne et non par le code, délettrage enfin tracé (`UNLETTER`) | #154 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -181,7 +182,9 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    réelles~~ — **fait (PR #77)** : `validatedAt` écrit au geste, relu dans
    l'audit chaîné pour l'historique, **vide** quand aucune trace n'existe (jamais
    `updatedAt`) ; `DateLet` seulement si le code de lettrage a une trace unique.
-   Reste : porter les **identifiants de ligne** dans la trace de lettrage, et
+   ~~Porter les **identifiants de ligne** dans la trace de lettrage~~ — **fait
+   (PR #154)** : la trace nomme ses lignes, `DateLet` suit la ligne avant le
+   code, et le délettrage laisse enfin une trace `UNLETTER`. Reste :
    ~~renseigner les tiers~~ — **outil livré (PR #29)** :
    l'écran « Tiers manquants » liste les lignes fautives, propose les tiers du
    bon collectif et affecte par compte ou ligne à ligne, avec audit.

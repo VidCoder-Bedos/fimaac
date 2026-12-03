@@ -936,7 +936,31 @@ export function seedDatabase(): DBState {
     ],
     tiers,
     taxAdjustments: [],
-    manualNotes: [],
+    /**
+     * P153 — le dossier de démonstration n'avait aucune note saisie à la main.
+     *
+     * Conséquence mesurée : les 15 notes qui ne se déduisent d'aucune balance
+     * (dirigeants, effectifs, engagements hors bilan…) restaient « à compléter »
+     * pour toujours, et l'écran de saisie n'avait jamais servi. Une note réelle,
+     * complète et datée montre à quoi ressemble un dossier prêt à déposer — les
+     * autres restent « à compléter », c'est voulu.
+     */
+    manualNotes: [{
+      id: "note-manuelle-23",
+      companyId: company.id,
+      exercise: String(YEAR),
+      code: "NOTE_23",
+      rows: [
+        { label: "Effectif moyen au 1er semestre", n: 12, n1: 11 },
+        { label: "Effectif moyen au 2e semestre", n: 14, n1: 11 },
+        { label: "Effectif moyen annuel", n: 13, n1: 11 },
+        { label: "Dont cadres", n: 3, n1: 2 },
+        { label: "Dont non-cadres", n: 10, n1: 9 },
+      ],
+      authorId: "user-accountant",
+      createdAt: NOW(),
+      updatedAt: NOW(),
+    }],
     holidays: [],
     fiscalCheckDecisions: [],
     // P66 — aucun scellement au départ : sceller est un geste de dossier.

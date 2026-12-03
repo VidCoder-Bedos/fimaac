@@ -1661,3 +1661,14 @@
 | Gardes | paire partielle lettrant deux fois la même référence (un seul côté) → **4 rouges** ; restauré → 35/35. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1612/1612** (146 fichiers) · build 13,39 s / 2 613,08 kB · `check:conflicts` propre · `audit:dead` **965 exports, 820 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | aucune trace d'audit de ces lettrages (FEC sans date de lettrage) · délettrage de démo non signalé · pas d'exemple d'écart « lignes lettrées » · toujours pas de note annexe saisie dans la démo. |
+
+## P153 — Le dossier de démonstration a une note annexe saisie (PR #169)
+| Point | Détail |
+|---|---|
+| Symptôme | Reste du point 2 : `seed.ts` portait `manualNotes: []`. Les **15** notes qui ne se déduisent d'aucune balance restaient « à compléter » à perpétuité, l'écran de saisie n'avait jamais servi, et `describeCompletion` n'avait rien à comparer. |
+| Décision | **Une démonstration montre un dossier tenu, pas un dossier vierge.** Une seule note saisie (`NOTE_23`, effectif moyen), complète, datée, attribuée ; les quatorze autres restent à compléter. Des effectifs sont des entiers **saisis**, pas des montants calculés (règle P17). |
+| Livré | `src/lib/seed.ts` (note `NOTE_23`, 5 lignes N et N-1) · `src/lib/__tests__/demoNotesAnnexes.test.ts` (5 tests) · `src/lib/__tests__/manualNotes.test.ts` (4 tests de persistance **réécrits** : ils comptaient un dossier vide). |
+| Mesures | 1 entrée `{company.id, 2026, NOTE_23, user-accountant}` · **5/5** lignes, `N = [12, 14, 13, 3, 10]`, `isNoteComplete` vrai · une seule note saisie · liasse : la note vit dans `manualNotes` (pas dans les calculées), `entered: true`, `manual: true`, `rows[0].n = 12` · `describeCompletion` change de phrase · les 1617 tests passent. |
+| Gardes | une ligne vide + note datée sur `YEAR - 1` → **6 rouges** ; restauré → 21/21. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1617/1617** (147 fichiers) · build 12,90 s / 2 613,43 kB · `check:conflicts` propre · `audit:dead` **965 exports, 820 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | une note sur quinze · pas de trace d'audit `SAISIE_NOTE` pour la démo · valeurs plausibles non sourcées · aucun scellement de liasse dans la démo. |

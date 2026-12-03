@@ -117,9 +117,12 @@ describe("Saisie — persistance et traçabilité", () => {
     expect(res.filled).toBe(1);
     await new Promise((r) => setTimeout(r, 150));
     const after = getDB();
-    expect(after.manualNotes).toHaveLength(1);
-    expect(after.manualNotes[0].rows[0].n).toBe(12_000_000);
-    expect(after.manualNotes[0].rows[1].n).toBeNull();
+    // P153 — la démo porte désormais une note (NOTE_23) : on compte celle qu'on
+    // vient d'écrire, pas le total du dossier d'exemple.
+    const ecrites = after.manualNotes.filter((n) => n.code === "NOTE_29");
+    expect(ecrites).toHaveLength(1);
+    expect(ecrites[0].rows[0].n).toBe(12_000_000);
+    expect(ecrites[0].rows[1].n).toBeNull();
     expect(after.auditLogs[0].action).toBe("SAISIE_NOTE");
     expect(after.auditLogs[0].after).toContain("NOTE_29");
   });
@@ -130,8 +133,9 @@ describe("Saisie — persistance et traçabilité", () => {
     await new Promise((r) => setTimeout(r, 120));
     saveManualNote(companyId, "2026", "NOTE_29", [{ label: "CA — activités de services", n: 2, n1: null }]);
     await new Promise((r) => setTimeout(r, 120));
-    expect(getDB().manualNotes).toHaveLength(1);
-    expect(getDB().manualNotes[0].rows[0].n).toBe(2);
+    const note29 = getDB().manualNotes.filter((n) => n.code === "NOTE_29");
+    expect(note29).toHaveLength(1);
+    expect(note29[0].rows[0].n).toBe(2);
   });
 
   it("refuse une note calculée, un exercice mal formé et une saisie entièrement vide", () => {
@@ -148,8 +152,10 @@ describe("Saisie — persistance et traçabilité", () => {
     saveManualNote(companyId, "2025", "NOTE_18", [{ label: "a", n: 50, n1: null }]);
     await new Promise((r) => setTimeout(r, 150));
     const map2026 = manualNotesFor(getDB().manualNotes, companyId, "2026");
-    expect(map2026.size).toBe(1);
+    // NOTE_23 vient de la démo (P153) ; NOTE_18 est celle du test.
+    expect([...map2026.keys()].sort()).toEqual(["NOTE_18", "NOTE_23"]);
     expect(map2026.get("NOTE_18")!.rows[0].n).toBe(100);
+    expect(map2026.get("NOTE_23")!.rows.length).toBeGreaterThan(0);
   });
 
   it("efface une saisie : la note redevient à compléter", async () => {
@@ -158,7 +164,7 @@ describe("Saisie — persistance et traçabilité", () => {
     await new Promise((r) => setTimeout(r, 120));
     expect(clearManualNote(companyId, "2026", "NOTE_18").ok).toBe(true);
     await new Promise((r) => setTimeout(r, 120));
-    expect(getDB().manualNotes).toHaveLength(0);
+    expect(getDB().manualNotes.filter((n) => n.code === "NOTE_18")).toHaveLength(0);
     expect(getDB().auditLogs[0].action).toBe("SUPPR_NOTE");
   });
 });

@@ -716,6 +716,41 @@ export function seedDatabase(): DBState {
   // personne (« Fournisseurs (à ventiler) ») restera dans « Tiers manquants ».
   const allEntries = attribuerTiersDemo([...entries, ...historyEntries], tiers);
 
+  /**
+   * P152 — le dossier de démonstration n'avait **aucun** lettrage.
+   *
+   * Conséquence mesurée (P151) : la colonne « Lettrage » du grand livre, les
+   * badges vert/ambre et l'export `A (60000/100000)` n'avaient rien à montrer ;
+   * l'écran de lettrage s'ouvrait sur « tout est à lettrer », et un utilisateur
+   * ne pouvait pas voir à quoi ressemble un dossier tenu.
+   *
+   * Deux exemples, et deux seulement, choisis pour ne **rien** déplacer :
+   *   · `A` — la vente FAC-1001 et son encaissement, lettrés **en entier** ;
+   *   · `P` — la facture fournisseur FF-5050 et son règlement, lettrés
+   *     **partiellement** (300 000 sur 590 000) : la démonstration du lettrage
+   *     partiel de la P150, avec son reste affiché.
+   *
+   * Les deux paires sont équilibrées : la balance âgée et son rapprochement ne
+   * bougent pas d'un franc (les tests d'invariance de la démo le vérifient).
+   */
+  const lettrer = (reference: string, compte: string) => {
+    for (const e of allEntries) {
+      if (e.reference !== reference) continue;
+      for (const l of e.lines) if (l.accountId === compte) return l;
+    }
+    return null;
+  };
+  const paire = (refA: string, refB: string, compte: string, code: string, montant?: number) => {
+    for (const ref of [refA, refB]) {
+      const l = lettrer(ref, compte);
+      if (!l) continue;
+      l.letter = code;
+      l.letteredAmount = montant ?? null;
+    }
+  };
+  paire("FAC-1001", "VIR-20252", "4111", "A");
+  paire("FF-5050", "VIR-20251", "4011", "P", 300_000);
+
   // ============================================================================
   // M10 — DOCUMENTS DE DÉMONSTRATION
   // Sans données, la visionneuse, l'extraction OCR, le classement et le

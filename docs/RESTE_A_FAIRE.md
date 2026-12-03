@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #167.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #168.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -156,6 +156,7 @@
 | P149 | **Un encours se calcule une fois, deux présentations** : `encoursOuverts.ts` porte échéance, compensation et retard ; `agedBalance` et `echeancier` ne font plus que projeter — et un test vérifie que leurs totaux coïncident sur toute la démo | #165 |
 | P150 | **Le lettrage partiel se déclare, il ne se devine pas** : `letteredAmount` sur la ligne, case explicite à l'écran, côté le plus petit lettré en entier, l'autre du plus ancien au plus récent, reste annoncé — et l'encours (donc la balance âgée et l'échéancier) ne garde que ce reste | #166 |
 | P151 | **Un mouvement dit s'il est lettré, et de combien** : `lettre`/`lettrePartielle` sur le mouvement, colonne « Lettrage » entre crédit et solde, badge vert/ambre et part en clair, export à 8 colonnes avec `A (60000/100000)` | #167 |
+| P152 | **Le dossier de démonstration est lettré** : une paire entière (`A`) et une paire partielle (`P`, 300 000 sur 590 000), retrouvées par référence, équilibrées — elles montrent la colonne du grand livre sans déplacer un franc d'encours | #168 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

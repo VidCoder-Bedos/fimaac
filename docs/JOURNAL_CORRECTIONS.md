@@ -1650,3 +1650,14 @@
 | Gardes | export sans la part + lettrage complet déclaré partiel + badge unique → **5 rouges** ; restauré → 13/13. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1610/1610** (146 fichiers) · build 11,88 s / 2 612,71 kB · `check:conflicts` propre · `audit:dead` **965 exports, 820 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0** · contraste **0**. |
 | Reste | FEC sans la part lettrée · démo sans aucun lettrage · export de sélection toujours à 5 colonnes (décision P146) · pas de filtre par lettre. |
+
+## P152 — Le dossier de démonstration est lettré (PR #168)
+| Point | Détail |
+|---|---|
+| Symptôme | Reste de la P151 : la démo ne posait **jamais** `line.letter`. La colonne « Lettrage » du grand livre restait vide, les badges vert/ambre et l'export `A (60000/100000)` n'avaient rien à montrer, et l'écran de lettrage s'ouvrait sur « tout est à lettrer ». |
+| Décision | **Une démonstration montre ce que le produit sait faire — sans déplacer un chiffre.** Deux paires équilibrées : `A` (vente `FAC-1001` ↔ encaissement `VIR-20252`, lettrage entier) et `P` (facture `FF-5050` ↔ règlement `VIR-20251`, lettrage **partiel** 300 000 des deux côtés). |
+| Livré | `src/lib/seed.ts` (paires retrouvées **par référence**, règle écrite sur place) · `lettragePartiel.test.ts` (3 tests de démo réécrits) · `lettrageGrandLivre.test.ts` (le constat « aucune ligne lettrée » devient la preuve que `A` et `P (300000/590000)` se lisent au grand livre). |
+| Mesures | 2 lignes partielles, code `P`, 300 000 chacune · **contrôle par différence** : même dossier sans lettrage = **même total d'encours** · `tier-fourn-1` reste à 0 (deux restes de 290 000 qui se compensent) · grand livre 4111 : 2 mouvements `A` ; 4011 : 2 mouvements `P` avec part, CSV `"P (300000/590000)"` · les 1612 tests passent sans retouche des invariants de la démo. |
+| Gardes | paire partielle lettrant deux fois la même référence (un seul côté) → **4 rouges** ; restauré → 35/35. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1612/1612** (146 fichiers) · build 13,39 s / 2 613,08 kB · `check:conflicts` propre · `audit:dead` **965 exports, 820 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | aucune trace d'audit de ces lettrages (FEC sans date de lettrage) · délettrage de démo non signalé · pas d'exemple d'écart « lignes lettrées » · toujours pas de note annexe saisie dans la démo. |

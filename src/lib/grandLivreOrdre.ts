@@ -117,12 +117,33 @@ const cellule = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
  */
 export function csvGrandLivre(mouvements: readonly MouvementGrandLivre[]): string {
   const entete = ENTETE_GRAND_LIVRE.map(cellule).join(";");
+  const ligne = (v: (string | number)[]) => v.map(cellule).join(";");
+  const sens = (solde: number) => (sensSolde(solde) === "nul" ? "—" : sensSolde(solde) === "debiteur" ? "D" : "C");
   const corps = mouvements.map((m) =>
-    [m.date, m.numero, m.label, m.debit, m.credit, lettreEnClair(m), m.solde, sensSolde(m.solde) === "nul" ? "—" : sensSolde(m.solde) === "debiteur" ? "D" : "C"]
-      .map(cellule)
-      .join(";"),
+    ligne([m.date, m.numero, m.label, m.debit, m.credit, lettreEnClair(m), m.solde, sens(m.solde)]),
   );
-  return [entete, ...corps].join("\n");
+  if (mouvements.length === 0) return [entete, ...corps].join("\n");
+  /**
+   * P161 — un relevé dit d'où il part et ce qu'il totalise.
+   *
+   * L'export ne portait que les mouvements : un fichier ouvert six mois plus tard
+   * affichait « Solde 1 200 000 D » sans dire si le compte partait de zéro ou de
+   * deux millions. Le solde d'ouverture se **déduit** du premier mouvement
+   * (solde après lui, moins son propre débit-crédit) : il n'est pas saisi, donc
+   * il ne peut pas contredire la ligne qui le suit. Les totaux ferment le
+   * relevé : débit, crédit, solde final et sens.
+   */
+  const premier = mouvements[0];
+  const ouverture = premier.solde - (premier.debit - premier.credit);
+  const totalDebit = mouvements.reduce((t, m) => t + m.debit, 0);
+  const totalCredit = mouvements.reduce((t, m) => t + m.credit, 0);
+  const soldeFinal = soldeGrandLivre(mouvements);
+  const n = mouvements.length;
+  const lignesOuverture = [ligne(["", "", "Solde d'ouverture", "", "", "", ouverture, sens(ouverture)])];
+  const lignesTotaux = [
+    ligne(["", "", `Totaux (${n} mouvement${n > 1 ? "s" : ""})`, totalDebit, totalCredit, "", soldeFinal, sens(soldeFinal)]),
+  ];
+  return [entete, ...lignesOuverture, ...corps, ...lignesTotaux].join("\n");
 }
 
 /**

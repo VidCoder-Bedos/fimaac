@@ -58,23 +58,25 @@ describe("P151 — ce que le mouvement porte", () => {
 describe("P151 — ce que l'export écrit", () => {
   it("la lettre s'écrit vide, seule, ou avec sa part", () => {
     // `lettreEnClair` est interne : c'est l'export qui la dit, et c'est lui qu'on lit.
+    // Depuis P161 l'export ouvre sur « Solde d'ouverture » : les mouvements
+    // commencent à la deuxième ligne de données.
     const colonne = (csv: string, i: number) => csv.split("\n")[i].split(";")[5];
-    expect(colonne(csvGrandLivre(MOUVEMENTS), 1)).toBe('"A"');
+    expect(colonne(csvGrandLivre(MOUVEMENTS), 2)).toBe('"A"');
     // Un export qui n'écrirait que « B » ferait passer 60 % pour 100 %.
-    expect(colonne(csvGrandLivre(MOUVEMENTS), 2)).toBe('"B (60000/100000)"');
-    expect(colonne(csvGrandLivre(MOUVEMENTS), 3)).toBe('""');
+    expect(colonne(csvGrandLivre(MOUVEMENTS), 3)).toBe('"B (60000/100000)"');
+    expect(colonne(csvGrandLivre(MOUVEMENTS), 4)).toBe('""');
   });
 
   it("le CSV place le lettrage entre le crédit et le solde, comme l'écran", () => {
     const lignes = csvGrandLivre(MOUVEMENTS).split("\n");
     expect(lignes[0]).toBe('"Date";"N°";"Libellé";"Débit";"Crédit";"Lettrage";"Solde";"Sens"');
-    expect(lignes[1].split(";")[5]).toBe('"A"');
-    expect(lignes[2].split(";")[5]).toBe('"B (60000/100000)"');
-    expect(lignes[3].split(";")[5]).toBe('""');
+    expect(lignes[2].split(";")[5]).toBe('"A"');
+    expect(lignes[3].split(";")[5]).toBe('"B (60000/100000)"');
+    expect(lignes[4].split(";")[5]).toBe('""');
   });
 
   it("le solde et le sens n'ont pas bougé d'une colonne pour autant", () => {
-    const premiere = csvGrandLivre(MOUVEMENTS).split("\n")[1];
+    const premiere = csvGrandLivre(MOUVEMENTS).split("\n")[2];
     expect(premiere.split(";").slice(6)).toEqual(['"100000"', '"D"']);
   });
 });

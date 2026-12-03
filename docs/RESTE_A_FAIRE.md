@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #155.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #156.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -144,6 +144,7 @@
 | P137 | **Un module qui ne dort plus est un module qui compte** : garde sur les fichiers de `lib/` et `components/`, oracles justifiés et vérifiés par un test | #153 |
 | P138 | **Une trace de lettrage nomme ses lignes** : `DateLet` daté par la ligne et non par le code, délettrage enfin tracé (`UNLETTER`) | #154 |
 | P139 | **Une fiche tiers qui porte des écritures ne s'efface pas** : refus nommé (pièces, lignes, chemin de réparation), trace d'audit du geste, sélection et suppression en lot dans le plan des tiers | #155 |
+| P140 | **L'écart de la balance âgée a un nom : le tiers** : partition exhaustive du solde collectif (fiches / sans tiers / tiers inconnus), cause constatée par fiche, pont vérifié avec le verdict de la P135 | #156 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

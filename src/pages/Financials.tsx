@@ -7,6 +7,7 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, EmptyState, SectionHeading, StatCard, Donut, ProgressBar, Tabs, Field, Input, Select } from "../components/ui";
 import { financialSummary, trialBalance, computeRatios } from "../lib/accounting";
 import { lignesCollectivesSansTiers, rapprocherBalanceAgee } from "../lib/rapprochementAgee";
+import { partitionnerEnCours } from "../lib/encoursParTiers";
 import { auxiliaryLedger, agedBalance, echeancier, exportFEC, exportAgedCSV, exportEcheancierCSV } from "../lib/editions";
 import { LIBELLES_TRANCHES } from "../lib/ageBalance";
 import { resolveCompliance, postRegularisation, fiscalCheckDecisionsFor } from "../lib/actions";
@@ -166,6 +167,8 @@ export function Reports() {
     soldeCollectifs,
     lignesCollectivesSansTiers(entries),
   );
+  // P140 — et si l'écart a un nom : la fiche qui le porte, avec sa cause.
+  const partition = partitionnerEnCours(entries, tiers, aged.map((r) => ({ id: r.tier.id, total: r.total })));
   const companyYears = db.fiscalYears.filter((fy) => fy.companyId === companyId);
   const activeYear = companyYears.find((fy) => fy.label === fecYear) || companyYears[0];
   const fecScope: FecScope | null = activeYear ? fecScopeFromFiscalYear(activeYear) : null;
@@ -186,7 +189,35 @@ export function Reports() {
       {tab === "aged" && (<Card className="p-5"><SectionHeading title="Balance âgée" subtitle="Encours nets des règlements non lettrés (compensation FIFO par échéance) — l'âge se compte à partir de l'échéance" action={<Button size="sm" variant="outline" onClick={() => exportAgedCSV(aged, `balance_agee_${company.name}.csv`)}><Download size={14} /> CSV</Button>} />{aged.length === 0 ? <EmptyState icon={<BarChart3 />} title="Aucun encours" /> : (<div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Tiers</th>{LIBELLES_TRANCHES.map((l) => <th key={l} className="px-3 py-2 text-right">{l}</th>)}<th className="px-3 py-2 text-right">Total</th></tr></thead><tbody>{aged.map((r) => (<tr key={r.tier.id} className="border-b border-slate-50"><td className="px-3 py-2.5"><p className="font-medium text-slate-800">{r.tier.name}</p><p className="text-xs text-slate-500">{r.tier.type === "customer" ? "Client" : "Fournisseur"}</p></td>{r.tranches.map((montant, i) => <td key={i} className={`px-3 py-2.5 text-right tabular-nums ${i === 4 ? "text-rose-700" : i === 0 ? "text-slate-600" : ""}`}>{fcfa(montant)}</td>)}<td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-800">{fcfa(r.total)}</td></tr>))}</tbody></table></div>)}<p className={`mt-4 flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-medium ${verdictAge.ok ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
           {verdictAge.ok ? <CheckCircle2 size={14} className="mt-0.5 shrink-0" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0" />}
           <span><span className="font-semibold">{verdictAge.titre}</span> — {verdictAge.description}</span>
-        </p></Card>)}
+        </p>
+        {!verdictAge.ok && (
+          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-900">
+            {partition.parTiers.length === 0 ? (
+              <p>Aucune fiche n&apos;explique l&apos;écart : il vient des règles d&apos;encours elles-mêmes, pas d&apos;un tiers.</p>
+            ) : (
+              <>
+                <p className="mb-1 font-semibold">
+                  L&apos;écart a un nom — {partition.parTiers.length} fiche{partition.parTiers.length > 1 ? "s" : ""} :
+                </p>
+                <ul className="space-y-1">
+                  {partition.parTiers.slice(0, 3).map((f) => (
+                    <li key={f.id}>
+                      <span className="font-mono font-semibold">{f.code}</span> {f.name} — {fcfa(f.ecart)}
+                      {f.motifs.length > 0 ? <> · {f.motifs.join(" ")}</> : <> · aucune cause nommée : la fiche porte un écart que ni le lettrage ni l&apos;imputation n&apos;expliquent.</>}
+                    </li>
+                  ))}
+                  {partition.parTiers.length > 3 ? <li>… et {partition.parTiers.length - 3} autre(s).</li> : null}
+                </ul>
+              </>
+            )}
+            {(partition.sansTiers !== 0 || partition.tiersInconnus !== 0) && (
+              <p className="mt-1 text-amber-800">
+                Hors fiches : {fcfa(partition.sansTiers)} de lignes sans tiers, {fcfa(partition.tiersInconnus)} de lignes portant un tiers inconnu du dossier.
+              </p>
+            )}
+          </div>
+        )}
+      </Card>)}
       {tab === "eche" && (<div className="space-y-6"><Card className="p-5"><SectionHeading title="À payer (fournisseurs)" subtitle={`${aPayer.length} facture(s)`} action={<Button size="sm" variant="outline" onClick={() => exportEcheancierCSV(aPayer, `echeancier_payer_${company.name}.csv`)}><Download size={14} /> CSV</Button>} />{aPayer.length === 0 ? <EmptyState icon={<ListChecks />} title="Rien à payer" /> : (<div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Tiers</th><th className="px-3 py-2">Pièce</th><th className="px-3 py-2">Échéance</th><th className="px-3 py-2 text-right">Montant</th><th className="px-3 py-2">Statut</th></tr></thead><tbody>{aPayer.map((e, i) => (<tr key={i} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-700">{e.tier}</td><td className="px-3 py-2.5 font-mono text-xs text-slate-500">{e.number}</td><td className="px-3 py-2.5 text-slate-500">{formatDate(e.due)}</td><td className="px-3 py-2.5 text-right font-semibold tabular-nums text-rose-700">{fcfa(e.amount)}</td><td className="px-3 py-2.5">{e.overdue ? <Badge tone="rose">Retard</Badge> : <Badge tone="amber">{e.days} j</Badge>}</td></tr>))}</tbody></table></div>)}</Card><Card className="p-5"><SectionHeading title="À recevoir (clients)" subtitle={`${aRecevoir.length} facture(s)`} action={<Button size="sm" variant="outline" onClick={() => exportEcheancierCSV(aRecevoir, `echeancier_recevoir_${company.name}.csv`)}><Download size={14} /> CSV</Button>} />{aRecevoir.length === 0 ? <EmptyState icon={<ListChecks />} title="Rien à recevoir" /> : (<div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Tiers</th><th className="px-3 py-2">Pièce</th><th className="px-3 py-2">Échéance</th><th className="px-3 py-2 text-right">Montant</th><th className="px-3 py-2">Statut</th></tr></thead><tbody>{aRecevoir.map((e, i) => (<tr key={i} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-700">{e.tier}</td><td className="px-3 py-2.5 font-mono text-xs text-slate-500">{e.number}</td><td className="px-3 py-2.5 text-slate-500">{formatDate(e.due)}</td><td className="px-3 py-2.5 text-right font-semibold tabular-nums text-emerald-700">{fcfa(e.amount)}</td><td className="px-3 py-2.5">{e.overdue ? <Badge tone="rose">Retard</Badge> : <Badge tone="amber">{e.days} j</Badge>}</td></tr>))}</tbody></table></div>)}</Card></div>)}
       {tab === "fec" && (
         <div className="space-y-6">

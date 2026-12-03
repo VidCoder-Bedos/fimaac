@@ -125,7 +125,8 @@ describe("P128 > l'écran câble l'ordre et le solde (garde de source)", () => {
   const page = lire("src/pages/Accounting.tsx");
 
   it("le grand livre ne recopie plus l'ordre de l'écran", () => {
-    expect(page).toContain("const lines = acc ? mouvementsDuCompte(entries, acc) : [];");
+    // P145 : la source du calcul est `tous`, la fenêtre de dates s'applique ensuite.
+    expect(page).toContain("const tous = acc ? mouvementsDuCompte(entries, acc) : [];");
     expect(page).not.toContain("ledgerForAccount");
   });
 

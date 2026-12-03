@@ -27,6 +27,7 @@ import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
 import { csvTiers, resumeSelectionTiers } from "../lib/selectionTiers";
 import { csvComptes, resumeSelectionComptes } from "../lib/selectionComptes";
 import { TEXTE_MAX } from "../lib/filtresUrl";
+import { mouvementsDansFenetre, resumerFenetre } from "../lib/grandLivrePeriode";
 import { gesteTableau, prochainIndex } from "../lib/navigationTableau";
 import { comptesAffiches } from "../lib/planComptableVisible";
 import AccountInquiry from "../components/AccountInquiry";
@@ -1127,7 +1128,16 @@ function LedgerView({ entries, accounts, onRetour, onOuvrirEcriture }: { entries
   const [acc, choisirCompte] = useFiltreUrl("compte", codes, defaut);
   // P128 — l'ordre est celui du journal (date puis numéro), et chaque ligne
   // porte le solde du compte après elle : c'est ce qui fait un grand livre.
-  const lines = acc ? mouvementsDuCompte(entries, acc) : [];
+  const tous = acc ? mouvementsDuCompte(entries, acc) : [];
+  /**
+   * P145 — la fenêtre de dates vit dans l'adresse (`?du=2026-03-01&au=2026-03-31`) :
+   * le grand livre d'un mois est un lien. Sans fenêtre, c'est tout l'historique.
+   */
+  const [du, setDu] = useRechercheUrl("du", 10);
+  const [au, setAu] = useRechercheUrl("au", 10);
+  const periode = mouvementsDansFenetre(tous, du, au);
+  const lines = periode.lignes;
+  const resumePeriode = resumerFenetre(du, au, periode);
   const totalD = lines.reduce((s, l) => s + l.debit, 0);
   const totalC = lines.reduce((s, l) => s + l.credit, 0);
   const soldeFin = soldeGrandLivre(lines);
@@ -1158,15 +1168,24 @@ function LedgerView({ entries, accounts, onRetour, onOuvrirEcriture }: { entries
   // P129 — l'export emporte ce que l'écran montre : l'ordre du journal et le
   // solde courant, sans les recalculer autrement.
   const exporter = () => {
-    telechargerCsv(`grand_livre_${acc || "aucun"}_${lines.length}_mouvement${lines.length > 1 ? "s" : ""}.csv`, csvGrandLivre(lines));
+    telechargerCsv(`grand_livre_${acc || "aucun"}_${lines.length}_mouvement${lines.length > 1 ? "s" : ""}${du || au ? `_${du || "debut"}_${au || "fin"}` : ""}.csv`, csvGrandLivre(lines));
   };
   return (
     <Card className="p-5">
       <SectionHeading
         title="Grand livre"
         subtitle={acc ? `Mouvements du compte ${acc} — ordre du journal, solde courant ; écritures validées, adresse ?compte=${acc}` : "Mouvements par compte (écritures validées)"}
-        action={<div className="flex items-center gap-2"><Select aria-label="Compte du grand livre" value={acc} onChange={(e) => choisirCompte(e.target.value)} className="w-64"><option value="">— Sélectionner —</option>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.label}</option>)}</Select><Button size="sm" variant="outline" onClick={exporter} disabled={lines.length === 0} title={lines.length === 0 ? "Aucun mouvement à exporter" : `Exporter les ${lines.length} mouvements du compte ${acc}`}>Exporter</Button>{onRetour && acc && <Button size="sm" variant="outline" onClick={() => onRetour(acc)} title={`Voir le compte ${acc} dans la balance de la classe ${classeDuCompte(acc)}`}>Voir dans la balance</Button>}</div>}
+        action={<div className="flex flex-wrap items-center gap-2"><Input type="date" aria-label="Grand livre à partir du" className="w-40" value={du} onChange={(e) => setDu(e.target.value)} /><Input type="date" aria-label="Grand livre jusqu'au" className="w-40" value={au} onChange={(e) => setAu(e.target.value)} /><Select aria-label="Compte du grand livre" value={acc} onChange={(e) => choisirCompte(e.target.value)} className="w-64"><option value="">— Sélectionner —</option>{accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.label}</option>)}</Select><Button size="sm" variant="outline" onClick={exporter} disabled={lines.length === 0} title={lines.length === 0 ? "Aucun mouvement à exporter" : `Exporter les ${lines.length} mouvements du compte ${acc}`}>Exporter</Button>{onRetour && acc && <Button size="sm" variant="outline" onClick={() => onRetour(acc)} title={`Voir le compte ${acc} dans la balance de la classe ${classeDuCompte(acc)}`}>Voir dans la balance</Button>}</div>}
       />
+      {resumePeriode && (
+        <p className="mb-3 flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          <Info size={14} className="mt-0.5 shrink-0" />
+          <span>
+            {resumePeriode}
+            {(du || au) && <button type="button" onClick={() => { setDu(""); setAu(""); }} className="ml-2 font-medium text-indigo-600 underline underline-offset-2">retirer la période</button>}
+          </span>
+        </p>
+      )}
       {lines.length === 0 ? (
         <EmptyState icon={<ListTree />} title={vide?.titre ?? "Aucun mouvement"} description={vide?.description} />
       ) : (

@@ -24,7 +24,7 @@
  */
 import type { JournalEntry } from "./types";
 
-interface MouvementGrandLivre {
+export interface MouvementGrandLivre {
   id: string;
   /** Écriture qui porte le mouvement : c'est elle qu'« Entrée » ouvre (P144). */
   entryId: string;

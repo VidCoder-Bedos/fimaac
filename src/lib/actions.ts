@@ -990,14 +990,10 @@ export function generateTvaDeclaration(
 ): { ok: boolean; error?: string } {
   const db = getDB();
   const entries = db.entries.filter((e) => e.companyId === companyId);
-  const rule = db.taxRules.find((r) => r.code === "TVA");
-  if (!rule) return { ok: false, error: "Aucune règle TVA paramétrée : déclaration impossible." };
   // P21 : le régime déclaré décide. On ne dépose pas la déclaration d'un autre
   // contribuable, et on n'en dépose pas du tout si le dossier est exonéré.
   const company = db.companies.find((c) => c.id === companyId);
   if (!company) return { ok: false, error: "Dossier introuvable." };
-  const scope = resolveTaxRule(db.taxRules, "TVA", profileOfCompany(company));
-  if (!scope.shouldCompute) return { ok: false, error: scope.message };
   // P39 — le crédit de la période précédente s'impute ici, une seule fois.
   // P47 — la déclaration porte sur SA période (jamais l'exercice entier).
   // P48 — la périodicité du dossier décide du découpage : mois ou trimestre.
@@ -1009,7 +1005,12 @@ export function generateTvaDeclaration(
     ? entriesForQuarter(entries, resolved.year, resolved.quarter)
     : entriesForMonth(entries, resolved.year, resolved.months[0]);
   const creditAnterieur = resolved.previousLabel ? tvaCreditDePeriode(companyId, resolved.previousLabel) : 0;
-  const res = computeTax("TVA", periodEntries, db.taxRules, { creditAnterieur });
+  // P154 — la déclaration calcule avec la règle **annoncée** au dossier : portée
+  // du régime, catégorie, et version applicable à l'exercice de la période.
+  const scope = resolveTaxRule(db.taxRules, "TVA", profileOfCompany(company), resolved.year);
+  if (!scope.shouldCompute || !scope.rule) return { ok: false, error: scope.message };
+  const rule = scope.rule;
+  const res = computeTax("TVA", periodEntries, db.taxRules, { creditAnterieur, rule });
   if (!res) return { ok: false, error: "TVA non calculable sur ce dossier." };
 
   // P11 : la déclaration reprend la ventilation par taux de l'écran (18 / 9 /
@@ -1032,7 +1033,7 @@ export function generateTvaDeclaration(
   const detailMois = periodicite === "trimestrielle"
     ? resolved.months.map((m) => {
       const monthEntries = entriesForMonth(entries, resolved.year, m);
-      const r = computeTax("TVA", monthEntries, db.taxRules);
+      const r = computeTax("TVA", monthEntries, db.taxRules, { rule });
       return {
         label: tvaPeriodLabel(resolved.year, m),
         base: r?.base ?? 0,
@@ -1098,12 +1099,13 @@ export function generateTvaDeclaration(
 export function generateIsDeclaration(companyId: string, exercise: string): { ok: boolean; error?: string } {
   const db = getDB();
   const entries = db.entries.filter((e) => e.companyId === companyId);
-  const rule = db.taxRules.find((r) => r.code === "IS");
-  if (!rule) return { ok: false, error: "Aucune règle IS paramétrée : déclaration impossible." };
   const company = db.companies.find((c) => c.id === companyId);
   if (!company) return { ok: false, error: "Dossier introuvable." };
-  const scope = resolveTaxRule(db.taxRules, "IS", profileOfCompany(company));
-  if (!scope.shouldCompute) return { ok: false, error: scope.message };
+  // P154 — la déclaration porte la règle du régime **et** la version de
+  // l'exercice déclaré : une règle versionnée pour un exercice futur ne calcule pas.
+  const scope = resolveTaxRule(db.taxRules, "IS", profileOfCompany(company), Number(exercise));
+  if (!scope.shouldCompute || !scope.rule) return { ok: false, error: scope.message };
+  const rule = scope.rule;
 
   const adjustments = fiscalAdjustmentsFor(companyId, exercise);
   // P36 — chaîne du crédit d'impôt : le crédit constaté sur la déclaration de
@@ -1136,7 +1138,7 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
       error: `Aucune écriture sur l'exercice ${exercise}${fiscalYear ? ` (${fiscalYear.startDate} → ${fiscalYear.endDate})` : ""} : la déclaration IS ne peut pas être établie. Aucun montant n'est inventé.`,
     };
   }
-  const res = computeTax("IS", entriesExercice, db.taxRules, { adjustments, creditAnterieur, deficitsReportables });
+  const res = computeTax("IS", entriesExercice, db.taxRules, { adjustments, creditAnterieur, deficitsReportables, rule });
   if (!res || !res.is) return { ok: false, error: "IS non calculable sur ce dossier." };
 
   const year = Number.parseInt(exercise, 10);

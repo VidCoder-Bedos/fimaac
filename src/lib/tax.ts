@@ -125,9 +125,20 @@ export function computeTax(
   taxCode: string,
   entries: JournalEntry[],
   rules: TaxRuleRef[],
-  opts: { creditAnterieur?: number; adjustments?: FiscalAdjustments; deficitsReportables?: number } = {},
+  opts: {
+    creditAnterieur?: number;
+    adjustments?: FiscalAdjustments;
+    deficitsReportables?: number;
+    /**
+     * P154 — la règle **annoncée** au dossier (portée du régime, catégorie et
+     * version applicables, cf. `resolveTaxRule`). Sans elle, le moteur reprenait
+     * la première règle du tableau : l'écran pouvait annoncer « règle propre à
+     * la catégorie PME » et calculer au taux générique.
+     */
+    rule?: TaxRuleRef;
+  } = {},
 ): TaxResult | null {
-  const rule = rules.find((r) => r.code === taxCode);
+  const rule = opts.rule ?? rules.find((r) => r.code === taxCode);
   if (!rule) return null;
   if (taxCode === "TVA") return computeTVA(entries, rule, { creditAnterieur: opts.creditAnterieur });
   if (taxCode === "IS") {

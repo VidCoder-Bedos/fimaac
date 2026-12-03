@@ -86,8 +86,16 @@ export default function Tax() {
       : entriesForMonth(entries, Number(exercise), tvaMonth)),
     [entries, exercise, tvaMonth, periodiciteTva, quarter],
   );
+  // P154 — la règle qui calcule est celle qui est **annoncée** : portée du
+  // régime, catégorie et version applicable à l'exercice. Résolue ici, avant les
+  // calculs, pour qu'aucun montant ne puisse venir d'une autre règle que celle
+  // affichée au-dessus.
+  const profilEcran = company ? profileOfCompany(company) : null;
+  const scopeTVA0 = profilEcran ? resolveTaxRule(db.taxRules, "TVA", profilEcran, Number(exercise)) : null;
+  const scopeIS0 = profilEcran ? resolveTaxRule(db.taxRules, "IS", profilEcran, Number(exercise)) : null;
   const tva = computeTax("TVA", tvaEntries, db.taxRules, {
     creditAnterieur: tvaCreditDePeriode(companyId || company?.id || "", periode.previousLabel ?? ""),
+    rule: scopeTVA0?.rule ?? undefined,
   })!;
   // P55 — l'IS de l'écran porte sur l'exercice sélectionné, jamais sur tout
   // l'historique : deux exercices ne se cumulent pas dans un même impôt.
@@ -123,6 +131,7 @@ export default function Tax() {
     adjustments: optionsIs.adjustments,
     creditAnterieur: optionsIs.creditAnterieur,
     deficitsReportables: optionsIs.deficitsReportables,
+    rule: scopeIS0?.rule ?? undefined,
   })!;
   // P50 — les déclarations déposées contre les moteurs : une déclaration en
   // double, un mois oublié, un crédit ou un déficit non transmis se voient ici.
@@ -148,9 +157,10 @@ export default function Tax() {
   const paysDossier = paysDossierDe(company);
   const vat = useMemo(() => ventilateVat(tvaEntries, db.accounts, { tiers, paysDossier }), [tvaEntries, db.accounts, tiers, paysDossier]);
   // P21 — le régime déclaré et la catégorie décident de la règle applicable.
+  // P154 — la version applicable décide aussi : les scopes sont ceux du calcul.
   const profile = profileOfCompany(company!);
-  const scopeIS = resolveTaxRule(db.taxRules, "IS", profile);
-  const scopeTVA = resolveTaxRule(db.taxRules, "TVA", profile);
+  const scopeIS = scopeIS0!;
+  const scopeTVA = scopeTVA0!;
   // P20 — comptes de nature non déductible : on propose, le fiscaliste décide.
   const suggestions = useMemo(
     () => suggestAdjustments(
@@ -238,7 +248,11 @@ export default function Tax() {
               {!tva.verified && <Badge tone="amber">À vérifier</Badge>}</div></div>
             <div className="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-5 text-white"><p className="text-xs uppercase opacity-80">TVA nette à payer</p><p className="mt-1 text-3xl font-black">{scopeTVA.shouldCompute ? fcfa(tva.montant) : "—"}</p><p className="mt-1 text-xs opacity-80">{scopeTVA.shouldCompute ? `Base HT : ${fcfa(tva.base)} · taux ${tva.rule.rate} %` : "Non calculée : régime exonéré déclaré"}</p>{tva.tva && tva.tva.creditAnterieur > 0 && <p className="mt-1 text-xs font-medium text-sky-100">Crédit de la période précédente imputé : {fcfa(tva.tva.creditAnterieur)}</p>}
             {tva.tva && tva.tva.creditReporte > 0 && <p className="mt-1 text-xs font-medium text-sky-100">Crédit de TVA à reporter : {fcfa(tva.tva.creditReporte)}</p>}</div>
-            <div className="mt-4 space-y-1.5">{tva.breakdown.map((b, i) => <div key={i} className="flex justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-sm"><span className="text-slate-500">{b.label}</span><span className="font-semibold tabular-nums text-slate-800">{fcfa(b.amount)}</span></div>)}</div>
+            {scopeTVA.shouldCompute ? (
+              <div className="mt-4 space-y-1.5">{tva.breakdown.map((b, i) => <div key={i} className="flex justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-sm"><span className="text-slate-500">{b.label}</span><span className="font-semibold tabular-nums text-slate-800">{fcfa(b.amount)}</span></div>)}</div>
+            ) : (
+              <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">Aucun détail de calcul : le dossier n'a pas de TVA à calculer dans ce régime. Un détail chiffré ferait croire à un montant.</p>
+            )}
             <Button className="mt-4 w-full" onClick={() => { const r = generateTvaDeclaration(company.id, periodiciteTva === "trimestrielle" ? { year: Number(exercise), quarter } : { year: Number(exercise), month: tvaMonth }); if (!r.ok) toast(r.error); }}><FileDown size={15} /> Générer la déclaration TVA — {monthName}</Button>
           </Card>
           <Card className="p-5">
@@ -261,7 +275,11 @@ export default function Tax() {
                 (acomptes {fcfa(is.is.acomptes)}{is.is.creditAnterieur > 0 ? ` + crédit antérieur ${fcfa(is.is.creditAnterieur)}` : ""}, impôt dû {fcfa(is.is.impotDu)}).
               </p>
             )}
-            <div className="mt-4 space-y-1.5">{is.breakdown.map((b, i) => <div key={i} className="flex justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-sm"><span className="text-slate-500">{b.label}</span><span className="font-semibold tabular-nums text-slate-800">{fcfa(b.amount)}</span></div>)}</div>
+            {scopeIS.shouldCompute ? (
+              <div className="mt-4 space-y-1.5">{is.breakdown.map((b, i) => <div key={i} className="flex justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-sm"><span className="text-slate-500">{b.label}</span><span className="font-semibold tabular-nums text-slate-800">{fcfa(b.amount)}</span></div>)}</div>
+            ) : (
+              <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">Aucun détail de calcul : le dossier n'a pas d'impôt à calculer dans ce régime. Un détail chiffré ferait croire à un montant.</p>
+            )}
             <Button className="mt-4 w-full" variant="outline" onClick={() => { const r = generateIsDeclaration(company.id, exercise); if (!r.ok) toast(r.error); }}><FileDown size={15} /> Générer la déclaration IS {exercise}</Button>
           </Card>
           <Card className="p-5 lg:col-span-2">

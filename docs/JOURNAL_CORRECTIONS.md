@@ -1529,3 +1529,13 @@
 | Mesures | partition : 100 000 + 420 000 + 30 000 + 12 000 = **562 000** = solde collectif, brouillon de 999 000 ignoré · causes : lettrée → « le lettrage sort de la balance âgée », mal imputée → « au compte 411 au lieu de son collectif 4011 », les deux → 2 motifs dans l'ordre, aucune → `[]` · signe : −25 000 quand la balance âgée porte plus · ordre : `FOU001, CLI001, CLI002` · pont démo : `ecartParTiers + sansTiers + tiersInconnus === verdict.ecart` · garde en échec : causes neutralisées → **3 rouges**, garde d'écran → **1 rouge** ; restauré → 14/14. |
 | Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1459/1459** (135 fichiers) · build 12,20 s / 2 594,07 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (936 exports, 104 de test seul) · `audit:aria` **0** (242 contrôles, 298 boutons). |
 | Reste | écart non détaillé ligne à ligne · deux causes seulement (le reste se tait) · préfixes `40`/`41` en dur · l'écran affiche les 3 plus gros écarts. |
+
+## P141 — La recherche aussi a une adresse (PR #157)
+| Point | Détail |
+|---|---|
+| Symptôme | Dernier reste du point 13 : « la recherche `q` reste une frappe ». Les deux recherches de Comptabilité vivaient dans un `useState("")` — recharger les perdait, « les comptes 401 » ne se partageait pas, et rien ne bornait un collage de 5 000 caractères. |
+| Décision | **Un texte libre ne se valide pas : il se borne.** Espaces de bord retirés, longueur limitée à 80, vide = paramètre retiré, autres paramètres conservés ; la frappe écrit en `replace` (pas une entrée d'historique par lettre) et l'adresse fait foi (règle P112). |
+| Livré | `src/lib/filtresUrl.ts` (`TEXTE_MAX`, `lireTexte`, `ecrireTexte`) · `src/lib/useOngletUrl.ts` (`useRechercheUrl`) · `src/pages/Accounting.tsx` (plan comptable et plan des tiers, `maxLength={TEXTE_MAX}`, plus aucun `useState("")`) · `src/lib/__tests__/rechercheUrl.test.ts` (13 tests). |
+| Mesures | `?q=` absent/vide/espaces → `""` · `"  ciment portland  "` → `"ciment portland"` · 120 caractères → 80 · écrire dans `?onglet=tiers` → `?onglet=tiers&q=ciment` · écrire vide → paramètre retiré · `?q=ciment` + `"   "` → `""` · `"R&D = 50 %"` → `?…&q=R%26D+%3D+50+%25` relu identique · clé libre `ville`/`Lomé` · garde en échec : `useState("")` + `maxLength` retirés → **2 rouges**, bornes retirées → **4 rouges** ; restauré → 13/13. |
+| Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1472/1472** (136 fichiers) · build 12,29 s / 2 594,60 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (941 exports, 104 de test seul) · `audit:aria` **0** (242 contrôles, 298 boutons). |
+| Reste | les autres écrans gardent leurs recherches locales · `TEXTE_MAX` non paramétrable · aucune normalisation (accents/casse) dans l'adresse. |

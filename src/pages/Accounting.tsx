@@ -25,6 +25,7 @@ import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
 import { csvGrandLivre, mouvementsDuCompte, sensSolde, soldeGrandLivre } from "../lib/grandLivreOrdre";
 import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
 import { csvTiers, resumeSelectionTiers } from "../lib/selectionTiers";
+import { TEXTE_MAX } from "../lib/filtresUrl";
 import { gesteTableau, prochainIndex } from "../lib/navigationTableau";
 import { comptesAffiches } from "../lib/planComptableVisible";
 import AccountInquiry from "../components/AccountInquiry";
@@ -35,7 +36,7 @@ import { useAuth } from "../lib/auth";
 import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components/DocumentViewer";
 import type { DocumentItem } from "../lib/types";
 import { toast, toastError, toastSuccess } from "../lib/toast";
-import { useFiltreUrl, useIntention, useLienEcran, useOngletUrl } from "../lib/useOngletUrl";
+import { useFiltreUrl, useIntention, useLienEcran, useOngletUrl, useRechercheUrl } from "../lib/useOngletUrl";
 import { useLocation } from "react-router-dom";
 import { basculer, basculerPage, etatPage, phraseResultat, resumeSelection, retirerDeLaSelection, selectionnables, traiterEnLot } from "../lib/selection";
 import { basculerGroupe, basculerTousLesGroupes, cleGroupe, groupesSelectionnes, reparerLaSelection, resumeGroupes, tiersCommuns, type GroupeFautif } from "../lib/reparationGroupee";
@@ -237,7 +238,9 @@ function NumberingCard({ entries, journals }: { entries: JournalEntry[]; journal
 }
 
 function ChartView({ accounts, onOpen }: { accounts: Account[]; onOpen?: (code: string) => void }) {
-  const [q, setQ] = useState("");
+  // P141 — la recherche vit dans `?q=` : recharger ne la perd pas, et un lien
+  // vers « les comptes 401 » se colle dans un courriel.
+  const [q, setQ] = useRechercheUrl("q");
   const [openClass, setOpenClass] = useState<number | null>(1);
   const filtered = accounts.filter((a) => !q || a.code.includes(q) || a.label.toLowerCase().includes(q.toLowerCase()));
   const byClass = (c: number) => filtered.filter((a) => a.classNumber === c).sort((a, b) => a.code.localeCompare(b.code));
@@ -268,7 +271,7 @@ function ChartView({ accounts, onOpen }: { accounts: Account[]; onOpen?: (code: 
       <div className="mb-4 flex items-center gap-2">
         <div className="relative flex-1 max-w-xs">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-          <Input aria-label="Rechercher un compte" className="pl-9" placeholder="Rechercher un compte…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input aria-label="Rechercher un compte" className="pl-9" placeholder="Rechercher un compte…" maxLength={TEXTE_MAX} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Badge tone="indigo">{accounts.length} comptes</Badge>
       </div>
@@ -883,7 +886,8 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
 
 /* ---------------- Tiers ---------------- */
 function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }: { companyId: string; paysDossier: string; tiers: ThirdParty[]; entries: JournalEntry[]; journals: { id: string; code: string }[]; onOpen: (code: string, tierId?: string) => void }) {
-  const [q, setQ] = useState("");
+  // P141 — même règle que le plan comptable : la recherche est une adresse.
+  const [q, setQ] = useRechercheUrl("q");
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const blank: { code: string; collective: string; type: "customer" | "supplier"; name: string; city: string; nif: string; contact: string; phone: string; country: string; paymentTerms: string; creditLimit: string } = { code: "", collective: "411", type: "customer", name: "", city: "Lomé", nif: "", contact: "", phone: "", country: PAYS_DEFAUT, paymentTerms: "30 jours", creditLimit: "" };
@@ -969,7 +973,7 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
     <MissingTiersView companyId={companyId} entries={entries} tiers={tiers} />
     <Card className="p-5">
       <SectionHeading title="Plan des tiers" subtitle="Clients (411) et fournisseurs (401) — fiches auxiliaires rattachées aux comptes collectifs" action={<Button size="sm" onClick={openNew}><Plus size={15} /> Nouveau tiers</Button>} />
-      <div className="mb-4 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un tiers" className="pl-9" placeholder="Rechercher un tiers…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+      <div className="mb-4 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un tiers" className="pl-9" placeholder="Rechercher un tiers…" maxLength={TEXTE_MAX} value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
       {list.length === 0 ? <EmptyState icon={<Users />} title="Aucun tiers" description="Créez une fiche client ou fournisseur." /> : (
         <>
         {resumeSel.total > 0 && (

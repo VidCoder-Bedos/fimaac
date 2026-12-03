@@ -82,3 +82,37 @@ export function ecrireValeur(valeur: string, cle: string, valides: readonly stri
   const texte = p.toString();
   return texte ? `?${texte}` : "";
 }
+
+/* ---------------------------------------------------------------------------
+ * P141 — une **recherche** (texte libre) a une adresse elle aussi.
+ *
+ * Un filtre à liste se valide contre ce que l'écran sait afficher ; un texte
+ * libre, non — il n'y a rien à valider, seulement des bornes :
+ *   · espaces de bord retirés (une recherche d'espaces n'est pas une recherche) ;
+ *   · longueur bornée (`TEXTE_MAX`) : une adresse ne porte pas un roman, et un
+ *     `?q=` de 5 000 caractères casse les liens qu'on colle dans un courriel ;
+ *   · le vide **retire** le paramètre (une URL propre reste propre) ;
+ *   · les autres paramètres sont conservés (l'onglet, la classe, le compte).
+ * ------------------------------------------------------------------------- */
+
+/** Longueur au-delà de laquelle une recherche n'est plus une adresse. */
+export const TEXTE_MAX = 80;
+
+/** Lit un texte libre : espaces de bord retirés, longueur bornée, jamais d'erreur. */
+export function lireTexte(recherche: string, cle = "q", max = TEXTE_MAX): string {
+  const brut = (params(recherche).get(cle) ?? "").trim();
+  return brut.length > max ? brut.slice(0, max).trim() : brut;
+}
+
+/**
+ * Écrit un texte libre. Le vide retire le paramètre ; les autres paramètres
+ * sont conservés ; rend `""` s'il ne reste rien.
+ */
+export function ecrireTexte(valeur: string, cle = "q", recherche = "", max = TEXTE_MAX): string {
+  const p = params(recherche);
+  const propre = String(valeur ?? "").trim().slice(0, max).trim();
+  if (propre) p.set(cle, propre);
+  else p.delete(cle);
+  const texte = p.toString();
+  return texte ? `?${texte}` : "";
+}

@@ -11,6 +11,7 @@ import { deficitsReportablesAt } from "./fiscalite";
 import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from "./fiscalite";
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
+import { resumerDelettrage, resumerLettrage } from "./lettrageTrace";
 import { movementsByAccount } from "./accounting";
 import { hashPassword, verifyPassword } from "./hash";
 import { TEMPLATE_BY_ID, scaleTemplate } from "./entryTemplates";
@@ -1482,7 +1483,9 @@ export function letterLines(targets: { entryId: string; lineId: string }[], lett
       const l = e?.lines.find((x) => x.id === t.lineId);
       if (l) l.letter = letter;
     }
-    audit(s, currentUserId() || "", currentOrgId() || "", "LETTER", "JournalEntryLine", letter, `${targets.length} ligne(s) lettrées : ${letter}`);
+    // P138 — la trace nomme les lignes qu'elle a touchées : un code réutilisé
+    // ne rend plus la date indevinable, et l'audit dit *quoi*, pas seulement *combien*.
+    audit(s, currentUserId() || "", currentOrgId() || "", "LETTER", "JournalEntryLine", letter, resumerLettrage(letter, targets));
   });
   return { ok: true };
 }
@@ -1491,10 +1494,19 @@ export function unletterLines(targets: { entryId: string; lineId: string }[]): A
   const verrou = verrouLettrage(targets, getDB());
   if (verrou) return refus("Délettrage refusé : période clôturée pour", verrou);
   mutate((s) => {
+    // P138 — un délettrage retire un EcritureLet du FEC : il laisse donc une
+    // trace, par code, avec les lignes concernées.
+    const parCode = new Map<string, { entryId: string; lineId: string }[]>();
     for (const t of targets) {
       const e = s.entries.find((x) => x.id === t.entryId);
       const l = e?.lines.find((x) => x.id === t.lineId);
-      if (l) l.letter = null;
+      if (!l || !l.letter) continue;
+      const code = l.letter;
+      l.letter = null;
+      parCode.set(code, [...(parCode.get(code) ?? []), { entryId: t.entryId, lineId: t.lineId }]);
+    }
+    for (const [code, refs] of parCode) {
+      audit(s, currentUserId() || "", currentOrgId() || "", "UNLETTER", "JournalEntryLine", code, resumerDelettrage(code, refs));
     }
   });
   return { ok: true };

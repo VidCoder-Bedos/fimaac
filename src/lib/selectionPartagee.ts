@@ -13,15 +13,22 @@
 // ============================================================================
 
 import { useSyncExternalStore } from "react";
+import type { NatureSelection } from "./selectionNature";
 
 interface SelectionPartagee {
   /** Écran qui a publié la sélection (chemin de route), ou `null`. */
   ecran: string | null;
   /** Identifiants publiés par l'écran — ceux qu'il **affiche**. */
   ids: string[];
+  /**
+   * P147 — ce que ces identifiants sont. Sans elle, la palette ne pouvait pas
+   * distinguer des écritures (qu'on valide) de codes de compte ou d'id de ligne
+   * (qu'on n'a rien à valider).
+   */
+  nature: NatureSelection;
 }
 
-const VIDE: SelectionPartagee = { ecran: null, ids: [] };
+const VIDE: SelectionPartagee = { ecran: null, ids: [], nature: "ecritures" };
 
 let etat: SelectionPartagee = VIDE;
 const abonnes = new Set<() => void>();
@@ -31,11 +38,11 @@ function notifier(): void {
 }
 
 /** Publie la sélection d'un écran (liste vide = plus rien de sélectionné). */
-export function publierSelection(ecran: string, ids: readonly string[]): void {
+export function publierSelection(ecran: string, ids: readonly string[], nature: NatureSelection = "ecritures"): void {
   const suite = [...ids];
   // Pas de notification inutile : la palette ne se redessine pas pour rien.
-  if (etat.ecran === ecran && etat.ids.length === suite.length && etat.ids.every((id, i) => id === suite[i])) return;
-  etat = suite.length === 0 ? { ecran: null, ids: [] } : { ecran, ids: suite };
+  if (etat.ecran === ecran && etat.nature === nature && etat.ids.length === suite.length && etat.ids.every((id, i) => id === suite[i])) return;
+  etat = suite.length === 0 ? VIDE : { ecran, ids: suite, nature };
   notifier();
 }
 
@@ -58,6 +65,14 @@ function lireSelection(): SelectionPartagee {
 /** Les identifiants à traiter, seulement si l'écran demandeur est celui qui les a publiés. */
 export function selectionDeLEcran(ecran: string): string[] {
   return etat.ecran === ecran ? [...etat.ids] : [];
+}
+
+/**
+ * P147 — ce que la sélection publiée **est**, si c'est bien cet écran qui l'a
+ * publiée. `ecritures` par défaut : c'est la nature historique de la P97.
+ */
+export function natureDeLEcran(ecran: string): NatureSelection {
+  return etat.ecran === ecran ? etat.nature : "ecritures";
 }
 
 function sAbonnerSelection(abonne: () => void): () => void {

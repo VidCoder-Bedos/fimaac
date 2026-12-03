@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #162.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #163.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -151,6 +151,7 @@
 | P144 | **Le grand livre se parcourt, et ses lignes ouvrent leur écriture** : nom accessible, une ligne tabulable, flèches/Entrée, `entryId` porté par chaque mouvement — l'ordre du journal reste une règle, pas un réglage | #160 |
 | P145 | **Un grand livre qui commence quelque part dit où il commence** : fenêtre `?du=`/`?au=`, solde d'ouverture annoncé, mouvements hors période comptés, export nommé avec la fenêtre — une fenêtre invalide ne filtre rien | #161 |
 | P146 | **Le grand livre se coche, mais son solde ne se découpe pas** : case d'en-tête indéterminable, Échap, barre qui compte lignes **et** écritures, export de sélection à 5 colonnes avec le n° d'écriture — les totaux et l'export du compte ne bougent pas | #162 |
+| P147 | **Une sélection publiée dit ce qu'elle est** : la nature voyage avec la sélection, la palette ne propose valider/rejeter qu'aux écritures, nomme les comptes/tiers/lignes et n'offre que de les effacer — un seul câblage (`usePublierSelection`) pour les cinq écrans | #163 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -303,8 +304,15 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     fiches **affichées**, export CSV et suppression en lot refusée fiche par fiche
     (une fiche qui porte des écritures ne s'efface plus). ~~Plan comptable~~ —
     **fait (PR #158)** : ce qui est replié n'est pas sélectionnable, la barre
-    compte imputables/titres/classes, le seul lot est un export CSV. Reste : le
-    **grand livre** n'a pas de sélection.
+    compte imputables/titres/classes, le seul lot est un export CSV. ~~Grand
+    livre~~ — **fait (PR #162)** : case d'en-tête indéterminable, Échap, barre qui
+    compte lignes **et** écritures distinctes (une contre-passation en met deux
+    sur le même compte), export à 5 colonnes **sans solde** — cocher ne filtre ni
+    les totaux, ni le solde final, ni l'export du compte. ~~Publication de la
+    sélection pour ⌘K~~ — **fait (PR #163)** : chaque écran publie sa sélection
+    **avec sa nature** (`ecritures`, `comptes`, `tiers`, `lignes`) ; la palette ne
+    propose valider/rejeter que sur des écritures, nomme les autres et n'offre
+    que de les effacer.
     ~~Navigation clavier des tableaux~~ — **fait (PR #45)** pour le journal :
     logique de tri pure (`tableSort.ts`), en-têtes **boutons** avec `aria-sort`,
     bascule croissant → décroissant → ordre d'origine, montants comparés comme

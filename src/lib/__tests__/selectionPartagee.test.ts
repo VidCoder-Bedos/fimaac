@@ -91,13 +91,18 @@ describe("P97 > les commandes de la palette", () => {
     expect(src).toContain("phraseResultat(");
   });
 
-  it("vider la sélection fait partie des commandes", () => {
-    expect(src).toContain('label: "Effacer la sélection"');
+  it("vider la sélection fait partie des commandes, et elle dit ce qu'elle vide", () => {
+    // P147 — le libellé nomme la nature : « Effacer la sélection (3 comptes) ».
+    expect(src).toContain("label: `Effacer la sélection (${libelleSelection(nature, n)})`");
   });
 
-  it("l'écran publie sa sélection et l'efface en sortant", () => {
+  it("l'écran publie sa sélection et l'efface en sortant (par le câblage commun P147)", () => {
+    const cablage = lire("src/lib/usePublierSelection.ts");
+    expect(cablage).toContain("publierSelection(pathname,");
+    expect(cablage).toContain("effacerSelection(pathname)");
+    // Un seul chemin : plus d'effet écrit à la main dans l'écran.
     const ecran = lire("src/pages/Accounting.tsx");
-    expect(ecran).toContain("publierSelection(pathname,");
-    expect(ecran).toContain("effacerSelection(pathname)");
+    expect(ecran).not.toContain("publierSelection(pathname,");
+    expect(ecran).toContain('usePublierSelection(selectionnables(sel, idsAffiches), "ecritures");');
   });
 });

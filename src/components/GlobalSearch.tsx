@@ -10,7 +10,8 @@ import { setCurrentCompany } from "../lib/actions";
 import { STATIC_COMMANDS, rankCommands, groupCommands, type Command } from "../lib/commands";
 import { COMMANDES_ECRAN, GROUPE_RECENTS, commandesDeLEcran, nomEcran } from "../lib/commandesEcran";
 import { CLE_RECENTS, ajouterRecente, commandesRecentes, lireRecentes, serialiserRecentes } from "../lib/paletteHistorique";
-import { effacerSelection, selectionDeLEcran, useSelectionPartagee } from "../lib/selectionPartagee";
+import { effacerSelection, natureDeLEcran, selectionDeLEcran, useSelectionPartagee } from "../lib/selectionPartagee";
+import { actionsOffertes, libelleSelection } from "../lib/selectionNature";
 import { phraseResultat, traiterEnLot } from "../lib/selection";
 import { setEntryStatus } from "../lib/actions";
 import { hasPermission } from "../lib/permissions";
@@ -57,6 +58,8 @@ export default function GlobalSearch() {
    */
   useSelectionPartagee();
   const selection = selectionDeLEcran(pathname);
+  /** P147 — la nature dit ce que la palette a le droit de proposer. */
+  const nature = natureDeLEcran(pathname);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -103,8 +106,15 @@ export default function GlobalSearch() {
    */
   const commandesSelection = useMemo<Command[]>(() => {
     if (selection.length === 0) return [];
-    if (!hasPermission(user?.role, "accounting.validate")) return [];
     const n = selection.length;
+    const peutValider = hasPermission(user?.role, "accounting.validate");
+    /**
+     * P147 — la palette ne propose pas « valider » sur des codes de compte ou des
+     * id de ligne (règle de `selectionNature`) : elle nomme la sélection et
+     * n'offre que ce qui a un sens.
+     */
+    const offre = actionsOffertes(nature, n, peutValider);
+    const hint = nature === "ecritures" ? "Journal" : "Écran";
     const agir = (cible: "validated" | "rejected") => () => {
       const ids = [...selection];
       const { traitees, refus } = traiterEnLot(ids, (id) => setEntryStatus(id, cible));
@@ -114,12 +124,14 @@ export default function GlobalSearch() {
       if (refus.length === 0) toastSuccess(phrase);
       else toastError(phrase);
     };
-    return [
-      { id: "sel-valider", label: `Valider les ${n} écriture${n > 1 ? "s" : ""} sélectionnée${n > 1 ? "s" : ""}`, group: "Ma sélection", hint: "Journal", run: agir("validated") },
-      { id: "sel-rejeter", label: `Rejeter les ${n} écriture${n > 1 ? "s" : ""} sélectionnée${n > 1 ? "s" : ""}`, group: "Ma sélection", hint: "Journal", run: agir("rejected") },
-      { id: "sel-effacer", label: "Effacer la sélection", group: "Ma sélection", hint: "Journal", run: () => effacerSelection() },
-    ];
-  }, [selection, user?.role, db.entries]);
+    const commandes: Command[] = [];
+    if (offre.includes("valider")) {
+      commandes.push({ id: "sel-valider", label: `Valider les ${n} écriture${n > 1 ? "s" : ""} sélectionnée${n > 1 ? "s" : ""}`, group: "Ma sélection", hint, run: agir("validated") });
+      commandes.push({ id: "sel-rejeter", label: `Rejeter les ${n} écriture${n > 1 ? "s" : ""} sélectionnée${n > 1 ? "s" : ""}`, group: "Ma sélection", hint, run: agir("rejected") });
+    }
+    commandes.push({ id: "sel-effacer", label: `Effacer la sélection (${libelleSelection(nature, n)})`, group: "Ma sélection", hint, run: () => effacerSelection() });
+    return commandes;
+  }, [selection, nature, user?.role, db.entries]);
 
   // ---- Construction des commandes : sélection, cet écran, récents, navigation, actions, données ----
   const commands = useMemo(() => {

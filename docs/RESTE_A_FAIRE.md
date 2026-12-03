@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #178.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #179.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -167,6 +167,7 @@
 | P160 | **Le lettrage de la démonstration est daté comme un vrai** : le seed lettrait sans trace, le FEC du dossier démo annonçait « 4 ligne(s) lettrée(s) ; 0 datée(s) » ; chaque paire porte désormais une trace `LETTER` datée du règlement et nommant ses lignes, `DateLet` est rempli, et la réserve « la date reste vide » ne s'affiche que s'il en manque une | #176 |
 | P161 | **Un relevé dit d'où il part et ce qu'il totalise** : l'export du grand livre portait les mouvements sans ouverture ni totaux ; il ouvre désormais sur un « Solde d'ouverture » **déduit** du premier mouvement et ferme sur « Totaux (N mouvements) », débit, crédit, solde final et sens — la sélection cochée reste sans solde | #177 |
 | P162 | **Le journal d'audit parle la langue du dossier** : l'écran affichait `LETTER` sur `JournalEntryLine`, recopiait le code en minuscules dans le fil d'activité et nommait son tableau « Country packs disponibles » ; les 70 actions et 25 entités émises par le code ont un libellé français, un code inconnu s'affiche tel quel, et la recherche porte sur ce que l'écran montre | #178 |
+| P163 | **La démonstration montre aussi un délettrage** : elle ne montrait que des lettrages qui restaient posés ; une paire équilibrée (loyer/ règlement 250 000 sur `4011`) est lettrée le 20 janvier puis délettrée le 27, avec ses deux traces nommées, et les lignes redeviennent à lettrer | #179 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

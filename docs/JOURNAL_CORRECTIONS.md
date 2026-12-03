@@ -1769,3 +1769,14 @@
 | Gardes | `LETTER`/`UNLETTER` retirés + écran remis sur `{l.action}` + ancien `aria-label` → **4 rouges** ; restauré → 7/7. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1673/1673** (152 fichiers) · `npm run verify` vert · build 13,61 s / 2 624,46 kB · `audit:dead` **972 / 828 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | traduction **statique** (pas de bascule de langue ni de fichier de messages) · codes hors `actions.ts` laissés bruts · libellé orphelin non signalé · pas de recherche plein texte au-delà du filtre. |
+
+## P163 — La démonstration montre aussi un délettrage (PR #179)
+| Point | Détail |
+|---|---|
+| Symptôme | Le dossier de démonstration portait **2** traces `LETTER` (`A`, `P`) et **aucune** trace `UNLETTER` : l'écran d'audit ne pouvait pas montrer à quoi ressemble un délettrage, et le cas « lettré puis délettré » de `datesDeLettrageParLigne` n'existait dans aucun dossier. Rien ne montrait non plus qu'après un délettrage les lignes redeviennent à lettrer. |
+| Décision | **La démonstration montre aussi le geste inverse : lettrer, puis défaire.** Paire équilibrée (`LOY-202601` 250 000 au crédit / `VIR-202601` 250 000 au débit, tous deux sur `4011`) lettrée le **2026-01-20** puis délettrée le **2026-01-27** ; deux traces nommées, les mêmes deux lignes, et les lignes rendues **ouvertes** : aucun chiffre ne bouge. |
+| Livré | `src/lib/seed.ts` (`tracer`, `delettrer`) · `src/lib/__tests__/demoDelettrage.test.ts` (8 tests) · garde P160 recalée (3 lettrages). |
+| Mesures | 4 traces de lettrage : `LETTER A` 28/01, `LETTER P` 25/01, `LETTER D` **20/01**, `UNLETTER D` **27/01** · textes « 2 ligne(s) lettrées : D » / « 2 ligne(s) délettrée(s) : D », mêmes lignes · `ACH-0001` et `BAQ-0002` : `letter` **null**, `letteredAmount` **null** · FEC : `EcritureLet` et `DateLet` **vides** pour ces deux lignes · contrôle toujours **4** lettrées / **4** datées, niveau **ok**. |
+| Gardes | trace `UNLETTER` retirée + lettres laissées posées → **7** rouges (P163) **+ 3** (P160) ; restauré → 8/8 et 8/8. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1681/1681** (153 fichiers) · `npm run verify` vert · build 12,84 s / 2 625,31 kB · `audit:dead` **972 / 828 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | délettrage **total** seulement (pas de partiel) · traces démo **non chaînées** · pas de **relettrage** après délettrage · aucun **motif** dans la trace du geste inverse. |

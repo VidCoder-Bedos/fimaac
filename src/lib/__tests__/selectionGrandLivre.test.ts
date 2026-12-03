@@ -10,7 +10,15 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { csvGrandLivreCoches, phraseSelectionGrandLivre, resumeSelectionGrandLivre } from "../selectionGrandLivre";
+import {
+  basculerEcriture,
+  csvGrandLivreCoches,
+  etatEcriture,
+  libelleBoutonEcriture,
+  lignesDeLEcriture,
+  phraseSelectionGrandLivre,
+  resumeSelectionGrandLivre,
+} from "../selectionGrandLivre";
 import { csvGrandLivre, mouvementsDuCompte } from "../grandLivreOrdre";
 import { basculer, basculerPage, etatPage } from "../selection";
 import { seedDatabase } from "../seed";
@@ -160,5 +168,69 @@ describe("P146 — sur la démonstration", () => {
       verifie += 1;
     }
     expect(verifie).toBeGreaterThan(0);
+  });
+});
+
+describe("P159 — une écriture se coche d'un clic", () => {
+  // L'écriture `e3` porte deux lignes sur le compte 401 (contre-passation) :
+  // c'est exactement le cas où il fallait deux clics, et où le second s'oubliait.
+  const idsE3 = lignesDeLEcriture(LIGNES, "e3");
+
+  it("nomme les lignes d'une écriture, dans l'ordre du grand livre", () => {
+    expect(idsE3).toEqual(["l3a", "l3b"]);
+    expect(lignesDeLEcriture(LIGNES, "e1")).toEqual(["l1"]);
+    expect(lignesDeLEcriture(LIGNES, "inconnue")).toEqual([]);
+  });
+
+  it("l'état de l'écriture distingue entière, partielle et absente", () => {
+    expect(etatEcriture(new Set(), idsE3)).toBe("aucune");
+    expect(etatEcriture(new Set(["l3a"]), idsE3)).toBe("partielle");
+    expect(etatEcriture(new Set(["l3a", "l3b"]), idsE3)).toBe("toutes");
+  });
+
+  it("un clic coche l'écriture entière, un second la retire", () => {
+    expect([...basculerEcriture(new Set(), idsE3)].sort()).toEqual(["l3a", "l3b"]);
+    expect([...basculerEcriture(new Set(["l3a", "l3b"]), idsE3)]).toEqual([]);
+  });
+
+  it("une écriture partielle se complète, elle ne s'efface pas d'un clic", () => {
+    // Le clic ne doit pas jeter le travail déjà fait : il ajoute ce qui manque.
+    expect([...basculerEcriture(new Set(["l3a"]), idsE3)].sort()).toEqual(["l3a", "l3b"]);
+  });
+
+  it("la sélection des autres écritures n'est pas touchée", () => {
+    const sel = new Set(["l1"]);
+    expect([...basculerEcriture(sel, idsE3)].sort()).toEqual(["l1", "l3a", "l3b"]);
+    expect([...sel]).toEqual(["l1"]); // la sélection d'origine n'est pas mutée
+  });
+
+  it("le bouton dit ce qu'il fera, et sur combien de lignes", () => {
+    expect(libelleBoutonEcriture(new Set(), idsE3)).toBe("Cocher l'écriture entière (2 lignes)");
+    expect(libelleBoutonEcriture(new Set(["l3a"]), idsE3)).toBe("Compléter l'écriture (2 lignes)");
+    expect(libelleBoutonEcriture(new Set(["l3a", "l3b"]), idsE3)).toBe("Décocher l'écriture entière (2 lignes)");
+    expect(libelleBoutonEcriture(new Set(), ["l1"])).toBe("Cocher l'écriture entière (1 ligne)");
+  });
+
+  it("la démonstration contient bien une écriture à deux lignes sur le même compte", () => {
+    // Sans ce cas, le bouton ne se verrait jamais dans la démonstration — et le
+    // lot ne montrerait rien.
+    const db = seedDatabase();
+    const parEcriture = new Map<string, number>();
+    for (const e of db.entries) {
+      if (e.status !== "validated") continue;
+      const parCompte = new Map<string, number>();
+      for (const l of e.lines) parCompte.set(l.accountId, (parCompte.get(l.accountId) ?? 0) + 1);
+      for (const [compte, n] of parCompte) if (n > 1) parEcriture.set(`${e.reference} ${compte}`, n);
+    }
+    expect([...parEcriture.entries()].length).toBeGreaterThan(0);
+  });
+
+  it("l'écran du grand livre rend le bouton par écriture (garde de source)", () => {
+    const page = lire("src/pages/Accounting.tsx");
+    expect(page).toContain("lignesDeLEcriture(lines, l.entryId)");
+    expect(page).toContain("setSel(basculerEcriture(sel, idsEcriture))");
+    expect(page).toContain("aria-label={libelleBoutonEcriture(sel, idsEcriture)}");
+    // Un bouton dans une ligne qui se parcourt au clavier ne doit pas voler le geste.
+    expect(page).toContain("e.stopPropagation(); setSel(basculerEcriture(sel, idsEcriture))");
   });
 });

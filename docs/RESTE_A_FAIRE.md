@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #164.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #165.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -153,6 +153,7 @@
 | P146 | **Le grand livre se coche, mais son solde ne se découpe pas** : case d'en-tête indéterminable, Échap, barre qui compte lignes **et** écritures, export de sélection à 5 colonnes avec le n° d'écriture — les totaux et l'export du compte ne bougent pas | #162 |
 | P147 | **Une sélection publiée dit ce qu'elle est** : la nature voyage avec la sélection, la palette ne propose valider/rejeter qu'aux écritures, nomme les comptes/tiers/lignes et n'offre que de les effacer — un seul câblage (`usePublierSelection`) pour les cinq écrans | #163 |
 | P148 | **Un tableau de chiffres se nomme** : 56 tableaux nommés (52 ne l'étaient pas), 230 en-têtes à portée déclarée (229 ne l'avaient pas), `scripts/audit-tables.mjs` + `npm run audit:tables` — et la règle écrite : pas de flèches ni d'Entrée sur une table sans action | #164 |
+| P149 | **Un encours se calcule une fois, deux présentations** : `encoursOuverts.ts` porte échéance, compensation et retard ; `agedBalance` et `echeancier` ne font plus que projeter — et un test vérifie que leurs totaux coïncident sur toute la démo | #165 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

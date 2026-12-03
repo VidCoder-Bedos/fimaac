@@ -164,7 +164,10 @@ describe("P133 > la balance âgée passe par la compensation (garde de source)",
   });
 
   it("les restes viennent de la fonction pure, pas d'une somme de lignes", () => {
-    expect(ledger).toContain("const restes = compenserOuverts(open.map((o) => ({ date: o.date, due: o.due, montant: o.solde })))");
-    expect(ledger).toContain("return { tier: t, total: restes.reduce((s, o) => s + o.solde, 0), tranches, open: restes };");
+    // P149 — la compensation a déménagé d'un cran : le grand livre ne calcule
+    // plus d'encours, il range en tranches ce que `encoursOuverts` a compensé.
+    expect(ledger).toContain("encoursParTiers(entries, tiers, now)");
+    const moteur = lire("src/lib/encoursOuverts.ts");
+    expect(moteur).toContain("const restes = compenserOuverts(pieces.map((p) => p.ouvert));");
   });
 });

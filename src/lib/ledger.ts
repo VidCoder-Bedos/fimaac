@@ -1,7 +1,7 @@
 import type { JournalEntry, Account, ThirdParty, AuditLog } from "./types";
 import { accountSituation } from "./accounting";
-import { echeanceDuTiers, joursDeRetard, libellesTranches, trancheAge, SEUILS_AGE, type SeuilsAge } from "./ageBalance";
-import { compenserOuverts } from "./compensationOuverts";
+import { libellesTranches, trancheAge, SEUILS_AGE, type SeuilsAge } from "./ageBalance";
+import { encoursParTiers } from "./encoursOuverts";
 import { buildFec, fecFileName, type FecScope } from "./fec";
 
 function dl(name: string, content: string, type: string) {
@@ -27,59 +27,34 @@ export function auxiliaryLedger(entries: JournalEntry[], journals: { id: string;
 interface AgedRow { tier: ThirdParty; total: number; tranches: number[]; open: { date: string; due: string; solde: number; days: number }[] }
 
 export function agedBalance(entries: JournalEntry[], tiers: ThirdParty[], now = new Date(), seuils: SeuilsAge = SEUILS_AGE): AgedRow[] {
-  return tiers.map((t) => {
-    const open: { date: string; due: string; solde: number; days: number }[] = [];
-    for (const e of entries) {
-      if (e.status !== "validated") continue;
-      for (const l of e.lines) {
-        if (l.accountId === t.collective && l.thirdPartyId === t.id && !l.letter && (l.debit || l.credit)) {
-          const due = echeanceDuTiers(e.date, t.paymentTerms);
-          open.push({ date: e.date, due, solde: l.debit - l.credit, days: joursDeRetard(due, now) });
-        }
-      }
-    }
-    // P133 — règlements et factures se compensent (FIFO par échéance) : seul ce
-    // qui reste vraiment ouvert vieillit, à l'échéance de sa propre pièce.
-    const restes = compenserOuverts(open.map((o) => ({ date: o.date, due: o.due, montant: o.solde })))
-      .map((r) => ({ date: r.date, due: r.due, solde: r.montant, days: joursDeRetard(r.due, now) }));
-    const tranches = libellesTranches(seuils).map(() => 0);
-    for (const o of restes) tranches[trancheAge(o.days, seuils)] += o.solde;
-    return { tier: t, total: restes.reduce((s, o) => s + o.solde, 0), tranches, open: restes };
-  }).filter((r) => r.total !== 0);
+  // P149 — un seul calcul d'encours (`encoursOuverts.ts`) ; ici, on ne fait plus
+  // que ranger les restes en tranches de retard.
+  return encoursParTiers(entries, tiers, now)
+    .map(({ tier, pieces, total }) => {
+      const tranches = libellesTranches(seuils).map(() => 0);
+      for (const p of pieces) tranches[trancheAge(p.retard, seuils)] += p.montant;
+      const open = pieces.map((p) => ({ date: p.date, due: p.due, solde: p.montant, days: p.retard }));
+      return { tier, total, tranches, open };
+    })
+    .filter((r) => r.total !== 0);
 }
 
 /**
  * Échéancier : factures ouvertes (à payer / à recevoir) avec leur échéance.
- * P134 — mêmes règles que la balance âgée : les lignes non lettrées se
- * compensent par tiers (P133), et l'échéance vient des conditions du tiers (P132).
- * Une facture réglée ne figure donc plus dans l'échéancier, et une facture
- * partiellement réglée n'y figure que pour son reste.
+ * P134 — mêmes règles que la balance âgée, et depuis la P149 **le même calcul** :
+ * les lignes non lettrées se compensent par tiers (P133), l'échéance vient des
+ * conditions du tiers (P132). Une facture réglée ne figure donc plus dans
+ * l'échéancier, et une facture partiellement réglée n'y figure que pour son reste.
  */
 interface Echeance { type: string; tier: string; date: string; due: string; number: string; label: string; amount: number; days: number; overdue: boolean }
 
 export function echeancier(entries: JournalEntry[], tiers: ThirdParty[], now = new Date()): Echeance[] {
   const out: Echeance[] = [];
-  for (const t of tiers) {
-    const pieces: { ouvert: { date: string; due: string; montant: number; ref: string }; number: string; label: string }[] = [];
-    for (const e of entries) {
-      if (e.status !== "validated") continue;
-      for (const l of e.lines) {
-        if (l.letter || l.thirdPartyId !== t.id || l.accountId !== t.collective) continue;
-        const montant = l.debit - l.credit;
-        if (!montant) continue;
-        pieces.push({
-          ouvert: { date: e.date, due: echeanceDuTiers(e.date, t.paymentTerms), montant, ref: `${e.id}:${l.id}` },
-          number: e.number,
-          label: l.label,
-        });
-      }
-    }
-    for (const reste of compenserOuverts(pieces.map((p) => p.ouvert))) {
-      const piece = pieces.find((p) => p.ouvert.ref === reste.ref);
-      if (!piece) continue;
+  for (const { tier, pieces } of encoursParTiers(entries, tiers, now)) {
+    for (const p of pieces) {
       // `days` reste exprimé en jours **restants** (positif = à venir), comme l'écran l'affiche.
-      const days = -joursDeRetard(reste.due, now);
-      out.push({ type: t.type, tier: t.name, date: reste.date, due: reste.due, number: piece.number, label: piece.label, amount: reste.montant, days, overdue: days < 0 });
+      const days = -p.retard;
+      out.push({ type: tier.type, tier: tier.name, date: p.date, due: p.due, number: p.number, label: p.label, amount: p.montant, days, overdue: days < 0 });
     }
   }
   return out.sort((a, b) => +new Date(a.due) - +new Date(b.due));

@@ -1627,3 +1627,14 @@
 | Gardes | moteur ignorant `line.letter` + sens des jours inversé → **8 rouges** ; restauré → 16/16 et 77/77 sur les six fichiers d'encours. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1577/1577** (144 fichiers) · build 12,00 s / 2 609,32 kB · `check:conflicts` propre · `audit:dead` **961 exports, 817 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | échéancier plat (pas de regroupement par fiche) · pas de pièces lettrées dans le moteur · la balance âgée ne nomme pas la pièce qui vieillit dans une tranche · ni sélection ni export par ligne sur ces deux écrans. |
+
+## P150 — Le lettrage partiel se déclare, il ne se devine pas (PR #166)
+| Point | Détail |
+|---|---|
+| Symptôme | Promesse 17. Le bouton de lettrage exigeait `ecart === 0` : facture 100 000 + règlement 60 000 était **impossible à lettrer**. `letterLines` ne savait écrire qu'un code sur toute la ligne, et la compensation FIFO (P133) réglait le reste **implicitement** — un règlement partiel existait donc dans les encours sans qu'aucun écran ne l'ait déclaré. |
+| Décision | **On ne lettre à moitié que si on le dit — et le reste s'attribue dans l'ordre des dates.** Le lettrage partiel nomme son montant (`letteredAmount`) ; le côté le plus petit part en entier, l'autre du plus ancien au plus récent ; le reste est annoncé **avant** le clic et reste ouvert dans l'encours. |
+| Livré | `src/lib/lettragePartiel.ts` (`repartirLettrage`, `montantLettre`, `montantOuvert`) · `types.ts` (`letteredAmount`) · `encoursOuverts.ts` (le reste partiel reste ouvert) · `encoursParTiers.ts` (motif d'écart = part lettrée) · `actions.ts` (`letterLines` accepte un montant, `unletterLines` l'efface) · `Accounting.tsx` (case explicite, reste annoncé, badge « partiel ») · `lettragePartiel.test.ts` (20 tests). |
+| Mesures | `100 000/100 000` → reste 0 · `100 000/60 000` → 60 000 des deux côtés, reste **40 000** · `300 000 + 400 000 / 500 000` → 300 000 + **200 000** + 500 000, reste 200 000 · une seule sorte de lignes → `allocations = []` · avoir 50 000 lettré à 20 000 → ouvert **−30 000** · encours : 40 000 à l'échéance du 09/02, balance âgée et échéancier d'accord · réconciliation : écart 60 000 porté par la fiche, motif « 60 000 FCFA de lignes lettrées » · démo : aucune ligne partielle, invariant P149 intact. |
+| Gardes | lettrage partiel sortant la ligne entière → **5 rouges** · bouton rebloqué sur écart → **1 rouge** · restauré → 20/20. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1597/1597** (145 fichiers) · build 14,71 s / 2 611,75 kB · `check:conflicts` propre · `audit:dead` **964 exports, 820 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | part partielle invisible au grand livre · FEC sans montant partiel · `autoLetter` n'apparie que des montants égaux · pas de « délettrage partiel ». |

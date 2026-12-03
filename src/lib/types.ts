@@ -214,6 +214,11 @@ export interface JournalEntryLine {
   thirdPartyId: ID | null;
   analytic: string | null;
   letter?: string | null;
+  /**
+   * P150 — montant réellement lettré quand le lettrage est **partiel**.
+   * Absent (ou égal au montant de la ligne) : la ligne est lettrée en entier.
+   */
+  letteredAmount?: number | null;
 }
 
 interface StockItem {

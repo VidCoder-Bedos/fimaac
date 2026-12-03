@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #159.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #160.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -148,6 +148,7 @@
 | P141 | **La recherche aussi a une adresse** : `?q=` sur le plan comptable et le plan des tiers, espaces de bord retirés, longueur bornée, vide = paramètre retiré | #157 |
 | P142 | **Le plan comptable se coche** : sélection bornée aux comptes affichés, barre (imputables/titres/classes), export CSV — un compte ne se valide pas | #158 |
 | P143 | **Les tranches d'âge se règlent** : trois grilles dans `?tranches=`, libellés et CSV qui suivent la grille, total invariant — et l'export CSV qui perdait le nom des tiers est réparé | #159 |
+| P144 | **Le grand livre se parcourt, et ses lignes ouvrent leur écriture** : nom accessible, une ligne tabulable, flèches/Entrée, `entryId` porté par chaque mouvement — l'ordre du journal reste une règle, pas un réglage | #160 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

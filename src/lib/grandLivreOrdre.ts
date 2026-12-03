@@ -18,11 +18,16 @@
  *
  * Conséquence assumée : l'ordre n'est plus un réglage. Trier un grand livre par
  * montant ferait mentir son solde courant ; l'ordre chronologique est la règle.
+ *
+ * P144 — chaque mouvement porte aussi l'**écriture** qui le contient : c'est
+ * elle que la touche Entrée ouvre depuis la ligne, comme dans le journal.
  */
 import type { JournalEntry } from "./types";
 
 interface MouvementGrandLivre {
   id: string;
+  /** Écriture qui porte le mouvement : c'est elle qu'« Entrée » ouvre (P144). */
+  entryId: string;
   /** Date de l'écriture portée par le mouvement. */
   date: string;
   /** Numéro de l'écriture, tel qu'il est écrit dans le journal. */
@@ -44,7 +49,7 @@ export function mouvementsDuCompte(entries: readonly JournalEntry[], accountCode
     for (const l of e.lines) {
       if (l.accountId !== accountCode) continue;
       lignes.push({
-        mouvement: { id: l.id, date: e.date, numero: e.number, label: l.label, debit: l.debit, credit: l.credit },
+        mouvement: { id: l.id, entryId: e.id, date: e.date, numero: e.number, label: l.label, debit: l.debit, credit: l.credit },
         rang: rang++,
       });
     }

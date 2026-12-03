@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #180.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #181.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -169,6 +169,7 @@
 | P162 | **Le journal d'audit parle la langue du dossier** : l'écran affichait `LETTER` sur `JournalEntryLine`, recopiait le code en minuscules dans le fil d'activité et nommait son tableau « Country packs disponibles » ; les 70 actions et 25 entités émises par le code ont un libellé français, un code inconnu s'affiche tel quel, et la recherche porte sur ce que l'écran montre | #178 |
 | P163 | **La démonstration montre aussi un délettrage** : elle ne montrait que des lettrages qui restaient posés ; une paire équilibrée (loyer/ règlement 250 000 sur `4011`) est lettrée le 20 janvier puis délettrée le 27, avec ses deux traces nommées, et les lignes redeviennent à lettrer | #179 |
 | P164 | **La chaîne de vérification tourne sur chaque PR** : `npm run verify` existait et échouait sur ce qu'elle dénonce, mais aucune CI ne la lançait ; un workflow GitHub lance `npm ci` puis `npm run verify` sur chaque pull request et sur `main`, et une garde de test échoue si une étape disparaît de `verify`, si le workflow cesse de l'appeler ou si la majeure de Node diverge | #180 |
+| P165 | **La mémoire d'un groupe d'onglets survit au changement d'écran** : elle vivait dans un `useState` et mourait au démontage — revenir par le menu repartait du premier onglet ; elle s'écrit désormais dans le stockage de **session**, par clé déduite des groupes de l'écran, l'onglet venu de l'URL entre aussi dans la mémoire, et rien d'illisible n'est deviné | #181 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

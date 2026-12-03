@@ -6,6 +6,7 @@ import { cn } from "../utils/cn";
 import { FOCUSABLE_SELECTOR, nextFocusIndex, shouldTrapKey, isEscapeKey, dialogLabel } from "../lib/focusTrap";
 import { bestTextOn } from "../lib/contrast";
 import { memoriser, ongletCible } from "../lib/ongletsGroupes";
+import { cleMemoireOnglets, ecrireMemoireOnglets, lireMemoireOnglets } from "../lib/memoireOnglets";
 
 /* ---------------- Button ---------------- */
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "outline" | "success";
@@ -355,12 +356,27 @@ export interface TabGroupe {
 export function GroupedTabs({ groups, active, onChange }: { groups: TabGroupe[]; active: string; onChange: (id: string) => void }) {
   // P108 — la mémoire du dernier onglet de chaque groupe. C'est une préférence
   // de session, pas une adresse : l'URL ne porte que l'onglet actif (P77).
-  const [memoire, setMemoire] = useState<Record<string, string>>({});
+  // P165 — elle s'écrit dans le stockage de session : sans cela elle mourait au
+  // démontage, et revenir par le menu repartait du premier onglet du groupe.
+  const cle = cleMemoireOnglets(groups);
+  const [memoire, setMemoire] = useState<Record<string, string>>(() => lireMemoireOnglets(cle));
+  const retenir = (id: string) => {
+    const suite = memoriser(groups, id, memoire);
+    if (suite === memoire) return;
+    setMemoire(suite);
+    ecrireMemoireOnglets(cle, suite);
+  };
+  // Un onglet ouvert par l'URL (lien profond, ⌘K) entre lui aussi dans la mémoire.
+  useEffect(() => {
+    retenir(active);
+    // `retenir` ne dépend que de `groups`, `memoire` et `cle`, tous relus ici.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, cle, memoire, groups]);
   if (groups.length === 0) return null;
   const groupe = groups.find((g) => g.tabs.some((t) => t.id === active)) ?? groups[0];
   /** Choisir un onglet, et le retenir pour son groupe. */
   const choisir = (id: string) => {
-    setMemoire((m) => memoriser(groups, id, m));
+    retenir(id);
     onChange(id);
   };
   // P108 — le sous-niveau se parcourt comme le niveau du dessus (règles P77) :

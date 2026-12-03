@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { libelleScore, scoreConformite, scoreMoyen } from "../scoreDossier";
+import { libelleScore, poidsMoyenne, scoreConformite, scoreMoyen } from "../scoreDossier";
 
 const ROOT = resolve(__dirname, "../../..");
 const lire = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -51,12 +51,39 @@ describe("P130 > la part des anomalies est une règle, pas une constante recopi�
 
 describe("P130 > la moyenne ne compte que les dossiers évalués", () => {
   it("un dossier sans score ne tire pas la moyenne", () => {
-    expect(scoreMoyen([100, null, 50])).toBe(75);
+    expect(scoreMoyen([
+      { score: 100, ecritures: 10 },
+      { score: null, ecritures: 0 },
+      { score: 50, ecritures: 10 },
+    ])).toBe(75);
   });
 
   it("aucun dossier évalué : pas de moyenne", () => {
-    expect(scoreMoyen([null, null])).toBeNull();
+    expect(scoreMoyen([{ score: null, ecritures: 0 }, { score: null, ecritures: 5 }])).toBeNull();
     expect(scoreMoyen([])).toBeNull();
+    expect(poidsMoyenne([{ score: null, ecritures: 5 }])).toBe(0);
+  });
+});
+
+describe("P158 > la moyenne pèse ce que les dossiers comptabilisent", () => {
+  it("un dossier de 2 écritures ne pèse pas comme un dossier de 2 000", () => {
+    // Mesure du défaut : la moyenne arithmétique annonçait 60 % alors que
+    // 2 000 des 2 002 écritures étaient dans le dossier à 20 %.
+    const portefeuille = [{ score: 100, ecritures: 2 }, { score: 20, ecritures: 2_000 }];
+    expect(scoreMoyen(portefeuille)).toBe(20);
+    expect(poidsMoyenne(portefeuille)).toBe(2_002);
+  });
+
+  it("la pondération est exacte au point près", () => {
+    // (90 × 300 + 60 × 100) / 400 = 82,5 → 83 (arrondi au plus proche).
+    expect(scoreMoyen([{ score: 90, ecritures: 300 }, { score: 60, ecritures: 100 }])).toBe(83);
+    // Même moyenne pondérée quel que soit l'ordre des dossiers.
+    expect(scoreMoyen([{ score: 60, ecritures: 100 }, { score: 90, ecritures: 300 }])).toBe(83);
+  });
+
+  it("un dossier sans écriture ne pèse rien, même s'il a un score", () => {
+    expect(scoreMoyen([{ score: 100, ecritures: 0 }, { score: 40, ecritures: 50 }])).toBe(40);
+    expect(poidsMoyenne([{ score: 100, ecritures: 0 }])).toBe(0);
   });
 
   it("l'écran écrit un tiret là où il n'y a rien", () => {
@@ -81,7 +108,11 @@ describe("P130 > l'atelier passe par la règle (garde de source)", () => {
   });
 
   it("la moyenne et le badge passent par le libellé commun", () => {
-    expect(page).toContain("const avgScore = scoreMoyen(portfolio.map((p) => p.score));");
+    // P158 — la moyenne est pondérée par les écritures, et l'écran nomme le poids.
+    expect(page).toContain("const avgScore = scoreMoyen(dossiers);");
+    expect(page).toContain("poidsMoyenne(dossiers)");
+    expect(page).toContain("Moyenne pondérée par les écritures");
+    expect(page).toContain("Score moyen pondéré");
     expect(page).toContain("value={libelleScore(avgScore)}");
     expect(page).toContain("Score — (aucune écriture)");
   });

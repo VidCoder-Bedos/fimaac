@@ -1714,3 +1714,14 @@
 | Mesures | **56** tableaux, tous nommés, tous avec `<thead>` · `<th>` **261** (230 avant), toutes à portée · cas fabriqué détecté · injection (en-tête retiré d'`Operations.tsx`) → **1 rouge** `Operations.tsx:94 — table sans en-tête`, restauré → 8/8, `audit:tables` exit 1. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1638/1638** (149 fichiers) · `npm run verify` vert · build 13,02 s / 2 617,52 kB · `audit:dead` **964 / 820 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0 anomalie**. |
 | Reste | en-têtes `sr-only` : rien de visible pour un lecteur voyant · un en-tête vide ou mal aligné n'est pas détecté · la liasse n'a toujours pas de sélection de lignes. |
+
+## P158 — Une moyenne de portefeuille dit ce qu'elle pèse (PR #174)
+| Point | Détail |
+|---|---|
+| Symptôme | Reste de l'inventaire « moyenne de conformité non pondérée » : `scoreMoyen` divisait par le **nombre** de dossiers évalués. Sur `[{100 %, 2 écritures}, {20 %, 2 000 écritures}]`, l'atelier annonçait **60 %** alors que 2 000 des 2 002 écritures du portefeuille étaient dans le dossier à 20 % ; la carte s'appelait « Score moyen » sans dire ce que le nombre pesait. |
+| Décision | **Une moyenne de portefeuille dit ce qu'elle pèse.** Moyenne pondérée par les écritures évaluées ; un dossier sans score ne pèse rien ; l'écran renomme la carte « Score moyen **pondéré** » et affiche « Moyenne pondérée par les écritures : 2 002 écritures évaluées — un dossier de 2 écritures ne pèse pas comme un dossier de 2 000 ». |
+| Livré | `src/lib/scoreDossier.ts` (`ScorePondere` interne, `poidsMoyenne`, `scoreMoyen` pondérée) · `src/pages/ConformityWorkshop.tsx` · `src/lib/__tests__/scoreDossier.test.ts` (3 tests P130 réécrits + 3 tests P158). |
+| Mesures | `[{100,2},{20,2000}]` → **20** (avant : 60), poids **2 002** · `[{90,300},{60,100}]` → **83** quel que soit l'ordre · `[{100,0},{40,50}]` → **40** · `poidsMoyenne([{100,0}])` → **0** · `[{100,10},{null,0},{50,10}]` → **75** (P130 conservé) · aucun évalué → `null`. |
+| Gardes | retour à `/ evalues.length` → **2 rouges** ; restauré → 15/15. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1641/1641** (149 fichiers) · `npm run verify` vert · build 14,81 s / 2 618,07 kB · `audit:dead` **965 / 821 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | poids = nombre d'**écritures** (pas les montants ni les lignes) · `ScorePondere` interne · la formule 60/30/10 du dossier reste non vérifiée (point 5) · aucune trace de la moyenne affichée. |

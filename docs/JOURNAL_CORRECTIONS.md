@@ -1758,3 +1758,14 @@
 | Gardes | ouverture forcée à `0` + totaux supprimés → **6 rouges** ; restauré → 9/9 et 33/33. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1666/1666** (151 fichiers) · `npm run verify` vert · build 14,34 s / 2 620,23 kB · `audit:dead` **969 / 825 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | ouverture = celle de la **fenêtre** filtrée, pas de l'exercice · totaux sur les lignes affichées seulement · CSV `;` sans en-tête de dossier · pas de rappel du montant de ligne dans la colonne de lettrage. |
+
+## P162 — Le journal d'audit parle la langue du dossier (PR #178)
+| Point | Détail |
+|---|---|
+| Symptôme | L'écran d'audit affichait les codes machine : `LETTER` sur `JournalEntryLine`, `VALIDATE_ENTRY` sur `JournalEntry` ; le fil d'activité du tableau de bord recopiait le code en minuscules (`letter`) ; le tableau s'appelait **« Country packs disponibles »** (copié-collé) ; la recherche portait sur `l.action`, donc « lettrage » ne trouvait rien. Démo mesurée : 3 traces, 3 actions, 3 entités, **aucune** en français. Code : **70** codes d'action et **25** entités. |
+| Décision | **Le journal d'audit parle la langue du dossier — et ne cache rien.** Dictionnaire français pour les codes connus, repli sur le code brut pour les autres (une action sans libellé se voit), recherche sur ce que l'écran montre, tableau nommé par son nom. |
+| Livré | `src/lib/auditLibelles.ts` (nouveau) · `src/pages/AdminPages.tsx` · `src/lib/__tests__/auditLibelles.test.ts` (7 tests). |
+| Mesures | couverture **70/70** actions et **25/25** entités, **0** repli mesuré par script · aucun libellé avec `_` ni égal au code en minuscules · démo : « Lettrage », « Initialisation de la plateforme », « Validation d'écriture » / « Écriture », « Ligne d'écriture », « Système » · détail toujours sans `lignes:`. |
+| Gardes | `LETTER`/`UNLETTER` retirés + écran remis sur `{l.action}` + ancien `aria-label` → **4 rouges** ; restauré → 7/7. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1673/1673** (152 fichiers) · `npm run verify` vert · build 13,61 s / 2 624,46 kB · `audit:dead` **972 / 828 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | traduction **statique** (pas de bascule de langue ni de fichier de messages) · codes hors `actions.ts` laissés bruts · libellé orphelin non signalé · pas de recherche plein texte au-delà du filtre. |

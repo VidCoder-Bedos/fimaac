@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #175.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #176.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -164,6 +164,7 @@
 | P157 | **Un tableau de chiffres dit où sont ses en-têtes** : **12 tableaux sur 56** n'avaient aucun `<thead>` (bilans, résultat, TAFIRE, balance imprimés, comptes, rapprochement) ; ils en ont un (261 `<th>` à portée, contre 230), et `audit:tables` refuse désormais un tableau sans en-tête | #173 |
 | P158 | **Une moyenne de portefeuille dit ce qu'elle pèse** : la moyenne de conformité était arithmétique (60 % annoncés pour un portefeuille dont 2 000 des 2 002 écritures étaient à 20 %) ; elle est pondérée par les écritures évaluées, la carte s'appelle « Score moyen pondéré » et l'écran nomme le poids | #174 |
 | P159 | **Une écriture se coche d'un clic** : le grand livre affichait une ligne par mouvement (24 écritures de la démo portent 2 lignes sur `4011`) et demandait deux clics ; un bouton par écriture (`✓ / ± / +`) coche, complète ou décoche l'écriture entière, en annonçant ce qu'il fera | #175 |
+| P160 | **Le lettrage de la démonstration est daté comme un vrai** : le seed lettrait sans trace, le FEC du dossier démo annonçait « 4 ligne(s) lettrée(s) ; 0 datée(s) » ; chaque paire porte désormais une trace `LETTER` datée du règlement et nommant ses lignes, `DateLet` est rempli, et la réserve « la date reste vide » ne s'affiche que s'il en manque une | #176 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

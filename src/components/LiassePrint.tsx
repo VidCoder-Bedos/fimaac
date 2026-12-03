@@ -56,6 +56,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
         <p className="mt-1 text-[12px] font-semibold">Modèle GUDEF · référentiel SYSCOHADA révisé</p>
 
         <table className="mt-4 w-full text-[11px]" aria-label="Balance générale imprimée">
+          <thead><tr><th scope="col" className="sr-only">Information</th><th scope="col" className="sr-only">Valeur</th></tr></thead>
           <tbody>
             <tr><td className="w-1/3 py-0.5 font-semibold">Raison sociale</td><td className="py-0.5">{company.name}</td></tr>
             <tr><td className="py-0.5 font-semibold">Nom commercial</td><td className="py-0.5">{company.tradeName || "—"}</td></tr>
@@ -72,6 +73,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
       {/* ---------- Bilan ---------- */}
       <Section title="Bilan — actif">
         <table className="w-full" aria-label="Bilan — actif">
+          <thead><tr><th scope="col" className="sr-only">Poste</th><th scope="col" className="sr-only">Montant</th></tr></thead>
           <tbody>
             <PrintLine label="Immobilisations brutes" value={b.immoBrut} />
             <PrintLine label="Amortissements" value={-b.amort} />
@@ -90,6 +92,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
 
       <Section title="Bilan — passif">
         <table className="w-full" aria-label="Bilan — passif">
+          <thead><tr><th scope="col" className="sr-only">Poste</th><th scope="col" className="sr-only">Montant</th></tr></thead>
           <tbody>
             <PrintLine label="Capitaux propres (hors report à nouveau)" value={b.capitauxHorsReport} />
             <PrintLine label="Report à nouveau" value={b.reportANouveau} />
@@ -107,6 +110,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
       {/* ---------- Compte de résultat ---------- */}
       <Section title="Compte de résultat">
         <table className="w-full" aria-label="Compte de résultat">
+          <thead><tr><th scope="col" className="sr-only">Poste</th><th scope="col" className="sr-only">Montant</th></tr></thead>
           <tbody>
             <PrintLine label="Produits d'exploitation" value={stmt.result.produits - stmt.result.produitsHAO} />
             <PrintLine label="Produits hors activités ordinaires" value={stmt.result.produitsHAO} />
@@ -131,6 +135,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
           ) : (
             <>
               <table className="w-full text-[10.5px]" aria-label="Tableau des flux de trésorerie (TAFIRE)">
+                <thead><tr><th scope="col" className="sr-only">Flux</th><th scope="col" className="sr-only">Montant</th></tr></thead>
                 <tbody>
                   <PrintLine label="Trésorerie d'ouverture" value={tafire.tresorerieOuverture} bold />
                   {tafire.zones.map((z) => (

@@ -102,7 +102,10 @@ describe("P155 — la sortie en échec se prouve sur un dépôt fabriqué", () =
     try {
       const { code, sortie } = lancer("audit-tables.mjs", ["--dir", racine]);
       expect(code).toBe(1);
-      expect(sortie).toContain("Anomalies : 1");
+      // Depuis la P157, ce tableau cumule deux défauts (sans nom **et** sans
+      // en-tête) : on vérifie l'échec et le défaut nommé, pas un total figé.
+      expect(sortie).toContain("Anomalies : 2");
+      expect(sortie).toContain("table sans nom");
     } finally {
       rmSync(racine, { recursive: true, force: true });
     }

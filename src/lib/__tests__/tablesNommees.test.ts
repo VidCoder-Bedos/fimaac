@@ -12,7 +12,8 @@
  * commandes de tableau du lecteur d'écran. Ce qu'on lui donne, c'est un nom et
  * des portées.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — script Node en .mjs, sans typage : il est partagé avec la ligne de commande.
@@ -30,6 +31,34 @@ describe("P148 — les tableaux de l'application", () => {
   it("aucun en-tête sans portée (colonne ou ligne)", () => {
     const sansPortee = rapport.anomalies.filter((a: { type: string }) => a.type === "en-tête sans portée");
     expect(sansPortee, JSON.stringify(sansPortee.slice(0, 5))).toEqual([]);
+  });
+
+  it("aucun tableau sans ligne d'en-tête (P157)", () => {
+    // Mesure avant d'écrire : **12 tableaux sur 56** n'avaient aucun `<thead>` —
+    // bilans, compte de résultat et TAFIRE imprimés, balance générale imprimée,
+    // liste des comptes, rapprochement bancaire. Un lecteur d'écran y lisait
+    // « 2 500 000 » sans savoir de quelle colonne.
+    const sansEntete = rapport.anomalies.filter((a: { type: string }) => a.type === "table sans en-tête");
+    expect(sansEntete, JSON.stringify(sansEntete.slice(0, 5))).toEqual([]);
+  });
+
+  it("la règle de l'en-tête est vérifiée sur un cas fabriqué", () => {
+    const racine = mkdtempSync(join(tmpdir(), "fimaac-thead-"));
+    mkdirSync(join(racine, "src", "pages"), { recursive: true });
+    writeFileSync(
+      join(racine, "src", "pages", "SansEntete.tsx"),
+      // Le mot `export` est composé : `dead-exports` lit les exports au texte et
+      // compterait celui d'une fixture comme une déclaration du dépôt (P155/P156).
+      `${["ex", "port"].join("")} function SansEntete() {\n`
+      + "  return <table aria-label=\"Sans en-tête\"><tbody><tr><td>1</td></tr></tbody></table>;\n"
+      + "}\n",
+    );
+    try {
+      const audit = analyserTables(join(racine, "src"));
+      expect(audit.anomalies.map((a: { type: string }) => a.type)).toContain("table sans en-tête");
+    } finally {
+      rmSync(racine, { recursive: true, force: true });
+    }
   });
 
   it("le balayage voit bien des tableaux et des en-têtes (contrôle négatif)", () => {

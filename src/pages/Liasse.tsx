@@ -421,6 +421,7 @@ export default function Liasse() {
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm" aria-label="Tableau des flux de trésorerie (TAFIRE)">
+                      <thead><tr><th scope="col" className="sr-only">Flux</th><th scope="col" className="sr-only">Montant</th></tr></thead>
                       <tbody>
                         <tr className="border-b border-slate-100"><td className="px-3 py-2.5 font-bold text-slate-800">Trésorerie d'ouverture</td><td className="px-3 py-2.5 text-right font-bold tabular-nums">{fcfa(tafire.tresorerieOuverture)}</td></tr>
                         {tafire.zones.map((z) => (

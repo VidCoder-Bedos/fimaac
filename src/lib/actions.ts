@@ -12,6 +12,7 @@ import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from ".
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
 import { resumerDelettrage, resumerLettrage } from "./lettrageTrace";
+import { texteRattachement, verifierRattachementTache } from "./rattachementTache";
 import { motifRefusSuppression, planifierSuppression } from "./suppressionTiers";
 import { movementsByAccount } from "./accounting";
 import { hashPassword, verifyPassword } from "./hash";
@@ -1192,6 +1193,31 @@ export function addTask(companyId: string | null, title: string, priority: "low"
   mutate((s) => {
     s.tasks.push({ id: uid(), companyId, organizationId: orgId, missionId, title, status: "todo", priority, dueDate, assigneeId: currentUserId() });
   });
+}
+
+/**
+ * P167 — rattacher (ou détacher) une tâche à une mission, même après coup.
+ *
+ * Refus nommés, jamais silencieux : une tâche de cabinet n'a pas de mission de
+ * dossier, une mission d'un autre dossier ne se prend pas, et une mission
+ * inconnue ne s'invente pas. Le geste est tracé, et ne trace **rien** quand il
+ * ne change rien.
+ */
+export function setTaskMission(taskId: string, missionId: string | null): { ok: boolean; error?: string } {
+  const s = getDB();
+  const tache = s.tasks.find((t) => t.id === taskId);
+  if (!tache) return { ok: false, error: `Tâche inconnue : ${taskId}.` };
+  const verdict = verifierRattachementTache(tache, s.missions, missionId);
+  if (!verdict.ok) return verdict;
+  if ((tache.missionId ?? null) === verdict.missionId) return { ok: true };
+  mutate((etat) => {
+    const t = etat.tasks.find((x) => x.id === taskId);
+    if (!t) return;
+    t.missionId = verdict.missionId;
+    const mission = verdict.missionId ? etat.missions.find((m) => m.id === verdict.missionId) ?? null : null;
+    audit(etat, currentUserId() || "", currentOrgId() || "", "AFFECT_TASK_MISSION", "Task", taskId, texteRattachement(mission));
+  });
+  return { ok: true };
 }
 
 export function setTaskStatus(id: string, status: "todo" | "in_progress" | "done"): void {

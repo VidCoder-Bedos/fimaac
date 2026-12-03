@@ -4,7 +4,7 @@ import { useDB } from "../lib/store";
 import { useAuth } from "../lib/auth";
 import { Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Modal, Field, Input, Select, ProgressBar, StatCard } from "../components/ui";
-import { addMission, addTask, setTaskStatus } from "../lib/actions";
+import { addMission, addTask, setTaskMission, setTaskStatus } from "../lib/actions";
 import { formatDate } from "../lib/format";
 import type { Task } from "../lib/types";
 import { libelleDossier, raisonVideMissions, raisonVideTaches } from "../lib/videMissions";
@@ -65,6 +65,18 @@ export default function Missions() {
               <div key={t.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-4 py-3">
                 <button onClick={() => setTaskStatus(t.id, t.status === "done" ? "todo" : "done")}>{t.status === "done" ? <CheckCircle2 size={18} className="text-emerald-700" /> : <Circle size={18} className="text-slate-500" />}</button>
                 <div className="flex-1"><p className={`text-sm font-medium ${t.status === "done" ? "text-slate-500 line-through" : "text-slate-800"}`}>{t.title}</p><p className="text-xs text-slate-500">{libelleDossier(t.companyId, c?.name)} · {formatDate(t.dueDate)}{missionDeTache(t.missionId, missions) ? ` · mission « ${missionDeTache(t.missionId, missions)!.title} »` : ""}</p></div>
+                {/* P167 — la mission se rattache aussi après coup, et se détache. */}
+                {t.companyId ? (
+                  <Select
+                    aria-label={`Mission de la tâche « ${t.title} »`}
+                    className="w-56"
+                    value={t.missionId ?? ""}
+                    onChange={(e) => setTaskMission(t.id, e.target.value || null)}
+                  >
+                    <option value="">— Aucune mission —</option>
+                    {missionsDuDossier(missions, t.companyId).map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+                  </Select>
+                ) : null}
                 <Badge tone={t.priority === "high" ? "rose" : t.priority === "medium" ? "amber" : "slate"}>{t.priority}</Badge>
               </div>
             ); })}</div>

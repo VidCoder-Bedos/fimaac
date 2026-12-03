@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #182.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #183.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -171,6 +171,7 @@
 | P164 | **La chaîne de vérification tourne sur chaque PR** : `npm run verify` existait et échouait sur ce qu'elle dénonce, mais aucune CI ne la lançait ; un workflow GitHub lance `npm ci` puis `npm run verify` sur chaque pull request et sur `main`, et une garde de test échoue si une étape disparaît de `verify`, si le workflow cesse de l'appeler ou si la majeure de Node diverge | #180 |
 | P165 | **La mémoire d'un groupe d'onglets survit au changement d'écran** : elle vivait dans un `useState` et mourait au démontage — revenir par le menu repartait du premier onglet ; elle s'écrit désormais dans le stockage de **session**, par clé déduite des groupes de l'écran, l'onglet venu de l'URL entre aussi dans la mémoire, et rien d'illisible n'est deviné | #181 |
 | P166 | **Le second dossier de la démonstration a ses tiers** : `Distribution Golfe SARL` avait 0 tiers — plan des tiers vide, sélecteur de saisie vide ; il porte désormais 6 tiers nommés (3 clients `4111`, 3 fournisseurs `4011`), codes propres au dossier, **aucune écriture ajoutée** (dossier 1 : 102 écritures, 9 tiers) | #182 |
+| P167 | **Une tâche se rattache à une mission, même après coup** : `missionId` ne s'écrivait qu'à la création — impossible de rattacher une tâche existante, de la détacher ou de corriger une mauvaise mission ; `setTaskMission` refuse la mission d'un autre dossier ou une tâche de cabinet (refus nommés), détache toujours, trace `AFFECT_TASK_MISSION` et ne trace rien quand rien ne change ; un sélecteur par tâche dans l'écran Missions | #183 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

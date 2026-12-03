@@ -1813,3 +1813,14 @@
 | Gardes | second dossier retiré du seed → **5 rouges** ; restauré → 7/7. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1700/1700** (156 fichiers) · `npm run verify` vert · build 10,30 s / 2 627,41 kB · `audit:dead` **975 / 831 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | dossier 2 **sans écriture** (balance, journal, TVA, liasse vides) · tiers **sans mouvement** (pas de balance âgée) · périodes sans pièce · fiche société sans adresse ni téléphone. |
+
+## P167 — Une tâche se rattache à une mission, même après coup (PR #183)
+| Point | Détail |
+|---|---|
+| Symptôme | Le rattachement n'existait qu'à la **création** (P127) : aucune action n'écrivait `missionId` après `addTask`. Une tâche créée sans mission le restait à jamais ; une tâche rattachée au mauvais dossier ne pouvait être détachée qu'en la supprimant. Mesure : 3 tâches, 3 avec mission, **0** trace de rattachement. |
+| Décision | **Une tâche se rattache à une mission, et seulement à la bonne — même après coup.** Détacher toujours permis ; tâche de cabinet refusée (nommément) ; mission d'un autre dossier refusée en la nommant ; mission inconnue refusée ; geste tracé (`AFFECT_TASK_MISSION`, entité `Task`, scellé) et **non tracé** quand il ne change rien. |
+| Livré | `src/lib/rattachementTache.ts` · `src/lib/actions.ts` (`setTaskMission`) · `src/pages/Missions.tsx` (sélecteur par tâche) · `src/lib/auditLibelles.ts` (libellés de l'action et de l'entité) · `src/lib/__tests__/rattachementApresCoup.test.ts` (12 tests). |
+| Mesures | détachement → `null` + trace « Tâche détachée de sa mission » · rattachement → `missionId` écrit + trace « Tâche rattachée à la mission « Clôture annuelle » » avec `hash` · mission d'un autre dossier → **0** écriture et **0** trace · même mission → **0** trace · tâche inconnue → refus nommé. |
+| Gardes | contrôle de dossier retiré → **2 rouges** · sélecteur débranché → **1 rouge** · restauré → 12/12. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1712/1712** (157 fichiers) · `npm run verify` vert · build 10,20 s / 2 628,72 kB · `audit:dead` **978 / 834 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | **dépliage** mission → tâches toujours absent (`tachesDeMission` écrite, jamais branchée) · changer le dossier d'une tâche ne retire pas sa mission · la trace dit où l'on va, pas d'où l'on vient · aucun rattachement antérieur n'est tracé. |

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #174.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #175.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -163,6 +163,7 @@
 | P156 | **La garde des modules voit tout le dépôt** : 183 fichiers analysés (150 avant), trois formes d'import lues (dont `import()` et l'effet de bord), résolution par **chemin** (3 `types.ts` et 2 `fiscalite.ts` ne se confondent plus), et deux modules orphelins injectés font passer la garde de **5/5 vert** à **1 rouge** | #172 |
 | P157 | **Un tableau de chiffres dit où sont ses en-têtes** : **12 tableaux sur 56** n'avaient aucun `<thead>` (bilans, résultat, TAFIRE, balance imprimés, comptes, rapprochement) ; ils en ont un (261 `<th>` à portée, contre 230), et `audit:tables` refuse désormais un tableau sans en-tête | #173 |
 | P158 | **Une moyenne de portefeuille dit ce qu'elle pèse** : la moyenne de conformité était arithmétique (60 % annoncés pour un portefeuille dont 2 000 des 2 002 écritures étaient à 20 %) ; elle est pondérée par les écritures évaluées, la carte s'appelle « Score moyen pondéré » et l'écran nomme le poids | #174 |
+| P159 | **Une écriture se coche d'un clic** : le grand livre affichait une ligne par mouvement (24 écritures de la démo portent 2 lignes sur `4011`) et demandait deux clics ; un bouton par écriture (`✓ / ± / +`) coche, complète ou décoche l'écriture entière, en annonçant ce qu'il fera | #175 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

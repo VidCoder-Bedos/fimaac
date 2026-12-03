@@ -24,7 +24,15 @@ import { classeDuCompte, compteSurligne, filtrerBalance, totauxBalance, videBala
 import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
 import { csvGrandLivre, mouvementsDuCompte, sensSolde, soldeGrandLivre } from "../lib/grandLivreOrdre";
 import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
-import { csvGrandLivreCoches, phraseSelectionGrandLivre, resumeSelectionGrandLivre } from "../lib/selectionGrandLivre";
+import {
+  basculerEcriture,
+  csvGrandLivreCoches,
+  etatEcriture,
+  libelleBoutonEcriture,
+  lignesDeLEcriture,
+  phraseSelectionGrandLivre,
+  resumeSelectionGrandLivre,
+} from "../lib/selectionGrandLivre";
 import { csvTiers, resumeSelectionTiers } from "../lib/selectionTiers";
 import { csvComptes, resumeSelectionComptes } from "../lib/selectionComptes";
 import { TEXTE_MAX } from "../lib/filtresUrl";
@@ -1263,7 +1271,23 @@ function LedgerView({ entries, accounts, onRetour, onOuvrirEcriture }: { entries
           <table className="w-full text-sm" aria-label={`Grand livre du compte ${acc} — parcourez les lignes avec les flèches, ouvrez l'écriture avec Entrée`}>
             <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="w-8 px-2 py-2"><input ref={enteteSelRef} type="checkbox" aria-label="Sélectionner toutes les lignes affichées du grand livre" checked={etatEntete === "toutes"} disabled={lines.length === 0} onChange={() => setSel(basculerPage(sel, idsAffiches))} className="h-4 w-4 rounded border-slate-300" /></th><th scope="col" className="px-3 py-2">Date</th><th scope="col" className="px-3 py-2">N°</th><th scope="col" className="px-3 py-2">Libellé</th><th scope="col" className="px-3 py-2 text-right">Débit</th><th scope="col" className="px-3 py-2 text-right">Crédit</th><th scope="col" className="px-3 py-2">Lettrage</th><th scope="col" className="px-3 py-2 text-right">Solde</th></tr></thead>
             <tbody>
-              {lines.map((l, index) => <tr key={l.id} ref={(el) => { lignesRef.current[index] = el; }} tabIndex={index === focusCourant ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => parcourir(e, index)} title={onOuvrirEcriture ? "Flèches pour parcourir, Entrée pour ouvrir l'écriture" : "Flèches pour parcourir"} className={`border-b border-slate-50 focus:bg-indigo-50/60 focus:outline-none ${sel.has(l.id) ? "bg-indigo-50/30" : ""}`}><td className="px-2 py-2"><input type="checkbox" aria-label={`Sélectionner la ligne ${l.numero} du ${l.date}`} checked={sel.has(l.id)} onChange={() => setSel(basculer(sel, l.id))} onClick={(e) => e.stopPropagation()} className="h-4 w-4 rounded border-slate-300" /></td><td className="px-3 py-2 whitespace-nowrap text-slate-500">{formatDate(l.date)}</td><td className="px-3 py-2 font-mono text-xs text-slate-500">{l.numero}</td><td className="px-3 py-2 text-slate-700">{l.label}</td><td className="px-3 py-2 text-right tabular-nums">{l.debit ? fcfa(l.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{l.credit ? fcfa(l.credit) : "—"}</td>
+              {lines.map((l, index) => <tr key={l.id} ref={(el) => { lignesRef.current[index] = el; }} tabIndex={index === focusCourant ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => parcourir(e, index)} title={onOuvrirEcriture ? "Flèches pour parcourir, Entrée pour ouvrir l'écriture" : "Flèches pour parcourir"} className={`border-b border-slate-50 focus:bg-indigo-50/60 focus:outline-none ${sel.has(l.id) ? "bg-indigo-50/30" : ""}`}><td className="px-2 py-2"><input type="checkbox" aria-label={`Sélectionner la ligne ${l.numero} du ${l.date}`} checked={sel.has(l.id)} onChange={() => setSel(basculer(sel, l.id))} onClick={(e) => e.stopPropagation()} className="h-4 w-4 rounded border-slate-300" /></td><td className="px-3 py-2 whitespace-nowrap text-slate-500">{formatDate(l.date)}</td><td className="px-3 py-2 font-mono text-xs text-slate-500"><span className="inline-flex items-center gap-1.5">{l.numero}{(() => {
+                  // P159 — une écriture de plusieurs lignes se coche d'un clic.
+                  const idsEcriture = lignesDeLEcriture(lines, l.entryId);
+                  if (idsEcriture.length < 2) return null;
+                  const etat = etatEcriture(sel, idsEcriture);
+                  return (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setSel(basculerEcriture(sel, idsEcriture)); }}
+                      aria-label={libelleBoutonEcriture(sel, idsEcriture)}
+                      title={libelleBoutonEcriture(sel, idsEcriture)}
+                      className={`inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 text-[10px] font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${etat === "toutes" ? "border-indigo-300 bg-indigo-100 text-indigo-700" : etat === "partielle" ? "border-amber-300 bg-amber-50 text-amber-700" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"}`}
+                    >
+                      {etat === "toutes" ? "✓" : etat === "partielle" ? "±" : "+"}
+                    </button>
+                  );
+                })()}</span></td><td className="px-3 py-2 text-slate-700">{l.label}</td><td className="px-3 py-2 text-right tabular-nums">{l.debit ? fcfa(l.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{l.credit ? fcfa(l.credit) : "—"}</td>
                 <td className="px-3 py-2">
                   {l.lettre ? (
                     <span className="inline-flex items-center gap-1.5">

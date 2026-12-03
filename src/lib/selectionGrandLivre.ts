@@ -95,6 +95,56 @@ export function csvGrandLivreCoches(lignes: readonly LigneGrandLivreCochee[]): s
   return lignesCsv.join("\n");
 }
 
+/**
+ * P159 — cocher une écriture d'un clic.
+ *
+ * Le grand livre affiche **une ligne par mouvement** : une écriture de trois
+ * lignes sur le même compte demandait trois clics pour être cochée en entier, et
+ * rien ne disait qu'on avait oublié la troisième. Les lignes d'une écriture
+ * restent des lignes (la sélection porte sur la ligne, voir l'en-tête), mais le
+ * geste qui les coche ensemble se fait au niveau de l'écriture.
+ */
+
+/** Les lignes d'une écriture, dans l'ordre du grand livre. */
+export function lignesDeLEcriture(lignes: readonly LigneGrandLivreCochee[], entryId: string): string[] {
+  return lignes.filter((l) => l.entryId === entryId).map((l) => l.id);
+}
+
+type EtatEcriture = "toutes" | "partielle" | "aucune";
+
+/** Ce que l'écriture porte déjà dans la sélection : entière, partielle, absente. */
+export function etatEcriture(selection: ReadonlySet<string>, idsEcriture: readonly string[]): EtatEcriture {
+  const cochees = idsEcriture.filter((id) => selection.has(id)).length;
+  if (cochees === 0) return "aucune";
+  return cochees === idsEcriture.length ? "toutes" : "partielle";
+}
+
+/**
+ * Coche ou décoche **toute l'écriture** : si elle est entièrement cochée, on la
+ * retire ; sinon on la complète (une écriture partielle se termine, elle ne
+ * s'efface pas d'un clic — sinon le geste effacerait du travail).
+ */
+export function basculerEcriture(selection: ReadonlySet<string>, idsEcriture: readonly string[]): Set<string> {
+  const suivante = new Set(selection);
+  if (etatEcriture(selection, idsEcriture) === "toutes") {
+    for (const id of idsEcriture) suivante.delete(id);
+  } else {
+    for (const id of idsEcriture) suivante.add(id);
+  }
+  return suivante;
+}
+
+/** Ce que le bouton d'écriture annonce : le nombre de lignes et ce qu'il fera. */
+export function libelleBoutonEcriture(selection: ReadonlySet<string>, idsEcriture: readonly string[]): string {
+  const n = idsEcriture.length;
+  const lignes = `${n} ligne${n > 1 ? "s" : ""}`;
+  switch (etatEcriture(selection, idsEcriture)) {
+    case "toutes": return `Décocher l'écriture entière (${lignes})`;
+    case "partielle": return `Compléter l'écriture (${lignes})`;
+    default: return `Cocher l'écriture entière (${lignes})`;
+  }
+}
+
 /** Ce que la barre écrit : deux phrases, jamais un solde. */
 export function phraseSelectionGrandLivre(resume: ResumeSelectionGrandLivre): string {
   if (resume.total === 0) return "";

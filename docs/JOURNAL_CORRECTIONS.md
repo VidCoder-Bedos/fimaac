@@ -1725,3 +1725,14 @@
 | Gardes | retour à `/ evalues.length` → **2 rouges** ; restauré → 15/15. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1641/1641** (149 fichiers) · `npm run verify` vert · build 14,81 s / 2 618,07 kB · `audit:dead` **965 / 821 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | poids = nombre d'**écritures** (pas les montants ni les lignes) · `ScorePondere` interne · la formule 60/30/10 du dossier reste non vérifiée (point 5) · aucune trace de la moyenne affichée. |
+
+## P159 — Une écriture se coche d'un clic (PR #175)
+| Point | Détail |
+|---|---|
+| Symptôme | Reste de l'inventaire : « grand livre : pas de cocher l'écriture entière d'un clic ». Le grand livre affiche **une ligne par mouvement** ; la démonstration compte **24 écritures** (`ACH-2026xx`, `VIR-2026xx`) qui portent **2 lignes** sur `4011`. L'écran n'offrait que deux cases — une par ligne, une pour toutes les lignes affichées : deux clics par écriture, sans rien qui signale la seconde oubliée, et aucun geste pour compléter une écriture partielle. |
+| Décision | **Ce qui a été saisi ensemble se coche ensemble.** `lignesDeLEcriture`, `etatEcriture` (toutes/partielle/aucune), `basculerEcriture` (coche, décoche, **complète** — un clic ne jette pas le travail fait), bouton par écriture annonçant ce qu'il fera. La sélection reste **celle des lignes** : totaux, solde et export inchangés (P146). |
+| Livré | `src/lib/selectionGrandLivre.ts` · `src/pages/Accounting.tsx` (bouton `✓ / ± / +` dans la colonne « N° », `stopPropagation`, `aria-label`) · `src/lib/__tests__/selectionGrandLivre.test.ts` (+8 tests). |
+| Mesures | `lignesDeLEcriture(e3)` → `["l3a","l3b"]` · états `aucune` / `partielle` / `toutes` · `∅ → {l3a,l3b}` · `{l3a,l3b} → ∅` · `{l3a} → {l3a,l3b}` · sélection d'origine non mutée · **24** écritures à deux lignes dans la démo · garde de source sur les 4 appels. |
+| Gardes | ajout seul (plus de décochage) + bouton retiré → **2 rouges** ; restauré → 22/22. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1649/1649** (149 fichiers) · `npm run verify` vert · build 14,07 s / 2 619,44 kB · `audit:dead` **969 / 825 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | geste disponible **seulement** dans le grand livre (journal et balance cochent encore ligne par ligne) · aucun raccourci clavier (Maj+clic) · sélection volatile. |

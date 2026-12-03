@@ -40,10 +40,9 @@ import { EntryAttachments, AttachmentCount, DocumentViewer } from "../components
 import type { DocumentItem } from "../lib/types";
 import { toast, toastError, toastSuccess } from "../lib/toast";
 import { useFiltreUrl, useIntention, useLienEcran, useOngletUrl, useRechercheUrl } from "../lib/useOngletUrl";
-import { useLocation } from "react-router-dom";
 import { basculer, basculerPage, etatPage, phraseResultat, resumeSelection, retirerDeLaSelection, selectionnables, traiterEnLot } from "../lib/selection";
 import { basculerGroupe, basculerTousLesGroupes, cleGroupe, groupesSelectionnes, reparerLaSelection, resumeGroupes, tiersCommuns, type GroupeFautif } from "../lib/reparationGroupee";
-import { effacerSelection, publierSelection } from "../lib/selectionPartagee";
+import { usePublierSelection } from "../lib/usePublierSelection";
 import { politiqueTiersDe, libelleOrigine } from "../lib/politiqueTiers";
 
 /** P77 — les onglets vivent aussi dans l'URL : `#/accounting?onglet=balance`. */
@@ -295,6 +294,8 @@ function ChartView({ accounts, onOpen }: { accounts: Account[]; onOpen?: (code: 
     imputable: a.postable,
   }));
   const resumeSel = resumeSelectionComptes(sel, lignesExport, codesAffiches);
+  // P147 — la palette apprend qu'une sélection existe, et de quoi elle est faite.
+  usePublierSelection(codesAffiches.filter((c) => sel.has(c)), "comptes");
   const enteteSelRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (enteteSelRef.current) enteteSelRef.current.indeterminate = etatEntete === "partielle";
@@ -538,13 +539,7 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
    * l'écran affiche, et seulement tant qu'il est à l'écran : en sortant, il
    * l'efface (une sélection fantôme ne se valide pas depuis une autre page).
    */
-  const { pathname } = useLocation();
-  const idsPublies = selectionnables(sel, idsAffiches);
-  const clePubliee = idsPublies.join("|");
-  useEffect(() => {
-    publierSelection(pathname, clePubliee ? clePubliee.split("|") : []);
-  }, [pathname, clePubliee]);
-  useEffect(() => () => effacerSelection(pathname), [pathname]);
+  usePublierSelection(selectionnables(sel, idsAffiches), "ecritures");
 
   const journalName = (id: string) => db.journals.find((j) => j.id === id)?.code || "—";
   /** Pièces jointes d'une écriture (résolues depuis les métadonnées). */
@@ -990,6 +985,8 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
   const [sel, setSel] = useState<Set<string>>(() => new Set());
   const idsAffiches = list.map((t) => t.id);
   const etatEntete = etatPage(sel, idsAffiches);
+  // P147 — nature « tiers ».
+  usePublierSelection(idsAffiches.filter((id) => sel.has(id)), "tiers");
   const lignesExport = list.map((t) => ({
     id: t.id,
     code: t.code,
@@ -1177,6 +1174,8 @@ function LedgerView({ entries, accounts, onRetour, onOuvrirEcriture }: { entries
   const idsAffiches = lines.map((l) => l.id);
   const etatEntete = etatPage(sel, idsAffiches);
   const resumeSel = resumeSelectionGrandLivre(sel, lines, idsAffiches);
+  // P147 — nature « lignes » : une ligne de grand livre n'a pas d'état à changer.
+  usePublierSelection(idsAffiches.filter((id) => sel.has(id)), "lignes");
   const enteteSelRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (enteteSelRef.current) enteteSelRef.current.indeterminate = etatEntete === "partielle";
@@ -1296,6 +1295,8 @@ function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries:
   const surligne = compteSurligne(compteRecu, codesAffiches);
   const etatEntete = etatPage(sel, codesAffiches);
   const resumeSel = resumeSelectionBalance(sel, ordered, codesAffiches);
+  // P147 — nature « comptes » : la palette nomme la sélection et n'offre que de l'effacer.
+  usePublierSelection(codesAffiches.filter((c) => sel.has(c)), "comptes");
   const enteteSelRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (enteteSelRef.current) enteteSelRef.current.indeterminate = etatEntete === "partielle";

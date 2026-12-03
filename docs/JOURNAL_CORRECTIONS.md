@@ -1592,3 +1592,15 @@
 | Gardes | Résumé comptant les lignes + colonne « Solde » dans l'export de sélection → **2 rouges** · totaux réduits à la sélection → **1 rouge** · les deux → **4 rouges** · restauré → 14/14. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1542/1542** (141 fichiers) · build 12,30 s / 2 603,23 kB · `check:conflicts` propre · `audit:dead` **954 exports, 0 mort, 0 interne, 105 de test seul** · `audit:aria` **0** (249 contrôles, 303 boutons). |
 | Reste | sélection du grand livre **non publiée** pour la palette ⌘K (promesse 12, avec balance, tiers, plan) · liasse en navigation native · pas de « cocher l'écriture entière » d'un clic. |
+
+## P147 — Une sélection publiée dit ce qu'elle est (PR #163)
+| Point | Détail |
+|---|---|
+| Symptôme | Promesse 12 : la sélection n'était publiée pour la palette ⌘K que par le journal. Publier les quatre autres écrans telle quelle aurait été pire : leurs identifiants sont des **codes de compte**, des **id de fiche** ou des **id de ligne**, et la palette en déduisait « valider / rejeter » → `setEntryStatus("401")`. Et `if (!hasPermission(role, "accounting.validate")) return []` supprimait même « Effacer ». |
+| Décision | **Une sélection publiée dit sa nature**, et la palette ne propose que les lots que cette nature autorise : `ecritures` → valider/rejeter/effacer (avec permission) ; `comptes`, `tiers`, `lignes` → **effacer seulement**, le lot honnête de ces écrans étant un export qui part de l'écran. |
+| Livré | `src/lib/selectionNature.ts` (`actionsOffertes`, `libelleSelection`) · `src/lib/selectionPartagee.ts` (`nature` dans l'état, `natureDeLEcran`) · `src/lib/usePublierSelection.ts` (câblage unique) · `src/pages/Accounting.tsx` (les 5 écrans publient leur nature) · `src/components/GlobalSearch.tsx` (commandes par les règles pures) · `src/lib/__tests__/selectionNature.test.ts` (13 tests) · `selectionPartagee.test.ts` (2 gardes P97 réécrites). |
+| Mesures | `ecritures` + permission → `[valider, rejeter, effacer]` · sans permission → `[effacer]` · `comptes`/`tiers`/`lignes` **avec** permission → `[effacer]` · `n = 0` → `[]` · libellés « 1 écriture sélectionnée (journal) », « 3 comptes sélectionnés, export à faire depuis l'écran », « 2 **lignes** sélectionn**ées** » · la nature voyage et se réinitialise avec la sélection. |
+| Défauts trouvés | Accord faux « 2 lignes sélectionn**és** » → `FEMININ` par nature · `publierSelection` devenu export de test seul (`106 > 105`) → câblage React extrait dans `usePublierSelection.ts`, `nommerSelection` repassé **interne**. |
+| Gardes | validation offerte à toutes les natures + palette testant `peutValider` seule → **2 rouges** (+ la garde P97) ; restauré → **24/24**. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1555/1555** (142 fichiers) · build 12,95 s / 2 604,07 kB (gzip 740,01) · `check:conflicts` propre · `audit:dead` **959 exports, 815 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** (249 contrôles, 303 boutons). |
+| Reste | la palette nomme mais n'exporte pas les sélections non-écritures · liasse en navigation native · pas de « cocher l'écriture entière » · la sélection ne survit pas au rechargement. |

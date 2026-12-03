@@ -123,7 +123,10 @@ describe("P107 > la démonstration suit la règle", () => {
   });
 
   it("les tiers de la démonstration servent enfin à quelque chose", () => {
-    expect(db.tiers.length).toBe(9);
+    // P166 — 9 tiers pour le dossier 1, 6 pour le second dossier (sans écriture) :
+    // la règle d'attribution ne se juge que sur le dossier qui porte les écritures.
+    expect(db.tiers.filter((t) => t.companyId === db.companies[0].id)).toHaveLength(9);
+    expect(db.tiers.filter((t) => t.companyId === db.companies[1].id)).toHaveLength(6);
     const utilisés = new Set(entries.flatMap((e) => e.lines.map((l) => l.thirdPartyId)).filter(Boolean));
     expect(utilisés.size).toBeGreaterThanOrEqual(9);
     // Plusieurs clients distincts, et non un seul : la balance âgée a de quoi parler.

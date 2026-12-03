@@ -1802,3 +1802,14 @@
 | Gardes | écran remis sur `useState({})` + écriture retirée + stockage sur `localStorage` → 1 rouge · lecture sans filtrage → 1 rouge · restauré → 8/8 et 20/20 (avec P108). |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1693/1693** (155 fichiers) · `npm run verify` vert · build 9,24 s / 2 625,99 kB · `audit:dead` **975 / 831 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | mémoire **par onglet de navigateur** (un lien partagé ne porte que l'onglet actif) · pas de purge des clés d'écrans disparus · `useEffect` réécrit à chaque rendu (`groups` recréé) · comportement du composant vérifié par garde de source, faute de jsdom. |
+
+## P166 — Le second dossier de la démonstration a ses tiers (PR #182)
+| Point | Détail |
+|---|---|
+| Symptôme | La démonstration porte deux sociétés, mais `co-demo-2` (Distribution Golfe SARL) avait **0 tiers** pour 12 périodes et un exercice : plan des tiers vide, sélecteur de tiers de la saisie vide, « Tiers manquants » sans rien à montrer. Un cabinet qui tient plusieurs dossiers n'était pas montré. |
+| Décision | **La démonstration montre deux dossiers tenus, pas un dossier et son ombre.** 6 tiers nommés d'après l'activité du dossier (3 clients `4111`, 3 fournisseurs `4011`), codes auxiliaires **propres au dossier** (deux `CLI001` légitimes), et **aucune écriture** ajoutée : le dossier 1 garde ses 102 écritures et ses 9 tiers. |
+| Livré | `src/lib/seed.ts` · `src/lib/__tests__/demoSecondDossier.test.ts` (7 tests) · gardes P75/P107 recalées sur les tiers **du dossier**. |
+| Mesures | tiers **15** au total (9 + 6, avant 9 + 0) · dossier 2 : 3 clients `4111` `CLI001`–`CLI003`, 3 fournisseurs `4011` `FOU001`–`FOU003` · `tiersEligibles(…, "4111", co-demo-2)` → 3 · `tiersForAccount(…, "4011", co-demo-2)` → 6 · écritures : 102 / 0, aucune ligne ne désigne un tiers du dossier 2. |
+| Gardes | second dossier retiré du seed → **5 rouges** ; restauré → 7/7. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1700/1700** (156 fichiers) · `npm run verify` vert · build 10,30 s / 2 627,41 kB · `audit:dead` **975 / 831 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | dossier 2 **sans écriture** (balance, journal, TVA, liasse vides) · tiers **sans mouvement** (pas de balance âgée) · périodes sans pièce · fiche société sans adresse ni téléphone. |

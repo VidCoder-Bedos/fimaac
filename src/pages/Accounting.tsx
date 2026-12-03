@@ -365,6 +365,7 @@ function ChartView({ accounts, onOpen }: { accounts: Account[]; onOpen?: (code: 
               {isOpen && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} className="overflow-hidden">
                   <table className="w-full text-sm" aria-label={`Comptes de la classe ${c} — parcourez avec les flèches, ouvrez avec Entrée`}>
+                    <thead><tr><th scope="col" className="sr-only">Sélection</th><th scope="col" className="sr-only">Compte</th><th scope="col" className="sr-only">Libellé</th><th scope="col" className="sr-only">Sens normal</th><th scope="col" className="sr-only">Imputable</th></tr></thead>
                     <tbody>
                       {list.map((a) => (
                         <tr key={a.code} ref={(el) => { const i = rang.get(a.code); if (i !== undefined) lignesRef.current[i] = el; }} tabIndex={(rang.get(a.code) ?? -1) === focusCourant ? 0 : -1} onFocus={() => { const i = rang.get(a.code); if (i !== undefined) setLigneFocus(i); }} onKeyDown={(e) => parcourir(e, a)} className={`border-t border-slate-50 ${a.postable ? "cursor-pointer hover:bg-indigo-50/40" : ""} focus:bg-indigo-50/60 focus:outline-none ${sel.has(a.code) ? "bg-indigo-50/30" : ""}`} onDoubleClick={a.postable && onOpen ? () => onOpen(a.code) : undefined} title={a.postable ? "Flèches pour parcourir, Entrée (ou double-clic) pour consulter le compte" : ""}>

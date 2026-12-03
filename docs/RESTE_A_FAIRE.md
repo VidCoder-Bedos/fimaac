@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #172.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #173.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -161,6 +161,7 @@
 | P154 | **La règle qui calcule est celle qui est annoncée** : `computeTax` reçoit la règle résolue, la version de l'exercice décide (versions futures écartées et nommées), les déclarations IS/TVA passent la règle annoncée, et un dossier sans impôt n'affiche plus de détail chiffré | #170 |
 | P155 | **Un audit qui ne peut pas échouer n'audite rien** : `audit:aria` et `audit:dead` sortaient toujours en 0 et aucun audit n'était dans `verify` — les deux échouent désormais sur ce qu'ils dénoncent, les trois sont branchés **avant** Vitest, et `--dir` permet de prouver la sortie en échec sur un dépôt fabriqué | #171 |
 | P156 | **La garde des modules voit tout le dépôt** : 183 fichiers analysés (150 avant), trois formes d'import lues (dont `import()` et l'effet de bord), résolution par **chemin** (3 `types.ts` et 2 `fiscalite.ts` ne se confondent plus), et deux modules orphelins injectés font passer la garde de **5/5 vert** à **1 rouge** | #172 |
+| P157 | **Un tableau de chiffres dit où sont ses en-têtes** : **12 tableaux sur 56** n'avaient aucun `<thead>` (bilans, résultat, TAFIRE, balance imprimés, comptes, rapprochement) ; ils en ont un (261 `<th>` à portée, contre 230), et `audit:tables` refuse désormais un tableau sans en-tête | #173 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

@@ -1704,3 +1704,13 @@
 | Mesures | **183** fichiers analysés, **0** orphelin hors liste, `pages` 23 · injections → **ancienne 5/5 verte**, **nouvelle 1 rouge** nommant les deux fichiers · fixture : `paresseux.ts` (import dynamique) et `styles-effet.ts` (effet de bord) vivants, `vraimentMort.ts` orphelin · `lib/types.ts` ne couvre plus `engine/types.ts` · `./boite` résout `boite/index.ts`. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1636/1636** (149 fichiers) · `npm run verify` vert · build 12,61 s / 2 614,78 kB · `audit:dead` **964 / 820 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | imports par **alias** non résolus · imports **de type** comptés comme usage · seuls `.ts`/`.tsx` sont jugés. |
+
+## P157 — Un tableau de chiffres dit aussi où sont ses en-têtes (PR #173)
+| Point | Détail |
+|---|---|
+| Symptôme | Reste de la promesse 13 (« `<thead>` absent de 4 écrans ») : la mesure en trouve **12 tableaux sur 56** sans aucune ligne d'en-tête — bilans, compte de résultat et TAFIRE imprimés, balance générale imprimée, liste des comptes, TAFIRE de l'écran, rapprochement bancaire (2). Les 230 `<th>` existants avaient tous `scope`, mais ces 12 tableaux n'en avaient aucun : un lecteur d'écran lisait « 2 500 000 » sans dire de quelle colonne. |
+| Décision | **Un tableau de chiffres nomme ses colonnes, sinon la colonne ne veut rien dire.** En-tête (`<thead>` + `<th scope="col">`) ajouté aux 12 tableaux avec des libellés qui disent la colonne ; `sr-only` pour ne pas déplacer la mise en page imprimée. `audit:tables` refuse désormais un `<table>` sans `<thead>`. |
+| Livré | `StatementsPrint.tsx` (3), `LiassePrint.tsx` (5), `Accounting.tsx` (1), `Liasse.tsx` (1), `Operations.tsx` (2) · `scripts/audit-tables.mjs` (anomalie « table sans en-tête ») · `src/lib/__tests__/tablesNommees.test.ts` (2 tests). |
+| Mesures | **56** tableaux, tous nommés, tous avec `<thead>` · `<th>` **261** (230 avant), toutes à portée · cas fabriqué détecté · injection (en-tête retiré d'`Operations.tsx`) → **1 rouge** `Operations.tsx:94 — table sans en-tête`, restauré → 8/8, `audit:tables` exit 1. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1638/1638** (149 fichiers) · `npm run verify` vert · build 13,02 s / 2 617,52 kB · `audit:dead` **964 / 820 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0 anomalie**. |
+| Reste | en-têtes `sr-only` : rien de visible pour un lecteur voyant · un en-tête vide ou mal aligné n'est pas détecté · la liasse n'a toujours pas de sélection de lignes. |

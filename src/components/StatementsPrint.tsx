@@ -49,6 +49,7 @@ export default function StatementsPrint({ company, stmt, checks = [] }: Props) {
         <div>
           <h2 className="mb-2 border-b border-black pb-1 text-[13px] font-black uppercase">Actif</h2>
           <table className="w-full" aria-label="Bilan — actif">
+            <thead><tr><th scope="col" className="sr-only">Poste</th><th scope="col" className="sr-only">Montant</th></tr></thead>
             <tbody>
               <PrintLine label="Immobilisations brutes" value={b.immoBrut} />
               <PrintLine label="Amortissements" value={-b.amort} />
@@ -69,6 +70,7 @@ export default function StatementsPrint({ company, stmt, checks = [] }: Props) {
         <div>
           <h2 className="mb-2 border-b border-black pb-1 text-[13px] font-black uppercase">Passif</h2>
           <table className="w-full" aria-label="Bilan — passif">
+            <thead><tr><th scope="col" className="sr-only">Poste</th><th scope="col" className="sr-only">Montant</th></tr></thead>
             <tbody>
               <PrintLine label="Capitaux propres (hors report)" value={b.capitauxHorsReport} />
               <PrintLine label="Report à nouveau" value={b.reportANouveau} />
@@ -88,6 +90,7 @@ export default function StatementsPrint({ company, stmt, checks = [] }: Props) {
       <div className="mt-6">
         <h2 className="mb-2 border-b border-black pb-1 text-[13px] font-black uppercase">Compte de résultat</h2>
         <table className="w-full" aria-label="Compte de résultat">
+          <thead><tr><th scope="col" className="sr-only">Poste</th><th scope="col" className="sr-only">Montant</th></tr></thead>
           <tbody>
             <PrintLine label="Produits d'exploitation" value={stmt.result.produits - stmt.result.produitsHAO} />
             <PrintLine label="Produits hors activités ordinaires" value={stmt.result.produitsHAO} />

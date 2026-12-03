@@ -48,6 +48,21 @@ function aUnNom(node) {
   );
 }
 
+/**
+ * P157 — un tableau de chiffres dit aussi où sont ses **en-têtes**.
+ *
+ * Mesure avant d'écrire : **12 tableaux sur 56** n'avaient aucune ligne
+ * d'en-tête — les bilans, le compte de résultat et le TAFIRE imprimés, la
+ * balance générale imprimée, la liste des comptes et le rapprochement bancaire.
+ * Un lecteur d'écran y lisait « 2 500 000 » sans jamais savoir de quelle colonne.
+ * Le `<thead>` manquant est donc une anomalie, pas un détail de mise en page.
+ */
+function aUnEntete(table) {
+  return table.children.some(
+    (enfant) => ts.isJsxElement(enfant) && nomDeBalise(enfant.openingElement, undefined) === "thead",
+  );
+}
+
 /** Un `<th>` doit dire ce qu'il coiffe. */
 function aUnePortee(node) {
   return node.attributes.properties.some((a) => a.name?.getText() === "scope");
@@ -75,6 +90,11 @@ export function analyserTables(dossier = join(ROOT, "src")) {
           const nomme = aUnNom(node);
           tables.push({ fichier: rel, ligne, nomme });
           if (!nomme) anomalies.push({ type: "table sans nom", fichier: rel, ligne });
+        }
+        if (nom === "table" && ts.isJsxElement(node.parent) && !aUnEntete(node.parent)) {
+          const rel = relative(ROOT, fichier);
+          const ligne = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+          anomalies.push({ type: "table sans en-tête", fichier: rel, ligne });
         }
         if (nom === "th") {
           const rel = relative(ROOT, fichier);

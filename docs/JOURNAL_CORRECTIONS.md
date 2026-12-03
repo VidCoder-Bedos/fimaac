@@ -1672,3 +1672,14 @@
 | Gardes | une ligne vide + note datée sur `YEAR - 1` → **6 rouges** ; restauré → 21/21. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1617/1617** (147 fichiers) · build 12,90 s / 2 613,43 kB · `check:conflicts` propre · `audit:dead` **965 exports, 820 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | une note sur quinze · pas de trace d'audit `SAISIE_NOTE` pour la démo · valeurs plausibles non sourcées · aucun scellement de liasse dans la démo. |
+
+## P154 — La règle qui calcule est celle qui est annoncée (PR #170)
+| Point | Détail |
+|---|---|
+| Symptôme | La P21 annonçait la règle applicable, mais `computeTax` prenait `rules.find(r => r.code === taxCode)` : la **première** règle du tableau calculait. Avec `[{IS 27 %}, {IS PME 25 %}]` et un dossier PME, l'écran annonçait 25 % et le calcul produisait 27 %. `actions.ts` appelait `resolveTaxRule` comme **garde** puis recalculait avec la première règle ; `exact[0]`/`generic[0]` faisaient gagner la version la plus ancienne, et une version postérieure à l'exercice calculait l'exercice. |
+| Décision | **Le montant vient de la règle annoncée, et de la version de l'exercice.** `computeTax` accepte `rule` ; `resolveTaxRule(rules, code, profile, exercise?)` retient la version la plus récente non postérieure, écarte et **nomme** les versions futures (`versionsEcartees`). Une version **unique** n'est jamais écartée (cela bloquerait un exercice antérieur au registre) ; un registre en avance retient la plus ancienne et l'annonce « postérieure », montant indicatif. |
+| Livré | `taxRegime.ts` (versions applicables, `versionsEcartees`, mention) · `tax.ts` (`opts.rule`) · `actions.ts` (TVA période + détail mensuel, IS) · `Tax.tsx` (scopes résolus avant les calculs, ventilations masquées quand rien ne se calcule) · `src/lib/__tests__/regleAnnoncee.test.ts` (8 tests dont une garde de source). |
+| Mesures | démo : `rule-tva`, version 2026, `versionsEcartees = []` · `[{générique 27}, {PME 25}]` → annoncé `pme`, calculé **25 %** (ancien chemin : 27 %) · `[v2025 20 %, v2026 30 %]` → 2026 : `v2026` ; 2025 : `v2025`, écartée `2026` · registre `[v2027, v2028]` : `v2027` retenue, message « postérieure à l'exercice 2026 » · déclaration IS PME : ligne `au taux de 20 %`, aucune `27 %` · 5 appels `computeTax(` de `actions.ts`/`Tax.tsx` portent `rule`. |
+| Gardes | `computeTax` ignorant `opts.rule` → **2 rouges** ; versions non écartées → **2 rouges** ; restauré → 8/8. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1625/1625** (148 fichiers) · build 14,66 s / 2 614,78 kB · `check:conflicts` propre · `audit:dead` **965 exports, 820 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | aucune règle réelle versionnée par régime (source OTR, point 5) · règles non éditables à l'écran · effet par **date** non géré (la TVA est résolue à l'année de la période). |

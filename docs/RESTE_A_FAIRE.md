@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #169.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #170.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -158,6 +158,7 @@
 | P151 | **Un mouvement dit s'il est lettré, et de combien** : `lettre`/`lettrePartielle` sur le mouvement, colonne « Lettrage » entre crédit et solde, badge vert/ambre et part en clair, export à 8 colonnes avec `A (60000/100000)` | #167 |
 | P152 | **Le dossier de démonstration est lettré** : une paire entière (`A`) et une paire partielle (`P`, 300 000 sur 590 000), retrouvées par référence, équilibrées — elles montrent la colonne du grand livre sans déplacer un franc d'encours | #168 |
 | P153 | **Le dossier de démonstration a une note annexe saisie** : `NOTE_23` (effectif moyen) complète, datée, attribuée — la liasse la calcule depuis la saisie (`entered`, `enteredAt`) et la phrase de complétion progresse d'une note | #169 |
+| P154 | **La règle qui calcule est celle qui est annoncée** : `computeTax` reçoit la règle résolue, la version de l'exercice décide (versions futures écartées et nommées), les déclarations IS/TVA passent la règle annoncée, et un dossier sans impôt n'affiche plus de détail chiffré | #170 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -218,8 +219,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    porte désormais sa portée (`regimes`, `categories`) ; un régime exonéré ne
    calcule plus rien et ses déclarations sont refusées, un régime sans règle
    propre n'emprunte plus celle d'un autre, et la catégorie d'entreprise se
-   déclare (auditée). Reste : **versionner les règles réelles** par régime dans
-   le Regulatory Engine (c'est une source OTR, pas une donnée à inventer).
+   déclare (auditée). Reste : **saisir les règles réelles** par régime dans le Regulatory Engine
+   (c'est une source OTR, pas une donnée à inventer). ~~Choisir la version~~ —
+   **fait (PR #170)** : le calcul reçoit la règle annoncée (portée + version de
+   l'exercice), les versions postérieures sont écartées et nommées, un registre en
+   avance le dit ; reste l'**édition** des règles par l'écran et l'effet **par date**
+   (une règle qui change au 1er juillet).
 9. ~~**TVA à taux multiples**~~ — **fait (PR #19)** : ventilation par taux avec
    résolution code taxe → taux effectif → exonération constatée, contrôles et
    affichage dans la grille. ~~Ventilation à la ligne~~ — **fait (PR #49)** : une

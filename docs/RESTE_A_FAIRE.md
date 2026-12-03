@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #157.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #158.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -146,6 +146,7 @@
 | P139 | **Une fiche tiers qui porte des écritures ne s'efface pas** : refus nommé (pièces, lignes, chemin de réparation), trace d'audit du geste, sélection et suppression en lot dans le plan des tiers | #155 |
 | P140 | **L'écart de la balance âgée a un nom : le tiers** : partition exhaustive du solde collectif (fiches / sans tiers / tiers inconnus), cause constatée par fiche, pont vérifié avec le verdict de la P135 | #156 |
 | P141 | **La recherche aussi a une adresse** : `?q=` sur le plan comptable et le plan des tiers, espaces de bord retirés, longueur bornée, vide = paramètre retiré | #157 |
+| P142 | **Le plan comptable se coche** : sélection bornée aux comptes affichés, barre (imputables/titres/classes), export CSV — un compte ne se valide pas | #158 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -296,8 +297,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     **fait (PR #123)**. ~~Tiers~~ — **fait (PR #155)** : cases nommées, en-tête
     indéterminé, barre qui compte clients/fournisseurs et additionne le solde des
     fiches **affichées**, export CSV et suppression en lot refusée fiche par fiche
-    (une fiche qui porte des écritures ne s'efface plus). Reste : le **grand
-    livre** et le **plan comptable** n'ont pas de sélection.
+    (une fiche qui porte des écritures ne s'efface plus). ~~Plan comptable~~ —
+    **fait (PR #158)** : ce qui est replié n'est pas sélectionnable, la barre
+    compte imputables/titres/classes, le seul lot est un export CSV. Reste : le
+    **grand livre** n'a pas de sélection.
     ~~Navigation clavier des tableaux~~ — **fait (PR #45)** pour le journal :
     logique de tri pure (`tableSort.ts`), en-têtes **boutons** avec `aria-sort`,
     bascule croissant → décroissant → ordre d'origine, montants comparés comme

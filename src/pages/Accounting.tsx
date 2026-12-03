@@ -25,6 +25,7 @@ import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
 import { csvGrandLivre, mouvementsDuCompte, sensSolde, soldeGrandLivre } from "../lib/grandLivreOrdre";
 import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
 import { csvTiers, resumeSelectionTiers } from "../lib/selectionTiers";
+import { csvComptes, resumeSelectionComptes } from "../lib/selectionComptes";
 import { TEXTE_MAX } from "../lib/filtresUrl";
 import { gesteTableau, prochainIndex } from "../lib/navigationTableau";
 import { comptesAffiches } from "../lib/planComptableVisible";
@@ -266,15 +267,73 @@ function ChartView({ accounts, onOpen }: { accounts: Account[]; onOpen?: (code: 
     lignesRef.current[suivant]?.focus();
   };
   const focusCourant = Math.min(ligneFocus, visibles.length - 1);
+  /**
+   * P142 — la sélection du plan comptable. Elle porte sur les comptes
+   * **affichés** (`comptesAffiches`) : replier une classe ne coche rien et ne
+   * décoche rien, mais l'export n'emporte que ce qui est visible (règle P123).
+   */
+  const [sel, setSel] = useState<Set<string>>(() => new Set());
+  const codesAffiches = visibles.map((a) => a.code);
+  const etatEntete = etatPage(sel, codesAffiches);
+  const lignesExport = visibles.map((a) => ({
+    code: a.code,
+    label: a.label,
+    classe: a.classNumber,
+    sens: (a.normalBalance === "debit" ? "Débit" : "Crédit") as "Débit" | "Crédit",
+    imputable: a.postable,
+  }));
+  const resumeSel = resumeSelectionComptes(sel, lignesExport, codesAffiches);
+  const enteteSelRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (enteteSelRef.current) enteteSelRef.current.indeterminate = etatEntete === "partielle";
+  }, [etatEntete]);
+  useEffect(() => {
+    if (sel.size === 0) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") setSel(new Set()); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [sel.size]);
+  const exporterSelection = () => {
+    const lignes = lignesExport.filter((l) => sel.has(l.code));
+    telechargerCsv(`plan_comptable_${lignes.length}_compte${lignes.length > 1 ? "s" : ""}.csv`, csvComptes(lignes));
+  };
   return (
     <Card className="p-5">
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 max-w-xs">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
           <Input aria-label="Rechercher un compte" className="pl-9" placeholder="Rechercher un compte…" maxLength={TEXTE_MAX} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+        <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700">
+          <input
+            ref={enteteSelRef}
+            type="checkbox"
+            aria-label="Sélectionner tous les comptes affichés"
+            checked={etatEntete === "toutes"}
+            disabled={codesAffiches.length === 0}
+            onChange={() => setSel(basculerPage(sel, codesAffiches))}
+            className="h-4 w-4 rounded border-slate-300"
+          />
+          Comptes affichés
+        </label>
         <Badge tone="indigo">{accounts.length} comptes</Badge>
       </div>
+      {resumeSel.total > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-800">
+          <span className="font-semibold">
+            {resumeSel.total} compte{resumeSel.total > 1 ? "s" : ""} coché{resumeSel.total > 1 ? "s" : ""}
+            {resumeSel.affiches !== resumeSel.total ? ` · ${resumeSel.affiches} affiché(s) seulement` : ""}
+          </span>
+          <span>{resumeSel.imputables} imputable{resumeSel.imputables > 1 ? "s" : ""} · {resumeSel.titres} titre{resumeSel.titres > 1 ? "s" : ""}</span>
+          {resumeSel.classes.length > 0 && <span>classe{resumeSel.classes.length > 1 ? "s" : ""} {resumeSel.classes.join(", ")}</span>}
+          <span className="ml-auto flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setSel(new Set())}>Effacer</Button>
+            <Button size="sm" onClick={exporterSelection} disabled={resumeSel.affiches === 0}>
+              <Download size={14} /> Exporter la sélection
+            </Button>
+          </span>
+        </div>
+      )}
       <div className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700 mb-4">
         <AlertTriangle size={14} className="mt-0.5 shrink-0" /> Plan comptable SYSCOHADA révisé (OHADA) — version de travail. À valider/compléter contre les textes officiels AUDCIF.
       </div>
@@ -294,7 +353,8 @@ function ChartView({ accounts, onOpen }: { accounts: Account[]; onOpen?: (code: 
                   <table className="w-full text-sm" aria-label={`Comptes de la classe ${c} — parcourez avec les flèches, ouvrez avec Entrée`}>
                     <tbody>
                       {list.map((a) => (
-                        <tr key={a.code} ref={(el) => { const i = rang.get(a.code); if (i !== undefined) lignesRef.current[i] = el; }} tabIndex={(rang.get(a.code) ?? -1) === focusCourant ? 0 : -1} onFocus={() => { const i = rang.get(a.code); if (i !== undefined) setLigneFocus(i); }} onKeyDown={(e) => parcourir(e, a)} className={`border-t border-slate-50 ${a.postable ? "cursor-pointer hover:bg-indigo-50/40" : ""} focus:bg-indigo-50/60 focus:outline-none`} onDoubleClick={a.postable && onOpen ? () => onOpen(a.code) : undefined} title={a.postable ? "Flèches pour parcourir, Entrée (ou double-clic) pour consulter le compte" : ""}>
+                        <tr key={a.code} ref={(el) => { const i = rang.get(a.code); if (i !== undefined) lignesRef.current[i] = el; }} tabIndex={(rang.get(a.code) ?? -1) === focusCourant ? 0 : -1} onFocus={() => { const i = rang.get(a.code); if (i !== undefined) setLigneFocus(i); }} onKeyDown={(e) => parcourir(e, a)} className={`border-t border-slate-50 ${a.postable ? "cursor-pointer hover:bg-indigo-50/40" : ""} focus:bg-indigo-50/60 focus:outline-none ${sel.has(a.code) ? "bg-indigo-50/30" : ""}`} onDoubleClick={a.postable && onOpen ? () => onOpen(a.code) : undefined} title={a.postable ? "Flèches pour parcourir, Entrée (ou double-clic) pour consulter le compte" : ""}>
+                          <td className="w-10 px-2 py-2"><input type="checkbox" aria-label={`Sélectionner le compte ${a.code}`} checked={sel.has(a.code)} onChange={() => setSel(basculer(sel, a.code))} onClick={(e) => e.stopPropagation()} className="h-4 w-4 rounded border-slate-300" /></td>
                           <td className="w-24 px-4 py-2 font-mono font-semibold text-slate-700">{a.code}</td>
                           <td className="px-4 py-2 text-slate-700">{a.label}</td>
                           <td className="w-28 px-4 py-2 text-right"><Badge tone={a.normalBalance === "debit" ? "sky" : "emerald"}>{a.normalBalance === "debit" ? "Débit" : "Crédit"}</Badge></td>

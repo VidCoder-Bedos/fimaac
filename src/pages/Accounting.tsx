@@ -160,7 +160,17 @@ export default function Accounting() {
         />
         </div>
       )}
-      {tab === "ledger" && <LedgerView entries={entries} accounts={postable} onRetour={(code: string) => retourBalance("balance", classeDuCompte(code))} />}
+      {tab === "ledger" && (
+        <LedgerView
+          entries={entries}
+          accounts={postable}
+          onRetour={(code: string) => retourBalance("balance", classeDuCompte(code))}
+          onOuvrirEcriture={(entryId: string) => {
+            const e = entries.find((x) => x.id === entryId);
+            if (e) { setEditing(e); setEditorOpen(true); }
+          }}
+        />
+      )}
       {tab === "balance" && <BalanceView entries={entries} accounts={db.accounts} onOpen={(c: string) => setInquiry({ code: c })} onVoirGrandLivre={(code: string) => ouvrirGrandLivre("ledger", code)} />}
       {tab === "lettrage" && <LettrageView entries={entries} companyId={company.id} />}
       {tab === "cloture" && <ClosingView companyId={company.id} years={db.fiscalYears.filter((f) => f.companyId === company.id)} periods={db.periods.filter((p) => p.companyId === company.id)} entries={entries} />}
@@ -1103,7 +1113,7 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
 }
 
 /* ---------------- Ledger ---------------- */
-function LedgerView({ entries, accounts, onRetour }: { entries: JournalEntry[]; accounts: Account[]; onRetour?: (code: string) => void }) {
+function LedgerView({ entries, accounts, onRetour, onOuvrirEcriture }: { entries: JournalEntry[]; accounts: Account[]; onRetour?: (code: string) => void; onOuvrirEcriture?: (entryId: string) => void }) {
   // P114 — le compte vit dans l'adresse (`?compte=401`) : le grand livre d'un
   // compte est un lien qu'on envoie. À l'arrivée, on ouvre sur le premier compte
   // **mouvementé** (et non sur `accounts[0]`, souvent vide).
@@ -1123,6 +1133,28 @@ function LedgerView({ entries, accounts, onRetour }: { entries: JournalEntry[]; 
   const soldeFin = soldeGrandLivre(lines);
   const sens = sensSolde(soldeFin);
   const vide = videGrandLivre(acc, lines.length, codes.length);
+  /**
+   * P144 — le grand livre se parcourt comme la balance (P124) : une seule ligne
+   * dans l'ordre de tabulation, les flèches la déplacent, Entrée ouvre
+   * l'écriture qui porte le mouvement. L'ordre, lui, reste celui du journal :
+   * trier ferait mentir le solde courant (règle de la P128).
+   */
+  const [ligneFocus, setLigneFocus] = useState(0);
+  const lignesRef = useRef<(HTMLTableRowElement | null)[]>([]);
+  const parcourir = (e: React.KeyboardEvent<HTMLTableRowElement>, index: number) => {
+    const geste = gesteTableau(e.key, e.target === e.currentTarget);
+    if (geste === "laisser") return;
+    e.preventDefault();
+    if (geste === "ouvrir") {
+      if (onOuvrirEcriture) onOuvrirEcriture(lines[index].entryId);
+      return;
+    }
+    const suivant = prochainIndex(index, e.key, lines.length);
+    if (suivant < 0) return;
+    setLigneFocus(suivant);
+    lignesRef.current[suivant]?.focus();
+  };
+  const focusCourant = Math.min(ligneFocus, lines.length - 1);
   // P129 — l'export emporte ce que l'écran montre : l'ordre du journal et le
   // solde courant, sans les recalculer autrement.
   const exporter = () => {
@@ -1139,10 +1171,10 @@ function LedgerView({ entries, accounts, onRetour }: { entries: JournalEntry[]; 
         <EmptyState icon={<ListTree />} title={vide?.titre ?? "Aucun mouvement"} description={vide?.description} />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm" aria-label={`Grand livre du compte ${acc} — parcourez les lignes avec les flèches, ouvrez l'écriture avec Entrée`}>
             <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Date</th><th className="px-3 py-2">N°</th><th className="px-3 py-2">Libellé</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th></tr></thead>
             <tbody>
-              {lines.map((l) => <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2 whitespace-nowrap text-slate-500">{formatDate(l.date)}</td><td className="px-3 py-2 font-mono text-xs text-slate-500">{l.numero}</td><td className="px-3 py-2 text-slate-700">{l.label}</td><td className="px-3 py-2 text-right tabular-nums">{l.debit ? fcfa(l.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{l.credit ? fcfa(l.credit) : "—"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-700">{fcfa(Math.abs(l.solde))} {l.solde === 0 ? "" : l.solde > 0 ? "D" : "C"}</td></tr>)}
+              {lines.map((l, index) => <tr key={l.id} ref={(el) => { lignesRef.current[index] = el; }} tabIndex={index === focusCourant ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => parcourir(e, index)} title={onOuvrirEcriture ? "Flèches pour parcourir, Entrée pour ouvrir l'écriture" : "Flèches pour parcourir"} className="border-b border-slate-50 focus:bg-indigo-50/60 focus:outline-none"><td className="px-3 py-2 whitespace-nowrap text-slate-500">{formatDate(l.date)}</td><td className="px-3 py-2 font-mono text-xs text-slate-500">{l.numero}</td><td className="px-3 py-2 text-slate-700">{l.label}</td><td className="px-3 py-2 text-right tabular-nums">{l.debit ? fcfa(l.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{l.credit ? fcfa(l.credit) : "—"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-700">{fcfa(Math.abs(l.solde))} {l.solde === 0 ? "" : l.solde > 0 ? "D" : "C"}</td></tr>)}
               <tr className="border-t-2 font-bold text-slate-800"><td className="px-3 py-2" colSpan={3}>Totaux ({lines.length} mouvement{lines.length > 1 ? "s" : ""})</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalD)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalC)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(Math.abs(soldeFin))} {sens === "nul" ? "—" : sens === "debiteur" ? "D" : "C"}</td></tr>
             </tbody>
           </table>

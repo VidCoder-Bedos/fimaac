@@ -12,6 +12,7 @@ import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from ".
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
 import { resumerDelettrage, resumerLettrage } from "./lettrageTrace";
+import { motifRefusSuppression, planifierSuppression } from "./suppressionTiers";
 import { movementsByAccount } from "./accounting";
 import { hashPassword, verifyPassword } from "./hash";
 import { TEMPLATE_BY_ID, scaleTemplate } from "./entryTemplates";
@@ -2226,7 +2227,41 @@ export function updateThirdParty(id: string, patch: Partial<{ code: string; coll
     if (next) t.country = next;
   });
 }
-export function deleteThirdParty(id: string): void { mutate((s) => { s.tiers = s.tiers.filter((x) => x.id !== id); }); }
+/**
+ * P139 — une fiche qui porte des écritures refuse la suppression, en nommant
+ * ses pièces : l'effacer laissait dix lignes pointant vers un tiers inexistant,
+ * sans une ligne de journal.
+ */
+export function deleteThirdParty(id: string): ActionIssue {
+  const db = getDB();
+  const motif = motifRefusSuppression(db.entries, db.tiers, id);
+  if (motif) return refus("Suppression impossible :", motif);
+  const fiche = db.tiers.find((t) => t.id === id);
+  mutate((s) => {
+    s.tiers = s.tiers.filter((x) => x.id !== id);
+    audit(s, currentUserId() || "", currentOrgId() || "", "DELETE_THIRD_PARTY", "ThirdParty", id, `${fiche?.code ?? id} — ${fiche?.name ?? ""}`);
+  });
+  return { ok: true };
+}
+
+/**
+ * P139 — le lot : chaque fiche est jugée **avant** d'être retirée, une trace par
+ * fiche, et les refus sont rendus nommés (jamais un compteur muet).
+ */
+export function deleteThirdParties(ids: string[]): { supprimes: number; retires: string[]; refus: { code: string; name: string; motif: string }[] } {
+  const db = getDB();
+  const plan = planifierSuppression(db.tiers, db.entries, ids);
+  if (plan.supprimables.length === 0) return { supprimes: 0, retires: [], refus: plan.refus };
+  const set = new Set(plan.supprimables);
+  mutate((s) => {
+    for (const id of plan.supprimables) {
+      const fiche = s.tiers.find((t) => t.id === id);
+      audit(s, currentUserId() || "", currentOrgId() || "", "DELETE_THIRD_PARTY", "ThirdParty", id, `${fiche?.code ?? id} — ${fiche?.name ?? ""}`);
+    }
+    s.tiers = s.tiers.filter((x) => !set.has(x.id));
+  });
+  return { supprimes: plan.supprimables.length, retires: plan.supprimables, refus: plan.refus };
+}
 
 // ---------------- Atelier d'états financiers (sessions cabinet, découplées) ----------------
 export function createFSSession(companyId: string, exercise: string, label: string): string {

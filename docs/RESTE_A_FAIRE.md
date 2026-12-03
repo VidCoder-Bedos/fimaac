@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #154.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #155.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -143,6 +143,7 @@
 | P136 | **Une nature sans compte se déclare** : catalogue des retraitements, « charges non justifiées » avec référence obligatoire | #152 |
 | P137 | **Un module qui ne dort plus est un module qui compte** : garde sur les fichiers de `lib/` et `components/`, oracles justifiés et vérifiés par un test | #153 |
 | P138 | **Une trace de lettrage nomme ses lignes** : `DateLet` daté par la ligne et non par le code, délettrage enfin tracé (`UNLETTER`) | #154 |
+| P139 | **Une fiche tiers qui porte des écritures ne s'efface pas** : refus nommé (pièces, lignes, chemin de réparation), trace d'audit du geste, sélection et suppression en lot dans le plan des tiers | #155 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -289,8 +290,12 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     (PR #112)** : l'écran publie sa sélection (`selectionPartagee.ts`, via
     `useSyncExternalStore`), la palette n'agit que **sur l'écran qui l'a
     publiée** et propose « Valider / Rejeter les N écritures sélectionnées » et
-    « Effacer la sélection », par le même moteur que la barre. Reste : les autres
-    tableaux (balance, tiers, grand livre) n'ont pas de sélection.
+    « Effacer la sélection », par le même moteur que la barre. ~~Balance~~ —
+    **fait (PR #123)**. ~~Tiers~~ — **fait (PR #155)** : cases nommées, en-tête
+    indéterminé, barre qui compte clients/fournisseurs et additionne le solde des
+    fiches **affichées**, export CSV et suppression en lot refusée fiche par fiche
+    (une fiche qui porte des écritures ne s'efface plus). Reste : le **grand
+    livre** et le **plan comptable** n'ont pas de sélection.
     ~~Navigation clavier des tableaux~~ — **fait (PR #45)** pour le journal :
     logique de tri pure (`tableSort.ts`), en-têtes **boutons** avec `aria-sort`,
     bascule croissant → décroissant → ordre d'origine, montants comparés comme

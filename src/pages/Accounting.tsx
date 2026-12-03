@@ -7,7 +7,7 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, GroupedTabs, type TabGroupe, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
-import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne, reparerTiersDuCompte, reparerGroupeTiers, setExigerTiers } from "../lib/actions";
+import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, deleteThirdParties, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne, reparerTiersDuCompte, reparerGroupeTiers, setExigerTiers } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
 import { CLASS_LABELS } from "../lib/chartOfAccounts";
 import { JOURNAL_TYPE_LABELS } from "../lib/journals";
@@ -24,6 +24,7 @@ import { classeDuCompte, compteSurligne, filtrerBalance, totauxBalance, videBala
 import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
 import { csvGrandLivre, mouvementsDuCompte, sensSolde, soldeGrandLivre } from "../lib/grandLivreOrdre";
 import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
+import { csvTiers, resumeSelectionTiers } from "../lib/selectionTiers";
 import { gesteTableau, prochainIndex } from "../lib/navigationTableau";
 import { comptesAffiches } from "../lib/planComptableVisible";
 import AccountInquiry from "../components/AccountInquiry";
@@ -905,6 +906,59 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
     setLigneFocus(suivant);
     lignesTiersRef.current[suivant]?.focus();
   };
+  /**
+   * P139 — la sélection du plan des tiers : mêmes règles que la balance
+   * (P96/P123) — elle porte sur les fiches **affichées**, filtrer ne coche rien,
+   * et la barre dit ce qui est hors vue.
+   */
+  const [sel, setSel] = useState<Set<string>>(() => new Set());
+  const idsAffiches = list.map((t) => t.id);
+  const etatEntete = etatPage(sel, idsAffiches);
+  const lignesExport = list.map((t) => ({
+    id: t.id,
+    code: t.code,
+    name: t.name,
+    type: t.type,
+    collective: t.collective,
+    nif: t.nif || "",
+    pays: paysLabel(paysDe(t, paysDossier)),
+    paymentTerms: t.paymentTerms || "",
+    creditLimit: t.creditLimit || 0,
+    solde: accountSituation(entries, t.collective, journals, t.id).solde,
+  }));
+  const resumeSel = resumeSelectionTiers(sel, lignesExport, idsAffiches);
+  const enteteSelRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (enteteSelRef.current) enteteSelRef.current.indeterminate = etatEntete === "partielle";
+  }, [etatEntete]);
+  useEffect(() => {
+    if (sel.size === 0) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") setSel(new Set()); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [sel.size]);
+  const exporterSelection = () => {
+    const lignes = lignesExport.filter((l) => sel.has(l.id));
+    telechargerCsv(`tiers_${lignes.length}_fiche${lignes.length > 1 ? "s" : ""}.csv`, csvTiers(lignes));
+  };
+  /** Supprimer en lot : chaque refus est nommé (écritures qui portent la fiche). */
+  const supprimerSelection = () => {
+    const ids = selectionnables(sel, idsAffiches);
+    if (ids.length === 0) return;
+    const { supprimes, retires, refus } = deleteThirdParties(ids);
+    setSel(retirerDeLaSelection(sel, retires));
+    if (refus.length === 0) toastSuccess(`${supprimes} fiche(s) supprimée(s).`);
+    else {
+      const liste = refus.slice(0, 3).map((r) => `${r.code} (${r.name}) : ${r.motif}`).join(" · ");
+      toastError(`${supprimes} fiche(s) supprimée(s) ; ${refus.length} refusée(s) — ${liste}${refus.length > 3 ? " …" : ""}`);
+    }
+  };
+  /** Suppression unitaire : le refus de l'action est affiché, jamais avalé. */
+  const supprimerFiche = (t: ThirdParty) => {
+    const r = deleteThirdParty(t.id);
+    if (r.ok) toastSuccess(`Fiche ${t.code} supprimée.`);
+    else toastError(r.error ?? "Suppression impossible.");
+  };
   const openNew = () => { setEditId(null); setForm({ ...blank, code: "CLI" + String(tiers.length + 1).padStart(3, "0") }); setOpen(true); };
   const openEdit = (t: ThirdParty) => { setEditId(t.id); setForm({ code: t.code, collective: t.collective, type: t.type, name: t.name, city: t.city || "", nif: t.nif || "", contact: t.contact || "", phone: t.phone || "", country: paysDe(t), paymentTerms: t.paymentTerms || "", creditLimit: t.creditLimit ? String(t.creditLimit) : "" }); setOpen(true); };
   const save = () => { const payload = { ...form, creditLimit: parseInt(form.creditLimit || "0", 10) }; if (editId) updateThirdParty(editId, payload); else addThirdParty(companyId, payload); setOpen(false); };
@@ -917,10 +971,33 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
       <SectionHeading title="Plan des tiers" subtitle="Clients (411) et fournisseurs (401) — fiches auxiliaires rattachées aux comptes collectifs" action={<Button size="sm" onClick={openNew}><Plus size={15} /> Nouveau tiers</Button>} />
       <div className="mb-4 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un tiers" className="pl-9" placeholder="Rechercher un tiers…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
       {list.length === 0 ? <EmptyState icon={<Users />} title="Aucun tiers" description="Créez une fiche client ou fournisseur." /> : (
+        <>
+        {resumeSel.total > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-800">
+            <span className="font-semibold">
+              {resumeSel.total} fiche{resumeSel.total > 1 ? "s" : ""} cochée{resumeSel.total > 1 ? "s" : ""}
+              {resumeSel.affiches !== resumeSel.total ? ` · ${resumeSel.affiches} affichée(s) seulement` : ""}
+            </span>
+            <span>
+              {resumeSel.clients} client{resumeSel.clients > 1 ? "s" : ""} · {resumeSel.fournisseurs} fournisseur{resumeSel.fournisseurs > 1 ? "s" : ""}
+            </span>
+            <span className="tabular-nums">solde {fcfa(resumeSel.solde)}</span>
+            <span className="ml-auto flex items-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => setSel(new Set())}>Effacer</Button>
+              <Button size="sm" variant="outline" onClick={exporterSelection} disabled={resumeSel.affiches === 0}>
+                <Download size={14} /> Exporter la sélection
+              </Button>
+              <Button size="sm" variant="outline" onClick={supprimerSelection} disabled={resumeSel.affiches === 0}>
+                <Trash2 size={14} /> Supprimer la sélection
+              </Button>
+            </span>
+          </div>
+        )}
         <div className="overflow-x-auto"><table className="w-full text-sm" aria-label="Plan des tiers — parcourez les lignes avec les flèches, ouvrez la fiche avec Entrée">
-          <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Code</th><th className="px-3 py-2">Nom</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">NIF</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th><th className="px-3 py-2 text-right">Actions</th></tr></thead>
+          <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="w-8 px-2 py-2"><input ref={enteteSelRef} type="checkbox" aria-label="Sélectionner tous les tiers affichés" checked={etatEntete === "toutes"} onChange={() => setSel(basculerPage(sel, idsAffiches))} className="h-4 w-4 rounded border-slate-300" /></th><th className="px-3 py-2">Code</th><th className="px-3 py-2">Nom</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">NIF</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th><th className="px-3 py-2 text-right">Actions</th></tr></thead>
           <tbody>{list.map((t, index) => { const s = accountSituation(entries, t.collective, journals, t.id); return (
-            <tr key={t.id} ref={(el) => { lignesTiersRef.current[index] = el; }} tabIndex={index === Math.min(ligneFocus, list.length - 1) ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => parcourirTiers(e, index)} title="Flèches pour parcourir, Entrée pour consulter la fiche" className="border-b border-slate-50 hover:bg-indigo-50/40 focus:bg-indigo-50/60 focus:outline-none">
+            <tr key={t.id} ref={(el) => { lignesTiersRef.current[index] = el; }} tabIndex={index === Math.min(ligneFocus, list.length - 1) ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => parcourirTiers(e, index)} title="Flèches pour parcourir, Entrée pour consulter la fiche" className={`border-b border-slate-50 hover:bg-indigo-50/40 focus:bg-indigo-50/60 focus:outline-none ${sel.has(t.id) ? "bg-indigo-50/30" : ""}`}>
+              <td className="px-2 py-2.5"><input type="checkbox" aria-label={`Sélectionner le tiers ${t.name}`} checked={sel.has(t.id)} onChange={() => setSel(basculer(sel, t.id))} onClick={(e) => e.stopPropagation()} className="h-4 w-4 rounded border-slate-300" /></td>
               <td className="px-3 py-2.5 font-mono font-semibold text-slate-700">{t.code}</td>
               <td className="px-3 py-2.5"><p className="font-semibold text-slate-800">{t.name}</p><p className="text-xs text-slate-500">{t.city}{t.contact ? ` · ${t.contact}` : ""}</p></td>
               <td className="px-3 py-2.5"><Badge tone={t.type === "customer" ? "indigo" : "sky"}>{t.type === "customer" ? "Client" : "Fournisseur"} · {t.collective}</Badge></td>
@@ -928,10 +1005,11 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
               <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(s.totalDebit)}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(s.totalCredit)}</td>
               <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-indigo-600">{fcfa(s.solde)}</td>
-              <td className="px-3 py-2.5"><div className="flex items-center justify-end gap-1"><Button size="sm" variant="outline" onClick={() => onOpen(t.collective, t.id)}>Consulter</Button><button onClick={() => openEdit(t)} aria-label={`Modifier le tiers ${t.name}`} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><Eye size={15} /></button><button onClick={() => deleteThirdParty(t.id)} aria-label={`Supprimer le tiers ${t.name}`} className="rounded-lg p-1.5 text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button></div></td>
+              <td className="px-3 py-2.5"><div className="flex items-center justify-end gap-1"><Button size="sm" variant="outline" onClick={() => onOpen(t.collective, t.id)}>Consulter</Button><button onClick={() => openEdit(t)} aria-label={`Modifier le tiers ${t.name}`} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><Eye size={15} /></button><button onClick={() => supprimerFiche(t)} aria-label={`Supprimer le tiers ${t.name}`} className="rounded-lg p-1.5 text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button></div></td>
             </tr>
           ); })}</tbody>
         </table></div>
+        </>
       )}
       <Modal open={open} onClose={() => setOpen(false)} title={editId ? "Modifier la fiche tiers" : "Nouvelle fiche tiers"} size="lg">
         <div className="grid gap-4 sm:grid-cols-2">

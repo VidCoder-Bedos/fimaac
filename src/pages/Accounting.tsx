@@ -24,6 +24,7 @@ import { classeDuCompte, compteSurligne, filtrerBalance, totauxBalance, videBala
 import { compteParDefaut, videGrandLivre } from "../lib/grandLivreAdresse";
 import { csvGrandLivre, mouvementsDuCompte, sensSolde, soldeGrandLivre } from "../lib/grandLivreOrdre";
 import { csvBalance, resumeSelectionBalance } from "../lib/selectionBalance";
+import { csvGrandLivreCoches, phraseSelectionGrandLivre, resumeSelectionGrandLivre } from "../lib/selectionGrandLivre";
 import { csvTiers, resumeSelectionTiers } from "../lib/selectionTiers";
 import { csvComptes, resumeSelectionComptes } from "../lib/selectionComptes";
 import { TEXTE_MAX } from "../lib/filtresUrl";
@@ -1165,6 +1166,33 @@ function LedgerView({ entries, accounts, onRetour, onOuvrirEcriture }: { entries
     lignesRef.current[suivant]?.focus();
   };
   const focusCourant = Math.min(ligneFocus, lines.length - 1);
+  /**
+   * P146 — le grand livre se coche, mais **sa sélection ne filtre rien** : les
+   * totaux, le solde final et l'export du compte restent ceux du compte entier.
+   * Ce qu'on emporte, c'est une liste de lignes avec leur numéro d'écriture —
+   * sans colonne de solde, parce que trois lignes au milieu d'un compte n'ont
+   * pas de solde qui veuille dire quelque chose.
+   */
+  const [sel, setSel] = useState<Set<string>>(() => new Set());
+  const idsAffiches = lines.map((l) => l.id);
+  const etatEntete = etatPage(sel, idsAffiches);
+  const resumeSel = resumeSelectionGrandLivre(sel, lines, idsAffiches);
+  const enteteSelRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (enteteSelRef.current) enteteSelRef.current.indeterminate = etatEntete === "partielle";
+  }, [etatEntete]);
+  useEffect(() => {
+    // Échap efface la sélection, comme partout ailleurs depuis la P96.
+    if (sel.size === 0) return;
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") setSel(new Set()); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [sel.size]);
+  const exporterSelection = () => {
+    const choisies = lines.filter((l) => sel.has(l.id));
+    if (choisies.length === 0) return;
+    telechargerCsv(`grand_livre_${acc || "aucun"}_selection_${choisies.length}_ligne${choisies.length > 1 ? "s" : ""}.csv`, csvGrandLivreCoches(choisies));
+  };
   // P129 — l'export emporte ce que l'écran montre : l'ordre du journal et le
   // solde courant, sans les recalculer autrement.
   const exporter = () => {
@@ -1186,15 +1214,29 @@ function LedgerView({ entries, accounts, onRetour, onOuvrirEcriture }: { entries
           </span>
         </p>
       )}
+      {resumeSel.total > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-800">
+          <span className="font-semibold">{phraseSelectionGrandLivre(resumeSel)}</span>
+          <span className="tabular-nums">Débit {fcfa(resumeSel.debit)} · Crédit {fcfa(resumeSel.credit)}</span>
+          {resumeSel.du && <span>{formatDate(resumeSel.du)}{resumeSel.au && resumeSel.au !== resumeSel.du ? ` → ${formatDate(resumeSel.au)}` : ""}</span>}
+          <span className="text-indigo-700">sans solde : une sélection n'est pas un relevé</span>
+          <span className="ml-auto flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setSel(new Set())}>Effacer</Button>
+            <Button size="sm" onClick={exporterSelection} disabled={resumeSel.affiches === 0} title="Exporter les lignes cochées avec leur numéro d'écriture, sans solde">
+              <Download size={14} /> Exporter la sélection
+            </Button>
+          </span>
+        </div>
+      )}
       {lines.length === 0 ? (
         <EmptyState icon={<ListTree />} title={vide?.titre ?? "Aucun mouvement"} description={vide?.description} />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm" aria-label={`Grand livre du compte ${acc} — parcourez les lignes avec les flèches, ouvrez l'écriture avec Entrée`}>
-            <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Date</th><th className="px-3 py-2">N°</th><th className="px-3 py-2">Libellé</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th></tr></thead>
+            <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="w-8 px-2 py-2"><input ref={enteteSelRef} type="checkbox" aria-label="Sélectionner toutes les lignes affichées du grand livre" checked={etatEntete === "toutes"} disabled={lines.length === 0} onChange={() => setSel(basculerPage(sel, idsAffiches))} className="h-4 w-4 rounded border-slate-300" /></th><th className="px-3 py-2">Date</th><th className="px-3 py-2">N°</th><th className="px-3 py-2">Libellé</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th></tr></thead>
             <tbody>
-              {lines.map((l, index) => <tr key={l.id} ref={(el) => { lignesRef.current[index] = el; }} tabIndex={index === focusCourant ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => parcourir(e, index)} title={onOuvrirEcriture ? "Flèches pour parcourir, Entrée pour ouvrir l'écriture" : "Flèches pour parcourir"} className="border-b border-slate-50 focus:bg-indigo-50/60 focus:outline-none"><td className="px-3 py-2 whitespace-nowrap text-slate-500">{formatDate(l.date)}</td><td className="px-3 py-2 font-mono text-xs text-slate-500">{l.numero}</td><td className="px-3 py-2 text-slate-700">{l.label}</td><td className="px-3 py-2 text-right tabular-nums">{l.debit ? fcfa(l.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{l.credit ? fcfa(l.credit) : "—"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-700">{fcfa(Math.abs(l.solde))} {l.solde === 0 ? "" : l.solde > 0 ? "D" : "C"}</td></tr>)}
-              <tr className="border-t-2 font-bold text-slate-800"><td className="px-3 py-2" colSpan={3}>Totaux ({lines.length} mouvement{lines.length > 1 ? "s" : ""})</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalD)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalC)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(Math.abs(soldeFin))} {sens === "nul" ? "—" : sens === "debiteur" ? "D" : "C"}</td></tr>
+              {lines.map((l, index) => <tr key={l.id} ref={(el) => { lignesRef.current[index] = el; }} tabIndex={index === focusCourant ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => parcourir(e, index)} title={onOuvrirEcriture ? "Flèches pour parcourir, Entrée pour ouvrir l'écriture" : "Flèches pour parcourir"} className={`border-b border-slate-50 focus:bg-indigo-50/60 focus:outline-none ${sel.has(l.id) ? "bg-indigo-50/30" : ""}`}><td className="px-2 py-2"><input type="checkbox" aria-label={`Sélectionner la ligne ${l.numero} du ${l.date}`} checked={sel.has(l.id)} onChange={() => setSel(basculer(sel, l.id))} onClick={(e) => e.stopPropagation()} className="h-4 w-4 rounded border-slate-300" /></td><td className="px-3 py-2 whitespace-nowrap text-slate-500">{formatDate(l.date)}</td><td className="px-3 py-2 font-mono text-xs text-slate-500">{l.numero}</td><td className="px-3 py-2 text-slate-700">{l.label}</td><td className="px-3 py-2 text-right tabular-nums">{l.debit ? fcfa(l.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{l.credit ? fcfa(l.credit) : "—"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-700">{fcfa(Math.abs(l.solde))} {l.solde === 0 ? "" : l.solde > 0 ? "D" : "C"}</td></tr>)}
+              <tr className="border-t-2 font-bold text-slate-800"><td className="px-3 py-2" colSpan={4}>Totaux ({lines.length} mouvement{lines.length > 1 ? "s" : ""})</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalD)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalC)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(Math.abs(soldeFin))} {sens === "nul" ? "—" : sens === "debiteur" ? "D" : "C"}</td></tr>
             </tbody>
           </table>
         </div>

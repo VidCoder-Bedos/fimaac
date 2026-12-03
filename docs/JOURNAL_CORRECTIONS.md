@@ -1581,3 +1581,14 @@
 | Gardes | `ouverture` forcée à 0 → **4 rouges** ; fenêtre remplacée par « tout le grand livre » + phrase retirée → **2 rouges** ; restauré → 15/15. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1528/1528** (140 fichiers) · build 14,30 s / 2 600,41 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne, 105 de test seul** (951 exports) · `audit:aria` **0** (247 contrôles, 301 boutons). |
 | Reste | grand livre toujours **sans sélection** · période libre, pas d'exercices proposés · export sans ligne d'ouverture · liasse en navigation native. |
+
+## P146 — Le grand livre se coche, mais son solde ne se découpe pas (PR #162)
+| Point | Détail |
+|---|---|
+| Symptôme | Dernier tableau de Comptabilité **sans sélection** (après journal P96, balance P123, tiers P139, plan P142) : les 200 mouvements d'un 411 ne se rassemblaient qu'à la main dans le CSV entier. Et le seul export existant porte 7 colonnes **dont le solde** : un sous-ensemble avec des soldes troués aurait menti. |
+| Décision | **Une sélection de grand livre ne filtre rien — et n'emporte pas de solde.** Totaux, solde final et export du compte restent ceux du compte entier ; l'export d'une sélection a 5 colonnes avec le **numéro d'écriture** ; la sélection porte sur la **ligne** (une contre-passation en met deux sur le même compte) et la barre compte les **écritures distinctes**. |
+| Livré | `src/lib/selectionGrandLivre.ts` (`resumeSelectionGrandLivre`, `csvGrandLivreCoches`, `phraseSelectionGrandLivre`) · `src/pages/Accounting.tsx` (case d'en-tête indéterminable, case par ligne « Sélectionner la ligne *n° du date* », Échap, barre, « Exporter la sélection ») · `src/lib/__tests__/selectionGrandLivre.test.ts` (14 tests). |
+| Mesures | Rien de coché → phrase vide · `l1+l2` → D `100 000`, C `40 000`, bornes 05/03 → 10/04 · contre-passation → **2 lignes, 1 écriture** · hors période → « 2 cochées · 1 affichée(s) seulement · 1 écriture » · en-tête `partielle` sur le compte, 2ᵉ clic décoche exactement la période · CSV sélection 5 colonnes **sans** « solde », CSV compte 7 colonnes **avec** `Solde`/`Sens` · démo : cocher tout ne change ni débit ni crédit. |
+| Gardes | Résumé comptant les lignes + colonne « Solde » dans l'export de sélection → **2 rouges** · totaux réduits à la sélection → **1 rouge** · les deux → **4 rouges** · restauré → 14/14. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1542/1542** (141 fichiers) · build 12,30 s / 2 603,23 kB · `check:conflicts` propre · `audit:dead` **954 exports, 0 mort, 0 interne, 105 de test seul** · `audit:aria` **0** (249 contrôles, 303 boutons). |
+| Reste | sélection du grand livre **non publiée** pour la palette ⌘K (promesse 12, avec balance, tiers, plan) · liasse en navigation native · pas de « cocher l'écriture entière » d'un clic. |

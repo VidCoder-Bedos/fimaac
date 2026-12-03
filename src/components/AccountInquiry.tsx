@@ -69,11 +69,11 @@ export default function AccountInquiry({
 
       {/* Table */}
       <div className="max-h-[48vh] overflow-auto rounded-xl border border-slate-100">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm" aria-label="Mouvements du compte, écriture par écriture">
           <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
             <tr>
-              <th className="px-3 py-2 text-left">Date</th><th className="px-2 py-2 text-left">Jnl</th><th className="px-3 py-2 text-left">Pièce</th><th className="px-3 py-2 text-left">Libellé</th>
-              <th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th>
+              <th scope="col" className="px-3 py-2 text-left">Date</th><th scope="col" className="px-2 py-2 text-left">Jnl</th><th scope="col" className="px-3 py-2 text-left">Pièce</th><th scope="col" className="px-3 py-2 text-left">Libellé</th>
+              <th scope="col" className="px-3 py-2 text-right">Débit</th><th scope="col" className="px-3 py-2 text-right">Crédit</th><th scope="col" className="px-3 py-2 text-right">Solde</th>
             </tr>
           </thead>
           <tbody>

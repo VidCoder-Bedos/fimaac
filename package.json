@@ -13,7 +13,8 @@
     "audit:aria": "node scripts/audit-aria.mjs",
     "check:conflicts": "bash scripts/check-conflicts.sh",
     "verify": "npm run check:conflicts && tsc --noEmit && vitest run && vite build",
-    "prepare": "bash scripts/install-hooks.sh || true"
+    "prepare": "bash scripts/install-hooks.sh || true",
+    "audit:tables": "node scripts/audit-tables.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

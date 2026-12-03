@@ -164,7 +164,8 @@ describe("P132 > l'écran et l'export suivent les cinq tranches (garde de source
   it("le tableau affiche « Non échu » en première colonne", () => {
     // P143 — les colonnes viennent de la grille choisie, dont la première est
     // toujours « Non échu ».
-    expect(page).toContain("{libellesTranchesAffiches.map((l) => <th key={l} className=\"px-3 py-2 text-right\">{l}</th>)}");
+    // P148 — les en-têtes portent leur portée ; la garde suit la nouvelle balise.
+    expect(page).toContain("{libellesTranchesAffiches.map((l) => <th scope=\"col\" key={l} className=\"px-3 py-2 text-right\">{l}</th>)}");
     expect(libellesTranches()[0]).toBe("Non échu");
   });
 });

@@ -115,7 +115,8 @@ describe("P143 — l'écran règle la grille (gardes de source)", () => {
   });
 
   it("l'en-tête du tableau et le CSV lisent la même grille", () => {
-    expect(source).toContain("{libellesTranchesAffiches.map((l) => <th key={l} className=\"px-3 py-2 text-right\">{l}</th>)}");
+    // P148 — les en-têtes portent leur portée ; la garde suit la nouvelle balise.
+    expect(source).toContain("{libellesTranchesAffiches.map((l) => <th scope=\"col\" key={l} className=\"px-3 py-2 text-right\">{l}</th>)}");
     expect(source).toContain("exportAgedCSV(aged, `balance_agee_${company.name}_${tranchesId}.csv`, seuils)");
     expect(source).toContain('aria-label="Tranches de vieillissement"');
   });

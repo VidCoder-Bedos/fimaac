@@ -55,7 +55,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
         </h1>
         <p className="mt-1 text-[12px] font-semibold">Modèle GUDEF · référentiel SYSCOHADA révisé</p>
 
-        <table className="mt-4 w-full text-[11px]">
+        <table className="mt-4 w-full text-[11px]" aria-label="Balance générale imprimée">
           <tbody>
             <tr><td className="w-1/3 py-0.5 font-semibold">Raison sociale</td><td className="py-0.5">{company.name}</td></tr>
             <tr><td className="py-0.5 font-semibold">Nom commercial</td><td className="py-0.5">{company.tradeName || "—"}</td></tr>
@@ -71,7 +71,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
 
       {/* ---------- Bilan ---------- */}
       <Section title="Bilan — actif">
-        <table className="w-full">
+        <table className="w-full" aria-label="Bilan — actif">
           <tbody>
             <PrintLine label="Immobilisations brutes" value={b.immoBrut} />
             <PrintLine label="Amortissements" value={-b.amort} />
@@ -89,7 +89,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
       </Section>
 
       <Section title="Bilan — passif">
-        <table className="w-full">
+        <table className="w-full" aria-label="Bilan — passif">
           <tbody>
             <PrintLine label="Capitaux propres (hors report à nouveau)" value={b.capitauxHorsReport} />
             <PrintLine label="Report à nouveau" value={b.reportANouveau} />
@@ -106,7 +106,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
 
       {/* ---------- Compte de résultat ---------- */}
       <Section title="Compte de résultat">
-        <table className="w-full">
+        <table className="w-full" aria-label="Compte de résultat">
           <tbody>
             <PrintLine label="Produits d'exploitation" value={stmt.result.produits - stmt.result.produitsHAO} />
             <PrintLine label="Produits hors activités ordinaires" value={stmt.result.produitsHAO} />
@@ -130,7 +130,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
             </div>
           ) : (
             <>
-              <table className="w-full text-[10.5px]">
+              <table className="w-full text-[10.5px]" aria-label="Tableau des flux de trésorerie (TAFIRE)">
                 <tbody>
                   <PrintLine label="Trésorerie d'ouverture" value={tafire.tresorerieOuverture} bold />
                   {tafire.zones.map((z) => (
@@ -169,15 +169,15 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
       {/* ---------- Notes annexes ---------- */}
       {annex && (
         <Section title="Notes annexes">
-          <table className="w-full text-[10px]">
+          <table className="w-full text-[10px]" aria-label="Notes annexes — valeurs N, N-1 et variation">
             <thead>
               <tr className="border-b border-black text-left">
-                <th className="py-1 pr-1">Réf.</th>
-                <th className="py-1 pr-1">Intitulé</th>
-                <th className="py-1 pr-1 text-right">N</th>
-                <th className="py-1 pr-1 text-right">N-1</th>
-                <th className="py-1 pr-1 text-right">Variation</th>
-                <th className="py-1">Statut</th>
+                <th scope="col" className="py-1 pr-1">Réf.</th>
+                <th scope="col" className="py-1 pr-1">Intitulé</th>
+                <th scope="col" className="py-1 pr-1 text-right">N</th>
+                <th scope="col" className="py-1 pr-1 text-right">N-1</th>
+                <th scope="col" className="py-1 pr-1 text-right">Variation</th>
+                <th scope="col" className="py-1">Statut</th>
               </tr>
             </thead>
             <tbody>
@@ -209,15 +209,15 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
 
       {/* ---------- Contrôles ---------- */}
       <Section title="Contrôles de cohérence">
-        <table className="w-full text-[10.5px]">
+        <table className="w-full text-[10.5px]" aria-label="Contrôles de cohérence de la liasse">
           <thead>
             <tr className="border-b border-black text-left">
-              <th className="py-1 pr-2">Contrôle</th>
-              <th className="py-1 pr-2">Feuille</th>
-              <th className="py-1 pr-2 text-right">Attendu</th>
-              <th className="py-1 pr-2 text-right">Constaté</th>
-              <th className="py-1 pr-2 text-right">Écart</th>
-              <th className="py-1">Statut</th>
+              <th scope="col" className="py-1 pr-2">Contrôle</th>
+              <th scope="col" className="py-1 pr-2">Feuille</th>
+              <th scope="col" className="py-1 pr-2 text-right">Attendu</th>
+              <th scope="col" className="py-1 pr-2 text-right">Constaté</th>
+              <th scope="col" className="py-1 pr-2 text-right">Écart</th>
+              <th scope="col" className="py-1">Statut</th>
             </tr>
           </thead>
           <tbody>

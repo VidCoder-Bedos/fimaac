@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #163.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #164.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -152,6 +152,7 @@
 | P145 | **Un grand livre qui commence quelque part dit où il commence** : fenêtre `?du=`/`?au=`, solde d'ouverture annoncé, mouvements hors période comptés, export nommé avec la fenêtre — une fenêtre invalide ne filtre rien | #161 |
 | P146 | **Le grand livre se coche, mais son solde ne se découpe pas** : case d'en-tête indéterminable, Échap, barre qui compte lignes **et** écritures, export de sélection à 5 colonnes avec le n° d'écriture — les totaux et l'export du compte ne bougent pas | #162 |
 | P147 | **Une sélection publiée dit ce qu'elle est** : la nature voyage avec la sélection, la palette ne propose valider/rejeter qu'aux écritures, nomme les comptes/tiers/lignes et n'offre que de les effacer — un seul câblage (`usePublierSelection`) pour les cinq écrans | #163 |
+| P148 | **Un tableau de chiffres se nomme** : 56 tableaux nommés (52 ne l'étaient pas), 230 en-têtes à portée déclarée (229 ne l'avaient pas), `scripts/audit-tables.mjs` + `npm run audit:tables` — et la règle écrite : pas de flèches ni d'Entrée sur une table sans action | #164 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

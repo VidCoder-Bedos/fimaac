@@ -226,8 +226,8 @@ function CabinetDetail({ cabinetId, onBack }: { cabinetId: string; onBack: () =>
       <Card className="mt-6 p-5">
         <SectionHeading title={`Entreprises gérées (${st.companies.length})`} subtitle="Portefeuille du cabinet" />
         {st.companies.length === 0 ? <EmptyState icon={<Database />} title={videPortefeuille.titre} description={videPortefeuille.description} /> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Entreprise</th><th className="px-3 py-2">NIF</th><th className="px-3 py-2">Régime</th><th className="px-3 py-2 text-right">Écritures</th><th className="px-3 py-2">Accès portail</th></tr></thead>
+          <div className="overflow-x-auto"><table className="w-full text-sm" aria-label="Portefeuille du cabinet — entreprises suivies">
+            <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Entreprise</th><th scope="col" className="px-3 py-2">NIF</th><th scope="col" className="px-3 py-2">Régime</th><th scope="col" className="px-3 py-2 text-right">Écritures</th><th scope="col" className="px-3 py-2">Accès portail</th></tr></thead>
             <tbody>{st.companies.map((c) => { const hasAccess = db.users.some((u) => u.companyId === c.id); return (
               <tr key={c.id} className="border-b border-slate-50"><td className="px-3 py-2.5 font-medium text-slate-800">{c.tradeName || c.name}</td><td className="px-3 py-2.5 text-slate-500">{c.nif || "—"}</td><td className="px-3 py-2.5"><Badge tone="sky">{c.taxRegime.toUpperCase()}</Badge></td><td className="px-3 py-2.5 text-right tabular-nums">{db.entries.filter((e) => e.companyId === c.id).length}</td><td className="px-3 py-2.5">{hasAccess ? <Badge tone="emerald"><Check size={11} /> Créé</Badge> : <Badge tone="amber">À créer</Badge>}</td></tr>
             ); })}</tbody>
@@ -272,8 +272,8 @@ export function AdminUsers() {
         </Select>
         <Badge tone="slate">{list.length}</Badge>
       </div>
-      <Card className="overflow-x-auto p-5"><table className="w-full text-sm">
-        <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Utilisateur</th><th className="px-3 py-2">E-mail</th><th className="px-3 py-2">Rôle</th><th className="px-3 py-2">Organisation</th><th className="px-3 py-2">Entreprise</th><th className="px-3 py-2">Dernière connexion</th><th className="px-3 py-2">Statut</th></tr></thead>
+      <Card className="overflow-x-auto p-5"><table className="w-full text-sm" aria-label="Entreprises clientes du cabinet">
+        <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Utilisateur</th><th scope="col" className="px-3 py-2">E-mail</th><th scope="col" className="px-3 py-2">Rôle</th><th scope="col" className="px-3 py-2">Organisation</th><th scope="col" className="px-3 py-2">Entreprise</th><th scope="col" className="px-3 py-2">Dernière connexion</th><th scope="col" className="px-3 py-2">Statut</th></tr></thead>
         <tbody>{list.map((u) => { const org = db.organizations.find((o) => o.id === u.organizationId); const co = db.companies.find((c) => c.id === u.companyId); return (
           <tr key={u.id} className="border-b border-slate-50"><td className="px-3 py-2.5"><div className="flex items-center gap-2"><Avatar name={`${u.firstName} ${u.lastName}`} color={u.avatarColor} size={28} /><span className="font-medium text-slate-800">{u.firstName} {u.lastName}</span></div></td><td className="px-3 py-2.5 text-slate-500">{u.email}</td><td className="px-3 py-2.5"><Badge tone="indigo">{ROLE_LABELS[u.role]}</Badge></td><td className="px-3 py-2.5 text-slate-500">{org?.name}</td><td className="px-3 py-2.5 text-slate-500">{co?.tradeName || co?.name || "—"}</td><td className="px-3 py-2.5 text-slate-500">{u.lastLoginAt ? formatDate(u.lastLoginAt) : "Jamais"}</td><td className="px-3 py-2.5">{u.active ? <Badge tone="emerald">Actif</Badge> : <Badge tone="rose">Inactif</Badge>}</td></tr>
         ); })}</tbody>
@@ -399,7 +399,7 @@ export function AdminAudit() {
         Chaque trace est scellée par un SHA-256 enchaîné au précédent : toute modification, insertion ou suppression locale casse la chaîne à cet endroit.
         Ce contrôle détecte l&apos;altération ; il ne l&apos;empêche pas — l&apos;inviolabilité réelle exige un ancrage serveur.
       </div>
-      <Card className="overflow-x-auto p-5"><table className="w-full text-sm"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Date</th><th className="px-3 py-2">Utilisateur</th><th className="px-3 py-2">Action</th><th className="px-3 py-2">Entité</th><th className="px-3 py-2">Détail</th></tr></thead>
+      <Card className="overflow-x-auto p-5"><table className="w-full text-sm" aria-label="Country packs disponibles"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Date</th><th scope="col" className="px-3 py-2">Utilisateur</th><th scope="col" className="px-3 py-2">Action</th><th scope="col" className="px-3 py-2">Entité</th><th scope="col" className="px-3 py-2">Détail</th></tr></thead>
         <tbody>{list.map((l) => { const u = db.users.find((x) => x.id === l.userId); return (
           <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-500">{formatDateTime(l.createdAt)}</td><td className="px-3 py-2.5 font-medium text-slate-700">{u?.firstName || "Système"} {u?.lastName}</td><td className="px-3 py-2.5"><Badge tone="indigo">{l.action}</Badge></td><td className="px-3 py-2.5 text-slate-500">{l.entity}</td><td className="px-3 py-2.5 text-slate-500">{texteSansRefs(l.after)}</td></tr>
         ); })}</tbody>

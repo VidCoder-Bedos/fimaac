@@ -285,9 +285,9 @@ export default function WorkbookExtractor() {
                 </button>
                 {expandedSheet === s.name && sheets && (
                   <div className="max-h-80 overflow-auto border-t border-slate-100 px-4 py-2">
-                    <table className="w-full text-xs">
+                    <table className="w-full text-xs" aria-label="Aperçu des cellules de la feuille dépliée">
                       <thead className="sticky top-0 bg-white text-slate-500">
-                        <tr><th className="px-2 py-1 text-left">Cellule</th><th className="px-2 py-1 text-left">Type</th><th className="px-2 py-1 text-left">Contenu</th><th className="px-2 py-1 text-left">Résultat</th></tr>
+                        <tr><th scope="col" className="px-2 py-1 text-left">Cellule</th><th scope="col" className="px-2 py-1 text-left">Type</th><th scope="col" className="px-2 py-1 text-left">Contenu</th><th scope="col" className="px-2 py-1 text-left">Résultat</th></tr>
                       </thead>
                       <tbody>
                         {(sheets[s.name] || []).slice(0, 200).map((c, i) => (
@@ -315,9 +315,9 @@ export default function WorkbookExtractor() {
               <p className="text-xs text-slate-500">{(sheets[selectedSheet] || []).length} cellules non vides</p>
             </div>
             <div className="max-h-[60vh] overflow-auto">
-              <table className="w-full text-xs">
+              <table className="w-full text-xs" aria-label="Cellules non vides de la feuille sélectionnée">
                 <thead className="sticky top-0 bg-slate-50 text-slate-500">
-                  <tr><th className="px-3 py-2 text-left">Cellule</th><th className="px-3 py-2 text-left">Type</th><th className="px-3 py-2 text-left">Contenu</th><th className="px-3 py-2 text-left">Résultat</th></tr>
+                  <tr><th scope="col" className="px-3 py-2 text-left">Cellule</th><th scope="col" className="px-3 py-2 text-left">Type</th><th scope="col" className="px-3 py-2 text-left">Contenu</th><th scope="col" className="px-3 py-2 text-left">Résultat</th></tr>
                 </thead>
                 <tbody>
                   {(sheets[selectedSheet] || []).map((c, i) => (

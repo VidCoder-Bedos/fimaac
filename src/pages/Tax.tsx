@@ -319,8 +319,8 @@ export default function Tax() {
                   )}
                   <p className="mt-2 text-[11px] text-slate-500">Un compte proposé n'est pas une décision : la déductibilité dépend des pièces et du texte applicable. Rien n'est enregistré sans votre clic.</p>
                 </div>
-                <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500"><tr><th className="px-3 py-2">Type</th><th className="px-3 py-2">Libellé</th><th className="px-3 py-2">Référence</th><th className="px-3 py-2 text-right">Montant</th><th className="px-3 py-2" /></tr></thead>
+                <table className="w-full text-sm" aria-label="Retraitements fiscaux — comptes proposés">
+                  <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500"><tr><th scope="col" className="px-3 py-2">Type</th><th scope="col" className="px-3 py-2">Libellé</th><th scope="col" className="px-3 py-2">Référence</th><th scope="col" className="px-3 py-2 text-right">Montant</th><th scope="col" className="px-3 py-2" /></tr></thead>
                   <tbody>{exerciseAdjustments.map((a) => (
                     <tr key={a.id} className="border-t border-slate-50">
                       <td className="px-3 py-2"><Badge tone={a.type === "reintegration" ? "rose" : "emerald"}>{a.type === "reintegration" ? "Réintégration" : "Déduction"}</Badge></td>
@@ -396,15 +396,15 @@ export default function Tax() {
             </p>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm" aria-label="Écarts de contrôle fiscal">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-                  <th className="px-3 py-2">Contrôle</th>
-                  <th className="px-3 py-2 text-right">Attendu</th>
-                  <th className="px-3 py-2 text-right">Constaté</th>
-                  <th className="px-3 py-2 text-right">Écart</th>
-                  <th className="px-3 py-2">Statut</th>
-                  <th className="px-3 py-2">Décision</th>
+                  <th scope="col" className="px-3 py-2">Contrôle</th>
+                  <th scope="col" className="px-3 py-2 text-right">Attendu</th>
+                  <th scope="col" className="px-3 py-2 text-right">Constaté</th>
+                  <th scope="col" className="px-3 py-2 text-right">Écart</th>
+                  <th scope="col" className="px-3 py-2">Statut</th>
+                  <th scope="col" className="px-3 py-2">Décision</th>
                 </tr>
               </thead>
               <tbody>
@@ -567,15 +567,15 @@ export default function Tax() {
               <h4 className="font-bold text-slate-800">Ventilation par taux</h4>
               <p className="mb-3 text-xs text-slate-500">18 % · 9 % · exonéré — une facture qui mélange deux taux est <strong>éclatée ligne à ligne</strong> : sa base à 9 % n'est pas déclarée à 18 %.</p>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full text-sm" aria-label="Calendrier fiscal">
                   <thead>
                     <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
-                      <th className="px-3 py-2">Taux</th>
-                      <th className="px-3 py-2 text-right">Base HT</th>
-                      <th className="px-3 py-2 text-right">TVA comptabilisée</th>
-                      <th className="px-3 py-2 text-right">TVA théorique</th>
-                      <th className="px-3 py-2 text-right">Écart</th>
-                      <th className="px-3 py-2 text-center">Écritures</th>
+                      <th scope="col" className="px-3 py-2">Taux</th>
+                      <th scope="col" className="px-3 py-2 text-right">Base HT</th>
+                      <th scope="col" className="px-3 py-2 text-right">TVA comptabilisée</th>
+                      <th scope="col" className="px-3 py-2 text-right">TVA théorique</th>
+                      <th scope="col" className="px-3 py-2 text-right">Écart</th>
+                      <th scope="col" className="px-3 py-2 text-center">Écritures</th>
                     </tr>
                   </thead>
                   <tbody>

@@ -271,14 +271,14 @@ export function EntryEditor({
         </Field>
         <div className="overflow-hidden rounded-xl border border-slate-200" data-champ="lignes" tabIndex={-1}
           aria-describedby={erreurDe("lignes") ? "erreur-lignes" : undefined}>
-          <table className="w-full text-sm">
+          <table className="w-full text-sm" aria-label="Lignes de l'écriture en cours de saisie">
             <thead>
               <tr className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
-                <th className="px-2 py-2 text-left">Compte / Tiers</th>
-                <th className="px-2 py-2 text-left">Libellé ligne</th>
-                <th className="px-2 py-2 text-right min-w-[150px]">Débit</th>
-                <th className="px-2 py-2 text-right min-w-[150px]">Crédit</th>
-                <th className="w-10"></th>
+                <th scope="col" className="px-2 py-2 text-left">Compte / Tiers</th>
+                <th scope="col" className="px-2 py-2 text-left">Libellé ligne</th>
+                <th scope="col" className="px-2 py-2 text-right min-w-[150px]">Débit</th>
+                <th scope="col" className="px-2 py-2 text-right min-w-[150px]">Crédit</th>
+                <th scope="col" className="w-10"></th>
               </tr>
             </thead>
             <tbody>

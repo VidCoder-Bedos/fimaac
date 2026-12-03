@@ -154,7 +154,11 @@ describe("Tiers — affectation tracée", () => {
     // P107 — la démonstration a maintenant 6 fournisseurs et 3 clients nommés.
     expect(fournisseurs.map((t) => t.code).sort()).toEqual(["FOU001", "FOU002", "FOU003", "FOU004", "FOU005", "FOU006"]);
     expect(clients.map((t) => t.code).sort()).toEqual(["CLI001", "CLI002", "CLI003"]);
-    expect(tiersForAccount(db.tiers, "4011", cid)).toHaveLength(db.tiers.length); // la liste d'affectation reste complète
+    // P166 — la démonstration a deux dossiers : le second a ses 6 tiers, sans
+    // écriture. Ce compte-ci se juge donc sur les tiers de **son** dossier.
+    const duDossier = db.tiers.filter((t) => t.companyId === cid).length;
+    expect(duDossier).toBe(9);
+    expect(tiersForAccount(db.tiers, "4011", cid)).toHaveLength(duDossier); // la liste d'affectation reste complète
 
     // La compatibilité est une seule règle : collectif, sinon nature.
     expect(tierCompatibleAvecCompte(tier({ collective: "4011", type: "customer" }), "4011")).toBe(true);

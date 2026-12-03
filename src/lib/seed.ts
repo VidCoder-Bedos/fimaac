@@ -352,6 +352,30 @@ export function seedDatabase(): DBState {
     { id: "tier-fourn-6", organizationId: cabinet.id, companyId: company.id, code: "FOU006", collective: "4011", type: "supplier", name: "Cabinet Expertise Togo", city: "Lomé", paymentTerms: "30 jours", createdAt: NOW() },
   ];
 
+  /**
+   * P166 — le **second dossier** de la démonstration n'avait aucun tiers.
+   *
+   * Mesure : basculer sur « Distribution Golfe SARL » donnait un plan des tiers
+   * **vide**, un sélecteur de tiers de saisie **vide**, et un écran « Tiers
+   * manquants » qui n'avait rien à montrer — alors que la démonstration existe
+   * pour montrer un cabinet qui tient plusieurs dossiers. Un dossier sans tiers
+   * n'est pas un dossier en préparation : c'est un écran qui ne dit rien.
+   *
+   * Ces tiers sont nommés d'après l'activité du dossier (distribution de
+   * matériel informatique) et restent **sans écriture** : aucune balance, aucune
+   * liasse, aucun chiffre de la démonstration ne bouge (le dossier 1 garde ses
+   * 102 écritures et ses 10 tiers). Les codes auxiliaires sont propres au
+   * dossier : deux dossiers peuvent avoir un `CLI001` chacun.
+   */
+  const tiersSecondDossier: ThirdParty[] = [
+    { id: "tier2-client-1", organizationId: cabinet.id, companyId: company2.id, code: "CLI001", collective: "4111", type: "customer", name: "Épicerie Le Grand Marché SARL", address: "Rue du Grand Marché", city: "Lomé", nif: "1199001001", contact: "Mme Afi", phone: "+228 90 41 41 41", vatRegime: "TVA 18%", paymentTerms: "30 jours", creditLimit: 3_000_000, createdAt: NOW() },
+    { id: "tier2-client-2", organizationId: cabinet.id, companyId: company2.id, code: "CLI002", collective: "4111", type: "customer", name: "Cabinet Médical Adidogomé", city: "Lomé", nif: "1199001002", contact: "Dr. Komlan", paymentTerms: "Comptant", createdAt: NOW() },
+    { id: "tier2-client-3", organizationId: cabinet.id, companyId: company2.id, code: "CLI003", collective: "4111", type: "customer", name: "Lycée Privé La Colombe", city: "Lomé", nif: "1199001003", contact: "M. Selom", paymentTerms: "45 jours", createdAt: NOW() },
+    { id: "tier2-fourn-1", organizationId: cabinet.id, companyId: company2.id, code: "FOU001", collective: "4011", type: "supplier", name: "Grossiste Sahel Informatique SARL", city: "Lomé", nif: "1199001004", contact: "M. Ibrahim", paymentTerms: "30 jours", createdAt: NOW() },
+    { id: "tier2-fourn-2", organizationId: cabinet.id, companyId: company2.id, code: "FOU002", collective: "4011", type: "supplier", name: "Transports Kpalimé SARL", city: "Kpalimé", nif: "1199001005", paymentTerms: "Comptant", createdAt: NOW() },
+    { id: "tier2-fourn-3", organizationId: cabinet.id, companyId: company2.id, code: "FOU003", collective: "4011", type: "supplier", name: "SDE — Électricité", city: "Lomé", nif: "1199001006", paymentTerms: "Mensuel", createdAt: NOW() },
+  ];
+
   /** P107 — rotation des clients de l'historique : une facture par mois, un client par facture. */
   const CLIENTS_HISTOIRE = ["Société Alpha SARL", "Distribution Golfe SARL", "Hôtel Palm Beach Lomé"];
 
@@ -1024,7 +1048,7 @@ export function seedDatabase(): DBState {
       { id: "rr1", organizationId: cabinet.id, label: "Prélèvement SDE (eau)", pattern: "SDE", accountId: "62", amount: 0 },
       { id: "rr2", organizationId: cabinet.id, label: "Frais bancaires", pattern: "commission", accountId: "63", amount: 0 },
     ],
-    tiers,
+    tiers: [...tiers, ...tiersSecondDossier],
     taxAdjustments: [],
     /**
      * P153 — le dossier de démonstration n'avait aucune note saisie à la main.

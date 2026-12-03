@@ -8,7 +8,7 @@ import { addMission, addTask, setMissionProgress, setTaskMission, setTaskStatus 
 import { formatDate } from "../lib/format";
 import type { Task } from "../lib/types";
 import { libelleDossier, raisonVideMissions, raisonVideTaches } from "../lib/videMissions";
-import { ecartProgression, missionCompatible, missionDeTache, missionsDuDossier, resumeTachesDeMission, tachesDeMission } from "../lib/rattachementTache";
+import { ecartProgression, missionCompatible, missionDeTache, missionsDuDossier, phraseRetard, resumeTachesDeMission, tacheEnRetard, tachesDeMission } from "../lib/rattachementTache";
 
 export default function Missions() {
   const db = useDB();
@@ -27,6 +27,9 @@ export default function Missions() {
   // P168 — une mission s'ouvre sur ses tâches : une seule à la fois, comme un dépliage.
   const [missionOuverte, setMissionOuverte] = useState<string | null>(null);
   // P117 — deux vides qui nomment (et qui disent quand le geste est ailleurs).
+  // P171 — le retard se juge à une seule date, relue au rendu.
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const retard = phraseRetard(tasks, aujourdhui);
   const videMissions = raisonVideMissions(companies.length);
   const videTaches = raisonVideTaches(missions.length);
 
@@ -95,6 +98,7 @@ export default function Missions() {
                               {t.status === "done" ? <CheckCircle2 size={13} className="text-emerald-700" /> : <Circle size={13} className="text-slate-500" />}
                               <span className={t.status === "done" ? "text-slate-500 line-through" : "text-slate-700"}>{t.title}</span>
                               <span className="text-slate-500">· échéance {formatDate(t.dueDate)}</span>
+                              {tacheEnRetard(t, aujourdhui) && <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700">En retard</span>}
                             </li>
                           ))}
                         </ul>
@@ -107,6 +111,7 @@ export default function Missions() {
           )}
         </Card>
         <Card className="p-5"><SectionHeading title="Tâches" />
+          {retard && <p className="mb-2 text-xs font-semibold text-rose-700">{retard}.</p>}
           {tasks.length === 0 ? (
             <EmptyState
               icon={<Flag />}
@@ -118,7 +123,7 @@ export default function Missions() {
             <div className="space-y-2">{tasks.map((t) => { const c = companies.find((x) => x.id === t.companyId); return (
               <div key={t.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-4 py-3">
                 <button onClick={() => setTaskStatus(t.id, t.status === "done" ? "todo" : "done")}>{t.status === "done" ? <CheckCircle2 size={18} className="text-emerald-700" /> : <Circle size={18} className="text-slate-500" />}</button>
-                <div className="flex-1"><p className={`text-sm font-medium ${t.status === "done" ? "text-slate-500 line-through" : "text-slate-800"}`}>{t.title}</p><p className="text-xs text-slate-500">{libelleDossier(t.companyId, c?.name)} · {formatDate(t.dueDate)}{missionDeTache(t.missionId, missions) ? ` · mission « ${missionDeTache(t.missionId, missions)!.title} »` : ""}</p></div>
+                <div className="flex-1"><p className={`text-sm font-medium ${t.status === "done" ? "text-slate-500 line-through" : "text-slate-800"}`}>{t.title}{tacheEnRetard(t, aujourdhui) && <span className="ml-2 rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700">En retard</span>}</p><p className="text-xs text-slate-500">{libelleDossier(t.companyId, c?.name)} · {formatDate(t.dueDate)}{missionDeTache(t.missionId, missions) ? ` · mission « ${missionDeTache(t.missionId, missions)!.title} »` : ""}</p></div>
                 {/* P167 — la mission se rattache aussi après coup, et se détache. */}
                 {t.companyId ? (
                   <Select

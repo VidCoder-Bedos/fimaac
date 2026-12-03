@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #186.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #187.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -175,6 +175,7 @@
 | P168 | **Une mission s'ouvre sur ses tâches** : la carte affichait « 1 tâche(s) » et rien ne permettait de les voir (`tachesDeMission` n'était lue que pour ce nombre) ; un bouton `aria-expanded` déplie la liste (une seule à la fois), chaque tâche porte son état et son échéance, et le résumé s'accorde en français (« 3 tâches · 2 terminées · 1 à faire ») | #184 |
 | P169 | **La progression d'une mission ne contredit pas ses tâches en silence** : `progress` est saisi et n'était confronté à rien — la démonstration affichait 60 %, 10 % et 40 % avec **zéro** tâche terminée ; l'écart est désormais calculé et **nommé** sous la barre (« 60 % déclaré · 0 % fait selon les tâches — l'écart est nommé, pas corrigé »), jamais corrigé, et silence quand les deux se valent | #185 |
 | P170 | **La progression d'une mission se change d'un geste, et ce geste est borné** : la P169 nommait l'écart sans offrir de quoi le résoudre ; `setMissionProgress` borne la valeur (0–100, arrondie, refus nommé si non numérique), trace « Progression 60 % → 0 % » et ne trace rien sans changement ; l'écran offre « Aligner sur les tâches (N %) » là où l'écart est écrit | #186 |
+| P171 | **Une tâche en retard se voit** : les trois tâches de la démonstration étaient échues et rien ne le disait ; le retard se juge sur la date (aujourd'hui en paramètre, tâche faite ou sans échéance jamais en retard), un compteur le nomme sous « Tâches » (« 3 tâches en retard au 03/12/2026 ») et un badge le porte aux deux endroits où la tâche se lit | #187 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

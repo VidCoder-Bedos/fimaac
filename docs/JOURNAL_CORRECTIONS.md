@@ -1835,3 +1835,14 @@
 | Gardes | `if (faites > 0)` toujours vrai → 1 rouge · liste rendue repliée → 1 rouge · restauré → 5/5. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1717/1717** (158 fichiers) · `npm run verify` vert · build 9,67 s / 2 630,17 kB · `audit:dead` **979 / 835 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | pas d'action sur une tâche depuis la mission · `progress` reste saisi (il peut contredire les tâches faites) · dépliage non mémorisé · aucune mise en avant des tâches en retard. |
+
+## P169 — La progression d'une mission ne contredit pas ses tâches en silence (PR #185)
+| Point | Détail |
+|---|---|
+| Symptôme | `progress` n'est écrit par aucun geste et n'était confronté à rien. Démonstration : **60 %**, **10 %** et **40 %** déclarés, **0** tâche terminée sur les trois missions — les deux nombres se contredisaient à l'écran sans que rien ne le dise. |
+| Décision | **Un chiffre qui peut mentir sans être repris est pire qu'un chiffre absent.** La progression des tâches se calcule (faites / total, arrondie ; « en cours » ≠ faite) ; au-delà d'un point d'écart, la phrase s'affiche sous la barre et **nomme** l'écart sans le corriger ; silence quand les deux se valent ; une mission sans tâche ne se compare à rien. |
+| Livré | `src/lib/rattachementTache.ts` (`ecartProgression`, `progressionDesTaches` **interne**) · `src/pages/Missions.tsx` · `src/lib/__tests__/progressionMission.test.ts` (6 tests). |
+| Mesures | m1 60/0, m2 10/0, m3 40/0 → **3** écarts nommés · calcul : `[]`→`null`, `1` faite→`100`, `1` à faire→`0`, 1/2→`50`, 1/3→`33`, en cours→`0` · phrase « 60 % déclaré · 0 % fait selon les tâches — l'écart est nommé, pas corrigé. » · aucune phrase pour `100/100`, `50/50`, `0/0` ni sans tâche. |
+| Gardes | seuil d'écart supprimé → **3 rouges** · phrase d'écran débranchée → **1 rouge** · restauré → 6/6. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1723/1723** (159 fichiers) · `npm run verify` vert · build 10,92 s / 2 630,62 kB · `audit:dead` **980 / 836 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | écart **nommé** mais pas actionnable (aucun « aligner ») · aucune action ne change `progress` · mesure binaire (une tâche en cours ne pèse rien) · ces phrases ne sont pas tracées dans l'audit. |

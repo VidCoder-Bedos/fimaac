@@ -103,3 +103,33 @@ export function resumeTachesDeMission(taches: readonly Task[]): { totales: numbe
   if (restantes > 0) morceaux.push(`${restantes} à faire`);
   return { totales, faites, phrase: morceaux.join(" · ") };
 }
+
+/**
+ * P169 — la progression d'une mission ne contredit pas ses tâches en silence.
+ *
+ * Défaut mesuré : `progress` est **saisi à la main** (aucun geste ne le
+ * recalcule), et la carte d'une mission affichait donc « 60 % » à côté d'une
+ * tâche qui n'était pas faite. Sur la démonstration, les trois missions
+ * déclarent 60 %, 10 % et 40 % et **aucune** de leurs tâches n'est terminée : les
+ * deux nombres se contredisaient sans que rien ne le dise.
+ *
+ * On ne corrige pas — une progression peut légitimement avancer sur une tâche en
+ * cours — mais on **nomme** l'écart, comme pour la balance âgée (P140). Un
+ * chiffre qui peut mentir sans être repris est pire qu'un chiffre absent.
+ */
+function progressionDesTaches(taches: readonly Task[]): number | null {
+  if (taches.length === 0) return null;
+  const faites = taches.filter((t) => t.status === "done").length;
+  return Math.round((faites / taches.length) * 100);
+}
+
+export function ecartProgression(declare: number, taches: readonly Task[]): { calcule: number | null; phrase: string | null } {
+  const calcule = progressionDesTaches(taches);
+  // Sans tâche, il n'y a rien à comparer : la progression déclarée reste seule.
+  if (calcule === null) return { calcule, phrase: null };
+  if (Math.abs(declare - calcule) < 1) return { calcule, phrase: null };
+  return {
+    calcule,
+    phrase: `${declare} % déclaré · ${calcule} % fait selon les tâches — l'écart est nommé, pas corrigé.`,
+  };
+}

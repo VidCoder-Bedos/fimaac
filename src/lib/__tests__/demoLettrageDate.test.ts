@@ -51,9 +51,11 @@ describe("P160 — la démonstration trace son lettrage", () => {
   });
 
   it("chaque paire porte une trace d'audit LETTER qui la nomme", () => {
+    // Depuis P163 la démonstration lettre aussi la paire `D`, qu'elle défait
+    // ensuite : trois lettrages, dont deux restent posés.
     const traces = db.auditLogs.filter((l) => l.action === "LETTER");
-    expect(traces).toHaveLength(2);
-    expect(traces.map((t) => t.entityId).sort()).toEqual(["A", "P"]);
+    expect(traces).toHaveLength(3);
+    expect(traces.map((t) => t.entityId).sort()).toEqual(["A", "D", "P"]);
     for (const t of traces) {
       // P138 — la trace dit *quoi*, pas seulement *combien*.
       expect(t.entity).toBe("JournalEntryLine");

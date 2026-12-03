@@ -32,7 +32,7 @@ import { attribuerTiersDemo } from "./tiersDemo";
 import { hashPassword } from "./hash";
 import { uid } from "./format";
 import { statutDepuisConfiance } from "./ocr";
-import { resumerLettrage } from "./lettrageTrace";
+import { resumerDelettrage, resumerLettrage } from "./lettrageTrace";
 
 const NOW = () => new Date().toISOString();
 const YEAR = new Date().getFullYear();
@@ -778,8 +778,68 @@ export function seedDatabase(): DBState {
       createdAt: `${dateLettrage || `${YEAR}-01-01`}T10:30:00.000Z`,
     });
   };
+  /**
+   * P163 — la démonstration montre aussi un **délettrage**.
+   *
+   * Un dossier tenu ne fait pas que lettrer : il lui arrive de défaire un
+   * lettrage posé trop vite. Le produit sait le faire et le **trace** (P138 :
+   * `UNLETTER`, avec les lignes nommées). La démonstration, elle, n'en montrait
+   * rien : l'écran d'audit ne pouvait pas dire à quoi ressemble un délettrage, et
+   * le cas « lettré puis délettré » de `datesDeLettrageParLigne` n'existait dans
+   * aucun dossier.
+   *
+   * La paire choisie est **équilibrée** (loyer de janvier 250 000 / règlement
+   * 250 000, tous deux sur le compte `4011`) et se retrouve **ouverte** : le
+   * délettrage rend le dossier exactement dans l'état où il était, si bien
+   * qu'aucun chiffre ne bouge (l'invariance de la démo le vérifie).
+   */
+  const dansJours = (jour: string, n: number) => {
+    const d = new Date(`${jour}T00:00:00.000Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const tracer = (action: "LETTER" | "UNLETTER", code: string, refs: { entryId: string; lineId: string }[], jour: string) => {
+    auditLogs.push({
+      id: uid(),
+      userId: accountant.id,
+      organizationId: cabinet.id,
+      action,
+      entity: "JournalEntryLine",
+      entityId: code,
+      before: null,
+      after: action === "LETTER" ? resumerLettrage(code, refs) : resumerDelettrage(code, refs),
+      ip: "127.0.0.1",
+      createdAt: `${jour}T10:30:00.000Z`,
+    });
+  };
+  const delettrer = (refA: string, refB: string, compte: string, code: string, apresJours: number) => {
+    const refs: { entryId: string; lineId: string }[] = [];
+    const touchees: NonNullable<ReturnType<typeof lettrer>>["line"][] = [];
+    let dateLettrage = "";
+    for (const ref of [refA, refB]) {
+      const trouve = lettrer(ref, compte);
+      if (!trouve) continue;
+      trouve.line.letter = code;
+      trouve.line.letteredAmount = null;
+      refs.push({ entryId: trouve.entry.id, lineId: trouve.line.id });
+      touchees.push(trouve.line);
+      if (ref === refB) dateLettrage = trouve.entry.date;
+    }
+    if (refs.length === 0) return;
+    tracer("LETTER", code, refs, dateLettrage);
+    tracer("UNLETTER", code, refs, dansJours(dateLettrage, apresJours));
+    // Le geste inverse laisse les lignes ouvertes : c'est tout son objet.
+    for (const l of touchees) {
+      l.letter = null;
+      l.letteredAmount = null;
+    }
+  };
+
   paire("FAC-1001", "VIR-20252", "4111", "A");
   paire("FF-5050", "VIR-20251", "4011", "P", 300_000);
+  // Lettré le 20 janvier, délettré le 27 : les deux traces restent, les deux
+  // lignes redeviennent « à lettrer ».
+  delettrer("LOY-202601", "VIR-202601", "4011", "D", 7);
 
   // ============================================================================
   // M10 — DOCUMENTS DE DÉMONSTRATION

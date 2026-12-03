@@ -8,7 +8,7 @@ import { addMission, addTask, setTaskMission, setTaskStatus } from "../lib/actio
 import { formatDate } from "../lib/format";
 import type { Task } from "../lib/types";
 import { libelleDossier, raisonVideMissions, raisonVideTaches } from "../lib/videMissions";
-import { missionCompatible, missionDeTache, missionsDuDossier, tachesDeMission } from "../lib/rattachementTache";
+import { missionCompatible, missionDeTache, missionsDuDossier, resumeTachesDeMission, tachesDeMission } from "../lib/rattachementTache";
 
 export default function Missions() {
   const db = useDB();
@@ -24,6 +24,8 @@ export default function Missions() {
   // P127 — les missions proposées sont celles du dossier choisi, jamais celles d'un autre client.
   const missionsTache = missionsDuDossier(missions, taskForm.companyId);
   const [taskOpen, setTaskOpen] = useState(false);
+  // P168 — une mission s'ouvre sur ses tâches : une seule à la fois, comme un dépliage.
+  const [missionOuverte, setMissionOuverte] = useState<string | null>(null);
   // P117 — deux vides qui nomment (et qui disent quand le geste est ailleurs).
   const videMissions = raisonVideMissions(companies.length);
   const videTaches = raisonVideTaches(missions.length);
@@ -47,9 +49,46 @@ export default function Missions() {
               action={videMissions.geste ? <Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> {videMissions.geste}</Button> : undefined}
             />
           ) : (
-            <div className="space-y-3">{missions.map((m) => { const c = companies.find((x) => x.id === m.companyId); return (
-              <div key={m.id} className="rounded-xl border border-slate-100 p-4"><div className="flex items-center justify-between"><p className="font-bold text-slate-800">{m.title}</p><StatusBadge status={m.status} /></div><p className="text-xs text-slate-500">{libelleDossier(m.companyId, c?.name)} · {m.type} · {formatDate(m.dueDate)} · {tachesDeMission(tasks, m.id).length} tâche(s)</p><div className="mt-2 flex items-center gap-2"><ProgressBar value={m.progress} tone="violet" /><span className="text-xs font-semibold text-slate-500">{m.progress}%</span></div></div>
-            ); })}</div>
+            <div className="space-y-3">{missions.map((m) => {
+              const c = companies.find((x) => x.id === m.companyId);
+              // P168 — la mission montre ses tâches, ou dit qu'elle n'en a pas.
+              const sesTaches = tachesDeMission(tasks, m.id);
+              const resume = resumeTachesDeMission(sesTaches);
+              const ouverte = missionOuverte === m.id;
+              return (
+                <div key={m.id} className="rounded-xl border border-slate-100 p-4">
+                  <div className="flex items-center justify-between"><p className="font-bold text-slate-800">{m.title}</p><StatusBadge status={m.status} /></div>
+                  <p className="text-xs text-slate-500">{libelleDossier(m.companyId, c?.name)} · {m.type} · {formatDate(m.dueDate)}</p>
+                  <div className="mt-2 flex items-center gap-2"><ProgressBar value={m.progress} tone="violet" /><span className="text-xs font-semibold text-slate-500">{m.progress}%</span></div>
+                  {resume.totales === 0 ? (
+                    <p className="mt-2 text-xs text-slate-500">{resume.phrase} — une tâche se rattache depuis la liste des tâches.</p>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        aria-expanded={ouverte}
+                        aria-controls={`mission-taches-${m.id}`}
+                        onClick={() => setMissionOuverte(ouverte ? null : m.id)}
+                        className="mt-2 text-left text-xs font-semibold text-indigo-700 hover:underline"
+                      >
+                        {ouverte ? "Masquer" : "Voir"} les tâches de cette mission ({resume.phrase})
+                      </button>
+                      {ouverte && (
+                        <ul id={`mission-taches-${m.id}`} className="mt-2 space-y-1 border-l-2 border-slate-100 pl-3">
+                          {sesTaches.map((t) => (
+                            <li key={t.id} className="flex items-center gap-2 text-xs">
+                              {t.status === "done" ? <CheckCircle2 size={13} className="text-emerald-700" /> : <Circle size={13} className="text-slate-500" />}
+                              <span className={t.status === "done" ? "text-slate-500 line-through" : "text-slate-700"}>{t.title}</span>
+                              <span className="text-slate-500">· échéance {formatDate(t.dueDate)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}</div>
           )}
         </Card>
         <Card className="p-5"><SectionHeading title="Tâches" />

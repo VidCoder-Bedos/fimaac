@@ -79,3 +79,27 @@ export function verifierRattachementTache(
 export function texteRattachement(mission: Mission | null): string {
   return mission ? `Tâche rattachée à la mission « ${mission.title} »` : "Tâche détachée de sa mission";
 }
+
+/**
+ * P168 — une mission qui annonce « 3 tâche(s) » doit pouvoir les montrer.
+ *
+ * Défaut mesuré : la carte d'une mission affichait le **compte** de ses tâches
+ * (`tachesDeMission(taches, m.id).length`), et rien ne permettait de les ouvrir.
+ * `tachesDeMission` existait depuis la P127 et n'était lue que pour ce nombre :
+ * pour savoir *lesquelles*, il fallait descendre dans la liste des tâches et
+ * recouper à la main le nom de la mission dans chaque ligne.
+ *
+ * Ce résumé-ci ne calcule rien du dossier : il dit ce que la liste contient,
+ * avec l'accord français qui convient.
+ */
+export function resumeTachesDeMission(taches: readonly Task[]): { totales: number; faites: number; phrase: string } {
+  const totales = taches.length;
+  const faites = taches.filter((t) => t.status === "done").length;
+  if (totales === 0) return { totales, faites, phrase: "Aucune tâche rattachée" };
+  if (totales === 1) return { totales, faites, phrase: faites === 1 ? "1 tâche, terminée" : "1 tâche, à faire" };
+  const morceaux = [`${totales} tâches`];
+  if (faites > 0) morceaux.push(`${faites} terminée${faites > 1 ? "s" : ""}`);
+  const restantes = totales - faites;
+  if (restantes > 0) morceaux.push(`${restantes} à faire`);
+  return { totales, faites, phrase: morceaux.join(" · ") };
+}

@@ -1824,3 +1824,14 @@
 | Gardes | contrôle de dossier retiré → **2 rouges** · sélecteur débranché → **1 rouge** · restauré → 12/12. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1712/1712** (157 fichiers) · `npm run verify` vert · build 10,20 s / 2 628,72 kB · `audit:dead` **978 / 834 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | **dépliage** mission → tâches toujours absent (`tachesDeMission` écrite, jamais branchée) · changer le dossier d'une tâche ne retire pas sa mission · la trace dit où l'on va, pas d'où l'on vient · aucun rattachement antérieur n'est tracé. |
+
+## P168 — Une mission s'ouvre sur ses tâches (PR #184)
+| Point | Détail |
+|---|---|
+| Symptôme | La carte d'une mission affichait `tachesDeMission(tasks, m.id).length` — le **compte** — et `tachesDeMission` n'était lue que pour ce nombre. Pour savoir lesquelles, il fallait recouper à la main la liste des tâches. Démonstration : 3 missions, 3 tâches, « 1 tâche(s) » par carte, aucune carte ouvrable. |
+| Décision | **Une mission s'ouvre sur ses tâches, et dit ce qu'elles sont.** Bouton `aria-expanded` + `aria-controls`, une seule mission ouverte à la fois, liste absente du DOM quand repliée, chaque tâche avec son état, son titre et son échéance ; une mission sans tâche le dit et dit où l'on rattache ; résumé accordé en français (« 1 tâche, terminée », « 3 tâches · 2 terminées · 1 à faire », jamais « 0 terminée »). |
+| Livré | `src/lib/rattachementTache.ts` (`resumeTachesDeMission`) · `src/pages/Missions.tsx` · `src/lib/__tests__/missionDepliage.test.ts` (5 tests) · garde P127 recalée. |
+| Mesures | 0 tâche → « Aucune tâche rattachée » · 1 à faire / terminée → « 1 tâche, à faire » / « 1 tâche, terminée » · 2 dont 1 faite → « 2 tâches · 1 terminée · 1 à faire » · tout fait → « 2 tâches · 2 terminées » · rien de fait → « 3 tâches · 3 à faire » · démonstration : 3 missions × 1 tâche, somme = tâches rattachées. |
+| Gardes | `if (faites > 0)` toujours vrai → 1 rouge · liste rendue repliée → 1 rouge · restauré → 5/5. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1717/1717** (158 fichiers) · `npm run verify` vert · build 9,67 s / 2 630,17 kB · `audit:dead` **979 / 835 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | pas d'action sur une tâche depuis la mission · `progress` reste saisi (il peut contredire les tâches faites) · dépliage non mémorisé · aucune mise en avant des tâches en retard. |

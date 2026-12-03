@@ -114,7 +114,9 @@ describe("P127 > l'écran câble le rattachement (garde de source)", () => {
   });
 
   it("la mission compte ses tâches et la tâche nomme sa mission", () => {
-    expect(page).toContain("tachesDeMission(tasks, m.id).length");
+    // P168 — le compte passe désormais par le résumé, qui décrit aussi les tâches.
+    expect(page).toContain("tachesDeMission(tasks, m.id)");
+    expect(page).toContain("resumeTachesDeMission(sesTaches)");
     expect(page).toContain("missionDeTache(t.missionId, missions)");
   });
 });

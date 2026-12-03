@@ -186,17 +186,39 @@ describe("P150 — l'écran (gardes de source)", () => {
   });
 });
 
-describe("P150 — démonstration", () => {
-  it("aucune ligne de la démo n'est partielle : le comportement des dossiers existants ne bouge pas", () => {
-    const db = seedDatabase();
-    const partielles = db.entries.flatMap((e) => e.lines).filter((l) => (l.letteredAmount ?? 0) > 0);
-    expect(partielles).toEqual([]);
-    const fiches = db.tiers.filter((t) => t.companyId === db.companies[0].id);
-    const entries = db.entries.filter((e) => e.companyId === db.companies[0].id);
-    const now = new Date("2026-11-30T00:00:00Z");
-    const aged = agedBalance(entries, fiches, now);
+describe("P150 — démonstration (le lettrage partiel y est désormais montré, P152)", () => {
+  const db = seedDatabase();
+  const entries = db.entries.filter((e) => e.companyId === db.companies[0].id);
+  const fiches = db.tiers.filter((t) => t.companyId === db.companies[0].id);
+  const now = new Date("2026-11-30T00:00:00Z");
+
+  it("la démo porte un lettrage partiel déclaré : deux lignes, un code, un montant", () => {
+    const partielles = entries.flatMap((e) => e.lines).filter((l) => (l.letteredAmount ?? 0) > 0);
+    expect(partielles).toHaveLength(2);
+    expect(new Set(partielles.map((l) => l.letter))).toEqual(new Set(["P"]));
+    expect(partielles.map((l) => l.letteredAmount)).toEqual([300_000, 300_000]);
+  });
+
+  it("la paire partielle ne déplace pas d'un franc les encours de la démo", () => {
+    // Contrôle par différence : le même dossier, lettrage retiré, doit donner le
+    // même total d'encours — une paire équilibrée ne change rien.
+    const sansLettrage = entries.map((e) => ({
+      ...e,
+      lines: e.lines.map((l) => ({ ...l, letter: null, letteredAmount: null })),
+    }));
+    const avecChiffres = agedBalance(entries, fiches, now).reduce((s, r) => s + r.total, 0);
+    const sansChiffres = agedBalance(sansLettrage, fiches, now).reduce((s, r) => s + r.total, 0);
+    expect(avecChiffres).toBe(sansChiffres);
+    // …et l'invariant P149 tient toujours sur la démo lettrée.
     const eche = echeancier(entries, fiches, now);
-    const total = aged.reduce((s, r) => s + r.total, 0);
-    expect(eche.reduce((s, e) => s + e.amount, 0)).toBe(total);
+    expect(eche.reduce((s, e) => s + e.amount, 0)).toBe(avecChiffres);
+  });
+
+  it("le reste du lettrage partiel est visible dans les encours", () => {
+    // 590 000 lettrés à 300 000 : la ligne garde 290 000 ouverts, que la
+    // compensation du même tiers éteint avec le règlement resté ouvert.
+    const aged = agedBalance(entries, fiches, now);
+    const fournisseur = aged.find((r) => r.tier.id === "tier-fourn-1");
+    expect(fournisseur?.total ?? 0).toBe(0);
   });
 });

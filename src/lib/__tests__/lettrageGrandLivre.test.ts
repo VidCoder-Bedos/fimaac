@@ -100,18 +100,19 @@ describe("P151 — l'écran (gardes de source)", () => {
 });
 
 describe("P151 — démonstration et compatibilité", () => {
-  it("le dossier démo ne contient aucune ligne lettrée — la colonne y restera vide", () => {
-    // Constat mesuré, pas une qualité : la démo n'a jamais été lettrée. Le test
-    // fige le fait pour qu'un futur lot qui sèmerait un lettrage le voie.
+  it("le dossier démo porte un lettrage entier et un partiel (P152), lisibles au grand livre", () => {
     const db = seedDatabase();
     const entrees = db.entries.filter((e) => e.companyId === db.companies[0].id);
-    const lettrees = entrees.flatMap((e) => e.lines).filter((l) => l.letter);
-    expect(lettrees).toEqual([]);
-    // Et donc aucun mouvement de grand livre ne porte de lettre.
-    const mouvementes = new Set(entrees.flatMap((e) => (e.status === "validated" ? e.lines.map((l) => l.accountId) : [])));
-    for (const code of mouvementes) {
-      expect(mouvementsDuCompte(entrees, code).every((m) => m.lettre === null)).toBe(true);
-    }
+    const client = mouvementsDuCompte(entrees, "4111");
+    const fournisseur = mouvementsDuCompte(entrees, "4011");
+    // « A » : la vente et son encaissement, lettrés en entier.
+    expect(client.filter((m) => m.lettre === "A" && m.lettrePartielle === null)).toHaveLength(2);
+    // « P » : 300 000 sur 590 000, des deux côtés — la colonne le dit.
+    const partiels = fournisseur.filter((m) => m.lettrePartielle !== null);
+    expect(partiels).toHaveLength(2);
+    expect(partiels.map((m) => m.lettrePartielle)).toEqual([300_000, 300_000]);
+    const csv = csvGrandLivre(fournisseur);
+    expect(csv).toContain('"P (300000/590000)"');
   });
 
   it("l'export de sélection, lui, ne change pas : cinq colonnes, ni solde ni lettrage", () => {

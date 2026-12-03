@@ -58,6 +58,7 @@ const ACTIONS: Record<string, string> = {
   GEN_TVA: "Génération de la déclaration de TVA",
   IMPORT_ENTRIES: "Import d'écritures",
   LETTER: "Lettrage",
+  MISSION_PROGRESS: "Progression d'une mission",
   LINK_DOC: "Rattachement d'une pièce",
   OCR_DOC: "Lecture d'une pièce par OCR",
   OCR_FIELD_MANUAL: "Correction manuelle d'un champ lu",
@@ -116,6 +117,8 @@ const ENTITES: Record<string, string> = {
   JournalEntryLine: "Ligne d'écriture",
   LiasseSeal: "Scellement de liasse",
   ManualNote: "Note",
+  // Le code est déjà le mot français : le libellé ne peut pas en différer.
+  Mission: "Mission",
   Organization: "Organisation",
   Payslip: "Bulletin de paie",
   PlatformAnnouncement: "Annonce de la plateforme",

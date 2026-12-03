@@ -12,7 +12,7 @@ import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from ".
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
 import { resumerDelettrage, resumerLettrage } from "./lettrageTrace";
-import { texteRattachement, verifierRattachementTache } from "./rattachementTache";
+import { bornerProgression, texteRattachement, verifierRattachementTache } from "./rattachementTache";
 import { motifRefusSuppression, planifierSuppression } from "./suppressionTiers";
 import { movementsByAccount } from "./accounting";
 import { hashPassword, verifyPassword } from "./hash";
@@ -1216,6 +1216,32 @@ export function setTaskMission(taskId: string, missionId: string | null): { ok: 
     t.missionId = verdict.missionId;
     const mission = verdict.missionId ? etat.missions.find((m) => m.id === verdict.missionId) ?? null : null;
     audit(etat, currentUserId() || "", currentOrgId() || "", "AFFECT_TASK_MISSION", "Task", taskId, texteRattachement(mission));
+  });
+  return { ok: true };
+}
+
+/**
+ * P170 — la progression d'une mission se change d'un geste, et ce geste est
+ * borné.
+ *
+ * La P169 constatait l'écart entre la progression déclarée et les tâches faites
+ * sans offrir de quoi le résoudre : aucune action n'écrivait `progress`. Ici la
+ * valeur est bornée à 0–100, l'écriture est tracée (`MISSION_PROGRESS`, avec
+ * l'avant et l'après), et un geste qui ne change rien ne trace rien.
+ */
+export function setMissionProgress(missionId: string, valeur: number): { ok: boolean; error?: string } {
+  const s = getDB();
+  const mission = s.missions.find((m) => m.id === missionId);
+  if (!mission) return { ok: false, error: `Mission inconnue : ${missionId}.` };
+  const bornee = bornerProgression(valeur);
+  if (bornee === null) return { ok: false, error: `Progression illisible : ${String(valeur)}.` };
+  if (mission.progress === bornee) return { ok: true };
+  mutate((etat) => {
+    const m = etat.missions.find((x) => x.id === missionId);
+    if (!m) return;
+    const avant = m.progress;
+    m.progress = bornee;
+    audit(etat, currentUserId() || "", currentOrgId() || "", "MISSION_PROGRESS", "Mission", missionId, `Progression ${avant} % → ${bornee} %`);
   });
   return { ok: true };
 }

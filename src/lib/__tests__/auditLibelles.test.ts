@@ -68,9 +68,13 @@ describe("P162 — le journal d'audit parle la langue du dossier", () => {
   });
 
   it("chaque entité désignée par le code a un libellé", () => {
+    // P170 — « Mission » est déjà le mot français : son libellé **est** son code,
+    // et c'est la seule exception admise (toute autre égalité est un code brut).
+    const DEJA_FRANCAIS = new Set(["Mission"]);
     const entites = entitesEcrites();
     expect(entites.length).toBeGreaterThan(15);
-    expect(entites.filter((e) => libelleEntiteAudit(e) === e)).toEqual([]);
+    expect(entites.filter((e) => libelleEntiteAudit(e) === e && !DEJA_FRANCAIS.has(e))).toEqual([]);
+    expect(libelleEntiteAudit("Mission")).toBe("Mission");
   });
 
   it("le dossier de démonstration n'affiche plus un seul code machine", () => {

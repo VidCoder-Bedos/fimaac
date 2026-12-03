@@ -1539,3 +1539,13 @@
 | Mesures | `?q=` absent/vide/espaces → `""` · `"  ciment portland  "` → `"ciment portland"` · 120 caractères → 80 · écrire dans `?onglet=tiers` → `?onglet=tiers&q=ciment` · écrire vide → paramètre retiré · `?q=ciment` + `"   "` → `""` · `"R&D = 50 %"` → `?…&q=R%26D+%3D+50+%25` relu identique · clé libre `ville`/`Lomé` · garde en échec : `useState("")` + `maxLength` retirés → **2 rouges**, bornes retirées → **4 rouges** ; restauré → 13/13. |
 | Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1472/1472** (136 fichiers) · build 12,29 s / 2 594,60 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (941 exports, 104 de test seul) · `audit:aria` **0** (242 contrôles, 298 boutons). |
 | Reste | les autres écrans gardent leurs recherches locales · `TEXTE_MAX` non paramétrable · aucune normalisation (accents/casse) dans l'adresse. |
+
+## P142 — Le plan comptable se coche (PR #158)
+| Point | Détail |
+|---|---|
+| Symptôme | Dernier grand tableau de Comptabilité sans sélection (après journal P96, balance P123, tiers P139) : « donne-moi les comptes de trésorerie avec leur sens » demandait de recopier à la main. Le piège propre au plan : une sélection naïve prendrait `accounts`, donc des comptes **repliés**, invisibles. |
+| Décision | **Ce qui est replié n'est pas sélectionnable, et le seul lot honnête est un export** : un compte ne se valide pas, ne se rejette pas, ne se supprime pas. La barre dit ce que l'export emporte — imputables, titres, classes. |
+| Livré | `src/lib/selectionComptes.ts` (nouveau, pur : `resumeSelectionComptes`, `csvComptes` ; type interne) · `src/pages/Accounting.tsx` (case d'en-tête indéterminée, case par compte nommée, barre, export, Échap) · `src/lib/__tests__/selectionComptes.test.ts` (17 tests). |
+| Mesures | 4 cochés dont 3 affichés → `total 4 · affichés 3`, 2 imputables, 1 titre, classes `[4, 6]` triées quel que soit l'ordre reçu · cochée mais repliée → `affiches: 0`, `classes: []` · tout replié → `comptesAffiches` vide (pas de « tout cocher » invisible) · CSV `"401";"Fournisseurs";"4";"Crédit";"Non"`, guillemets échappés, liste vide = en-tête · démo : classe 4 = une ligne par compte · garde en échec : gardes de source → **3 rouges**, module pur (visibles ignorés, classes non triées) → **4 rouges** ; restauré → 17/17. |
+| Vérifications | `tsc --noEmit` 0 erreur · `vitest` **1489/1489** (137 fichiers) · build 13,06 s / 2 597,26 kB · `check:conflicts` propre · `audit:dead` **0 mort, 0 interne** (943 exports, 104 de test seul) · `audit:aria` **0** (244 contrôles, 300 boutons). |
+| Reste | grand livre sans sélection · sélection non publiée pour la palette · aucune action autre que l'export · sélection perdue au rechargement (hors URL). |

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #179.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #180.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -168,6 +168,7 @@
 | P161 | **Un relevé dit d'où il part et ce qu'il totalise** : l'export du grand livre portait les mouvements sans ouverture ni totaux ; il ouvre désormais sur un « Solde d'ouverture » **déduit** du premier mouvement et ferme sur « Totaux (N mouvements) », débit, crédit, solde final et sens — la sélection cochée reste sans solde | #177 |
 | P162 | **Le journal d'audit parle la langue du dossier** : l'écran affichait `LETTER` sur `JournalEntryLine`, recopiait le code en minuscules dans le fil d'activité et nommait son tableau « Country packs disponibles » ; les 70 actions et 25 entités émises par le code ont un libellé français, un code inconnu s'affiche tel quel, et la recherche porte sur ce que l'écran montre | #178 |
 | P163 | **La démonstration montre aussi un délettrage** : elle ne montrait que des lettrages qui restaient posés ; une paire équilibrée (loyer/ règlement 250 000 sur `4011`) est lettrée le 20 janvier puis délettrée le 27, avec ses deux traces nommées, et les lignes redeviennent à lettrer | #179 |
+| P164 | **La chaîne de vérification tourne sur chaque PR** : `npm run verify` existait et échouait sur ce qu'elle dénonce, mais aucune CI ne la lançait ; un workflow GitHub lance `npm ci` puis `npm run verify` sur chaque pull request et sur `main`, et une garde de test échoue si une étape disparaît de `verify`, si le workflow cesse de l'appeler ou si la majeure de Node diverge | #180 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -488,7 +489,7 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
 
 > Les trois audits (`audit:dead`, `audit:aria`, `audit:tables`) sont **branchés**
 > dans `npm run verify` et **échouent** sur ce qu'ils dénoncent depuis la P155.
-> Reste : aucune CI ne lance `verify` sur une PR.
+
 
 18. ~~**Numérotation des pièces**~~ — **fait (PR #20)** : séquence reprise après
     le maximum du journal, unicité vérifiée, extournes exclues, contrôle

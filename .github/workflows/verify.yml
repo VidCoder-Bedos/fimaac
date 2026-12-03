@@ -1,0 +1,30 @@
+# P164 — la chaîne de vérification tourne sur chaque PR.
+#
+# `npm run verify` existe depuis la P155 et échoue sur ce qu'elle dénonce
+# (conflits, tsc, trois audits, tests, build) — mais rien ne la lançait sur une
+# pull request : une PR pouvait être verte sans que rien n'ait été vérifié.
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: npm run verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer les dépendances
+        run: npm ci
+      - name: Conflits, types, audits, tests, build
+        run: npm run verify

@@ -41,3 +41,41 @@ export function tachesDeMission(tasks: readonly Task[], missionId: string): Task
   if (!missionId) return [];
   return tasks.filter((t) => t.missionId === missionId);
 }
+
+/**
+ * P167 — le rattachement se vérifie aussi **après coup**.
+ *
+ * Défaut mesuré : `addTask` écrivait `missionId` (P127) et les trois tâches de la
+ * démonstration en portent une — mais **aucune action ne permettait de la
+ * changer**. Une tâche créée sans mission restait sans mission pour toujours ;
+ * une tâche rattachée au mauvais dossier ne pouvait pas être détachée sans la
+ * supprimer. Le champ était écrit une fois, à la création, et jamais relu.
+ *
+ * Ici la règle est la même qu'à la création (P127), appliquée au geste inverse
+ * et au changement : on ne rattache pas une tâche à la mission d'un autre
+ * dossier, et on peut toujours **détacher**.
+ */
+type ResultatRattachement = { ok: true; missionId: string | null } | { ok: false; error: string };
+
+export function verifierRattachementTache(
+  tache: Pick<Task, "companyId">,
+  missions: readonly Mission[],
+  missionId: string | null,
+): ResultatRattachement {
+  // Détacher est toujours permis : c'est le geste qui répare.
+  if (missionId === null || missionId === "") return { ok: true, missionId: null };
+  if (!tache.companyId) {
+    return { ok: false, error: "Une tâche de cabinet n'a pas de mission de dossier : choisissez d'abord son dossier." };
+  }
+  const mission = missions.find((m) => m.id === missionId);
+  if (!mission) return { ok: false, error: `Mission inconnue : ${missionId}.` };
+  if (mission.companyId !== tache.companyId) {
+    return { ok: false, error: `La mission « ${mission.title} » n'appartient pas au dossier de la tâche.` };
+  }
+  return { ok: true, missionId: mission.id };
+}
+
+/** La phrase d'audit d'un rattachement : ce qui a changé, en clair. */
+export function texteRattachement(mission: Mission | null): string {
+  return mission ? `Tâche rattachée à la mission « ${mission.title} »` : "Tâche détachée de sa mission";
+}

@@ -15,6 +15,7 @@
 const ACTIONS: Record<string, string> = {
   ACTIVATE_TEMPLATE: "Activation d'un modèle d'écriture",
   ADD_HOLIDAY: "Ajout d'un jour férié",
+  AFFECT_TASK_MISSION: "Rattachement d'une tâche à une mission",
   AFFECT_TIER: "Affectation d'un tiers",
   AFFECT_TIER_MASSE: "Affectation de tiers en masse",
   ANNOUNCEMENT: "Annonce publiée",
@@ -123,6 +124,7 @@ const ENTITES: Record<string, string> = {
   TaxAdjustment: "Ajustement fiscal",
   TaxPaymentRequest: "Demande de paiement de taxe",
   TaxRule: "Règle fiscale",
+  Task: "Tâche",
   ThirdParty: "Tiers",
   User: "Utilisateur",
 };

@@ -1857,3 +1857,14 @@
 | Gardes | idempotence retirée + bouton débranché → **2 rouges** · restauré → 8/8. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1731/1731** (160 fichiers) · `npm run verify` vert · build 12,70 s / 2 631,76 kB · `audit:dead` **982 / 838 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | seule l'alignement est offert à l'écran (pas de saisie libre) · une tâche « en cours » ne pèse rien dans la cible · la trace ne dit pas la raison · `Mission` est la première entité dont le libellé **est** le code (exception nommée dans la garde P162). |
+
+## P171 — Une tâche en retard se voit (PR #187)
+| Point | Détail |
+|---|---|
+| Symptôme | Chaque tâche porte une `dueDate` et **rien** ne la comparait à aujourd'hui : les trois tâches de la démonstration (2026-02-20, 2026-03-30, 2026-02-18) sont échues au 3 décembre 2026 et aucune n'est terminée — ni badge, ni compteur, ni ordre ne le signalait. |
+| Décision | **Une échéance dépassée se dit là où la tâche se lit.** Retard jugé sur la date (aujourd'hui **en paramètre**, aucune horloge cachée), une tâche faite ou sans échéance n'est jamais en retard, le jour même ne l'est pas encore ; badge « En retard » dans la liste **et** dans le dépliage de mission ; compteur « 3 tâches en retard au 03/12/2026 » sous le titre. |
+| Livré | `src/lib/rattachementTache.ts` (`tacheEnRetard`, `phraseRetard` ; `tachesEnRetard` et `jourEnClair` **internes**) · `src/pages/Missions.tsx` · `src/lib/__tests__/retardTache.test.ts` (4 tests). |
+| Mesures | démonstration : **3** tâches, **3** en retard, « 3 tâches en retard au 03/12/2026 » · singulier « 1 tâche… » · terminée / sans échéance / jour même / future → jamais en retard · date non formatée écrite telle quelle · deux badges dans la page (liste + dépliage). |
+| Gardes | tâche faite comptée en retard + compteur supprimé → **3 rouges** · restauré → 4/4. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1735/1735** (161 fichiers) · `npm run verify` vert · build 13,58 s / 2 632,48 kB · `audit:dead` **984 / 840 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | retard non **trié** · aucun geste de **report** d'échéance · démonstration en retard partout (3/3) · retard non tracé ni alerté. |

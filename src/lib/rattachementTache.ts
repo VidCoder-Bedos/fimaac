@@ -147,3 +147,37 @@ export function bornerProgression(valeur: number | null | undefined): number | n
   if (typeof valeur !== "number" || !Number.isFinite(valeur)) return null;
   return Math.min(100, Math.max(0, Math.round(valeur)));
 }
+
+/**
+ * P171 — une tâche en retard se voit.
+ *
+ * Défaut mesuré : les trois tâches de la démonstration sont échues (20 février,
+ * 30 mars et 18 février 2026) et aucune n'est terminée ; rien, à l'écran, ne le
+ * disait — ni badge, ni compteur, ni ordre. Une échéance qui a passé sans un mot
+ * est une échéance décorative.
+ *
+ * Le retard se juge sur la **date** (aujourd'hui est passé, paramètre) :
+ * une tâche faite n'est jamais en retard, une tâche sans échéance non plus, et
+ * le jour même de l'échéance n'est pas encore un retard.
+ */
+export function tacheEnRetard(tache: Pick<Task, "dueDate" | "status">, aujourdhui: string): boolean {
+  if (tache.status === "done") return false;
+  if (!tache.dueDate) return false;
+  return tache.dueDate < aujourdhui;
+}
+
+function tachesEnRetard(taches: readonly Task[], aujourdhui: string): Task[] {
+  return taches.filter((t) => tacheEnRetard(t, aujourdhui));
+}
+
+/** Le jour en clair, sans dépendre d'un formatage de fuseau : `2026-12-03` → `03/12/2026`. */
+function jourEnClair(jour: string): string {
+  const [a, m, j] = jour.split("-");
+  return a && m && j ? `${j}/${m}/${a}` : jour;
+}
+
+export function phraseRetard(taches: readonly Task[], aujourdhui: string): string | null {
+  const retard = tachesEnRetard(taches, aujourdhui).length;
+  if (retard === 0) return null;
+  return `${retard} tâche${retard > 1 ? "s" : ""} en retard au ${jourEnClair(aujourdhui)}`;
+}

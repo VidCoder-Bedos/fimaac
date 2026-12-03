@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LIBELLES_TRANCHES, echeanceDuTiers, joursDeRetard, trancheAge } from "../ageBalance";
+import { echeanceDuTiers, joursDeRetard, libellesTranches, trancheAge } from "../ageBalance";
 import { joursEcheance } from "../conditionsPaiement";
 import { agedBalance } from "../ledger";
 import type { JournalEntry, ThirdParty } from "../types";
@@ -106,9 +106,9 @@ describe("P132 > l'âge se compte à partir de l'échéance", () => {
   });
 
   it("cinq tranches, la première s'appelle « Non échu »", () => {
-    expect(LIBELLES_TRANCHES).toHaveLength(5);
-    expect(LIBELLES_TRANCHES[0]).toBe("Non échu");
-    expect(LIBELLES_TRANCHES[4]).toBe("+90 j");
+    expect(libellesTranches()).toHaveLength(5);
+    expect(libellesTranches()[0]).toBe("Non échu");
+    expect(libellesTranches()[4]).toBe("+90 j");
   });
 });
 
@@ -150,8 +150,10 @@ describe("P132 > l'écran et l'export suivent les cinq tranches (garde de source
   const page = lire("src/pages/Financials.tsx");
 
   it("l'export écrit les cinq tranches depuis la même liste", () => {
-    expect(ledger).toContain('const header = ["Tiers", "Type", ...LIBELLES_TRANCHES, "Total"];');
-    expect(ledger).toContain("...r.tranches,");
+    // P143 — l'en-tête suit la grille **utilisée** (libellesTranches(seuils)),
+    // plus une liste figée.
+    expect(ledger).toContain('const header = ["Tiers", "Type", ...libellesTranches(seuils), "Total"];');
+    expect(ledger).toContain("[...r.tranches, r.total]");
   });
 
   it("la balance âgée passe par l'échéance du tiers", () => {
@@ -160,6 +162,9 @@ describe("P132 > l'écran et l'export suivent les cinq tranches (garde de source
   });
 
   it("le tableau affiche « Non échu » en première colonne", () => {
-    expect(page).toContain("{LIBELLES_TRANCHES.map((l) => <th key={l} className=\"px-3 py-2 text-right\">{l}</th>)}");
+    // P143 — les colonnes viennent de la grille choisie, dont la première est
+    // toujours « Non échu ».
+    expect(page).toContain("{libellesTranchesAffiches.map((l) => <th key={l} className=\"px-3 py-2 text-right\">{l}</th>)}");
+    expect(libellesTranches()[0]).toBe("Non échu");
   });
 });

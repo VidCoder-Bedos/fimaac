@@ -1,6 +1,6 @@
 import type { JournalEntry, Account, ThirdParty, AuditLog } from "./types";
 import { accountSituation } from "./accounting";
-import { LIBELLES_TRANCHES, echeanceDuTiers, joursDeRetard, trancheAge } from "./ageBalance";
+import { echeanceDuTiers, joursDeRetard, libellesTranches, trancheAge, SEUILS_AGE, type SeuilsAge } from "./ageBalance";
 import { compenserOuverts } from "./compensationOuverts";
 import { buildFec, fecFileName, type FecScope } from "./fec";
 
@@ -26,7 +26,7 @@ export function auxiliaryLedger(entries: JournalEntry[], journals: { id: string;
  */
 interface AgedRow { tier: ThirdParty; total: number; tranches: number[]; open: { date: string; due: string; solde: number; days: number }[] }
 
-export function agedBalance(entries: JournalEntry[], tiers: ThirdParty[], now = new Date()): AgedRow[] {
+export function agedBalance(entries: JournalEntry[], tiers: ThirdParty[], now = new Date(), seuils: SeuilsAge = SEUILS_AGE): AgedRow[] {
   return tiers.map((t) => {
     const open: { date: string; due: string; solde: number; days: number }[] = [];
     for (const e of entries) {
@@ -42,8 +42,8 @@ export function agedBalance(entries: JournalEntry[], tiers: ThirdParty[], now = 
     // qui reste vraiment ouvert vieillit, à l'échéance de sa propre pièce.
     const restes = compenserOuverts(open.map((o) => ({ date: o.date, due: o.due, montant: o.solde })))
       .map((r) => ({ date: r.date, due: r.due, solde: r.montant, days: joursDeRetard(r.due, now) }));
-    const tranches = LIBELLES_TRANCHES.map(() => 0);
-    for (const o of restes) tranches[trancheAge(o.days)] += o.solde;
+    const tranches = libellesTranches(seuils).map(() => 0);
+    for (const o of restes) tranches[trancheAge(o.days, seuils)] += o.solde;
     return { tier: t, total: restes.reduce((s, o) => s + o.solde, 0), tranches, open: restes };
   }).filter((r) => r.total !== 0);
 }
@@ -105,12 +105,30 @@ export function exportFEC(
   return report;
 }
 
-export function exportAgedCSV(rows: AgedRow[], name: string) {
-  const header = ["Tiers", "Type", ...LIBELLES_TRANCHES, "Total"];
-  const body = rows.map((r) => [r.tier.name, r.tier.type === "customer" ? "Client" : "Fournisseur", ...r.tranches, r.total]);
-  const csv = [header, ...body].map((r) => r.map((c) => `"${fc(Number(c))}"`).join(";")).join("\n");
-  dl(name, "\uFEFF" + csv, "text/csv;charset=utf-8");
+/**
+ * P143 — le contenu CSV de la balance âgée, séparé du téléchargement : l'en-tête
+ * doit dire **la grille réellement utilisée**, pas un libellé figé.
+ */
+export function csvAged(rows: AgedRow[], seuils: SeuilsAge = SEUILS_AGE): string {
+  const header = ["Tiers", "Type", ...libellesTranches(seuils), "Total"];
+  // Défaut mesuré de l'export : **chaque** cellule passait par `fc(Number(c))`,
+  // donc le nom du tiers et l'en-tête sortaient en « 0 ». Le nom reste du texte,
+  // les colonnes de montants sont formatées.
+  const texte = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const headerCsv = header.map(texte).join(";");
+  const body = rows.map((r) => {
+    const nom = texte(r.tier.name);
+    const type = texte(r.tier.type === "customer" ? "Client" : "Fournisseur");
+    const montants = [...r.tranches, r.total].map((n) => `"${fc(n)}"`).join(";");
+    return `${nom};${type};${montants}`;
+  });
+  return [headerCsv, ...body].join("\n");
 }
+
+export function exportAgedCSV(rows: AgedRow[], name: string, seuils: SeuilsAge = SEUILS_AGE) {
+  dl(name, "\uFEFF" + csvAged(rows, seuils), "text/csv;charset=utf-8");
+}
+
 
 export function exportEcheancierCSV(rows: Echeance[], name: string) {
   const header = ["Type", "Tiers", "Pièce", "Libellé", "Date", "Échéance", "Montant", "Retard"];

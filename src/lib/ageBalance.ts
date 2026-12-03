@@ -14,8 +14,38 @@
  */
 import { joursEcheance } from "./conditionsPaiement";
 
-/** Les tranches, dans l'ordre d'affichage. L'index 0 est le **non échu**. */
-export const LIBELLES_TRANCHES = ["Non échu", "0-30 j", "31-60 j", "61-90 j", "+90 j"] as const;
+/**
+ * P143 — les tranches se règlent : trois **bornes** suffisent à décrire la
+ * grille (non échu, borne 1, borne 2, borne 3, au-delà). Aucun écran ne fige
+ * plus une liste de libellés : `libellesTranches()` les rend pour la grille
+ * demandée, et `SEUILS_AGE` est la grille par défaut de toutes les fonctions.
+ */
+export type SeuilsAge = readonly [number, number, number];
+
+/** Grille par défaut : 30 / 60 / 90 jours de retard. */
+export const SEUILS_AGE: SeuilsAge = [30, 60, 90];
+
+/** Les grilles proposées à l'écran — trois usages réels, pas un champ libre. */
+export const TRANCHES_AGE = [
+  { id: "30-60-90", seuils: [30, 60, 90] as SeuilsAge, label: "30 / 60 / 90 j" },
+  { id: "15-30-45", seuils: [15, 30, 45] as SeuilsAge, label: "15 / 30 / 45 j (relances rapprochées)" },
+  { id: "45-90-180", seuils: [45, 90, 180] as SeuilsAge, label: "45 / 90 / 180 j (long terme)" },
+] as const;
+
+/** Les bornes d'une grille, d'après son identifiant ; inconnu = défaut. */
+export function seuilsTranches(id: string): SeuilsAge {
+  return TRANCHES_AGE.find((t) => t.id === id)?.seuils ?? SEUILS_AGE;
+}
+
+/**
+ * Les libellés d'une grille. Les bornes sont **incluses en haut** de tranche :
+ * avec 30/60/90, un retard de 30 jours est en « 0-30 j », 31 en « 31-60 j ».
+ */
+export function libellesTranches(seuils: SeuilsAge = SEUILS_AGE): string[] {
+  const [a, b, c] = seuils;
+  return ["Non échu", `0-${a} j`, `${a + 1}-${b} j`, `${b + 1}-${c} j`, `+${c} j`];
+}
+
 
 /** Date d'échéance d'une pièce : date ISO + nombre de jours de conditions (interne). */
 function echeanceDe(iso: string, jours: number): string {
@@ -33,11 +63,11 @@ export function joursDeRetard(echeance: string, now: Date = new Date()): number 
  * L'index de la tranche d'un retard : `-1` (pas échu) → 0, puis 0-30 → 1,
  * 31-60 → 2, 61-90 → 3, au-delà → 4. Bornes incluses en haut de tranche.
  */
-export function trancheAge(retard: number): number {
+export function trancheAge(retard: number, seuils: SeuilsAge = SEUILS_AGE): number {
   if (retard < 0) return 0;
-  if (retard <= 30) return 1;
-  if (retard <= 60) return 2;
-  if (retard <= 90) return 3;
+  if (retard <= seuils[0]) return 1;
+  if (retard <= seuils[1]) return 2;
+  if (retard <= seuils[2]) return 3;
   return 4;
 }
 

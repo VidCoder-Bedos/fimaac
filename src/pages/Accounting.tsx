@@ -576,8 +576,8 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
               <p className="text-xs text-rose-700">Aucune pièce importable.</p>
             ) : (
               <div className="max-h-40 overflow-y-auto">
-                <table className="w-full text-xs">
-                  <thead><tr className="text-left text-slate-500"><th className="py-1">Pièce</th><th className="py-1">Date</th><th className="py-1">Journal</th><th className="py-1 text-right">Lignes</th><th className="py-1 text-right">Débit</th><th className="py-1 text-right">Crédit</th><th className="py-1 text-right">Écart</th></tr></thead>
+                <table className="w-full text-xs" aria-label="Aperçu des écritures importées">
+                  <thead><tr className="text-left text-slate-500"><th scope="col" className="py-1">Pièce</th><th scope="col" className="py-1">Date</th><th scope="col" className="py-1">Journal</th><th scope="col" className="py-1 text-right">Lignes</th><th scope="col" className="py-1 text-right">Débit</th><th scope="col" className="py-1 text-right">Crédit</th><th scope="col" className="py-1 text-right">Écart</th></tr></thead>
                   <tbody>{preview.entries.map((e) => {
                     const d = e.lines.reduce((s, l) => s + l.debit, 0);
                     const c = e.lines.reduce((s, l) => s + l.credit, 0);
@@ -628,9 +628,9 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
         next={missingFor("ecritures", db, companyId) ?? undefined}
       /> : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm" aria-label="Journal — écritures affichées">
             <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <th className="px-3 py-2">
+              <th scope="col" className="px-3 py-2">
                 <input
                   ref={enteteRef}
                   type="checkbox"
@@ -642,12 +642,12 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
               </th>
               <SortableTh label="N°" sortKey="number" state={sort} onToggle={setSort} />
               <SortableTh label="Date" sortKey="date" state={sort} onToggle={setSort} />
-              <th className="px-3 py-2">Jnl</th>
+              <th scope="col" className="px-3 py-2">Jnl</th>
               <SortableTh label="Libellé" sortKey="label" state={sort} onToggle={setSort} />
               <SortableTh label="Montant" sortKey="amount" state={sort} onToggle={setSort} align="right" />
-              <th className="px-3 py-2">Pièces</th>
+              <th scope="col" className="px-3 py-2">Pièces</th>
               <SortableTh label="Statut" sortKey="status" state={sort} onToggle={setSort} />
-              <th className="px-3 py-2 text-right">Actions</th>
+              <th scope="col" className="px-3 py-2 text-right">Actions</th>
             </tr></thead>
             <tbody>
               {sorted.map((e) => {
@@ -717,8 +717,8 @@ function EntriesView({ entries, accounts, documents, companyId, onEdit, onAttach
                             </div>
                           )}
                           <div className="overflow-hidden rounded-lg border border-slate-100 bg-white">
-                            <table className="w-full text-xs">
-                              <thead><tr className="bg-slate-50 text-slate-500"><th className="px-3 py-1.5 text-left">Compte</th><th className="px-3 py-1.5 text-left">Libellé</th><th className="px-3 py-1.5 text-right">Débit</th><th className="px-3 py-1.5 text-right">Crédit</th></tr></thead>
+                            <table className="w-full text-xs" aria-label="Écritures à contre-passer">
+                              <thead><tr className="bg-slate-50 text-slate-500"><th scope="col" className="px-3 py-1.5 text-left">Compte</th><th scope="col" className="px-3 py-1.5 text-left">Libellé</th><th scope="col" className="px-3 py-1.5 text-right">Débit</th><th scope="col" className="px-3 py-1.5 text-right">Crédit</th></tr></thead>
                               <tbody>
                                 {e.lines.map((l) => {
                                   const acc = accounts.find((a) => a.code === l.accountId);
@@ -766,8 +766,8 @@ function ClosingView({ companyId, years, periods, entries }: { companyId: string
       )}
       <div className="mb-4 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Une période clôturée interdit toute saisie ou validation sur ce mois.</div>
       <ExerciceCloture years={years} periods={periods} entries={entries} />
-      <div className="overflow-x-auto"><table className="w-full text-sm">
-        <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-3 py-2">Période</th><th className="px-3 py-2 text-right">Écritures</th><th className="px-3 py-2">Statut</th><th className="px-3 py-2 text-right">Action</th></tr></thead>
+      <div className="overflow-x-auto"><table className="w-full text-sm" aria-label="Périodes comptables de l'exercice">
+        <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Période</th><th scope="col" className="px-3 py-2 text-right">Écritures</th><th scope="col" className="px-3 py-2">Statut</th><th scope="col" className="px-3 py-2 text-right">Action</th></tr></thead>
         <tbody>{sorted.map((p) => { const cnt = entries.filter((e) => e.periodId === p.id).length; return (
           <tr key={p.id} className="border-b border-slate-50"><td className="px-3 py-2.5 font-medium text-slate-800">{p.label}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{cnt}</td>
             <td className="px-3 py-2.5">{p.status === "closed" ? <Badge tone="rose"><Lock size={11} /> Clôturée</Badge> : <Badge tone="emerald"><Unlock size={11} /> Ouverte</Badge>}</td>
@@ -908,8 +908,8 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
         <div className="rounded-xl bg-slate-50 px-4 py-2 text-sm"><span className="text-slate-500">Solde non lettré : </span><span className={`font-bold tabular-nums ${solde === 0 ? "text-emerald-700" : "text-rose-700"}`}>{fcfa(solde)}</span></div>
       </div>
       {unlettered.length === 0 ? <EmptyState icon={<Link2 />} title="Tout est lettré sur ce compte 🎉" /> : (
-        <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="px-2 py-2 w-8"></th><th className="px-2 py-2">Date</th><th className="px-2 py-2">N°</th><th className="px-2 py-2">Libellé</th><th className="px-2 py-2 text-right">Débit</th><th className="px-2 py-2 text-right">Crédit</th></tr></thead>
+        <div className="overflow-x-auto"><table className="w-full text-sm" aria-label="Lignes lettrables du compte">
+          <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-2 py-2 w-8"></th><th scope="col" className="px-2 py-2">Date</th><th scope="col" className="px-2 py-2">N°</th><th scope="col" className="px-2 py-2">Libellé</th><th scope="col" className="px-2 py-2 text-right">Débit</th><th scope="col" className="px-2 py-2 text-right">Crédit</th></tr></thead>
           <tbody>{unlettered.map((r) => (
             <tr key={r.line.id} className={`border-b border-slate-50 ${sel.has(k(r.entry.id, r.line.id)) ? "bg-indigo-50/50" : ""}`}>
               <td className="px-2 py-2"><input aria-label={`Sélectionner la ligne ${r.entry.number}`} type="checkbox" checked={sel.has(k(r.entry.id, r.line.id))} onChange={() => toggle(k(r.entry.id, r.line.id))} className="h-4 w-4 rounded" /></td>
@@ -1067,7 +1067,7 @@ function TiersView({ companyId, paysDossier, tiers, entries, journals, onOpen }:
           </div>
         )}
         <div className="overflow-x-auto"><table className="w-full text-sm" aria-label="Plan des tiers — parcourez les lignes avec les flèches, ouvrez la fiche avec Entrée">
-          <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="w-8 px-2 py-2"><input ref={enteteSelRef} type="checkbox" aria-label="Sélectionner tous les tiers affichés" checked={etatEntete === "toutes"} onChange={() => setSel(basculerPage(sel, idsAffiches))} className="h-4 w-4 rounded border-slate-300" /></th><th className="px-3 py-2">Code</th><th className="px-3 py-2">Nom</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">NIF</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th><th className="px-3 py-2 text-right">Actions</th></tr></thead>
+          <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="w-8 px-2 py-2"><input ref={enteteSelRef} type="checkbox" aria-label="Sélectionner tous les tiers affichés" checked={etatEntete === "toutes"} onChange={() => setSel(basculerPage(sel, idsAffiches))} className="h-4 w-4 rounded border-slate-300" /></th><th scope="col" className="px-3 py-2">Code</th><th scope="col" className="px-3 py-2">Nom</th><th scope="col" className="px-3 py-2">Type</th><th scope="col" className="px-3 py-2">NIF</th><th scope="col" className="px-3 py-2 text-right">Débit</th><th scope="col" className="px-3 py-2 text-right">Crédit</th><th scope="col" className="px-3 py-2 text-right">Solde</th><th scope="col" className="px-3 py-2 text-right">Actions</th></tr></thead>
           <tbody>{list.map((t, index) => { const s = accountSituation(entries, t.collective, journals, t.id); return (
             <tr key={t.id} ref={(el) => { lignesTiersRef.current[index] = el; }} tabIndex={index === Math.min(ligneFocus, list.length - 1) ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => parcourirTiers(e, index)} title="Flèches pour parcourir, Entrée pour consulter la fiche" className={`border-b border-slate-50 hover:bg-indigo-50/40 focus:bg-indigo-50/60 focus:outline-none ${sel.has(t.id) ? "bg-indigo-50/30" : ""}`}>
               <td className="px-2 py-2.5"><input type="checkbox" aria-label={`Sélectionner le tiers ${t.name}`} checked={sel.has(t.id)} onChange={() => setSel(basculer(sel, t.id))} onClick={(e) => e.stopPropagation()} className="h-4 w-4 rounded border-slate-300" /></td>
@@ -1232,7 +1232,7 @@ function LedgerView({ entries, accounts, onRetour, onOuvrirEcriture }: { entries
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm" aria-label={`Grand livre du compte ${acc} — parcourez les lignes avec les flèches, ouvrez l'écriture avec Entrée`}>
-            <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th className="w-8 px-2 py-2"><input ref={enteteSelRef} type="checkbox" aria-label="Sélectionner toutes les lignes affichées du grand livre" checked={etatEntete === "toutes"} disabled={lines.length === 0} onChange={() => setSel(basculerPage(sel, idsAffiches))} className="h-4 w-4 rounded border-slate-300" /></th><th className="px-3 py-2">Date</th><th className="px-3 py-2">N°</th><th className="px-3 py-2">Libellé</th><th className="px-3 py-2 text-right">Débit</th><th className="px-3 py-2 text-right">Crédit</th><th className="px-3 py-2 text-right">Solde</th></tr></thead>
+            <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="w-8 px-2 py-2"><input ref={enteteSelRef} type="checkbox" aria-label="Sélectionner toutes les lignes affichées du grand livre" checked={etatEntete === "toutes"} disabled={lines.length === 0} onChange={() => setSel(basculerPage(sel, idsAffiches))} className="h-4 w-4 rounded border-slate-300" /></th><th scope="col" className="px-3 py-2">Date</th><th scope="col" className="px-3 py-2">N°</th><th scope="col" className="px-3 py-2">Libellé</th><th scope="col" className="px-3 py-2 text-right">Débit</th><th scope="col" className="px-3 py-2 text-right">Crédit</th><th scope="col" className="px-3 py-2 text-right">Solde</th></tr></thead>
             <tbody>
               {lines.map((l, index) => <tr key={l.id} ref={(el) => { lignesRef.current[index] = el; }} tabIndex={index === focusCourant ? 0 : -1} onFocus={() => setLigneFocus(index)} onKeyDown={(e) => parcourir(e, index)} title={onOuvrirEcriture ? "Flèches pour parcourir, Entrée pour ouvrir l'écriture" : "Flèches pour parcourir"} className={`border-b border-slate-50 focus:bg-indigo-50/60 focus:outline-none ${sel.has(l.id) ? "bg-indigo-50/30" : ""}`}><td className="px-2 py-2"><input type="checkbox" aria-label={`Sélectionner la ligne ${l.numero} du ${l.date}`} checked={sel.has(l.id)} onChange={() => setSel(basculer(sel, l.id))} onClick={(e) => e.stopPropagation()} className="h-4 w-4 rounded border-slate-300" /></td><td className="px-3 py-2 whitespace-nowrap text-slate-500">{formatDate(l.date)}</td><td className="px-3 py-2 font-mono text-xs text-slate-500">{l.numero}</td><td className="px-3 py-2 text-slate-700">{l.label}</td><td className="px-3 py-2 text-right tabular-nums">{l.debit ? fcfa(l.debit) : "—"}</td><td className="px-3 py-2 text-right tabular-nums">{l.credit ? fcfa(l.credit) : "—"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-700">{fcfa(Math.abs(l.solde))} {l.solde === 0 ? "" : l.solde > 0 ? "D" : "C"}</td></tr>)}
               <tr className="border-t-2 font-bold text-slate-800"><td className="px-3 py-2" colSpan={4}>Totaux ({lines.length} mouvement{lines.length > 1 ? "s" : ""})</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalD)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(totalC)}</td><td className="px-3 py-2 text-right tabular-nums">{fcfa(Math.abs(soldeFin))} {sens === "nul" ? "—" : sens === "debiteur" ? "D" : "C"}</td></tr>
@@ -1404,7 +1404,7 @@ function BalanceView({ entries, accounts, onOpen, onVoirGrandLivre }: { entries:
           <div className="overflow-x-auto">
             <table className="w-full text-sm" aria-label="Balance générale — parcourez les lignes avec les flèches, ouvrez avec Entrée">
               <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
-                <th className="w-8 px-2 py-2">
+                <th scope="col" className="w-8 px-2 py-2">
                   <input
                     ref={enteteSelRef}
                     type="checkbox"
@@ -1705,8 +1705,8 @@ function IncoherencesTiersView({ companyId, entries, tiers }: { companyId: strin
                 })}
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead><tr className="border-b border-slate-100 text-left uppercase text-slate-500"><th className="px-2 py-2">Pièce</th><th className="px-2 py-2">Date</th><th className="px-2 py-2">Libellé</th><th className="px-2 py-2 text-right">Montant</th><th className="px-2 py-2">Tiers</th><th className="px-2 py-2">Motif</th><th className="px-2 py-2 text-right">Réparer</th></tr></thead>
+                <table className="w-full text-xs" aria-label="Écritures au rattachement incohérent">
+                  <thead><tr className="border-b border-slate-100 text-left uppercase text-slate-500"><th scope="col" className="px-2 py-2">Pièce</th><th scope="col" className="px-2 py-2">Date</th><th scope="col" className="px-2 py-2">Libellé</th><th scope="col" className="px-2 py-2 text-right">Montant</th><th scope="col" className="px-2 py-2">Tiers</th><th scope="col" className="px-2 py-2">Motif</th><th scope="col" className="px-2 py-2 text-right">Réparer</th></tr></thead>
                   <tbody>
                     {liste.map((l) => {
                       const cle = `${l.entryId}-${l.lineIndex}`;
@@ -1828,8 +1828,8 @@ function MissingTiersView({ companyId, entries, tiers }: { companyId: string; en
               {selectedTier && <p className="mt-2 text-xs text-slate-500">{describeAssignment(g, selectedTier)} Les lignes déjà rattachées ne seront pas modifiées.</p>}
               {detail === g.accountId && (
                 <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead><tr className="border-b border-slate-100 text-left uppercase text-slate-500"><th className="px-2 py-2">Pièce</th><th className="px-2 py-2">Date</th><th className="px-2 py-2">Libellé</th><th className="px-2 py-2 text-right">Montant</th><th className="px-2 py-2 text-right">Rattacher</th></tr></thead>
+                  <table className="w-full text-xs" aria-label="Écritures sans tiers">
+                    <thead><tr className="border-b border-slate-100 text-left uppercase text-slate-500"><th scope="col" className="px-2 py-2">Pièce</th><th scope="col" className="px-2 py-2">Date</th><th scope="col" className="px-2 py-2">Libellé</th><th scope="col" className="px-2 py-2 text-right">Montant</th><th scope="col" className="px-2 py-2 text-right">Rattacher</th></tr></thead>
                     <tbody>
                       {g.lines.map((l) => (
                         <tr key={`${l.entryId}-${l.lineIndex}`} className="border-b border-slate-50">

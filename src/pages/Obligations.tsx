@@ -328,7 +328,7 @@ export default function Obligations() {
                   <Badge tone="slate">{items.length}</Badge>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-sm" aria-label="Obligations par catégorie">
                     <thead>
                       <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
                         <SortableTh label="Client" sortKey="client" state={sort} onToggle={setSort} />
@@ -501,16 +501,16 @@ export default function Obligations() {
                       <Badge tone="slate">{bucket.items.length}</Badge>
                     </div>
                     <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
+                      <table className="w-full text-sm" aria-label="Échéances des obligations">
                         <thead>
                           <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
-                            <th className="px-3 py-2">Entreprise</th>
-                            <th className="px-3 py-2">Obligation</th>
-                            <th className="px-3 py-2">Organisme</th>
-                            <th className="px-3 py-2">Période</th>
-                            <th className="px-3 py-2 text-right">Échéance</th>
-                            <th className="px-3 py-2">Report</th>
-                            <th className="px-3 py-2 text-center">Statut</th>
+                            <th scope="col" className="px-3 py-2">Entreprise</th>
+                            <th scope="col" className="px-3 py-2">Obligation</th>
+                            <th scope="col" className="px-3 py-2">Organisme</th>
+                            <th scope="col" className="px-3 py-2">Période</th>
+                            <th scope="col" className="px-3 py-2 text-right">Échéance</th>
+                            <th scope="col" className="px-3 py-2">Report</th>
+                            <th scope="col" className="px-3 py-2 text-center">Statut</th>
                           </tr>
                         </thead>
                         <tbody>

@@ -131,8 +131,9 @@ describe("P128 > l'écran câble l'ordre et le solde (garde de source)", () => {
   });
 
   it("la colonne solde existe, et le total porte le solde final", () => {
-    expect(page).toContain("<th className=\"px-3 py-2\">Date</th>");
-    expect(page).toContain("<th className=\"px-3 py-2 text-right\">Solde</th>");
+    // P148 — l'en-tête de colonne déclare sa portée.
+    expect(page).toContain("<th scope=\"col\" className=\"px-3 py-2\">Date</th>");
+    expect(page).toContain("<th scope=\"col\" className=\"px-3 py-2 text-right\">Solde</th>");
     expect(page).toContain("const soldeFin = soldeGrandLivre(lines);");
     expect(page).toContain("sensSolde(soldeFin)");
   });

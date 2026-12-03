@@ -420,7 +420,7 @@ export default function Liasse() {
                   <div className="flex items-start gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{tafire.reason}</div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="w-full text-sm" aria-label="Tableau des flux de trésorerie (TAFIRE)">
                       <tbody>
                         <tr className="border-b border-slate-100"><td className="px-3 py-2.5 font-bold text-slate-800">Trésorerie d'ouverture</td><td className="px-3 py-2.5 text-right font-bold tabular-nums">{fcfa(tafire.tresorerieOuverture)}</td></tr>
                         {tafire.zones.map((z) => (
@@ -493,8 +493,8 @@ export default function Liasse() {
                         </summary>
                         {note.rows.length > 0 && (
                           <div className="overflow-x-auto border-t border-slate-100">
-                            <table className="w-full text-xs">
-                              <thead className="bg-slate-50 text-slate-500"><tr><th className="px-4 py-2 text-left">Réf.</th><th className="px-4 py-2 text-left">Libellé</th><th className="px-4 py-2 text-right">N</th><th className="px-4 py-2 text-right">N-1</th><th className="px-4 py-2 text-right">Variation</th></tr></thead>
+                            <table className="w-full text-xs" aria-label="Notes annexes calculées depuis la balance">
+                              <thead className="bg-slate-50 text-slate-500"><tr><th scope="col" className="px-4 py-2 text-left">Réf.</th><th scope="col" className="px-4 py-2 text-left">Libellé</th><th scope="col" className="px-4 py-2 text-right">N</th><th scope="col" className="px-4 py-2 text-right">N-1</th><th scope="col" className="px-4 py-2 text-right">Variation</th></tr></thead>
                               <tbody>{note.rows.map((r, i) => (
                                 <Fragment key={i}>
                                   <tr className="border-t border-slate-50">
@@ -584,8 +584,8 @@ export default function Liasse() {
                 <div className="rounded-xl border border-slate-100 p-3"><p className="text-xs text-slate-500">Σ Balance N</p><p className="font-bold text-slate-800">D {fcfa(bal6.n.reduce((s, r) => s + r.debit, 0))} / C {fcfa(bal6.n.reduce((s, r) => s + r.credit, 0))}</p></div>
                 <div className="rounded-xl border border-slate-100 p-3"><p className="text-xs text-slate-500">Σ Balance N-1</p><p className="font-bold text-slate-800">D {fcfa(bal6.n1.reduce((s, r) => s + r.debit, 0))} / C {fcfa(bal6.n1.reduce((s, r) => s + r.credit, 0))}</p></div>
               </div>
-              <div className="max-h-72 overflow-auto rounded-xl border border-slate-100"><table className="w-full text-xs">
-                <thead className="sticky top-0 bg-slate-50 text-slate-500"><tr><th className="px-3 py-2 text-left">Compte</th><th className="px-3 py-2 text-left">Libellé</th><th className="px-3 py-2 text-right">SD N</th><th className="px-3 py-2 text-right">SC N</th><th className="px-3 py-2 text-right">SD N-1</th><th className="px-3 py-2 text-right">SC N-1</th></tr></thead>
+              <div className="max-h-72 overflow-auto rounded-xl border border-slate-100"><table className="w-full text-xs" aria-label="Balance 6 colonnes — N et N-1">
+                <thead className="sticky top-0 bg-slate-50 text-slate-500"><tr><th scope="col" className="px-3 py-2 text-left">Compte</th><th scope="col" className="px-3 py-2 text-left">Libellé</th><th scope="col" className="px-3 py-2 text-right">SD N</th><th scope="col" className="px-3 py-2 text-right">SC N</th><th scope="col" className="px-3 py-2 text-right">SD N-1</th><th scope="col" className="px-3 py-2 text-right">SC N-1</th></tr></thead>
                 <tbody>{bal6.n.map((r, i) => (<tr key={i} className="border-t border-slate-50"><td className="px-3 py-1.5 font-mono">{r.code}</td><td className="px-3 py-1.5 text-slate-600">{r.label}</td><td className="px-3 py-1.5 text-right tabular-nums">{r.debit || "—"}</td><td className="px-3 py-1.5 text-right tabular-nums">{r.credit || "—"}</td><td className="px-3 py-1.5 text-right tabular-nums">{bal6.n1[i]?.debit || "—"}</td><td className="px-3 py-1.5 text-right tabular-nums">{bal6.n1[i]?.credit || "—"}</td></tr>))}</tbody>
               </table></div>
               <Button className="mt-4" onClick={onRunChecks}><ShieldCheck size={15} /> Lancer les contrôles de cohérence</Button>
@@ -615,8 +615,8 @@ export default function Liasse() {
                   {/* 5 premiers comptes */}
                   <details className="mt-2">
                     <summary className="cursor-pointer text-[11px] font-semibold text-indigo-600">Aperçu (5 premiers comptes)</summary>
-                    <table className="mt-1 w-full text-[11px]">
-                      <thead className="text-slate-500"><tr><th className="px-1 py-0.5 text-left">Cpte</th><th className="px-1 py-0.5 text-right">Débit</th><th className="px-1 py-0.5 text-right">Crédit</th></tr></thead>
+                    <table className="mt-1 w-full text-[11px]" aria-label="Diagnostic des balances lues par le moteur">
+                      <thead className="text-slate-500"><tr><th scope="col" className="px-1 py-0.5 text-left">Cpte</th><th scope="col" className="px-1 py-0.5 text-right">Débit</th><th scope="col" className="px-1 py-0.5 text-right">Crédit</th></tr></thead>
                       <tbody>{cur.slice(0, 5).map((r, i) => <tr key={i} className="border-t border-slate-100"><td className="px-1 py-0.5 font-mono">{r.code}</td><td className="px-1 py-0.5 text-right tabular-nums">{r.debit || "—"}</td><td className="px-1 py-0.5 text-right tabular-nums">{r.credit || "—"}</td></tr>)}</tbody>
                     </table>
                   </details>
@@ -701,8 +701,8 @@ export default function Liasse() {
                 return (
                   <div key={cat} className="mb-4">
                     <p className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">{cat} {ko ? <Badge tone="rose">déséquilibré</Badge> : <Badge tone="emerald">OK!</Badge>}</p>
-                    <div className="overflow-x-auto rounded-xl border border-slate-100"><table className="w-full text-xs">
-                      <thead className="bg-slate-50 text-slate-500"><tr><th className="px-2 py-2 text-left">Réf.</th><th className="px-3 py-2 text-left">Intitulé</th><th className="px-3 py-2 text-right">État N</th><th className="px-3 py-2 text-right">Note N</th><th className="px-2 py-2 text-right">Écart N</th><th className="px-3 py-2 text-right">État N-1</th><th className="px-2 py-2 text-right">Écart N-1</th><th className="px-2 py-2 text-center">Statut</th></tr></thead>
+                    <div className="overflow-x-auto rounded-xl border border-slate-100"><table className="w-full text-xs" aria-label="Résultats des contrôles de cohérence">
+                      <thead className="bg-slate-50 text-slate-500"><tr><th scope="col" className="px-2 py-2 text-left">Réf.</th><th scope="col" className="px-3 py-2 text-left">Intitulé</th><th scope="col" className="px-3 py-2 text-right">État N</th><th scope="col" className="px-3 py-2 text-right">Note N</th><th scope="col" className="px-2 py-2 text-right">Écart N</th><th scope="col" className="px-3 py-2 text-right">État N-1</th><th scope="col" className="px-2 py-2 text-right">Écart N-1</th><th scope="col" className="px-2 py-2 text-center">Statut</th></tr></thead>
                       <tbody>{cl.map((l, i) => (<tr key={i} className="border-t border-slate-50"><td className="px-2 py-1.5 font-mono font-semibold text-slate-600">{l.ref}</td><td className="px-3 py-1.5 text-slate-700">{l.label}</td><td className="px-3 py-1.5 text-right tabular-nums">{fcfa(l.etatN)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fcfa(l.noteN)}</td><td className={`px-2 py-1.5 text-right tabular-nums ${l.ecartN !== 0 ? "text-rose-700 font-semibold" : "text-slate-500"}`}>{fcfa(l.ecartN)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fcfa(l.etatN1)}</td><td className={`px-2 py-1.5 text-right tabular-nums ${l.ecartN1 !== 0 ? "text-rose-700 font-semibold" : "text-slate-500"}`}>{fcfa(l.ecartN1)}</td><td className="px-2 py-1.5 text-center"><span className={l.status === "OK!" ? "font-bold text-emerald-700" : "font-bold text-rose-700"}>{l.status}</span></td></tr>))}</tbody>
                     </table></div>
                   </div>
@@ -796,8 +796,8 @@ function ReconstitutionView({ cur, prev }: { cur: BalanceRow[] | null; prev: Bal
             ))}
           </div>
           <div className="mb-3 flex flex-wrap gap-2">{audit.matchedKeySheets.map((s) => <Badge key={s} tone="emerald">✓ {s}</Badge>)}{audit.matchedKeySheets.length === 0 && <span className="text-xs text-amber-700">Aucune feuille GUDEF standard reconnue.</span>}</div>
-          <div className="overflow-x-auto rounded-xl border border-slate-100"><table className="w-full text-xs">
-            <thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-2 text-left">Feuille</th><th className="px-2 py-2 text-right">Valeurs</th><th className="px-2 py-2 text-right">Formules</th><th className="px-2 py-2 text-right">Saisie</th><th className="px-2 py-2 text-right">Calculées</th><th className="px-2 py-2 text-right">Fusions</th><th className="px-2 py-2">Exemples de formules</th></tr></thead>
+          <div className="overflow-x-auto rounded-xl border border-slate-100"><table className="w-full text-xs" aria-label="États financiers reconstitués">
+            <thead className="bg-slate-50 text-slate-500"><tr><th scope="col" className="px-3 py-2 text-left">Feuille</th><th scope="col" className="px-2 py-2 text-right">Valeurs</th><th scope="col" className="px-2 py-2 text-right">Formules</th><th scope="col" className="px-2 py-2 text-right">Saisie</th><th scope="col" className="px-2 py-2 text-right">Calculées</th><th scope="col" className="px-2 py-2 text-right">Fusions</th><th scope="col" className="px-2 py-2">Exemples de formules</th></tr></thead>
             <tbody>{audit.sheetDetails.map((s) => (<tr key={s.name} className={`border-t border-slate-50 ${s.key ? "bg-emerald-50/30" : ""}`}><td className="px-3 py-1.5 font-medium text-slate-700">{s.name}{s.key && <span className="ml-1 text-emerald-700">★</span>}</td><td className="px-2 py-1.5 text-right tabular-nums">{s.values}</td><td className="px-2 py-1.5 text-right tabular-nums">{s.formulas}</td><td className="px-2 py-1.5 text-right tabular-nums">{s.inputCells}</td><td className="px-2 py-1.5 text-right tabular-nums">{s.calcCells}</td><td className="px-2 py-1.5 text-right tabular-nums">{s.merged}</td><td className="px-2 py-1.5 text-slate-500">{s.formulaSamples.slice(0, 2).join(" · ")}</td></tr>))}</tbody>
           </table></div>
           {audit.creator !== "—" && <p className="mt-2 text-[11px] text-slate-500">Métadonnées : créateur {audit.creator} · créé {audit.created.slice(0, 10)} · modifié {audit.modified.slice(0, 10)} · recalcul auto : {audit.fullCalcOnLoad ? "oui" : "non"}.</p>}
@@ -849,8 +849,8 @@ function UniversalImportView({ onResult }: { onResult: (n: NormalizedDoc) => voi
           </div>
           <div className="mb-4">
             <p className="mb-2 text-xs font-bold uppercase text-slate-500">Mapping détecté (modifiable)</p>
-            <div className="overflow-x-auto rounded-xl border border-slate-100"><table className="w-full text-xs">
-              <thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-2 text-left">Colonne source</th><th className="px-3 py-2 text-left">Rôle assigné</th></tr></thead>
+            <div className="overflow-x-auto rounded-xl border border-slate-100"><table className="w-full text-xs" aria-label="Mapping détecté des colonnes">
+              <thead className="bg-slate-50 text-slate-500"><tr><th scope="col" className="px-3 py-2 text-left">Colonne source</th><th scope="col" className="px-3 py-2 text-left">Rôle assigné</th></tr></thead>
               <tbody>{cols.map((c) => (
                 <tr key={c.index} className="border-t border-slate-50"><td className="px-3 py-1.5 font-medium text-slate-700">{c.header}</td><td className="px-3 py-1.5"><select aria-label={`Rôle de la colonne ${c.header}`} value={c.role} onChange={(e) => recompute(cols.map((x) => x.index === c.index ? { ...x, role: e.target.value as ColRole } : x))} className="h-7 rounded-lg border border-slate-200 px-2 text-xs">{roles.map((r) => <option key={r} value={r}>{r}</option>)}</select></td></tr>
               ))}</tbody>
@@ -858,8 +858,8 @@ function UniversalImportView({ onResult }: { onResult: (n: NormalizedDoc) => voi
           </div>
           <div className="mb-4">
             <p className="mb-2 text-xs font-bold uppercase text-slate-500">Aperçu normalisé (5 premières lignes)</p>
-            <div className="overflow-x-auto rounded-xl border border-slate-100"><table className="w-full text-xs">
-              <thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-2 text-left">Compte</th><th className="px-3 py-2 text-left">Libellé</th><th className="px-3 py-2 text-right">Débit N</th><th className="px-3 py-2 text-right">Crédit N</th>{norm.balanceN1.length > 0 && <><th className="px-3 py-2 text-right">Débit N-1</th><th className="px-3 py-2 text-right">Crédit N-1</th></>}</tr></thead>
+            <div className="overflow-x-auto rounded-xl border border-slate-100"><table className="w-full text-xs" aria-label="Aperçu normalisé des cinq premières lignes">
+              <thead className="bg-slate-50 text-slate-500"><tr><th scope="col" className="px-3 py-2 text-left">Compte</th><th scope="col" className="px-3 py-2 text-left">Libellé</th><th scope="col" className="px-3 py-2 text-right">Débit N</th><th scope="col" className="px-3 py-2 text-right">Crédit N</th>{norm.balanceN1.length > 0 && <><th scope="col" className="px-3 py-2 text-right">Débit N-1</th><th scope="col" className="px-3 py-2 text-right">Crédit N-1</th></>}</tr></thead>
               <tbody>{norm.balanceN.slice(0, 5).map((r, i) => (<tr key={i} className="border-t border-slate-50"><td className="px-3 py-1.5 font-mono">{r.code}</td><td className="px-3 py-1.5 text-slate-600">{r.label}</td><td className="px-3 py-1.5 text-right tabular-nums">{fcfa(r.debit)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fcfa(r.credit)}</td>{norm.balanceN1.length > 0 && <><td className="px-3 py-1.5 text-right tabular-nums">{fcfa(norm.balanceN1[i]?.debit || 0)}</td><td className="px-3 py-1.5 text-right tabular-nums">{fcfa(norm.balanceN1[i]?.credit || 0)}</td></>}</tr>))}</tbody>
             </table></div>
           </div>

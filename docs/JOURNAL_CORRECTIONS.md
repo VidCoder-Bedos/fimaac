@@ -1604,3 +1604,15 @@
 | Gardes | validation offerte à toutes les natures + palette testant `peutValider` seule → **2 rouges** (+ la garde P97) ; restauré → **24/24**. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1555/1555** (142 fichiers) · build 12,95 s / 2 604,07 kB (gzip 740,01) · `check:conflicts` propre · `audit:dead` **959 exports, 815 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** (249 contrôles, 303 boutons). |
 | Reste | la palette nomme mais n'exporte pas les sélections non-écritures · liasse en navigation native · pas de « cocher l'écriture entière » · la sélection ne survit pas au rechargement. |
+
+## P148 — Un tableau de chiffres se nomme (PR #164)
+| Point | Détail |
+|---|---|
+| Symptôme | Reste de la promesse 13 (« les tableaux de la liasse gardent la navigation native »). Mesure AST avant d'écrire : **52 des 56 `<table>`** sans nom accessible, **229 des 230 `<th>`** sans `scope`, `<thead>` absent dans quatre fichiers. Un lecteur d'écran annonçait « tableau », puis lisait des cellules sans dire ce que coiffait l'en-tête. |
+| Décision | **Un tableau qui n'a aucune action par ligne ne se « parcourt » pas : il se nomme.** C'est l'inverse de la P144, et pour une raison nommée : une ligne de grand livre ouvre son écriture, une ligne de bilan n'ouvre rien — lui donner `tabIndex`, flèches et Entrée aurait doublé les arrêts de tabulation pour une action qui n'existe pas. |
+| Livré | `scripts/audit-tables.mjs` (balayage AST, `--json`, sortie en erreur) · `npm run audit:tables` · **56 noms de tableaux** dans 13 fichiers · **230 `scope="col"`** · `src/lib/__tests__/tablesNommees.test.ts` (6 tests, contrôle négatif compris). |
+| Mesures | Avant : `56` tableaux, `4` nommés, `230` en-têtes, `1` avec portée → **52 + 229 anomalies**. Après : `56/56`, `230/230`, **0 anomalie**. Noms de la liasse vérifiés un par un (« Bilan — actif », « Tableau des flux de trésorerie (TAFIRE) », « Notes annexes calculées depuis la balance », « Balance 6 colonnes — N et N-1 »…). |
+| Défauts trouvés | Trois gardes de source des lots précédents (P128, P132, P143) comparaient l'ancienne balise exacte `<th className=…>` : **réécrites** avec `scope`, pas supprimées. |
+| Gardes | `aria-label` retiré d'un tableau + un `scope` retiré → script **exit 1 / 2 anomalies**, test **4 rouges** ; restauré → 0 anomalie, 6/6. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1561/1561** (143 fichiers) · build 11,94 s / 2 609,29 kB (gzip 740,67) · `check:conflicts` propre · `audit:dead` **959 exports, 815 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** (249 contrôles, 303 boutons) · `audit:tables` **0 anomalie**. |
+| Reste | `<thead>` absent de quatre écrans · la liasse n'offre pas de sélection (décision du lot) · `audit:tables` hors de `verify`/CI. |

@@ -4,7 +4,7 @@ import { useDB } from "../lib/store";
 import { useAuth } from "../lib/auth";
 import { Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Modal, Field, Input, Select, ProgressBar, StatCard } from "../components/ui";
-import { addMission, addTask, setTaskMission, setTaskStatus } from "../lib/actions";
+import { addMission, addTask, setMissionProgress, setTaskMission, setTaskStatus } from "../lib/actions";
 import { formatDate } from "../lib/format";
 import type { Task } from "../lib/types";
 import { libelleDossier, raisonVideMissions, raisonVideTaches } from "../lib/videMissions";
@@ -62,8 +62,18 @@ export default function Missions() {
                   <div className="flex items-center justify-between"><p className="font-bold text-slate-800">{m.title}</p><StatusBadge status={m.status} /></div>
                   <p className="text-xs text-slate-500">{libelleDossier(m.companyId, c?.name)} · {m.type} · {formatDate(m.dueDate)}</p>
                   <div className="mt-2 flex items-center gap-2"><ProgressBar value={m.progress} tone="violet" /><span className="text-xs font-semibold text-slate-500">{m.progress}%</span></div>
-                  {progression.phrase && (
-                    <p className="mt-1 text-xs text-amber-700">{progression.phrase}</p>
+                  {progression.phrase && progression.calcule !== null && (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <p className="text-xs text-amber-700">{progression.phrase}</p>
+                      {/* P170 — l'écart nommé par la P169 se résout d'un clic, ici. */}
+                      <button
+                        type="button"
+                        onClick={() => setMissionProgress(m.id, progression.calcule!)}
+                        className="rounded-md border border-amber-700/30 px-2 py-0.5 text-xs font-semibold text-amber-800 hover:bg-amber-50"
+                      >
+                        Aligner sur les tâches ({progression.calcule} %)
+                      </button>
+                    </div>
                   )}
                   {resume.totales === 0 ? (
                     <p className="mt-2 text-xs text-slate-500">{resume.phrase} — une tâche se rattache depuis la liste des tâches.</p>

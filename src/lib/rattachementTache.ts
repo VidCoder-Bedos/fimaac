@@ -133,3 +133,17 @@ export function ecartProgression(declare: number, taches: readonly Task[]): { ca
     phrase: `${declare} % déclaré · ${calcule} % fait selon les tâches — l'écart est nommé, pas corrigé.`,
   };
 }
+
+/**
+ * P170 — une progression se borne, et le geste existe enfin.
+ *
+ * La P169 nommait l'écart entre la progression déclarée et les tâches faites,
+ * sans donner le moyen de le résoudre : `progress` n'était écrit par **aucune**
+ * action. Ici on borne la valeur reçue (jamais 120 %, jamais -5 %, jamais un
+ * décimal) — `null` quand elle n'est pas un nombre, pour que l'appelant refuse
+ * au lieu d'écrire `NaN`.
+ */
+export function bornerProgression(valeur: number | null | undefined): number | null {
+  if (typeof valeur !== "number" || !Number.isFinite(valeur)) return null;
+  return Math.min(100, Math.max(0, Math.round(valeur)));
+}

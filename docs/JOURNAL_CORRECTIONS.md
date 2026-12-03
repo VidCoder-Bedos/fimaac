@@ -1846,3 +1846,14 @@
 | Gardes | seuil d'écart supprimé → **3 rouges** · phrase d'écran débranchée → **1 rouge** · restauré → 6/6. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1723/1723** (159 fichiers) · `npm run verify` vert · build 10,92 s / 2 630,62 kB · `audit:dead` **980 / 836 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | écart **nommé** mais pas actionnable (aucun « aligner ») · aucune action ne change `progress` · mesure binaire (une tâche en cours ne pèse rien) · ces phrases ne sont pas tracées dans l'audit. |
+
+## P170 — La progression d'une mission se change d'un geste, et ce geste est borné (PR #186)
+| Point | Détail |
+|---|---|
+| Symptôme | La P169 nommait l'écart (« 60 % déclaré · 0 % fait selon les tâches ») sans aucun moyen de le résoudre : `progress` n'était écrit par **aucune** action, et rien ne bornait une valeur à 120 % ou −5 %. Démonstration : 3 écarts nommés, 0 geste, 0 trace. |
+| Décision | **Un écart nommé doit pouvoir se résoudre là où il est nommé.** `setMissionProgress` borne (0–100, arrondi), refuse nommément ce qui n'est pas un nombre (`NaN`, `null`, `Infinity` ne deviennent pas 0), refuse une mission inconnue, trace `MISSION_PROGRESS` avec l'avant et l'après, et **ne trace rien** quand rien ne change. Bouton « Aligner sur les tâches (N %) » sous la phrase d'écart. |
+| Livré | `src/lib/rattachementTache.ts` (`bornerProgression`) · `src/lib/actions.ts` (`setMissionProgress`) · `src/lib/auditLibelles.ts` (action + entité `Mission`) · `src/pages/Missions.tsx` · `src/lib/__tests__/progressionGeste.test.ts` (8 tests) · gardes P162/P169 recalées. |
+| Mesures | bornage `120`→`100`, `-5`→`0`, `42.6`→`43`, non numérique → `null` · `m1` 60 % → 0 % : **1** trace `after: "Progression 60 % → 0 %"` avec `hash`, et l'écart de la P169 disparaît · `m2` 120 → 100 · `NaN` → refus, `progress` intact, **0** trace · même valeur → **0** trace. |
+| Gardes | idempotence retirée + bouton débranché → **2 rouges** · restauré → 8/8. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1731/1731** (160 fichiers) · `npm run verify` vert · build 12,70 s / 2 631,76 kB · `audit:dead` **982 / 838 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | seule l'alignement est offert à l'écran (pas de saisie libre) · une tâche « en cours » ne pèse rien dans la cible · la trace ne dit pas la raison · `Mission` est la première entité dont le libellé **est** le code (exception nommée dans la garde P162). |

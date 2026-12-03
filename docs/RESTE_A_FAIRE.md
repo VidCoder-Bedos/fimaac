@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #156.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #157.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -145,6 +145,7 @@
 | P138 | **Une trace de lettrage nomme ses lignes** : `DateLet` daté par la ligne et non par le code, délettrage enfin tracé (`UNLETTER`) | #154 |
 | P139 | **Une fiche tiers qui porte des écritures ne s'efface pas** : refus nommé (pièces, lignes, chemin de réparation), trace d'audit du geste, sélection et suppression en lot dans le plan des tiers | #155 |
 | P140 | **L'écart de la balance âgée a un nom : le tiers** : partition exhaustive du solde collectif (fiches / sans tiers / tiers inconnus), cause constatée par fiche, pont vérifié avec le verdict de la P135 | #156 |
+| P141 | **La recherche aussi a une adresse** : `?q=` sur le plan comptable et le plan des tiers, espaces de bord retirés, longueur bornée, vide = paramètre retiré | #157 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -346,8 +347,10 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
     vit dans `?categorie=`, l'écran vide nommant la vraie raison. ~~Le
     sous-niveau coûte toujours un clic~~ — **fait (PR #124)** : `GroupedTabs`
     retient le dernier onglet de chaque groupe (`ongletCible`/`memoriser`) et se
-    parcourt au clavier comme la rangée du dessous. Reste : la recherche `q`
-    reste une frappe.
+    parcourt au clavier comme la rangée du dessous. ~~La recherche `q` reste une
+    frappe~~ — **fait (PR #157)** : `?q=` porte les deux recherches de
+    Comptabilité (plan comptable, plan des tiers), borné à 80 caractères, écrit
+    en `replace` (une entrée d'historique par frappe ? non).
 14. ~~**Parcours d'amorçage**~~ — **fait (PR #38)** : six étapes **déduites de
     l'état réel** (organisation, NIF, exercice ouvert, écritures, équilibre de la
     balance, liasse), chacune avec sa raison et son lien ; la carte disparaît

@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ecrireOnglet, lireOnglet } from "./ongletUrl";
-import { ecrireDossier, ecrireValeur, lireDossier, lireValeur, type DossierAdresse } from "./filtresUrl";
+import { ecrireDossier, ecrireTexte, ecrireValeur, lireDossier, lireTexte, lireValeur, TEXTE_MAX, type DossierAdresse } from "./filtresUrl";
 import { dossierAffiche, ongletAffiche, valeurAffichee } from "./adresseVivante";
 import { lienEcran } from "./lienEcran";
 
@@ -119,6 +119,34 @@ export function useFiltreUrl(cle: string, valides: readonly string[], defaut: st
     [recherche, setParams, cle, signature, defaut],
   );
   return [valeur, choisir];
+}
+
+/**
+ * P141 — une recherche a une adresse (`?q=ciment`) : elle survit au rechargement,
+ * se colle dans un courriel, et le Retour ne se remplit pas d'une lettre par
+ * frappe (écriture en `replace`).
+ *
+ * L'adresse fait foi (règle P112) : un lien `?q=` ouvert pendant que l'écran
+ * affiche une autre recherche **remplace** la valeur du champ. C'est l'effet qui
+ * la synchronise — le champ reste éditable, donc il garde un état local.
+ */
+export function useRechercheUrl(cle = "q", max = TEXTE_MAX): [string, (valeur: string) => void] {
+  const [params, setParams] = useSearchParams();
+  const recherche = params.toString();
+  const dansLAdresse = lireTexte(recherche, cle, max);
+  const [valeur, setValeur] = useState(dansLAdresse);
+  useEffect(() => {
+    setValeur(lireTexte(recherche, cle, max));
+  }, [recherche, cle, max]);
+  const ecrire = useCallback(
+    (nouvelle: string) => {
+      setValeur(nouvelle);
+      const q = ecrireTexte(nouvelle, cle, recherche, max);
+      setParams(new URLSearchParams(q.slice(1)), { replace: true });
+    },
+    [recherche, setParams, cle, max],
+  );
+  return [valeur, ecrire];
 }
 
 /**

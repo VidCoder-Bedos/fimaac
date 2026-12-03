@@ -1791,3 +1791,14 @@
 | Gardes | `audit:tables` retiré de `verify` → 1 rouge · `node-version: 20` → 1 rouge · workflow supprimé → 2 rouges · restauré → 4/4. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1685/1685** (154 fichiers) · `npm run verify` vert · build 12,81 s / 2 625,31 kB · `audit:dead` **972 / 828 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | la CI ne **bloque** pas la fusion (statut non requis côté dépôt) · pas de couverture de tests mesurée · un seul OS et une seule version de Node · un commit direct sur `main` sans PR ne passe par aucun contrôle. |
+
+## P165 — La mémoire d'un groupe d'onglets survit au changement d'écran (PR #181)
+| Point | Détail |
+|---|---|
+| Symptôme | La mémoire des groupes (P108) vivait dans un `useState({})` : **démontage = oubli**. Ouvrir « Notes annexes », passer à un autre écran, revenir : le groupe rouvrait « Génération ». Mesure : `ongletCible(GROUPES, "liasse", "balance", {})` → `generation`. Second défaut : un onglet ouvert par l'URL (lien profond, ⌘K) n'entrait jamais dans la mémoire. |
+| Décision | **La mémoire d'un groupe est une préférence de session : elle survit à l'écran et au rechargement, pas à la fermeture du navigateur.** Écriture dans `sessionStorage` (jamais l'URL — P77 — ni `localStorage`), clé déduite des groupes de l'écran, lecture qui ignore tout ce qui n'est pas lisible et n'invente rien, écriture refusée sans casser l'écran. |
+| Livré | `src/lib/memoireOnglets.ts` (nouveau) · `src/components/ui.tsx` · `src/lib/__tests__/memoireOnglets.test.ts` (8 tests) · garde P108 recalée. |
+| Mesures | clé `fimaac_onglets_compta|liasse` · session 1 `{ liasse: "notes" }` → session 2 `ongletCible(…, "journal", memoire)` = **`notes`**, groupe jamais visité = premier onglet · onglet disparu → premier du groupe · **6** formes illisibles → `{}` · `{ compta: "balance", liasse: 3, autre: "", chose: null }` → `{ compta: "balance" }` · stockage en échec → `false` sans casser l'écran. |
+| Gardes | écran remis sur `useState({})` + écriture retirée + stockage sur `localStorage` → 1 rouge · lecture sans filtrage → 1 rouge · restauré → 8/8 et 20/20 (avec P108). |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1693/1693** (155 fichiers) · `npm run verify` vert · build 9,24 s / 2 625,99 kB · `audit:dead` **975 / 831 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | mémoire **par onglet de navigateur** (un lien partagé ne porte que l'onglet actif) · pas de purge des clés d'écrans disparus · `useEffect` réécrit à chaque rendu (`groups` recréé) · comportement du composant vérifié par garde de source, faute de jsdom. |

@@ -89,7 +89,10 @@ describe("P108 > le composant suit ces règles", () => {
   it("la rangée de groupes passe par la règle au lieu de `tabs[0]`", () => {
     expect(composant).toContain("ongletCible(groups, g.id, active, memoire)");
     expect(composant).not.toContain("onChange(g.tabs[0].id)");
-    expect(composant).toContain("memoriser(groups, id, m)");
+    // P165 — la mémoire ne s'écrit plus dans l'updater de `setState` (l'écrire
+    // dans une fonction que React peut rejouer écrirait deux fois dans le
+    // stockage) : elle est calculée à part, puis enregistrée.
+    expect(composant).toContain("memoriser(groups, id, memoire)");
   });
 
   it("le sous-niveau se parcourt au clavier comme le niveau du dessus", () => {

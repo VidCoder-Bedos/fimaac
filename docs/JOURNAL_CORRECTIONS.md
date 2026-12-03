@@ -1683,3 +1683,14 @@
 | Gardes | `computeTax` ignorant `opts.rule` → **2 rouges** ; versions non écartées → **2 rouges** ; restauré → 8/8. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1625/1625** (148 fichiers) · build 14,66 s / 2 614,78 kB · `check:conflicts` propre · `audit:dead` **965 exports, 820 vivants, 105 de test seul, 0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | aucune règle réelle versionnée par régime (source OTR, point 5) · règles non éditables à l'écran · effet par **date** non géré (la TVA est résolue à l'année de la période). |
+
+## P155 — Un audit qui ne peut pas échouer n'audite rien (PR #171)
+| Point | Détail |
+|---|---|
+| Symptôme | `scripts/audit-aria.mjs` et `scripts/dead-exports.mjs` affichaient leur rapport puis sortaient **toujours en 0** (aucun `process.exit`) ; `npm run verify` n'exécutait **aucun** des trois audits. Un contrôle muet ou un export mort passait donc une vérification verte. |
+| Décision | **Une garde échoue sur ce qu'elle dénonce, et la vérification l'exécute.** `audit:aria` échoue à la première anomalie ; `audit:dead` échoue sur les exports morts et les `export` inutiles (les 105 de test seul restent comptés, décision P106) ; `verify` lance les trois **avant** Vitest ; les trois scripts acceptent `--dir` pour prouver l'échec sur un dépôt fabriqué. |
+| Livré | `scripts/audit-aria.mjs`, `scripts/dead-exports.mjs` (sortie non nulle + `--dir`), `scripts/audit-tables.mjs` (`--dir`), `package.json` (`verify`), `src/lib/__tests__/auditsEchouent.test.ts` (6 tests). |
+| Mesures | dépôt réel : aria **0** (250 contrôles, 304 boutons, 8 images), exports **964 / 820 vivants / 105 test / 0 inutile / 0 mort**, tables **0 anomalie**, trois sorties en **0** · `<input value="x" />` → aria **exit 1** · `export function jamaisUtilisee()` → dead **exit 1** · `<table>` sans nom → tables **exit 1** · dépôt fabriqué propre → **exit 0** · `npm run verify` complet : 1631/1631 tests, build 12,27 s / 2 614,78 kB. |
+| Gardes | retour au « toujours 0 » sur les deux scripts + `audit:aria` retiré de `verify` → **3 rouges** ; restauré → 6/6. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1631/1631** (149 fichiers) · `npm run verify` vert de bout en bout · `check:conflicts` propre · `audit:dead` **0 interne, 0 mort** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | pas de CI sur les PR · `audit:dead` lit les exports **au texte** (une chaîne `export function …` est comptée) · les audits ne lisent que `src`. |

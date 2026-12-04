@@ -6,8 +6,9 @@ import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Ta
 import { computeTax } from "../lib/tax";
 import { NATURES_RETRAITEMENT, natureRetraitement, validerDeclaration } from "../lib/naturesRetraitement";
 import { libelleDateEffet } from "../lib/dateEffet";
+import { libelleVersion, versionsDuCode } from "../lib/versionsRegle";
 import { REPORT_DEFICIT_DEFAUT, SEUIL_TVA_DEFAUT } from "../lib/seuilsFiscaux";
-import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, daterRegleFiscale, parametrerRegle, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
+import { generateTvaDeclaration, generateIsDeclaration, enregistrerVersionRegle, parametrerRegle, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
 import { entriesDeExercice, entriesForExercise, entriesForMonth, entriesForQuarter, exerciceDe, exerciceOuvert, libelleExercice, quarterOf } from "../lib/periods";
 import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
@@ -685,7 +686,11 @@ export default function Tax() {
 }
 
 function RuleRow({ rule }: { rule: TaxRuleRef }) {
+  const db = useDB();
   const [rate, setRate] = useState(String(rule.rate));
+  // P179 — les reprises du même code, triées par date : la résolution par date
+  // cesse d'être invisible.
+  const versions = versionsDuCode(db.taxRules, rule.code);
   const [verified, setVerified] = useState(rule.verified);
   // P177 — la date d'effet se pose ici, là où la règle se lit.
   const [dateEffet, setDateEffet] = useState(rule.effectiveFrom ?? "");
@@ -702,10 +707,32 @@ function RuleRow({ rule }: { rule: TaxRuleRef }) {
         <label className="text-xs font-medium text-slate-600">Taux (%) <Input value={rate} onChange={(e) => setRate(e.target.value)} type="number" className="mt-1 h-9 w-24" /></label>
         <label className="text-xs font-medium text-slate-600">En vigueur depuis (AAAA-MM-JJ) <Input aria-label={`Date d'effet de la règle ${rule.code}`} value={dateEffet} onChange={(e) => setDateEffet(e.target.value)} placeholder="2026-07-01" className="mt-1 h-9 w-40" /></label>
         <label className="flex items-center gap-2 pb-2 text-xs font-medium text-slate-600"><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} className="h-4 w-4 rounded" /> Vérifié contre source officielle</label>
-        <Button size="sm" onClick={() => updateTaxRate(rule.code, parseFloat(rate) || 0, verified)}>Enregistrer</Button>
-        <Button size="sm" variant="outline" onClick={() => { const r = daterRegleFiscale(rule.id, dateEffet.trim() === "" ? null : dateEffet.trim()); if (!r.ok) toastError(r.error!); else toastSuccess(`Date d'effet enregistrée : ${libelleDateEffet(dateEffet.trim() || null)}.`); }}>Enregistrer la date</Button>
+        <Button size="sm" onClick={() => {
+          // P179 — un seul geste : même date = correction de la version en
+          // place ; date nouvelle = nouvelle version, la devancière intacte.
+          const date = dateEffet.trim() === "" ? null : dateEffet.trim();
+          const r = enregistrerVersionRegle(rule.id, { taux: parseFloat(rate) || 0, dateEffet: date, verifie: verified });
+          if (!r.ok) { toastError(r.error!); return; }
+          const versions = db.taxRules.filter((x) => x.code === rule.code).length;
+          toastSuccess(date === (rule.effectiveFrom ?? null)
+            ? "Version corrigée (tracée dans l'audit)."
+            : `Nouvelle version enregistrée ${date ? `au ${date}` : "sans date"} — ${versions} versions de ${rule.code}.`);
+        }}>Enregistrer</Button>
       </div>
-      <p className="mt-2 text-xs text-slate-500">Une déclaration déjà générée n&apos;est pas recalculée : la date ne vaut que pour les périodes suivantes.</p>
+      <p className="mt-2 text-xs text-slate-500">Une déclaration déjà générée n&apos;est pas recalculée — et changer le taux daté crée une version : la précédente reste.</p>
+      {/* P179 — les versions du même code, de la plus ancienne à la plus récente. */}
+      {versions.length > 1 && (
+        <div className="mt-3 rounded-xl bg-slate-50 p-3">
+          <p className="text-xs font-medium text-slate-600">Versions de {rule.code} ({versions.length})</p>
+          <ul className="mt-1 space-y-0.5 text-xs text-slate-500">
+            {versions.map((v) => (
+              <li key={v.id} className={v.id === rule.id ? "font-semibold text-slate-700" : undefined}>
+                {libelleVersion(v)}{v.id === rule.id ? " · celle-ci" : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {/* P178 — le seuil fiscal porté par la règle (27 bis / 27 ter), ou son repli nommé. */}
       {(rule.code === "TVA" || rule.code === "IS") && (
         <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-3">

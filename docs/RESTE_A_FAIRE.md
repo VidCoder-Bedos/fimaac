@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #194.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #195.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -183,6 +183,7 @@
 | P176 | **Un délettrage dit pourquoi, et un lettrage refait porte sa dernière date** : le geste qui retire un état comptable n'avait aucun motif, et deux gestes nuls passaient pour des succès (viser une ligne jamais lettrée, liste vide : `ok: true`, 0 trace) ; `unletterLines(targets, motif)` exige le motif (3 caractères), refuse un lot sans ligne lettrée, écrit « — motif : … · lignes: … » avec `before` = l'état lettré, l'écran ouvre une fenêtre de motif, la démonstration délettre avec le sien, et un test **prouve** le relettrage (date = la plus récente) | #192 |
 | P177 | **Une règle datée se voit et s'édite là où on la lit** : la P172 faisait respecter la date d'effet au calcul, mais l'écran n'en montrait rien et n'en écrivait rien — et le registre de démonstration ne portait aucune date ; `daterRegleFiscale` refuse une date qui n'existe pas (`2026-02-30`, `2026-13-01`), refuse une règle inconnue, trace `TAX_RULE_DATE` avec l'avant et l'après, ne trace rien sans changement ; champ « En vigueur depuis » dans la fiche de la règle, date affichée au moteur réglementaire, registre de démonstration daté au 1er janvier sans déplacer un montant | #193 |
 | P178 | **Un seuil fiscal n'est pas une constante du code** : le seuil de trimestrialité TVA (27 bis) et la durée de report des déficits (27 ter) vivaient en dur — une option existait, aucun écran ne la passait ; ils s'attachent maintenant à la règle qui les porte (`seuilTvaTrimestrielle`, `reportDeficitAnnees`), se règlent à l'écran avec refus nommés (mauvais code, valeur nulle ou négative, durée non entière ou hors 1–30), se tracent (`TAX_RULE_PARAM`) avec la valeur par défaut en face, et la recommandation de périodicité dit d'où vient le seuil | #194 |
+| P179 | **Une règle qui change prend une version, elle ne se réécrit pas** : `updateTaxRate` réécrivait toutes les reprises du code, `daterRegleFiscale` écrasait la date, deux règles du même code pouvaient prendre effet le même jour, et deux boutons produisaient deux traces pour un seul geste. Désormais un verdict pur (`rien` / `maj` / `date` / `nouvelle`) tranche, la devancière reste intacte, une date déjà prise ou antérieure est refusée, l'écran n'a plus qu'un bouton et liste les versions du code par date. Les deux actions d'avant sont supprimées | #195 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

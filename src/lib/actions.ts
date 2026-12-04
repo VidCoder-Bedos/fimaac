@@ -10,6 +10,7 @@ import { computeTax, IS_LABEL_CREDIT } from "./tax";
 import { deficitsReportablesAt } from "./fiscalite";
 import { estStatutTache, phraseStatutTache } from "./statutTache";
 import { estDateEffetValide } from "./dateEffet";
+import { phraseParametre, validerParametreRegle } from "./seuilsFiscaux";
 import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from "./fiscalite";
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
@@ -868,6 +869,38 @@ export function daterRegleFiscale(id: string, date: string | null): ActionIssue 
   return { ok: true };
 }
 
+/**
+ * P178 — les deux seuils fiscaux que le code portait en dur se règlent ici.
+ *
+ * Le seuil de la trimestrialité de TVA (27 bis) et la durée de report des
+ * déficits (27 ter) sont des **données** : ils changent par la loi. Ils
+ * s'attachent donc à la règle qui les porte — et non à une livraison — se
+ * règlent à l'écran, se tracent, et retombent sur le défaut quand on les retire.
+ */
+export function parametrerRegle(
+  id: string,
+  parametre: "seuilTvaTrimestrielle" | "reportDeficitAnnees",
+  valeur: number | null,
+): ActionIssue {
+  const db = getDB();
+  const regle = db.taxRules.find((r) => r.id === id);
+  if (!regle) return { ok: false, error: `Règle fiscale inconnue : ${id}.` };
+  const verdict = validerParametreRegle(parametre, regle.code, valeur);
+  if (!verdict.ok) return { ok: false, error: verdict.error! };
+  const avant = regle[parametre] ?? null;
+  const apres = verdict.valeur ?? null;
+  if (avant === apres) return { ok: true };
+  mutate((s) => {
+    const r = s.taxRules.find((x) => x.id === id);
+    if (!r) return;
+    if (apres === null) delete r[parametre];
+    else r[parametre] = apres;
+    audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_PARAM", "TaxRule", id,
+      `${r.code} — ${phraseParametre(parametre, avant, apres)}`);
+  });
+  return { ok: true };
+}
+
 export function updateTaxRate(code: string, rate: number, verified: boolean): void {
   mutate((s) => {
     const r = s.taxRules.find((x) => x.code === code);
@@ -1169,9 +1202,13 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
     : 0;
   // P46 — le déficit des exercices antérieurs n'est plus perdu : `base` étant
   // bornée à zéro, il fallait un champ signé pour le transporter.
+  // P178 — la fenêtre de report vient de la règle IS quand elle la porte (27 ter) ;
+  // à défaut, le repli du code reste, et il ne prétend pas être une vérité.
+  const regleIs = resolveTaxRule(db.taxRules, "IS", profileOfCompany(company), Number(exercise), `${exercise}-12-31`).rule;
   const deficitsReportables = deficitsReportablesAt(
     db.taxDeclarations.filter((d) => d.companyId === companyId && d.taxCode === "IS"),
     exercise,
+    regleIs?.reportDeficitAnnees !== undefined ? { limiteAnnees: regleIs.reportDeficitAnnees } : {},
   );
   // P55 — la déclaration porte sur **son** exercice. Elle était calculée sur
   // toutes les écritures du dossier : une déclaration 2025 aurait repris le

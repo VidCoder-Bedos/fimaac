@@ -6,7 +6,8 @@ import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Ta
 import { computeTax } from "../lib/tax";
 import { NATURES_RETRAITEMENT, natureRetraitement, validerDeclaration } from "../lib/naturesRetraitement";
 import { libelleDateEffet } from "../lib/dateEffet";
-import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, daterRegleFiscale, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
+import { REPORT_DEFICIT_DEFAUT, SEUIL_TVA_DEFAUT } from "../lib/seuilsFiscaux";
+import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, daterRegleFiscale, parametrerRegle, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
 import { entriesDeExercice, entriesForExercise, entriesForMonth, entriesForQuarter, exerciceDe, exerciceOuvert, libelleExercice, quarterOf } from "../lib/periods";
 import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
@@ -124,9 +125,12 @@ export default function Tax() {
   // P61 — la périodicité se compare au CA de l'exercice : on propose, on ne
   // bascule jamais tout seul (seuil paramétrable et non vérifié).
   const caExercice = useMemo(() => fiscalBaseFromMoves(movementsByAccount(entriesExercice)).chiffreAffaires, [entriesExercice]);
+  // P178 — le seuil vient de la règle TVA quand elle le porte ; sinon du repli,
+  // et la phrase le dit (« seuil par défaut (non vérifié) »).
+  const seuilTvaRegistre = db.taxRules.find((r) => r.code === "TVA")?.seuilTvaTrimestrielle;
   const recommandationPeriodicite = useMemo(
-    () => recommanderPeriodiciteTva({ periodicite: periodiciteTva, caAnnuel: caExercice }),
-    [periodiciteTva, caExercice],
+    () => recommanderPeriodiciteTva({ periodicite: periodiciteTva, caAnnuel: caExercice, seuil: seuilTvaRegistre }),
+    [periodiciteTva, caExercice, seuilTvaRegistre],
   );
   const is = computeTax("IS", entriesExercice, db.taxRules, {
     adjustments: optionsIs.adjustments,
@@ -685,6 +689,8 @@ function RuleRow({ rule }: { rule: TaxRuleRef }) {
   const [verified, setVerified] = useState(rule.verified);
   // P177 — la date d'effet se pose ici, là où la règle se lit.
   const [dateEffet, setDateEffet] = useState(rule.effectiveFrom ?? "");
+  // P178 — le seuil porté par la règle, vide = « valeur par défaut ».
+  const [parametre, setParametre] = useState(String(rule.seuilTvaTrimestrielle ?? rule.reportDeficitAnnees ?? ""));
   return (
     <div className="rounded-xl border border-slate-100 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -700,6 +706,31 @@ function RuleRow({ rule }: { rule: TaxRuleRef }) {
         <Button size="sm" variant="outline" onClick={() => { const r = daterRegleFiscale(rule.id, dateEffet.trim() === "" ? null : dateEffet.trim()); if (!r.ok) toastError(r.error!); else toastSuccess(`Date d'effet enregistrée : ${libelleDateEffet(dateEffet.trim() || null)}.`); }}>Enregistrer la date</Button>
       </div>
       <p className="mt-2 text-xs text-slate-500">Une déclaration déjà générée n&apos;est pas recalculée : la date ne vaut que pour les périodes suivantes.</p>
+      {/* P178 — le seuil fiscal porté par la règle (27 bis / 27 ter), ou son repli nommé. */}
+      {(rule.code === "TVA" || rule.code === "IS") && (
+        <div className="mt-3 flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-3">
+          <label className="text-xs font-medium text-slate-600">
+            {rule.code === "TVA" ? "Seuil de trimestrialité (FCFA)" : "Report des déficits (années)"}
+            <Input
+              aria-label={rule.code === "TVA" ? "Seuil de trimestrialité de la règle TVA" : "Durée de report des déficits de la règle IS"}
+              value={parametre}
+              onChange={(e) => setParametre(e.target.value)}
+              placeholder={rule.code === "TVA" ? String(SEUIL_TVA_DEFAUT) : String(REPORT_DEFICIT_DEFAUT)}
+              className="mt-1 h-9 w-40"
+            />
+          </label>
+          <p className="pb-2 text-xs text-slate-500">
+            {rule.code === "TVA"
+              ? (rule.seuilTvaTrimestrielle === undefined ? `valeur par défaut (${SEUIL_TVA_DEFAUT} FCFA)` : `${rule.seuilTvaTrimestrielle} FCFA (registre)`)
+              : (rule.reportDeficitAnnees === undefined ? `valeur par défaut (${REPORT_DEFICIT_DEFAUT} ans)` : `${rule.reportDeficitAnnees} ans (registre)`)}
+          </p>
+          <Button size="sm" variant="outline" onClick={() => {
+            const brut = parametre.trim();
+            const r = parametrerRegle(rule.id, rule.code === "TVA" ? "seuilTvaTrimestrielle" : "reportDeficitAnnees", brut === "" ? null : Number(brut));
+            if (!r.ok) toastError(r.error!); else toastSuccess("Seuil enregistré (tracé dans l'audit).");
+          }}>Enregistrer le seuil</Button>
+        </div>
+      )}
       {rule.note && <p className="mt-2 text-xs text-slate-500">{rule.note}</p>}
     </div>
   );

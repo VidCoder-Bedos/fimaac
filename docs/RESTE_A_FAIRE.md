@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #187.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #188.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -176,6 +176,7 @@
 | P169 | **La progression d'une mission ne contredit pas ses tâches en silence** : `progress` est saisi et n'était confronté à rien — la démonstration affichait 60 %, 10 % et 40 % avec **zéro** tâche terminée ; l'écart est désormais calculé et **nommé** sous la barre (« 60 % déclaré · 0 % fait selon les tâches — l'écart est nommé, pas corrigé »), jamais corrigé, et silence quand les deux se valent | #185 |
 | P170 | **La progression d'une mission se change d'un geste, et ce geste est borné** : la P169 nommait l'écart sans offrir de quoi le résoudre ; `setMissionProgress` borne la valeur (0–100, arrondie, refus nommé si non numérique), trace « Progression 60 % → 0 % » et ne trace rien sans changement ; l'écran offre « Aligner sur les tâches (N %) » là où l'écart est écrit | #186 |
 | P171 | **Une tâche en retard se voit** : les trois tâches de la démonstration étaient échues et rien ne le disait ; le retard se juge sur la date (aujourd'hui en paramètre, tâche faite ou sans échéance jamais en retard), un compteur le nomme sous « Tâches » (« 3 tâches en retard au 03/12/2026 ») et un badge le porte aux deux endroits où la tâche se lit | #187 |
+| P172 | **Une règle fiscale ne vaut qu'à partir de sa date d'effet** : le registre choisissait la règle par exercice (P154) mais sans date d'effet — un taux changé au 1er juillet recalculait juin ; `TaxRuleRef.effectiveFrom` (absente = toute période), la fin de la période déclarée sert de date de référence, la règle en vigueur la plus récente l'emporte, une règle postérieure est écartée **et nommée**, aucune règle en vigueur rend le montant indicatif | #188 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -240,8 +241,13 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    (c'est une source OTR, pas une donnée à inventer). ~~Choisir la version~~ —
    **fait (PR #170)** : le calcul reçoit la règle annoncée (portée + version de
    l'exercice), les versions postérieures sont écartées et nommées, un registre en
-   avance le dit ; reste l'**édition** des règles par l'écran et l'effet **par date**
-   (une règle qui change au 1er juillet).
+   avance le dit. ~~L'effet **par date**~~ — **fait (PR #188)** : une règle porte
+   sa `effectiveFrom` (absente = toute période), la **fin de la période déclarée**
+   décide (juin au 30 juin, un exercice au 31 décembre), la règle en vigueur la
+   plus récente l'emporte, une règle postérieure est écartée **et nommée** et
+   l'absence de règle en vigueur rend le montant **indicatif**. Reste : **éditer**
+   une date d'effet depuis l'écran du moteur réglementaire, et **dater le registre
+   de démonstration** (il n'en porte aucune, donc aucune bascule n'y est montrée).
 9. ~~**TVA à taux multiples**~~ — **fait (PR #19)** : ventilation par taux avec
    résolution code taxe → taux effectif → exonération constatée, contrôles et
    affichage dans la grille. ~~Ventilation à la ligne~~ — **fait (PR #49)** : une

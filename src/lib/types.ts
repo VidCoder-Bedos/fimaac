@@ -550,6 +550,12 @@ export interface TaxRuleRef {
   regimes?: TaxRegime[];
   /** Catégories d'entreprise visées (taux différenciés). */
   categories?: string[];
+  /**
+   * P172 — date d'effet (AAAA-MM-JJ). Une règle ne vaut qu'à partir de ce jour :
+   * une règle qui change au 1er juillet ne calcule pas la déclaration de juin.
+   * Absente = règle en vigueur sur toute la période (comportement d'avant).
+   */
+  effectiveFrom?: string;
 }
 
 export type DeclarationStatus =

@@ -1868,3 +1868,14 @@
 | Gardes | tâche faite comptée en retard + compteur supprimé → **3 rouges** · restauré → 4/4. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1735/1735** (161 fichiers) · `npm run verify` vert · build 13,58 s / 2 632,48 kB · `audit:dead` **984 / 840 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
 | Reste | retard non **trié** · aucun geste de **report** d'échéance · démonstration en retard partout (3/3) · retard non tracé ni alerté. |
+
+## P172 — Une règle fiscale ne vaut qu'à partir de sa date d'effet (PR #188)
+| Point | Détail |
+|---|---|
+| Symptôme | Le registre empilait des versions choisies par **exercice** (P154) mais rien ne portait la **date d'effet** : deux règles de version « 2026 » étaient indiscernables et la première du tableau calculait — un taux changé au 1er juillet recalculait juin. Mesure : les trois règles de la démonstration (`rule-tva` 18 %, `rule-is` 27 %, `rule-tss` 0 %) n'ont **aucune** `effectiveFrom`, donc le défaut ne se voyait pas. |
+| Décision | **Une règle fiscale ne vaut qu'à partir de sa date d'effet.** `TaxRuleRef.effectiveFrom` (absente = toute période, comportement d'avant) ; la date de référence est la **fin de la période déclarée** (30 juin, dernier jour du trimestre, 31 décembre) et jamais « aujourd'hui » ; parmi les règles en vigueur la plus récente l'emporte, une règle sans date passant après ; une règle postérieure est **écartée et nommée** ; sans aucune règle en vigueur, la plus proche est retenue en **indicatif**. |
+| Livré | `src/lib/types.ts` · `src/lib/taxRegime.ts` (`reglesEnVigueurAu` **interne**, lue par `resolveTaxRule`) · `src/lib/actions.ts` (`finDePeriode`, `${exercise}-12-31`) · `src/pages/Tax.tsx` · `src/lib/__tests__/reglesParDate.test.ts` (8 tests). |
+| Mesures | 30/06 → 18 % et « 1 version(s) écartée(s) car prenant effet après (2026-07-01) » · 31/07 → 9 %, aucune écartée · bascule exacte au **01/07** · registre sans date → règle identique avec ou sans paramètre, aucune mention « en vigueur au » · aucune règle en vigueur → la plus proche + `indicativeOnly` · déclaration de juillet : la ligne « TVA collectée » porte la **source** de la règle du 1er juillet · règle au 01/09 → juillet garde la source OTR. |
+| Gardes | `dateEffet` retiré de l'appel TVA → **2 rouges** · restauré → 8/8. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1743/1743** (162 fichiers) · `npm run verify` vert · build 13,03 s / 2 633,40 kB (gzip 747,93) · `audit:dead` **984 / 840 / 105 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0**. |
+| Reste | date d'effet **non éditable** à l'écran · registre de démonstration **sans** date (aucune bascule montrée) · échéances et paie ne consultent pas encore le registre · taux du seed toujours `verified: false`. |

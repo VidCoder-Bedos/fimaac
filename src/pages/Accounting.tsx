@@ -915,10 +915,17 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
     if (!r.ok) { toastError(r.error!); return; }
     setSel(new Set()); setLetter(""); setPartiel(false);
   };
-  const unletter = (code: string) => {
+  /**
+   * P176 — le délettrage demande son **motif** : le geste retire un état
+   * comptable, il doit dire pourquoi. La fenêtre porte le code concerné et le
+   * nombre de lignes qu'il emporte.
+   */
+  const [delettrage, setDelettrage] = useState<{ code: string; motif: string } | null>(null);
+  const unletter = (code: string, motif: string) => {
     const targets = lettered.filter((r) => r.line.letter === code).map((r) => ({ entryId: r.entry.id, lineId: r.line.id }));
-    const r = unletterLines(targets);
+    const r = unletterLines(targets, motif);
     if (!r.ok) toastError(r.error!);
+    else setDelettrage(null);
   };
   const solde = unlettered.reduce((s, r) => s + r.line.debit - r.line.credit, 0);
   return (
@@ -978,12 +985,32 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
             return (
               <div key={code} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-2.5">
                 <div className="flex items-center gap-2"><Badge tone="emerald">{code}</Badge><span className="text-xs text-slate-500">{g.length} ligne(s) · D {fcfa(gd)} / C {fcfa(gc)}</span>{g.some((r) => (r.line.letteredAmount ?? 0) > 0 && (r.line.letteredAmount ?? 0) < Math.abs(r.line.debit - r.line.credit)) && <Badge tone="amber">partiel {fcfa(g.reduce((s, r) => s + montantLettre(r.line), 0))}</Badge>}</div>
-                <button onClick={() => unletter(code || "")} className="text-xs font-semibold text-rose-700 hover:text-rose-700">Délettrer</button>
+                <button onClick={() => setDelettrage({ code: code || "", motif: "" })} className="text-xs font-semibold text-rose-700 hover:text-rose-700">Délettrer</button>
               </div>
             );
           })}</div>
         </div>
       )}
+      <Modal open={delettrage !== null} onClose={() => setDelettrage(null)} title="Délettrer — motif requis">
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">
+            Le code <b>{delettrage?.code}</b> emporte {lettered.filter((r) => r.line.letter === delettrage?.code).length} ligne(s).
+            Le délettrage les rend ouvertes : dites pourquoi, le journal l&apos;enregistrera.
+          </p>
+          <Field label="Motif du délettrage" required hint="Trois caractères au moins — le journal d'audit le cite.">
+            <Input
+              aria-label="Motif du délettrage"
+              value={delettrage?.motif ?? ""}
+              onChange={(e) => setDelettrage((d) => (d ? { ...d, motif: e.target.value } : d))}
+              placeholder="ex. code de lettrage erroné"
+            />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setDelettrage(null)}>Annuler</Button>
+            <Button variant="danger" onClick={() => delettrage && unletter(delettrage.code, delettrage.motif)}>Délettrer</Button>
+          </div>
+        </div>
+      </Modal>
     </Card>
   );
 }
@@ -1930,4 +1957,3 @@ function MissingTiersView({ companyId, entries, tiers }: { companyId: string; en
     </Card>
   );
 }
-

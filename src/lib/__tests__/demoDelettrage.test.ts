@@ -49,7 +49,8 @@ describe("P163 — la démonstration montre aussi un délettrage", () => {
     const lettrage = traces.find((t) => t.action === "LETTER")!;
     const delettrage = traces.find((t) => t.action === "UNLETTER")!;
     expect(texteSansRefs(lettrage.after)).toBe("2 ligne(s) lettrées : D");
-    expect(texteSansRefs(delettrage.after)).toBe("2 ligne(s) délettrée(s) : D");
+    // P176 — la démonstration délettre désormais **avec** son motif.
+    expect(texteSansRefs(delettrage.after)).toBe("2 ligne(s) délettrée(s) : D — motif : lettrage posé sur la mauvaise facture");
     expect(refsTrace(lettrage)).toHaveLength(2);
     expect(refsTrace(lettrage).map((r) => `${r.entryId}:${r.lineId}`)).toEqual(
       refsTrace(delettrage).map((r) => `${r.entryId}:${r.lineId}`),

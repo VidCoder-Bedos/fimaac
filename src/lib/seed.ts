@@ -831,7 +831,8 @@ export function seedDatabase(): DBState {
       entity: "JournalEntryLine",
       entityId: code,
       before: null,
-      after: action === "LETTER" ? resumerLettrage(code, refs) : resumerDelettrage(code, refs),
+      // P176 — le délettrage de la démonstration dit son motif, comme celui de l'écran.
+  after: action === "LETTER" ? resumerLettrage(code, refs) : resumerDelettrage(code, refs, "lettrage posé sur la mauvaise facture"),
       ip: "127.0.0.1",
       createdAt: `${jour}T10:30:00.000Z`,
     });

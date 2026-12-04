@@ -42,15 +42,6 @@ const EXEMPTIONS = {
   markAllNotificationsRead: "état de lecture personnel (« lu »), pas un fait de dossier",
   runEntryTemplate: "l'écriture créée est tracée par addEntry (CREATE_ENTRY) ; seul lastRun change ici",
   runTemplateWithAmount: "l'écriture créée est tracée par addEntry (CREATE_ENTRY) ; seul lastRun change ici",
-  addRequestMessage: "message du portail client — non tracé à ce jour (dette nommée)",
-  addRequestAttachment: "pièce jointe d'une demande du portail — non tracée à ce jour (dette nommée)",
-  deleteDocumentRequest: "suppression d'une demande du portail — non tracée à ce jour (dette nommée)",
-  addPermanentDoc: "pièce permanente — non tracée à ce jour (dette nommée)",
-  deletePermanentDoc: "pièce permanente — non tracée à ce jour (dette nommée)",
-  deleteFSSession: "session d'états financiers de travail — non tracée à ce jour (dette nommée)",
-  updatePayrollConfig: "paramètres de paie — non tracés à ce jour (dette nommée)",
-  resolveCompliance: "décision sur un contrôle de conformité — non tracée à ce jour (dette nommée)",
-  updatePlanPrice: "prix d'un plan de la plateforme — non tracé à ce jour (dette nommée)",
 };
 
 const args = process.argv.slice(2);
@@ -98,7 +89,9 @@ const verifierDettes = strict || racine === ROOT;
 const disparues = verifierDettes ? Object.keys(EXEMPTIONS).filter((n) => !noms.has(n)) : [];
 const inutiles = verifierDettes ? Object.keys(EXEMPTIONS).filter((n) => {
   const g = tous.find((x) => x.nom === n);
-  return g && !g.mute;
+  // Une exemption qui désigne un geste désormais tracé (ou qui n'écrit plus)
+  // est une ligne de dette à retirer : la liste ne doit jamais mentir.
+  return g && (!g.mute || g.trace);
 }) : [];
 const tracees = mutants.filter((g) => g.trace).length;
 const exemptees = mutants.filter((g) => !g.trace && g.nom in EXEMPTIONS).length;
@@ -107,7 +100,7 @@ const problemes = [
   ...silencieux.map((g) => `${g.nom} — écrit dans le dossier sans laisser de trace, et n'est pas exempté`),
   ...sansMotif.map(([n]) => `${n} — exemption sans motif`),
   ...disparues.map((n) => `${n} — exemption périmée : cette fonction n'existe plus`),
-  ...inutiles.map((n) => `${n} — exemption périmée : cette fonction n'écrit plus`),
+  ...inutiles.map((n) => `${n} — exemption périmée : ce geste n'écrit plus, ou il trace désormais`),
 ];
 
 if (json) {

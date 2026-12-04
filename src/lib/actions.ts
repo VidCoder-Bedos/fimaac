@@ -1008,7 +1008,10 @@ export function generateTvaDeclaration(
   const creditAnterieur = resolved.previousLabel ? tvaCreditDePeriode(companyId, resolved.previousLabel) : 0;
   // P154 — la déclaration calcule avec la règle **annoncée** au dossier : portée
   // du régime, catégorie, et version applicable à l'exercice de la période.
-  const scope = resolveTaxRule(db.taxRules, "TVA", profileOfCompany(company), resolved.year);
+  // P172 — la règle retenue est celle **en vigueur à la fin de la période**
+  // déclarée : une règle qui prend effet au 1er juillet ne calcule pas juin.
+  const finDePeriode = new Date(Date.UTC(resolved.year, resolved.months[resolved.months.length - 1] + 1, 0)).toISOString().slice(0, 10);
+  const scope = resolveTaxRule(db.taxRules, "TVA", profileOfCompany(company), resolved.year, finDePeriode);
   if (!scope.shouldCompute || !scope.rule) return { ok: false, error: scope.message };
   const rule = scope.rule;
   const res = computeTax("TVA", periodEntries, db.taxRules, { creditAnterieur, rule });
@@ -1104,7 +1107,8 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
   if (!company) return { ok: false, error: "Dossier introuvable." };
   // P154 — la déclaration porte la règle du régime **et** la version de
   // l'exercice déclaré : une règle versionnée pour un exercice futur ne calcule pas.
-  const scope = resolveTaxRule(db.taxRules, "IS", profileOfCompany(company), Number(exercise));
+  // P172 — l'IS d'un exercice se calcule avec la règle en vigueur au 31 décembre.
+  const scope = resolveTaxRule(db.taxRules, "IS", profileOfCompany(company), Number(exercise), `${exercise}-12-31`);
   if (!scope.shouldCompute || !scope.rule) return { ok: false, error: scope.message };
   const rule = scope.rule;
 

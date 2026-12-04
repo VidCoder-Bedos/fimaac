@@ -100,11 +100,57 @@ function versionsApplicables(
 }
 
 /**
+ * P172 — une règle ne vaut qu'à partir de sa date d'effet.
+ *
+ * Reste de la promesse (§2, point 8) : « l'effet par date — une règle qui change
+ * au 1er juillet ». Le registre ne portait qu'une **version annuelle** : un taux
+ * changé en cours d'année ne pouvait pas être daté, et la déclaration de juin
+ * aurait été calculée avec le taux de juillet (ou l'inverse).
+ *
+ * `dateEffet` est la fin de la période déclarée. Les règles dont la date d'effet
+ * lui est **postérieure** sont écartées et nommées ; celles qui n'ont pas de date
+ * restent applicables (c'est l'état du registre actuel, et l'écarter changerait
+ * le sens des règles existantes). Si **aucune** règle n'est encore en vigueur au
+ * moment de la période, on retient la plus proche et on le dit : un montant sans
+ * règle en vigueur n'est pas présenté comme acquis.
+ */
+function reglesEnVigueurAu(
+  rules: TaxRuleRef[],
+  dateEffet?: string,
+): { rules: TaxRuleRef[]; ecartees: string[]; mention: string } {
+  if (!dateEffet) return { rules, ecartees: [], mention: "" };
+  const datee = (r: TaxRuleRef) => (r.effectiveFrom || "").trim();
+  const enVigueur = rules.filter((r) => !datee(r) || datee(r) <= dateEffet);
+  const futures = rules.filter((r) => datee(r) && datee(r) > dateEffet);
+  if (enVigueur.length === 0) {
+    // Toutes les règles commencent après la période : on retient la plus proche
+    // et on le dit, plutôt que de calculer avec la première du registre.
+    const plusProche = [...rules].sort((a, b) => datee(a).localeCompare(datee(b)))[0];
+    return {
+      rules: [plusProche],
+      ecartees: futures.filter((r) => r.id !== plusProche.id).map((r) => r.version),
+      mention: ` Aucune règle n'est encore en vigueur au ${dateEffet} : la plus proche (effet du ${datee(plusProche)}) est retenue — montant indicatif.`,
+    };
+  }
+  // Plusieurs règles en vigueur : la plus récente **à cette date** décide (et
+  // les règles sans date d'effet passent après celles qui en portent une).
+  const triees = [...enVigueur].sort((a, b) => datee(b).localeCompare(datee(a)));
+  if (futures.length === 0) {
+    return { rules: triees, ecartees: [], mention: ` Règle en vigueur au ${dateEffet}.` };
+  }
+  return {
+    rules: triees,
+    ecartees: futures.map((r) => r.version),
+    mention: ` Règle en vigueur au ${dateEffet} · ${futures.length} version(s) écartée(s) car prenant effet après (${futures.map((r) => datee(r)).join(", ")}).`,
+  };
+}
+
+/**
  * Choisit la règle applicable pour un code fiscal et un profil déclaré.
  * Ordre : règle propre au régime (et à la catégorie) → exonération déclarée →
  * règle générique (annoncée comme telle) → absence explicite.
  */
-export function resolveTaxRule(rules: TaxRuleRef[], code: string, profile: TaxProfile, exercise?: number): RuleResolution {
+export function resolveTaxRule(rules: TaxRuleRef[], code: string, profile: TaxProfile, exercise?: number, dateEffet?: string): RuleResolution {
   const sameCode = rules.filter((r) => r.code === code);
   const label = TAX_REGIME_LABELS[profile.regime];
 
@@ -120,10 +166,16 @@ export function resolveTaxRule(rules: TaxRuleRef[], code: string, profile: TaxPr
   }
 
   // P154 — la version applicable à l'exercice décide, pas l'ordre du registre.
-  const { rules: applicables, ecartees, posterieure } = versionsApplicables(sameCode, exercise);
-  const mentionVersion = posterieure
+  const parVersion = versionsApplicables(sameCode, exercise);
+  // P172 — puis la date d'effet : une règle qui change au 1er juillet ne calcule
+  // pas la période de juin.
+  const parDate = reglesEnVigueurAu(parVersion.rules, dateEffet);
+  const applicables = parDate.rules;
+  const ecartees = [...parVersion.ecartees, ...parDate.ecartees];
+  const posterieure = parVersion.posterieure;
+  const mentionVersion = (posterieure
     ? ` Version ${posterieure} retenue faute de version antérieure : elle est postérieure à l'exercice ${exercise}, montant indicatif.`
-    : "";
+    : "") + parDate.mention;
   const indicative = (verified: boolean) => !verified || Boolean(posterieure);
 
   const scoped = applicables.filter((r) => (r.regimes?.length || r.categories?.length));

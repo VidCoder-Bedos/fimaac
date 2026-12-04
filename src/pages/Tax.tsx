@@ -91,8 +91,8 @@ export default function Tax() {
   // calculs, pour qu'aucun montant ne puisse venir d'une autre règle que celle
   // affichée au-dessus.
   const profilEcran = company ? profileOfCompany(company) : null;
-  const scopeTVA0 = profilEcran ? resolveTaxRule(db.taxRules, "TVA", profilEcran, Number(exercise)) : null;
-  const scopeIS0 = profilEcran ? resolveTaxRule(db.taxRules, "IS", profilEcran, Number(exercise)) : null;
+  const scopeTVA0 = profilEcran ? resolveTaxRule(db.taxRules, "TVA", profilEcran, Number(exercise), `${exercise}-12-31`) : null;
+  const scopeIS0 = profilEcran ? resolveTaxRule(db.taxRules, "IS", profilEcran, Number(exercise), `${exercise}-12-31`) : null;
   const tva = computeTax("TVA", tvaEntries, db.taxRules, {
     creditAnterieur: tvaCreditDePeriode(companyId || company?.id || "", periode.previousLabel ?? ""),
     rule: scopeTVA0?.rule ?? undefined,

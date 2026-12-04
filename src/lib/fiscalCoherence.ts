@@ -11,9 +11,10 @@
  * recompose avec les mêmes fonctions que la production (`computeTvaFiscal`,
  * `deficitsReportablesAt`) et **nomme** chaque écart.
  */
-import type { Account, FiscalCheckDecision, JournalEntry, TaxAdjustment, TaxDeclaration } from "./types";
+import type { Account, FiscalCheckDecision, JournalEntry, TaxAdjustment, TaxDeclaration, TaxRuleRef } from "./types";
 import { movementsByAccount } from "./accounting";
 import { analyserDeficitsReportables, computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
+import { fenetreReportDepuisRegles, optionsFenetre, phraseFenetre } from "./fenetreDeficit";
 import { ventilateVat } from "./tvaVentilation";
 import { trialBalance } from "./accounting";
 import { liquidationDossier } from "./liasseLiquidation";
@@ -62,6 +63,8 @@ interface FiscalCoherenceInput {
   liasseIs?: { impotDu: number; resultatFiscal: number; creditReporte: number } | null;
   /** P52 — décisions déjà prises sur les contrôles de cet exercice. */
   decisions?: FiscalCheckDecision[];
+  /** P180 — règles fiscales : la fenêtre de report des déficits s'y lit. */
+  taxRules?: TaxRuleRef[];
 }
 
 const MONTH_LABELS = [
@@ -300,7 +303,9 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
   );
 
   // ---- 5. Déficit reportable : champ stocké vs chaînage recalculé ----
-  const recalculDeficit = deficitsReportablesAt(is, String(input.year));
+  // P180 — la même fenêtre que la déclaration d'IS, celle de la règle en vigueur.
+  const fenetre = fenetreReportDepuisRegles(input.taxRules ?? [], String(input.year));
+  const recalculDeficit = deficitsReportablesAt(is, String(input.year), optionsFenetre(fenetre));
   const stocke = Math.max(0, isOfYear?.deficitsReportables ?? 0);
   checks.push(
     check(
@@ -320,7 +325,7 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
   // P63 — un déficit dont la fenêtre de report est close ne réduit plus rien ;
   // l'ignorer en silence donnerait un impôt juste sans que personne ne sache
   // qu'un montant a été perdu en route.
-  const deficits = analyserDeficitsReportables(is, String(input.year));
+  const deficits = analyserDeficitsReportables(is, String(input.year), optionsFenetre(fenetre));
   if (deficits.expire > 0) {
     const perimes = deficits.detail.filter((d) => d.expire);
     checks.push({
@@ -330,7 +335,7 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
       actual: 0,
       diff: deficits.expire,
       status: "info",
-      detail: `${deficits.expire} FCFA de déficit ne sont plus imputables (report limité à ${deficits.limiteAnnees} an(s), à confirmer) : ${perimes
+      detail: `${deficits.expire} FCFA de déficit ne sont plus imputables (${phraseFenetre(fenetre)}) : ${perimes
         .map((d) => `né en ${d.annee}, imputable jusqu'en ${d.derniereAnnee}, ${d.montant} FCFA`)
         .join(" ; ")}. Le total encore reportable est de ${deficits.total} FCFA.`,
     });
@@ -451,6 +456,8 @@ interface DossierFiscalInput {
   taxAdjustments: TaxAdjustment[];
   /** Taux de TVA de la règle applicable. */
   tvaRate: number;
+  /** P180 — règles fiscales du dossier (fenêtre de report des déficits). */
+  taxRules?: TaxRuleRef[];
   /** Exercice contrôlé (AAAA, année de début de l'exercice). */
   exercise: string;
   /**
@@ -479,7 +486,12 @@ export function fiscalChecksPourDossier(input: DossierFiscalInput): FiscalCohere
   // déficits ne peuvent plus être lus deux fois de deux façons.
   const liquidation = liquidationDossier(
     trialBalance(yearEntries, input.accounts).map((r) => ({ code: r.code, label: r.label, debit: r.debit, credit: r.credit })),
-    { exercise: year, declarations: input.declarations, taxAdjustments: input.taxAdjustments },
+    {
+      exercise: year,
+      declarations: input.declarations,
+      taxAdjustments: input.taxAdjustments,
+      taxRules: input.taxRules ?? [],
+    },
   );
 
   const checks = runFiscalChecks({
@@ -490,6 +502,7 @@ export function fiscalChecksPourDossier(input: DossierFiscalInput): FiscalCohere
     bornes: input.bornes,
     tvaPeriodicite: input.company.tvaPeriodicity ?? "mensuelle",
     tvaRate: input.tvaRate,
+    taxRules: input.taxRules ?? [],
     liasseIs: liquidation.available
       ? { impotDu: liquidation.impotDu, resultatFiscal: liquidation.resultatFiscal, creditReporte: liquidation.creditReporte }
       : null,

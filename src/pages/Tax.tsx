@@ -151,11 +151,13 @@ export default function Tax() {
       declarations: declarationsSociete,
       taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === companyId),
       tvaRate: tva.rule.rate,
+      // P180 — la fenêtre de report des déficits se lit dans la règle IS.
+      taxRules: db.taxRules,
       exercise,
       bornes: exerciceChoisi ? { startDate: exerciceChoisi.startDate, endDate: exerciceChoisi.endDate } : undefined,
       decisions: fiscalCheckDecisionsFor(db.fiscalCheckDecisions, companyId || "", exercise),
     }),
-    [company, companyId, entries, db.accounts, declarationsSociete, db.taxAdjustments, tva.rule.rate, exercise, exerciceChoisi, db.fiscalCheckDecisions],
+    [company, companyId, entries, db.accounts, declarationsSociete, db.taxAdjustments, tva.rule.rate, db.taxRules, exercise, exerciceChoisi, db.fiscalCheckDecisions],
   );
   const deadlines = db.taxDeadlines.filter((d) => d.companyId === companyId);
   const declarations = db.taxDeclarations.filter((d) => d.companyId === companyId);

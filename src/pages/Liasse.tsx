@@ -90,8 +90,10 @@ export default function Liasse() {
       exercise,
       declarations: db.taxDeclarations.filter((d) => d.companyId === (companyId || company?.id || "")),
       taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === (companyId || company?.id || "")),
+      // P180 — la fenêtre de report vient de la règle IS, pas d'une constante.
+      taxRules: db.taxRules,
     }),
-    [db.taxDeclarations, db.taxAdjustments, companyId, company, exercise],
+    [db.taxDeclarations, db.taxAdjustments, db.taxRules, companyId, company, exercise],
   );
   const liquidationOptions = useMemo(() => liquidationOptionsDossier(contexteLiquidation), [contexteLiquidation]);
   const liquidation = useMemo(

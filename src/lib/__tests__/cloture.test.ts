@@ -123,7 +123,7 @@ describe("P64 — verrou de clôture", () => {
     await sleep();
     expect(getDB().entries.find((e) => e.id === entry.id)!.lines[0].letter ?? null).toBeNull();
 
-    const u = unletterLines([{ entryId: entry.id, lineId: line.id }]);
+    const u = unletterLines([{ entryId: entry.id, lineId: line.id }], "période clôturée : contrôle du verrou");
     expect(u.ok).toBe(false);
     expect(u.error).toContain("Délettrage refusé");
   });

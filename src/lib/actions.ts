@@ -1616,9 +1616,28 @@ export function letterLines(targets: { entryId: string; lineId: string; montant?
   return { ok: true };
 }
 
-export function unletterLines(targets: { entryId: string; lineId: string }[]): ActionIssue {
+/**
+ * P176 — le délettrage dit **pourquoi**, et il ne fait rien quand il n'y a rien
+ * à retirer.
+ *
+ * Le geste inverse retirait un état comptable sans motif, et deux gestes nuls
+ * passaient pour des succès (viser une ligne jamais lettrée, ou une liste vide :
+ * `ok: true`, aucune trace, aucun changement). Ici :
+ *   - le motif est obligatoire (trois caractères au moins après nettoyage) ;
+ *   - un lot sans aucune ligne lettrée est refusé nommément ;
+ *   - la trace porte le motif et ce qui existait **avant** (`before`).
+ */
+export function unletterLines(targets: { entryId: string; lineId: string }[], motif: string): ActionIssue {
+  const texteMotif = String(motif ?? "").trim();
+  if (texteMotif.length < 3) return { ok: false, error: "Délettrage refusé : il doit dire son motif (au moins 3 caractères)." };
   const verrou = verrouLettrage(targets, getDB());
   if (verrou) return refus("Délettrage refusé : période clôturée pour", verrou);
+  const db = getDB();
+  const lettrees = targets.filter((t) => {
+    const e = db.entries.find((x) => x.id === t.entryId);
+    return Boolean(e?.lines.find((x) => x.id === t.lineId)?.letter);
+  });
+  if (lettrees.length === 0) return { ok: false, error: "Délettrage refusé : aucune de ces lignes n'est lettrée, il n'y a rien à délettrer." };
   mutate((s) => {
     // P138 — un délettrage retire un EcritureLet du FEC : il laisse donc une
     // trace, par code, avec les lignes concernées.
@@ -1635,7 +1654,7 @@ export function unletterLines(targets: { entryId: string; lineId: string }[]): A
       parCode.set(code, [...(parCode.get(code) ?? []), { entryId: t.entryId, lineId: t.lineId }]);
     }
     for (const [code, refs] of parCode) {
-      audit(s, currentUserId() || "", currentOrgId() || "", "UNLETTER", "JournalEntryLine", code, resumerDelettrage(code, refs));
+      audit(s, currentUserId() || "", currentOrgId() || "", "UNLETTER", "JournalEntryLine", code, resumerDelettrage(code, refs, texteMotif), resumerLettrage(code, refs));
     }
   });
   return { ok: true };

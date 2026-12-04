@@ -172,7 +172,7 @@ describe("P138 — le journal d'audit des actions", () => {
     expect(refsTrace(traceLettrage)).toEqual([{ entryId: e.id, lineId: l.id }]);
     expect(traceLettrage.after).toContain("lettrées : Z");
 
-    expect(unletterLines([{ entryId: e.id, lineId: l.id }]).ok).toBe(true);
+    expect(unletterLines([{ entryId: e.id, lineId: l.id }], "mauvais code de lettrage").ok).toBe(true);
     await sleep();
     const traceDelettrage = getDB().auditLogs[0];
     expect(traceDelettrage.action).toBe("UNLETTER");
@@ -187,7 +187,7 @@ describe("P138 — le journal d'audit des actions", () => {
     const db = getDB();
     const e = db.entries.find((x) => x.status === "validated" && x.lines.every((l) => !l.letter))!;
     const avant = db.auditLogs.length;
-    unletterLines([{ entryId: e.id, lineId: e.lines[0].id }]);
+    unletterLines([{ entryId: e.id, lineId: e.lines[0].id }], "ligne jamais lettrée");
     await sleep();
     expect(getDB().auditLogs.length).toBe(avant);
   });

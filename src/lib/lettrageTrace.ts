@@ -45,11 +45,11 @@ function couplesValides(refs: RefLigne[]): string[] {
   return out;
 }
 
-function assembler(verbe: string, code: string, refs: RefLigne[]): string {
+function assembler(verbe: string, code: string, refs: RefLigne[], suffixe = ""): string {
   const couples = couplesValides(refs);
   // Le compte de la phrase et la liste disent la même chose : une trace qui
   // annonce « 3 » et n'en nomme que deux serait un demi-mensonge.
-  return teteDeTrace(verbe, couples.length, code) + (couples.length ? MARQUEUR + couples.join(", ") : "");
+  return teteDeTrace(verbe, couples.length, code) + suffixe + (couples.length ? MARQUEUR + couples.join(", ") : "");
 }
 
 /** Trace d'un lettrage : « 2 ligne(s) lettrées : A · lignes: e:l, e:l ». */
@@ -57,9 +57,17 @@ export function resumerLettrage(code: string, refs: RefLigne[]): string {
   return assembler("lettrées", code, refs);
 }
 
-/** Trace d'un délettrage — le geste inverse méritait aussi sa ligne. */
-export function resumerDelettrage(code: string, refs: RefLigne[]): string {
-  return assembler("délettrée(s)", code, refs);
+/**
+ * Trace d'un délettrage — le geste inverse méritait aussi sa ligne, et la P176
+ * lui donne son **motif** : « 1 ligne(s) délettrée(s) : A — motif : erreur de
+ * code · lignes: e:l ».
+ *
+ * Le motif passe **avant** le marqueur machine : les identifiants de lignes
+ * restent en dernier et `refsTrace` continue de les lire.
+ */
+export function resumerDelettrage(code: string, refs: RefLigne[], motif?: string): string {
+  const texte = String(motif ?? "").trim();
+  return assembler("délettrée(s)", code, refs, texte ? ` — motif : ${texte}` : "");
 }
 
 /**

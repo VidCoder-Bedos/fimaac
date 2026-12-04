@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #191.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #192.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -180,6 +180,7 @@
 | P173 | **Une tâche se termine là où la mission la montre, et ce geste laisse une trace** : le dépliage d'une mission (P168) lisait ses tâches sans permettre de les terminer, et `setTaskStatus` n'écrivait **aucune** trace (mesure : `undefined` en retour, 0 trace, tâche inconnue avalée) ; même coche dans le dépliage et la liste, refus nommés (tâche inconnue, statut inconnu), rien de tracé sans changement, `TASK_STATUS` « à faire → terminée » sinon — et la progression **déclarée** ne bouge pas, c'est l'écart qui se déplace | #189 |
 | P174 | **Aucun geste ne se fait sans trace** : mesure — **26** fonctions exportées écrivaient dans le dossier sans appeler `audit(` une seule fois, et aucune garde ne le disait ; 13 gestes sont désormais tracés (journal, mission, tâche, immobilisation, stock, échéance, modèle, règles de rapprochement, pièce reclassée/comptabilisée), les 13 autres sont **exemptés avec motif** dans `scripts/audit-trace.mjs`, et `npm run audit:trace` (dans `verify`) refuse un geste muet, une exemption sans motif ou périmée — la dette ne peut que diminuer | #190 |
 | P175 | **La dette des gestes muets se solde, et une trace non scellée se voit** : les 11 dettes laissées par la P174 (portail, pièces permanentes, session d'états financiers, paie, conformité) sont tracées, et `updatePlanPrice` — qui écrivait sa trace **à la main**, donc sans `seq` ni `hash` (`verifyAuditChain` : 6 → 7 non scellées) — passe par `audit()` et porte l'ancien tarif en `before` ; exemptions **13 → 4**, toutes des constats | #191 |
+| P176 | **Un délettrage dit pourquoi, et un lettrage refait porte sa dernière date** : le geste qui retire un état comptable n'avait aucun motif, et deux gestes nuls passaient pour des succès (viser une ligne jamais lettrée, liste vide : `ok: true`, 0 trace) ; `unletterLines(targets, motif)` exige le motif (3 caractères), refuse un lot sans ligne lettrée, écrit « — motif : … · lignes: … » avec `before` = l'état lettré, l'écran ouvre une fenêtre de motif, la démonstration délettre avec le sien, et un test **prouve** le relettrage (date = la plus récente) | #192 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -221,7 +222,14 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    `updatedAt`) ; `DateLet` seulement si le code de lettrage a une trace unique.
    ~~Porter les **identifiants de ligne** dans la trace de lettrage~~ — **fait
    (PR #154)** : la trace nomme ses lignes, `DateLet` suit la ligne avant le
-   code, et le délettrage laisse enfin une trace `UNLETTER`. Reste :
+   code, et le délettrage laisse enfin une trace `UNLETTER`.
+   ~~Le délettrage dit son **motif**, et un lettrage refait porte sa dernière
+   date~~ — **fait (PR #192)** : `unletterLines(targets, motif)` refuse sans
+   motif (trois caractères), refuse un lot sans aucune ligne lettrée, écrit
+   `— motif : … · lignes: …` avec `before` = l'état lettré, et un test prouve
+   qu'après délettrage puis relettrage la date retenue est la **dernière**.
+   Reste : le délettrage reste **total** (on ne retire pas une part d'un
+   lettrage partiel sans délettrer la ligne entière).
    ~~renseigner les tiers~~ — **outil livré (PR #29)** :
    l'écran « Tiers manquants » liste les lignes fautives, propose les tiers du
    bon collectif et affecte par compte ou ligne à ligne, avec audit.

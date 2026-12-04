@@ -76,10 +76,15 @@ describe("P172 — le dossier de démonstration et le geste de déclaration", ()
     resetDB();
   });
 
-  it("le registre de la démonstration n'a aucune date d'effet : rien ne bouge", () => {
-    for (const r of getDB().taxRules) expect(r.effectiveFrom ?? null).toBeNull();
+  it("le registre de la démonstration est daté au 1er janvier : juin vaut toujours 18 %", async () => {
+    // P177 — le registre de démonstration porte désormais sa date d'effet ; la
+    // datation tombe le 1er janvier de l'exercice, donc aucune période de
+    // l'année ne perd sa règle.
+    const annee = String(getDB().taxRules[0]!.version);
+    for (const r of getDB().taxRules) expect(r.effectiveFrom).toBe(`${annee}-01-01`);
     const res = resolveTaxRule(getDB().taxRules, "TVA", PROFIL, 2026, "2026-06-30");
     expect(res.rule?.rate).toBe(18);
+    expect(res.message).not.toContain("écartée");
   });
 
   it("la déclaration de juillet est calculée avec la règle entrée en vigueur le 1er juillet", async () => {

@@ -396,6 +396,10 @@ export function seedDatabase(): DBState {
       country: "TG",
       source: "Cahier fiscal / Code général des impôts — Office Togolais des Recettes (OTR)",
       version: String(YEAR),
+      // P177 — le registre de démonstration est daté : une règle vaut à partir
+      // d'une date (P172), et la date se lit à l'écran. Le 1er janvier de
+      // l'exercice ne déplace aucun montant : la règle couvre toute l'année.
+      effectiveFrom: `${YEAR}-01-01`,
       verified: false,
       note: "Taux indicatif. À vérifier et à paramétrer dans le Regulatory Engine à partir du texte officiel applicable à l'exercice.",
     },
@@ -408,6 +412,7 @@ export function seedDatabase(): DBState {
       country: "TG",
       source: "Code général des impôts — OTR",
       version: String(YEAR),
+      effectiveFrom: `${YEAR}-01-01`,
       verified: false,
       note: "Taux indicatif et paramétrable. Applique un barème + minimum de perception à confirmer sur le texte officiel.",
     },
@@ -420,6 +425,7 @@ export function seedDatabase(): DBState {
       country: "TG",
       source: "CNSS / OTR",
       version: String(YEAR),
+      effectiveFrom: `${YEAR}-01-01`,
       verified: false,
       note: "À paramétrer à partir des taux officiels CNSS et de la réglementation sociale en vigueur.",
     },

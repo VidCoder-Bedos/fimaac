@@ -9,6 +9,7 @@ import type {
 import { computeTax, IS_LABEL_CREDIT } from "./tax";
 import { deficitsReportablesAt } from "./fiscalite";
 import { estStatutTache, phraseStatutTache } from "./statutTache";
+import { estDateEffetValide } from "./dateEffet";
 import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from "./fiscalite";
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
@@ -837,6 +838,36 @@ export function depreciationSchedule(cost: number, residual: number, years: numb
 }
 
 // ---------------- Tax ----------------
+/**
+ * P177 — la date d'effet d'une règle fiscale se pose depuis l'écran.
+ *
+ * La P172 faisait déjà respecter `effectiveFrom` au calcul ; rien ne permettait
+ * de l'écrire. Ici la date est **refusée** si elle n'existe pas (`2026-02-30`,
+ * `2026-13-01`, `01/07/2026`), la règle inconnue est refusée nommément, un
+ * changement nul ne trace rien, et un changement réel laisse une trace qui dit
+ * l'avant et l'après. `null` retire la date : la règle vaut alors sur toute
+ * période, comportement d'avant la P172, et la trace le dit en clair.
+ */
+export function daterRegleFiscale(id: string, date: string | null): ActionIssue {
+  if (date !== null && !estDateEffetValide(date)) {
+    return { ok: false, error: `Date d'effet refusée : « ${String(date)} » n'est pas une date réelle au format AAAA-MM-JJ.` };
+  }
+  const db = getDB();
+  const regle = db.taxRules.find((r) => r.id === id);
+  if (!regle) return { ok: false, error: `Règle fiscale inconnue : ${id}.` };
+  const avant = regle.effectiveFrom ?? null;
+  if (avant === date) return { ok: true };
+  mutate((s) => {
+    const r = s.taxRules.find((x) => x.id === id);
+    if (!r) return;
+    r.effectiveFrom = date ?? undefined;
+    const dire = (v: string | null) => v ?? "aucune (toute période)";
+    audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_DATE", "TaxRule", id,
+      `${r.code} — date d'effet : ${dire(avant)} → ${dire(date)}`);
+  });
+  return { ok: true };
+}
+
 export function updateTaxRate(code: string, rate: number, verified: boolean): void {
   mutate((s) => {
     const r = s.taxRules.find((x) => x.code === code);

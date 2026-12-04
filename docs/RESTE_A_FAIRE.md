@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #192.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #193.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -181,6 +181,7 @@
 | P174 | **Aucun geste ne se fait sans trace** : mesure — **26** fonctions exportées écrivaient dans le dossier sans appeler `audit(` une seule fois, et aucune garde ne le disait ; 13 gestes sont désormais tracés (journal, mission, tâche, immobilisation, stock, échéance, modèle, règles de rapprochement, pièce reclassée/comptabilisée), les 13 autres sont **exemptés avec motif** dans `scripts/audit-trace.mjs`, et `npm run audit:trace` (dans `verify`) refuse un geste muet, une exemption sans motif ou périmée — la dette ne peut que diminuer | #190 |
 | P175 | **La dette des gestes muets se solde, et une trace non scellée se voit** : les 11 dettes laissées par la P174 (portail, pièces permanentes, session d'états financiers, paie, conformité) sont tracées, et `updatePlanPrice` — qui écrivait sa trace **à la main**, donc sans `seq` ni `hash` (`verifyAuditChain` : 6 → 7 non scellées) — passe par `audit()` et porte l'ancien tarif en `before` ; exemptions **13 → 4**, toutes des constats | #191 |
 | P176 | **Un délettrage dit pourquoi, et un lettrage refait porte sa dernière date** : le geste qui retire un état comptable n'avait aucun motif, et deux gestes nuls passaient pour des succès (viser une ligne jamais lettrée, liste vide : `ok: true`, 0 trace) ; `unletterLines(targets, motif)` exige le motif (3 caractères), refuse un lot sans ligne lettrée, écrit « — motif : … · lignes: … » avec `before` = l'état lettré, l'écran ouvre une fenêtre de motif, la démonstration délettre avec le sien, et un test **prouve** le relettrage (date = la plus récente) | #192 |
+| P177 | **Une règle datée se voit et s'édite là où on la lit** : la P172 faisait respecter la date d'effet au calcul, mais l'écran n'en montrait rien et n'en écrivait rien — et le registre de démonstration ne portait aucune date ; `daterRegleFiscale` refuse une date qui n'existe pas (`2026-02-30`, `2026-13-01`), refuse une règle inconnue, trace `TAX_RULE_DATE` avec l'avant et l'après, ne trace rien sans changement ; champ « En vigueur depuis » dans la fiche de la règle, date affichée au moteur réglementaire, registre de démonstration daté au 1er janvier sans déplacer un montant | #193 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 
@@ -256,9 +257,15 @@ Ces points ne peuvent pas avancer sans base de données et hébergement d'API.
    sa `effectiveFrom` (absente = toute période), la **fin de la période déclarée**
    décide (juin au 30 juin, un exercice au 31 décembre), la règle en vigueur la
    plus récente l'emporte, une règle postérieure est écartée **et nommée** et
-   l'absence de règle en vigueur rend le montant **indicatif**. Reste : **éditer**
-   une date d'effet depuis l'écran du moteur réglementaire, et **dater le registre
-   de démonstration** (il n'en porte aucune, donc aucune bascule n'y est montrée).
+   l'absence de règle en vigueur rend le montant **indicatif**.
+   ~~Éditer la date d'effet depuis l'écran, et dater le registre de
+   démonstration~~ — **fait (PR #193)** : `daterRegleFiscale` refuse une date qui
+   n'existe pas (`2026-02-30`, `2026-13-01`, `01/07/2026`), refuse une règle
+   inconnue, trace `TAX_RULE_DATE` avec l'avant et l'après (« aucune (toute
+   période) » quand on la retire) et ne trace rien sans changement ; le champ
+   « En vigueur depuis » est dans la fiche de la règle, la date se lit aussi au
+   moteur réglementaire, et les trois règles de démonstration sont datées au
+   1er janvier — sans déplacer un montant.
 9. ~~**TVA à taux multiples**~~ — **fait (PR #19)** : ventilation par taux avec
    résolution code taxe → taux effectif → exonération constatée, contrôles et
    affichage dans la grille. ~~Ventilation à la ligne~~ — **fait (PR #49)** : une

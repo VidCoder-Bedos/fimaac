@@ -5,7 +5,8 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, EmptyState, SectionHeading, Input, Tabs, Field, Select, Textarea } from "../components/ui";
 import { computeTax } from "../lib/tax";
 import { NATURES_RETRAITEMENT, natureRetraitement, validerDeclaration } from "../lib/naturesRetraitement";
-import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
+import { libelleDateEffet } from "../lib/dateEffet";
+import { generateTvaDeclaration, generateIsDeclaration, updateTaxRate, daterRegleFiscale, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
 import { entriesDeExercice, entriesForExercise, entriesForMonth, entriesForQuarter, exerciceDe, exerciceOuvert, libelleExercice, quarterOf } from "../lib/periods";
 import { fcfa, formatDate } from "../lib/format";
 import { ventilateVat } from "../lib/tvaVentilation";
@@ -23,7 +24,7 @@ import { setCompanyCountry, setCompanyTaxProfile } from "../lib/actions";
 import { PAYS, paysDossierDe, paysLabel } from "../lib/pays";
 import type { TaxRegime } from "../lib/types";
 import type { TaxRuleRef, DeclarationStatus } from "../lib/types";
-import { toast } from "../lib/toast";
+import { toast, toastError, toastSuccess } from "../lib/toast";
 import { useOngletUrl } from "../lib/useOngletUrl";
 
 /** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante).
@@ -682,17 +683,23 @@ export default function Tax() {
 function RuleRow({ rule }: { rule: TaxRuleRef }) {
   const [rate, setRate] = useState(String(rule.rate));
   const [verified, setVerified] = useState(rule.verified);
+  // P177 — la date d'effet se pose ici, là où la règle se lit.
+  const [dateEffet, setDateEffet] = useState(rule.effectiveFrom ?? "");
   return (
     <div className="rounded-xl border border-slate-100 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><p className="font-bold text-slate-800">{rule.code} — {rule.name}</p><p className="text-xs text-slate-500">{rule.source} · v{rule.version}</p></div>
         <Badge tone={rule.verified ? "emerald" : "amber"}>{rule.verified ? <><Check size={11} /> Vérifié</> : "À vérifier"}</Badge>
       </div>
+      <p className="mt-1 text-xs text-slate-500">{libelleDateEffet(rule.effectiveFrom)}</p>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="text-xs font-medium text-slate-600">Taux (%) <Input value={rate} onChange={(e) => setRate(e.target.value)} type="number" className="mt-1 h-9 w-24" /></label>
+        <label className="text-xs font-medium text-slate-600">En vigueur depuis (AAAA-MM-JJ) <Input aria-label={`Date d'effet de la règle ${rule.code}`} value={dateEffet} onChange={(e) => setDateEffet(e.target.value)} placeholder="2026-07-01" className="mt-1 h-9 w-40" /></label>
         <label className="flex items-center gap-2 pb-2 text-xs font-medium text-slate-600"><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} className="h-4 w-4 rounded" /> Vérifié contre source officielle</label>
         <Button size="sm" onClick={() => updateTaxRate(rule.code, parseFloat(rate) || 0, verified)}>Enregistrer</Button>
+        <Button size="sm" variant="outline" onClick={() => { const r = daterRegleFiscale(rule.id, dateEffet.trim() === "" ? null : dateEffet.trim()); if (!r.ok) toastError(r.error!); else toastSuccess(`Date d'effet enregistrée : ${libelleDateEffet(dateEffet.trim() || null)}.`); }}>Enregistrer la date</Button>
       </div>
+      <p className="mt-2 text-xs text-slate-500">Une déclaration déjà générée n&apos;est pas recalculée : la date ne vaut que pour les périodes suivantes.</p>
       {rule.note && <p className="mt-2 text-xs text-slate-500">{rule.note}</p>}
     </div>
   );

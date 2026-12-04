@@ -1,3 +1,4 @@
+import { libelleDateEffet } from "../lib/dateEffet";
 import { useState } from "react";
 import { verifyAuditChain } from "../lib/auditChain";
 import { libelleActionAudit, libelleEntiteAudit } from "../lib/auditLibelles";
@@ -362,7 +363,7 @@ export function AdminRegulatory() {
       <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Moteur réglementaire</h2><p className="text-sm text-slate-500">Administration des règles (Togo)</p></div>
       <Card className="p-5"><div className="mb-4 flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700"><ShieldAlert size={14} className="mt-0.5 shrink-0" /> Toute règle doit être sourcée, versionnée et validée par un humain. L&apos;IA ne publie jamais seule.</div>
         <div className="space-y-3">{db.taxRules.map((r) => (
-          <div key={r.id} className="rounded-xl border border-slate-100 p-4"><div className="flex items-center justify-between"><div><p className="font-bold text-slate-800">{r.code} — {r.name}</p><p className="text-xs text-slate-500">{r.source} · v{r.version}</p></div><Badge tone={r.verified ? "emerald" : "amber"}>{r.verified ? "Vérifié" : "À vérifier"}</Badge></div><div className="mt-2 flex items-center gap-3 text-sm"><span className="font-semibold text-slate-700">Taux : {r.rate}%</span><span className="text-slate-500">· base : {r.base}</span></div>{r.note && <p className="mt-1 text-xs text-slate-500">{r.note}</p>}</div>
+          <div key={r.id} className="rounded-xl border border-slate-100 p-4"><div className="flex items-center justify-between"><div><p className="font-bold text-slate-800">{r.code} — {r.name}</p><p className="text-xs text-slate-500">{r.source} · v{r.version}</p></div><Badge tone={r.verified ? "emerald" : "amber"}>{r.verified ? "Vérifié" : "À vérifier"}</Badge></div><div className="mt-2 flex flex-wrap items-center gap-3 text-sm"><span className="font-semibold text-slate-700">Taux : {r.rate}%</span><span className="text-slate-500">· base : {r.base}</span>{/* P177 — la date d'effet se lit ici aussi : c'est elle qui décide des périodes. */}<span className="text-slate-500">· {libelleDateEffet(r.effectiveFrom)}</span></div>{r.note && <p className="mt-1 text-xs text-slate-500">{r.note}</p>}</div>
         ))}</div>
       </Card>
       <Card className="mt-6 p-5"><SectionHeading title="Country packs" /><div className="flex flex-wrap gap-2">{["🇹🇬 Togo", "🇧🇯 Bénin", "🇨🇮 Côte d'Ivoire", "🇸🇳 Sénégal", "🇧🇫 Burkina Faso"].map((c) => <Badge key={c} tone={c.includes("Togo") ? "emerald" : "slate"}><Globe2 size={11} /> {c}</Badge>)}</div></Card>

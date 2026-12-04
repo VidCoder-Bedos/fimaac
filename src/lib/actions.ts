@@ -181,7 +181,10 @@ export function ensureFiscalYear(companyId: string, year: number, startMonth = 1
 
 export function addJournal(companyId: string, code: string, name: string, type: JournalType): void {
   mutate((s) => {
-    s.journals.push({ id: uid(), companyId, code, name, type, createdAt: new Date().toISOString() });
+    const id = uid();
+    s.journals.push({ id, companyId, code, name, type, createdAt: new Date().toISOString() });
+    // P174 — un journal ajouté change la façon dont le dossier écrit : il se trace.
+    audit(s, currentUserId() || "", currentOrgId() || "", "CREATE_JOURNAL", "Journal", id, `Journal ${code} — ${name}`);
   });
 }
 
@@ -727,10 +730,14 @@ export function reclassifyDocument(docId: string, exercise: string, month: numbe
   mutate((s) => {
     const d = s.documents.find((x) => x.id === docId);
     if (!d) return;
+    const avant = `${d.exercise} · mois ${d.month} · ${d.folder}`;
     d.exercise = exercise;
     d.month = month;
     d.folder = folder;
     if (d.docStatus === "non_classe") d.docStatus = "a_traiter";
+    // P174 — déplacer une pièce la sort d'un dossier clos et la range ailleurs.
+    audit(s, currentUserId() || "", currentOrgId() || "", "DOC_RECLASSIFY", "Document", docId,
+      `${d.name} : ${avant} → ${exercise} · mois ${month} · ${folder}`);
   });
 }
 
@@ -781,6 +788,9 @@ export function postFromDocument(docId: string, companyId: string): string | nul
     doc.docStatus = "comptabilise";
     doc.linkedEntryId = entryId;
     if (entry && !entry.attachmentDocIds.includes(docId)) entry.attachmentDocIds.push(docId);
+    // P174 — l'écriture est déjà tracée par `addEntry` ; ce que ce geste ajoute,
+    // c'est le lien pièce → écriture, et c'est lui qu'on trace ici.
+    audit(s, currentUserId() || "", currentOrgId() || "", "DOC_POST", "Document", docId, `${doc.name} → écriture ${entry?.number ?? entryId}`);
   });
   return entryId;
 }
@@ -806,7 +816,11 @@ export function toggleReconcile(txId: string): void {
 // ---------------- Fixed assets ----------------
 export function addFixedAsset(companyId: string, data: { name: string; accountCode: string; cost: number; usefulLifeYears: number; residualValue: number; acquisitionDate: string }): void {
   mutate((s) => {
-    s.fixedAssets.push({ id: uid(), companyId, name: data.name, category: "Immobilisation", accountCode: data.accountCode, acquisitionDate: data.acquisitionDate, cost: data.cost, residualValue: data.residualValue, usefulLifeYears: data.usefulLifeYears, method: "linear", status: "active" });
+    const id = uid();
+    s.fixedAssets.push({ id, companyId, name: data.name, category: "Immobilisation", accountCode: data.accountCode, acquisitionDate: data.acquisitionDate, cost: data.cost, residualValue: data.residualValue, usefulLifeYears: data.usefulLifeYears, method: "linear", status: "active" });
+    // P174 — une immobilisation décide des amortissements de plusieurs exercices.
+    audit(s, currentUserId() || "", currentOrgId() || "", "CREATE_FIXED_ASSET", "FixedAsset", id,
+      `${data.name} · ${data.cost} FCFA · ${data.usefulLifeYears} ans · acquise le ${data.acquisitionDate}`);
   });
 }
 
@@ -1180,7 +1194,12 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
 export function setDeadlineStatus(id: string, status: DeclarationStatus): void {
   mutate((s) => {
     const d = s.taxDeadlines.find((x) => x.id === id);
-    if (d) d.status = status;
+    if (!d) return;
+    const avant = d.status;
+    d.status = status;
+    // P174 — une échéance fiscale passée à « déposée » se trace, et seulement
+    // si elle change d'état.
+    if (avant !== status) audit(s, currentUserId() || "", currentOrgId() || "", "TAX_DEADLINE_STATUS", "TaxDeadline", id, `${d.label} (${d.taxCode}) : ${avant} → ${status}`);
   });
 }
 
@@ -1188,7 +1207,10 @@ export function setDeadlineStatus(id: string, status: DeclarationStatus): void {
 export function addMission(companyId: string, title: string, type: string, dueDate: string): void {
   const orgId = currentOrgId() || "";
   mutate((s) => {
-    s.missions.push({ id: uid(), organizationId: orgId, companyId, title, type, status: "todo", assigneeId: currentUserId(), dueDate, progress: 0 });
+    const id = uid();
+    s.missions.push({ id, organizationId: orgId, companyId, title, type, status: "todo", assigneeId: currentUserId(), dueDate, progress: 0 });
+    // P174 — une mission engage le cabinet sur un dossier et une échéance.
+    audit(s, currentUserId() || "", orgId, "CREATE_MISSION", "Mission", id, `Mission « ${title} » (${type}) · échéance ${dueDate}`);
   });
 }
 
@@ -1196,7 +1218,10 @@ export function addMission(companyId: string, title: string, type: string, dueDa
 export function addTask(companyId: string | null, title: string, priority: "low" | "medium" | "high", dueDate: string, missionId: string | null = null): void {
   const orgId = currentOrgId() || "";
   mutate((s) => {
-    s.tasks.push({ id: uid(), companyId, organizationId: orgId, missionId, title, status: "todo", priority, dueDate, assigneeId: currentUserId() });
+    const id = uid();
+    s.tasks.push({ id, companyId, organizationId: orgId, missionId, title, status: "todo", priority, dueDate, assigneeId: currentUserId() });
+    // P174 — la tâche suit les mêmes règles que son statut : elle se trace.
+    audit(s, currentUserId() || "", orgId, "CREATE_TASK", "Task", id, `Tâche « ${title} » · échéance ${dueDate}`);
   });
 }
 
@@ -1529,7 +1554,9 @@ export function runEntryTemplate(templateId: string): void {
 
 export function deleteEntryTemplate(id: string): void {
   mutate((s) => {
+    const t = s.entryTemplates.find((x) => x.id === id);
     s.entryTemplates = s.entryTemplates.filter((x) => x.id !== id);
+    if (t) audit(s, currentUserId() || "", currentOrgId() || "", "DELETE_TEMPLATE", "EntryTemplate", id, `Modèle supprimé : ${t.name}`);
   });
 }
 
@@ -1714,16 +1741,31 @@ export function runPayroll(companyId: string, periodLabel: string): { ok: boolea
 // ---------------- Stocks ----------------
 export function addStockItem(companyId: string, data: { name: string; category: string; qty: number; unitPrice: number; warehouse: string }): void {
   mutate((s) => {
-    s.stockItems.push({ id: uid(), companyId, name: data.name, category: data.category, qty: data.qty, unitPrice: data.unitPrice, warehouse: data.warehouse, updatedAt: new Date().toISOString() });
+    const id = uid();
+    s.stockItems.push({ id, companyId, name: data.name, category: data.category, qty: data.qty, unitPrice: data.unitPrice, warehouse: data.warehouse, updatedAt: new Date().toISOString() });
+    audit(s, currentUserId() || "", currentOrgId() || "", "CREATE_STOCK_ITEM", "StockItem", id,
+      `${data.name} · ${data.qty} × ${data.unitPrice} FCFA · ${data.warehouse}`);
   });
 }
 
 export function adjustStock(id: string, delta: number): void {
-  mutate((s) => { const it = s.stockItems.find((x) => x.id === id); if (it) { it.qty = Math.max(0, it.qty + delta); it.updatedAt = new Date().toISOString(); } });
+  mutate((s) => {
+    const it = s.stockItems.find((x) => x.id === id);
+    if (!it) return;
+    const avant = it.qty;
+    it.qty = Math.max(0, it.qty + delta);
+    it.updatedAt = new Date().toISOString();
+    // P174 — un stock qui bouge est un fait de dossier : il dit l'avant et l'après.
+    if (it.qty !== avant) audit(s, currentUserId() || "", currentOrgId() || "", "ADJUST_STOCK", "StockItem", id, `${it.name} : ${avant} → ${it.qty} (${delta > 0 ? "+" : ""}${delta})`);
+  });
 }
 
 export function deleteStockItem(id: string): void {
-  mutate((s) => { s.stockItems = s.stockItems.filter((x) => x.id !== id); });
+  mutate((s) => {
+    const it = s.stockItems.find((x) => x.id === id);
+    s.stockItems = s.stockItems.filter((x) => x.id !== id);
+    if (it) audit(s, currentUserId() || "", currentOrgId() || "", "DELETE_STOCK_ITEM", "StockItem", id, `${it.name} · ${it.qty} × ${it.unitPrice} FCFA`);
+  });
 }
 
 // ---------------- Fixed assets: auto depreciation entry ----------------
@@ -1743,11 +1785,19 @@ export function generateDepreciationEntry(companyId: string, assetId: string): v
 // ---------------- Bank reconciliation rules + auto ----------------
 export function addReconRule(data: { label: string; pattern: string; accountId: string }): void {
   const orgId = currentOrgId() || "";
-  mutate((s) => { s.reconRules.push({ id: uid(), organizationId: orgId, label: data.label, pattern: data.pattern.toLowerCase(), accountId: data.accountId, amount: 0 }); });
+  mutate((s) => {
+    const id = uid();
+    s.reconRules.push({ id, organizationId: orgId, label: data.label, pattern: data.pattern.toLowerCase(), accountId: data.accountId, amount: 0 });
+    audit(s, currentUserId() || "", orgId, "CREATE_RECON_RULE", "ReconRule", id, `Règle « ${data.label} » → compte ${data.accountId} (motif « ${data.pattern} »)`);
+  });
 }
 
 export function deleteReconRule(id: string): void {
-  mutate((s) => { s.reconRules = s.reconRules.filter((x) => x.id !== id); });
+  mutate((s) => {
+    const r = s.reconRules.find((x) => x.id === id);
+    s.reconRules = s.reconRules.filter((x) => x.id !== id);
+    if (r) audit(s, currentUserId() || "", currentOrgId() || "", "DELETE_RECON_RULE", "ReconRule", id, `Règle supprimée : « ${r.label} » → compte ${r.accountId}`);
+  });
 }
 
 export function autoReconcile(companyId: string): { matched: number } {

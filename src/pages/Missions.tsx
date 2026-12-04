@@ -9,6 +9,7 @@ import { formatDate } from "../lib/format";
 import type { Task } from "../lib/types";
 import { libelleDossier, raisonVideMissions, raisonVideTaches } from "../lib/videMissions";
 import { ecartProgression, missionCompatible, missionDeTache, missionsDuDossier, phraseRetard, resumeTachesDeMission, tacheEnRetard, tachesDeMission } from "../lib/rattachementTache";
+import { TASK_STATUS_LABELS, basculerStatut } from "../lib/statutTache";
 
 export default function Missions() {
   const db = useDB();
@@ -95,7 +96,15 @@ export default function Missions() {
                         <ul id={`mission-taches-${m.id}`} className="mt-2 space-y-1 border-l-2 border-slate-100 pl-3">
                           {sesTaches.map((t) => (
                             <li key={t.id} className="flex items-center gap-2 text-xs">
-                              {t.status === "done" ? <CheckCircle2 size={13} className="text-emerald-700" /> : <Circle size={13} className="text-slate-500" />}
+                              {/* P173 — la tâche se termine ici, là où la mission la montre. */}
+                              <button
+                                type="button"
+                                onClick={() => setTaskStatus(t.id, basculerStatut(t.status))}
+                                aria-label={`Marquer « ${t.title} » comme ${TASK_STATUS_LABELS[basculerStatut(t.status)]}`}
+                                className="shrink-0"
+                              >
+                                {t.status === "done" ? <CheckCircle2 size={13} className="text-emerald-700" /> : <Circle size={13} className="text-slate-500" />}
+                              </button>
                               <span className={t.status === "done" ? "text-slate-500 line-through" : "text-slate-700"}>{t.title}</span>
                               <span className="text-slate-500">· échéance {formatDate(t.dueDate)}</span>
                               {tacheEnRetard(t, aujourdhui) && <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700">En retard</span>}

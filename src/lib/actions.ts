@@ -4,10 +4,11 @@ import { storeCompanyId } from "./companyScope";
 import type {
   JournalType, TaxRegime, DeclarationStatus, DBState, DocFolder, DocStatus,
   ClientRequestStatus, PayrollConfig, DocumentRequest, EntryTemplate, JournalEntry, Payslip,
-  DocumentItem, AccountingPeriod, FiscalCheckDecision,
+  DocumentItem, AccountingPeriod, FiscalCheckDecision, Task,
 } from "./types";
 import { computeTax, IS_LABEL_CREDIT } from "./tax";
 import { deficitsReportablesAt } from "./fiscalite";
+import { estStatutTache, phraseStatutTache } from "./statutTache";
 import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from "./fiscalite";
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
@@ -1250,11 +1251,29 @@ export function setMissionProgress(missionId: string, valeur: number): { ok: boo
   return { ok: true };
 }
 
-export function setTaskStatus(id: string, status: "todo" | "in_progress" | "done"): void {
-  mutate((s) => {
-    const t = s.tasks.find((x) => x.id === id);
-    if (t) t.status = status;
+/**
+ * P173 — terminer (ou rouvrir) une tâche, et le dire au journal.
+ *
+ * Le geste existait sans trace : le journal chaînait tous les autres, pas
+ * celui-là, et une tâche inconnue était avalée en silence. Ici :
+ *   - tâche inconnue ou statut inconnu → refus nommé, rien n'est écrit ;
+ *   - statut identique → rien à écrire, donc rien à tracer (geste nul) ;
+ *   - statut changé → `TASK_STATUS` sur `Task`, avec l'avant et l'après.
+ */
+export function setTaskStatus(id: string, status: Task["status"]): ActionIssue {
+  const s = getDB();
+  const tache = s.tasks.find((t) => t.id === id);
+  if (!tache) return { ok: false, error: `Tâche inconnue : ${id}.` };
+  if (!estStatutTache(status)) return { ok: false, error: `Statut inconnu : ${String(status)}.` };
+  if (tache.status === status) return { ok: true };
+  mutate((etat) => {
+    const t = etat.tasks.find((x) => x.id === id);
+    if (!t) return;
+    const avant = t.status;
+    t.status = status;
+    audit(etat, currentUserId() || "", currentOrgId() || "", "TASK_STATUS", "Task", id, phraseStatutTache(t.title, avant, status));
   });
+  return { ok: true };
 }
 
 // ---------------- Notifications ----------------

@@ -108,6 +108,7 @@ const ACTIONS: Record<string, string> = {
   TAX_ADJUSTMENT_DELETE: "Suppression d'un ajustement fiscal",
   TAX_PAID: "Paiement d'une taxe",
   TAX_PAYMENT_REQ: "Demande de paiement de taxe",
+  TAX_RULE_DATE: "Date d'effet d'une règle fiscale",
   TAX_RULE_EDIT: "Modification d'une règle fiscale",
   TIER_PAYS: "Pays d'un tiers",
   UNLETTER: "Délettrage",

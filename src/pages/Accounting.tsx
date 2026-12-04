@@ -52,6 +52,7 @@ import { basculer, basculerPage, etatPage, phraseResultat, resumeSelection, reti
 import { basculerGroupe, basculerTousLesGroupes, cleGroupe, groupesSelectionnes, reparerLaSelection, resumeGroupes, tiersCommuns, type GroupeFautif } from "../lib/reparationGroupee";
 import { usePublierSelection } from "../lib/usePublierSelection";
 import { montantLettre, repartirLettrage } from "../lib/lettragePartiel";
+import { historiqueParCode, phraseCodeRepris, phraseEvenement, reprisesDuCode } from "../lib/historiqueLettrage";
 import { politiqueTiersDe, libelleOrigine } from "../lib/politiqueTiers";
 
 /** P77 — les onglets vivent aussi dans l'URL : `#/accounting?onglet=balance`. */
@@ -880,6 +881,12 @@ function GuidedSettlement({ open, onClose, companyId, journals, tiers }: { open:
 
 /* ---------------- Lettrage ---------------- */
 function LettrageView({ entries, companyId }: { entries: JournalEntry[]; companyId: string }) {
+  const db = useDB();
+  // P183 — le code ouvert en historique (un seul à la fois), et les historiques
+  // calculés une fois pour tous les codes affichés.
+  const [historique, setHistorique] = useState<string | null>(null);
+  const historiques = useMemo(() => historiqueParCode(db.auditLogs), [db.auditLogs]);
+  const evenements = (code: string) => historiques.get(code) ?? [];
   const [acc, setAcc] = useState("4111");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [letter, setLetter] = useState("");
@@ -983,9 +990,29 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
             const gd = g.reduce((s, r) => s + r.line.debit, 0);
             const gc = g.reduce((s, r) => s + r.line.credit, 0);
             return (
-              <div key={code} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-2.5">
-                <div className="flex items-center gap-2"><Badge tone="emerald">{code}</Badge><span className="text-xs text-slate-500">{g.length} ligne(s) · D {fcfa(gd)} / C {fcfa(gc)}</span>{g.some((r) => (r.line.letteredAmount ?? 0) > 0 && (r.line.letteredAmount ?? 0) < Math.abs(r.line.debit - r.line.credit)) && <Badge tone="amber">partiel {fcfa(g.reduce((s, r) => s + montantLettre(r.line), 0))}</Badge>}</div>
-                <button onClick={() => setDelettrage({ code: code || "", motif: "" })} className="text-xs font-semibold text-rose-700 hover:text-rose-700">Délettrer</button>
+              <div key={code} className="rounded-xl border border-slate-100 px-4 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2"><Badge tone="emerald">{code}</Badge><span className="text-xs text-slate-500">{g.length} ligne(s) · D {fcfa(gd)} / C {fcfa(gc)}</span>{g.some((r) => (r.line.letteredAmount ?? 0) > 0 && (r.line.letteredAmount ?? 0) < Math.abs(r.line.debit - r.line.credit)) && <Badge tone="amber">partiel {fcfa(g.reduce((s, r) => s + montantLettre(r.line), 0))}</Badge>}{reprisesDuCode(db.auditLogs, String(code || "")) > 1 && <Badge tone="sky">code repris</Badge>}</div>
+                  <div className="flex items-center gap-3">
+                    <button onClick={() => setHistorique((h) => (h === code ? null : String(code || "")))} className="text-xs font-semibold text-indigo-700 hover:text-indigo-800" aria-expanded={historique === code}>Historique</button>
+                    <button onClick={() => setDelettrage({ code: code || "", motif: "" })} className="text-xs font-semibold text-rose-700 hover:text-rose-700">Délettrer</button>
+                  </div>
+                </div>
+                {/* P183 — le passé du code, là où on le délettre. */}
+                {historique === String(code || "") && (
+                  <div className="mt-2 border-t border-slate-100 pt-2">
+                    {phraseCodeRepris(db.auditLogs, String(code || "")) && <p className="mb-1 text-xs text-sky-700">{phraseCodeRepris(db.auditLogs, String(code || ""))}</p>}
+                    {evenements(String(code || "")).length === 0 ? (
+                      <p className="text-xs text-slate-500">Aucune trace pour ce code : lettré avant que le journal ne le nomme.</p>
+                    ) : (
+                      <ul className="space-y-0.5 text-xs text-slate-600">
+                        {evenements(String(code || "")).map((ev, i) => (
+                          <li key={i} className={ev.geste === "delettrage" ? "text-rose-700" : undefined}>{phraseEvenement(ev)}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}</div>

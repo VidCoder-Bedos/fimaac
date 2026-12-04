@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #198.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #199.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -187,6 +187,7 @@
 | P180 | **Une seule fenêtre de report, lue dans la règle** : la P178 n'avait branché que la déclaration d'IS ; `deficit-chaine`, `deficit-expire` et la liasse restaient sur la constante de 5 ans — mesuré, une règle à 1 an rendait la perte d'un déficit **muette**. `fenetreReportDepuisRegles` calcule la fenêtre une fois (règle IS datée la plus récente), les quatre lecteurs la reçoivent, et la phrase du contrôle dit d'où elle vient | #196 |
 | P181 | **Un écart de déficit s'explique, et le cabinet lit la règle** : `deficit-chaine` affichait deux montants sans cause ni issue, et la vue cabinet expirait les déficits sur la constante pendant que le dossier les expirait sur la règle. `expliquerEcartDeficit` nomme le sens de l'écart (attendu si la déclaration porte plus que la fenêtre, anomalie si un déficit manque) et donne la résolution ; le contrôle gradue `warning`/`critical` ; le cabinet reçoit `db.taxRules` | #197 |
 | P182 | **Le cabinet rejoue la règle du dossier, pas la première trouvée** : `Financials.tsx` prenait `db.taxRules.find(code === "TVA")?.rate`, donc la première version du registre, sans régime ni date — une TVA versionnée à 20 % au 2027-01-01 laissait le cabinet calculer à 18 % et crier sur des déclarations justes. `tauxTvaDuDossier`/`tauxTvaDeEntreprise` passent par `resolveTaxRule` (date, portée, versions), `phraseTaux` nomme la règle et sa vérification, et `tva-somme` affiche le taux utilisé | #198 |
+| P183 | **L'historique d'un code de lettrage se lit là où on le délettre** : l'écran montrait le code, ses lignes et son solde, jamais son passé — un code repris ressemblait à un lettrage neuf et le motif de la P176 ne se relisait qu'en texte brut. `historiqueParCode` reconstitue les traces `LETTER`/`UNLETTER` (jour, lignes, motif) du plus récent au plus ancien, `nombreLignesTrace` lit aussi les traces d'avant la P138, et l'écran affiche un panneau « Historique » avec le badge « code repris » | #199 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

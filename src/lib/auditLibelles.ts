@@ -59,6 +59,7 @@ const ACTIONS: Record<string, string> = {
   IMPORT_ENTRIES: "Import d'écritures",
   LETTER: "Lettrage",
   MISSION_PROGRESS: "Progression d'une mission",
+  TASK_STATUS: "Statut d'une tâche",
   LINK_DOC: "Rattachement d'une pièce",
   OCR_DOC: "Lecture d'une pièce par OCR",
   OCR_FIELD_MANUAL: "Correction manuelle d'un champ lu",
@@ -119,6 +120,7 @@ const ENTITES: Record<string, string> = {
   ManualNote: "Note",
   // Le code est déjà le mot français : le libellé ne peut pas en différer.
   Mission: "Mission",
+  Task: "Tâche",
   Organization: "Organisation",
   Payslip: "Bulletin de paie",
   PlatformAnnouncement: "Annonce de la plateforme",
@@ -127,7 +129,6 @@ const ENTITES: Record<string, string> = {
   TaxAdjustment: "Ajustement fiscal",
   TaxPaymentRequest: "Demande de paiement de taxe",
   TaxRule: "Règle fiscale",
-  Task: "Tâche",
   ThirdParty: "Tiers",
   User: "Utilisateur",
 };

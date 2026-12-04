@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #188.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #189.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -177,6 +177,7 @@
 | P170 | **La progression d'une mission se change d'un geste, et ce geste est borné** : la P169 nommait l'écart sans offrir de quoi le résoudre ; `setMissionProgress` borne la valeur (0–100, arrondie, refus nommé si non numérique), trace « Progression 60 % → 0 % » et ne trace rien sans changement ; l'écran offre « Aligner sur les tâches (N %) » là où l'écart est écrit | #186 |
 | P171 | **Une tâche en retard se voit** : les trois tâches de la démonstration étaient échues et rien ne le disait ; le retard se juge sur la date (aujourd'hui en paramètre, tâche faite ou sans échéance jamais en retard), un compteur le nomme sous « Tâches » (« 3 tâches en retard au 03/12/2026 ») et un badge le porte aux deux endroits où la tâche se lit | #187 |
 | P172 | **Une règle fiscale ne vaut qu'à partir de sa date d'effet** : le registre choisissait la règle par exercice (P154) mais sans date d'effet — un taux changé au 1er juillet recalculait juin ; `TaxRuleRef.effectiveFrom` (absente = toute période), la fin de la période déclarée sert de date de référence, la règle en vigueur la plus récente l'emporte, une règle postérieure est écartée **et nommée**, aucune règle en vigueur rend le montant indicatif | #188 |
+| P173 | **Une tâche se termine là où la mission la montre, et ce geste laisse une trace** : le dépliage d'une mission (P168) lisait ses tâches sans permettre de les terminer, et `setTaskStatus` n'écrivait **aucune** trace (mesure : `undefined` en retour, 0 trace, tâche inconnue avalée) ; même coche dans le dépliage et la liste, refus nommés (tâche inconnue, statut inconnu), rien de tracé sans changement, `TASK_STATUS` « à faire → terminée » sinon — et la progression **déclarée** ne bouge pas, c'est l'écart qui se déplace | #189 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

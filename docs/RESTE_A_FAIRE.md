@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #197.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #198.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -186,6 +186,7 @@
 | P179 | **Une règle qui change prend une version, elle ne se réécrit pas** : `updateTaxRate` réécrivait toutes les reprises du code, `daterRegleFiscale` écrasait la date, deux règles du même code pouvaient prendre effet le même jour, et deux boutons produisaient deux traces pour un seul geste. Désormais un verdict pur (`rien` / `maj` / `date` / `nouvelle`) tranche, la devancière reste intacte, une date déjà prise ou antérieure est refusée, l'écran n'a plus qu'un bouton et liste les versions du code par date. Les deux actions d'avant sont supprimées | #195 |
 | P180 | **Une seule fenêtre de report, lue dans la règle** : la P178 n'avait branché que la déclaration d'IS ; `deficit-chaine`, `deficit-expire` et la liasse restaient sur la constante de 5 ans — mesuré, une règle à 1 an rendait la perte d'un déficit **muette**. `fenetreReportDepuisRegles` calcule la fenêtre une fois (règle IS datée la plus récente), les quatre lecteurs la reçoivent, et la phrase du contrôle dit d'où elle vient | #196 |
 | P181 | **Un écart de déficit s'explique, et le cabinet lit la règle** : `deficit-chaine` affichait deux montants sans cause ni issue, et la vue cabinet expirait les déficits sur la constante pendant que le dossier les expirait sur la règle. `expliquerEcartDeficit` nomme le sens de l'écart (attendu si la déclaration porte plus que la fenêtre, anomalie si un déficit manque) et donne la résolution ; le contrôle gradue `warning`/`critical` ; le cabinet reçoit `db.taxRules` | #197 |
+| P182 | **Le cabinet rejoue la règle du dossier, pas la première trouvée** : `Financials.tsx` prenait `db.taxRules.find(code === "TVA")?.rate`, donc la première version du registre, sans régime ni date — une TVA versionnée à 20 % au 2027-01-01 laissait le cabinet calculer à 18 % et crier sur des déclarations justes. `tauxTvaDuDossier`/`tauxTvaDeEntreprise` passent par `resolveTaxRule` (date, portée, versions), `phraseTaux` nomme la règle et sa vérification, et `tva-somme` affiche le taux utilisé | #198 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

@@ -35,7 +35,7 @@ import { normalizePays, paysDe, paysDossierDe, paysLabel, regimeTvaTiers, tiersE
 import { computeMonthlyDueDate, computeQuarterlyDueDate, computeAnnualDueDate } from "./obligations";
 import { resolveTaxRule, profileOfCompany, validateCategory } from "./taxRegime";
 
-function audit(s: DBState, userId: string, orgId: string, action: string, entity: string, entityId: string, after: string) {
+function audit(s: DBState, userId: string, orgId: string, action: string, entity: string, entityId: string, after: string, before: string | null = null) {
   // P2 — chaque trace est scellée à la suite de la précédente : une altération
   // ultérieure du stockage devient détectable (voir lib/auditChain.ts).
   const previous = s.auditLogs[0];
@@ -46,7 +46,7 @@ function audit(s: DBState, userId: string, orgId: string, action: string, entity
     action,
     entity,
     entityId,
-    before: null,
+    before,
     after,
     ip: "127.0.0.1",
     createdAt: new Date().toISOString(),
@@ -1321,7 +1321,11 @@ export function markAllNotificationsRead(orgId: string): void {
 export function resolveCompliance(id: string): void {
   mutate((s) => {
     const c = s.complianceIssues.find((x) => x.id === id);
-    if (c) c.resolved = true;
+    if (!c || c.resolved) return;
+    c.resolved = true;
+    // P175 — clore un contrôle de conformité est une décision, pas un clic muet.
+    audit(s, currentUserId() || "", currentOrgId() || "", "COMPLIANCE_RESOLVED", "ComplianceIssue", id,
+      `${c.title} (${c.severity})`);
   });
 }
 
@@ -1401,6 +1405,9 @@ export function addRequestMessage(id: string, text: string, by: "client" | "cabi
     if (!r) return;
     r.messages.push({ id: uid(), author: by, authorId, text, createdAt: now });
     r.updatedAt = now;
+    // P175 — un message échangé sur une demande engage le dossier.
+    audit(s, currentUserId() || "", r.organizationId, "CLIENT_REQ_MESSAGE", "ClientRequest", id,
+      `${r.number} · message ${by} : ${text.slice(0, 120)}`);
     s.notifications.push({ id: uid(), userId: null, organizationId: r.organizationId, title: `Message sur ${r.number}`, body: text.slice(0, 80), type: "info", read: false, createdAt: now });
   });
 }
@@ -1413,6 +1420,8 @@ export function addRequestAttachment(id: string, name: string, by: "client" | "c
     r.attachments.push({ id: uid(), name, createdAt: now });
     r.updatedAt = now;
     r.history.push({ id: uid(), at: now, label: `Pièce ajoutée : ${name}`, by });
+    audit(s, currentUserId() || "", r.organizationId, "CLIENT_REQ_ATTACHMENT", "ClientRequest", id,
+      `${r.number} · pièce « ${name} » (${by})`);
   });
 }
 
@@ -1511,7 +1520,11 @@ export function setDocumentRequestStatus(id: string, status: DocumentRequest["st
 
 export function deleteDocumentRequest(id: string): void {
   mutate((s) => {
+    const r = s.documentRequests.find((x) => x.id === id);
     s.documentRequests = s.documentRequests.filter((x) => x.id !== id);
+    // P175 — une demande de pièce supprimée emporte la relance qu'elle portait.
+    if (r) audit(s, currentUserId() || "", r.organizationId, "DOC_REQUEST_DELETE", "DocumentRequest", id,
+      `${r.docType} · ${r.category} — ${r.periodLabel}`);
   });
 }
 
@@ -1675,7 +1688,15 @@ export function autoLetter(companyId: string, accountCode: string): { lettered: 
 
 // ---------------- Payroll ----------------
 export function updatePayrollConfig(patch: Partial<PayrollConfig>): void {
-  mutate((s) => { s.payrollConfig = { ...s.payrollConfig, ...patch }; });
+  const cles = Object.keys(patch) as (keyof PayrollConfig)[];
+  if (cles.length === 0) return;
+  mutate((s) => {
+    const avant = s.payrollConfig;
+    const texte = cles.map((k) => `${k} : ${String(avant[k])} → ${String(patch[k])}`).join(" · ");
+    s.payrollConfig = { ...s.payrollConfig, ...patch };
+    // P175 — un taux de paie change tous les bulletins suivants : il se trace.
+    audit(s, currentUserId() || "", currentOrgId() || "", "PAYROLL_CONFIG", "PayrollConfig", "", texte);
+  });
 }
 
 export function runPayroll(companyId: string, periodLabel: string): { ok: boolean; slips: number; entryCreated: boolean; error?: string; alertes?: string[] } {
@@ -1822,11 +1843,22 @@ export function autoReconcile(companyId: string): { matched: number } {
 
 // ---------------- Dossier permanent ----------------
 export function addPermanentDoc(companyId: string, data: { name: string; category: string; date: string; note: string }): void {
-  mutate((s) => { s.permanentDocs.push({ id: uid(), companyId, name: data.name, category: data.category, date: data.date, note: data.note }); });
+  mutate((s) => {
+    const id = uid();
+    s.permanentDocs.push({ id, companyId, name: data.name, category: data.category, date: data.date, note: data.note });
+    // P175 — une pièce permanente (statuts, bail, registre) fonde le dossier.
+    audit(s, currentUserId() || "", currentOrgId() || "", "CREATE_PERMANENT_DOC", "PermanentDoc", id,
+      `${data.name} · ${data.category} · ${data.date}`);
+  });
 }
 
 export function deletePermanentDoc(id: string): void {
-  mutate((s) => { s.permanentDocs = s.permanentDocs.filter((x) => x.id !== id); });
+  mutate((s) => {
+    const d = s.permanentDocs.find((x) => x.id === id);
+    s.permanentDocs = s.permanentDocs.filter((x) => x.id !== id);
+    if (d) audit(s, currentUserId() || "", currentOrgId() || "", "DELETE_PERMANENT_DOC", "PermanentDoc", id,
+      `${d.name} · ${d.category} · ${d.date}`);
+  });
 }
 
 // ---------------- TVA grid ----------------
@@ -2444,7 +2476,15 @@ export function setFSExported(id: string): void {
   updateFSSession(id, { status: "exporte" }, "État exporté");
 }
 
-export function deleteFSSession(id: string): void { mutate((s) => { s.fsSessions = s.fsSessions.filter((x) => x.id !== id); }); }
+export function deleteFSSession(id: string): void {
+  mutate((s) => {
+    const session = s.fsSessions.find((x) => x.id === id);
+    s.fsSessions = s.fsSessions.filter((x) => x.id !== id);
+    // P175 — un jeu d'états financiers supprimé, c'est un exercice qui perd sa photo.
+    if (session) audit(s, currentUserId() || "", session.organizationId, "DELETE_FS_SESSION", "FSSession", id,
+      `${session.label} · exercice ${session.exercise}`);
+  });
+}
 
 // ---------------- Saisie guidée de règlement (encaissement / règlement) ----------------
 export function guidedSettlement(companyId: string, data: { kind: "receipt" | "payment"; tierId: string; amount: number; date: string; journalId: string; reference: string }): { ok: boolean; error?: string } {
@@ -3134,11 +3174,16 @@ export const DEFAULT_PLANS: PlatformPlan[] = [
 export function updatePlanPrice(planId: PlatformPlan["id"], monthlyPrice: number): void {
   mutate((s) => {
     const org = s.organizations.find((o) => o.id === "org-platform");
-    if (org) {
-      s.auditLogs.unshift({ id: uid(), userId: currentUserId() || "system", organizationId: org.id, action: "PLAN_PRICE_UPDATE", entity: "PlatformPlan", entityId: planId, before: null, after: `Tarif ${planId} → ${monthlyPrice} FCFA/mois`, ip: "127.0.0.1", createdAt: new Date().toISOString() });
-    }
     const sub = s.subscriptions.find((x) => x.plan === planId);
+    const avant = sub ? `${sub.monthlyAmount} FCFA/mois` : null;
     if (sub) sub.monthlyAmount = monthlyPrice;
+    // P175 — cette trace était écrite **à la main** : ni `seq`, ni `hash`, donc
+    // invisible à la vérification de chaîne (P14). Elle passe désormais par
+    // `audit()`, qui la scelle, et porte l'ancien tarif.
+    if (org) {
+      audit(s, currentUserId() || "system", org.id, "PLAN_PRICE_UPDATE", "PlatformPlan", planId,
+        `Tarif ${planId} → ${monthlyPrice} FCFA/mois`, avant);
+    }
   });
 }
 

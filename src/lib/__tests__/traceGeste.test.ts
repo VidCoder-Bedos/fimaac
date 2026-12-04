@@ -4,7 +4,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getDB, resetDB } from "../store";
-import { addFixedAsset, addMission, addStockItem, addTask, adjustStock, setDeadlineStatus } from "../actions";
+import {
+  addFixedAsset, addMission, addRequestAttachment, addRequestMessage, addStockItem, addTask,
+  adjustStock, deletePermanentDoc, addPermanentDoc, resolveCompliance, setDeadlineStatus,
+  updatePayrollConfig, updatePlanPrice,
+} from "../actions";
+import { verifyAuditChain } from "../auditChain";
 
 const flush = () => new Promise((r) => setTimeout(r, 150));
 
@@ -50,9 +55,10 @@ describe("P174 — aucun geste ne se fait sans trace", () => {
     expect(sortie).toMatch(/Gestes mutants : \d+ · tracés : \d+ · exemptions motivées : \d+/);
     const [, mutants, tracees, exemptees] = sortie.match(/Gestes mutants : (\d+) · tracés : (\d+) · exemptions motivées : (\d+)/)!;
     expect(Number(tracees) + Number(exemptees)).toBe(Number(mutants));
-    // La dette nommée est petite, et elle ne peut pas grossir sans que la ligne
-    // ci-dessous change : c'est tout l'objet de la garde.
-    expect(Number(exemptees)).toBeLessThanOrEqual(13);
+    // Il ne reste que des **constats** (lecture personnelle, écriture déjà
+    // tracée par `addEntry`) : la dette nommée par la P174 est soldée, et la
+    // garde refuse d'en ajouter une.
+    expect(Number(exemptees)).toBeLessThanOrEqual(4);
   });
 
   it("un geste muet fait échouer l'audit, et l'audit le nomme", () => {
@@ -168,5 +174,80 @@ describe("P174 — aucun geste ne se fait sans trace", () => {
     for (const entite of ["FixedAsset", "Journal", "ReconRule", "StockItem", "TaxDeadline"]) {
       expect(libelleEntiteAudit(entite)).not.toBe(entite);
     }
+  });
+
+  // ---- P175 : la dette nommée se solde, et une trace fabriquée à la main meurt.
+
+  it("un message et une pièce sur une demande du portail laissent chacun leur trace", async () => {
+    const demande = getDB().clientRequests[0]!;
+    addRequestMessage(demande.id, "Merci d'envoyer le relevé de mars.", "cabinet", "u-1");
+    addRequestAttachment(demande.id, "releve-mars.pdf", "client");
+    await flush();
+    const message = getDB().auditLogs.find((l) => l.action === "CLIENT_REQ_MESSAGE")!;
+    const piece = getDB().auditLogs.find((l) => l.action === "CLIENT_REQ_ATTACHMENT")!;
+    expect(message.entity).toBe("ClientRequest");
+    expect(message.after).toBe(`${demande.number} · message cabinet : Merci d'envoyer le relevé de mars.`);
+    expect(piece.after).toBe(`${demande.number} · pièce « releve-mars.pdf » (client)`);
+  });
+
+  it("une pièce permanente se trace à la création comme à la suppression", async () => {
+    const co = getDB().companies[0]!.id;
+    addPermanentDoc(co, { name: "Statuts", category: "Juridique", date: "2020-01-15", note: "" });
+    await flush();
+    const creee = getDB().auditLogs[0]!;
+    expect(creee.action).toBe("CREATE_PERMANENT_DOC");
+    expect(creee.after).toBe("Statuts · Juridique · 2020-01-15");
+    const doc = getDB().permanentDocs.find((d) => d.name === "Statuts")!;
+    deletePermanentDoc(doc.id);
+    await flush();
+    expect(getDB().auditLogs[0]!.action).toBe("DELETE_PERMANENT_DOC");
+    expect(getDB().auditLogs[0]!.after).toBe("Statuts · Juridique · 2020-01-15");
+  });
+
+  it("un taux de paie modifié dit l'avant et l'après ; un patch vide ne trace rien", async () => {
+    const avant = getDB().payrollConfig.cnssEmployeeRate;
+    updatePayrollConfig({ cnssEmployeeRate: avant + 1 });
+    await flush();
+    expect(getDB().auditLogs[0]!.action).toBe("PAYROLL_CONFIG");
+    expect(getDB().auditLogs[0]!.after).toBe(`cnssEmployeeRate : ${avant} → ${avant + 1}`);
+    const compte = getDB().auditLogs.length;
+    updatePayrollConfig({});
+    await flush();
+    expect(getDB().auditLogs.length).toBe(compte);
+  });
+
+  it("clore un contrôle déjà clos ne trace rien, le clore le nomme", async () => {
+    const issue = getDB().complianceIssues.find((c) => !c.resolved);
+    if (!issue) return;
+    resolveCompliance(issue.id);
+    await flush();
+    expect(getDB().auditLogs[0]!.action).toBe("COMPLIANCE_RESOLVED");
+    expect(getDB().auditLogs[0]!.after).toBe(`${issue.title} (${issue.severity})`);
+    const compte = getDB().auditLogs.length;
+    resolveCompliance(issue.id);
+    await flush();
+    expect(getDB().auditLogs.length).toBe(compte);
+  });
+
+  it("le tarif d'une formule est tracé par la chaîne : scellé, avec l'ancien prix", async () => {
+    const sub = getDB().subscriptions[0]!;
+    const avant = sub.monthlyAmount;
+    updatePlanPrice(sub.plan, avant + 5000);
+    await flush();
+    const trace = getDB().auditLogs[0]!;
+    expect(trace.action).toBe("PLAN_PRICE_UPDATE");
+    expect(trace.after).toBe(`Tarif ${sub.plan} → ${avant + 5000} FCFA/mois`);
+    // Ce que la P175 corrige : la trace était fabriquée à la main, donc NON scellée.
+    expect(trace.before).toBe(`${avant} FCFA/mois`);
+    expect(trace.hash).toBeTruthy();
+    expect(trace.seq).not.toBeNull();
+    expect(verifyAuditChain(getDB().auditLogs).ok).toBe(true);
+  });
+
+  it("les gestes tracés par la P175 restent dans la dette soldée : 4 exemptions au plus", () => {
+    const sortie = execFileSync(process.execPath, ["scripts/audit-trace.mjs"], { encoding: "utf8" });
+    const [, mutants, tracees, exemptees] = sortie.match(/Gestes mutants : (\d+) · tracés : (\d+) · exemptions motivées : (\d+)/)!;
+    expect(Number(tracees)).toBe(Number(mutants) - Number(exemptees));
+    expect(Number(exemptees)).toBeLessThanOrEqual(4);
   });
 });

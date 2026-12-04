@@ -333,6 +333,8 @@ export function Compliance() {
       declarations: db.taxDeclarations.filter((d) => d.companyId === c.id),
       taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === c.id),
       tvaRate: tauxTva,
+      // P181 — la vue cabinet lit la même fenêtre de report que le dossier.
+      taxRules: db.taxRules,
       exercise: exercice,
       // P58 — et sur ses dates : un exercice décalé n'est pas une année civile.
       bornes: bornesExercice ? { startDate: bornesExercice.startDate, endDate: bornesExercice.endDate } : undefined,

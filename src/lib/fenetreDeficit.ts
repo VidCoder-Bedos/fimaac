@@ -56,3 +56,29 @@ export function phraseFenetre(f: FenetreReport): string {
   if (f.origine === "defaut") return `report limité à ${annees} (valeur par défaut, à confirmer)`;
   return `report limité à ${annees} (règle IS${f.dateEffet ? ` du ${f.dateEffet}` : " du registre"})`;
 }
+
+/**
+ * P181 — quand la déclaration et le recalcul divergent, le contrôle doit dire
+ * **pourquoi** : le montant stocké a été écrit sous une autre fenêtre. Sans
+ * cette phrase, l'écart ressemble à une erreur de saisie et personne ne sait
+ * qu'il suffit de régénérer la déclaration pour le résoudre.
+ */
+export function expliquerEcartDeficit(
+  stocke: number,
+  recalcul: number,
+  fenetre: FenetreReport,
+  exercise: string,
+): { attendu: boolean; phrase: string } {
+  const montant = (n: number) => `${Math.round(Math.abs(n))} FCFA`;
+  const resolution = `Régénérer la déclaration IS de ${exercise} la réécrira avec ${phraseFenetre(fenetre)}.`;
+  if (stocke > recalcul) {
+    return {
+      attendu: true,
+      phrase: `La déclaration porte ${montant(stocke - recalcul)} de plus que ce que la fenêtre actuelle permet : elle a été écrite quand le report était plus long, ou avant que la durée ne soit réglée. ${resolution}`,
+    };
+  }
+  return {
+    attendu: false,
+    phrase: `La déclaration porte ${montant(recalcul - stocke)} de moins que ce que la fenêtre permet : un déficit n'a pas été transporté. ${resolution}`,
+  };
+}

@@ -29,6 +29,11 @@ interface RecommandationPeriodicite {
   conforme: boolean;
   /** Écart signé au seuil (CA − seuil). */
   ecartAuSeuil: number;
+  /**
+   * P178 — d'où vient le seuil : la règle du registre, ou le repli du code.
+   * L'écran ne peut plus présenter une valeur par défaut comme une vérité.
+   */
+  origine: "registre" | "defaut";
   message: string;
   /** Action proposée — jamais exécutée par cette fonction. */
   action: "passer_mensuelle" | "verifier_trimestrielle" | null;
@@ -42,22 +47,29 @@ interface RecommandationPeriodicite {
  *   c'est une décision du cabinet : on la signale sans la qualifier d'erreur ;
  * - tout le reste → conforme, et aucune phrase affichée.
  */
+/** P178 — « , seuil du registre » ou « , seuil par défaut (non vérifié) ». */
+function suffixeSeuil(origine: "registre" | "defaut"): string {
+  return origine === "registre" ? ", seuil du registre" : ", à confirmer (seuil par défaut)";
+}
+
 export function recommanderPeriodiciteTva(input: {
   periodicite: PeriodiciteTva;
   caAnnuel: number;
   seuil?: number;
 }): RecommandationPeriodicite {
-  const seuil = Math.max(0, Math.round(input.seuil ?? SEUIL_TRIMESTRIEL_DEFAUT));
+  const duRegistre = input.seuil !== undefined && Number.isFinite(input.seuil) && input.seuil > 0;
+  const seuil = Math.max(0, Math.round(duRegistre ? input.seuil! : SEUIL_TRIMESTRIEL_DEFAUT));
   const ca = Math.round(input.caAnnuel);
   const ecartAuSeuil = ca - seuil;
-  const base = { periodiciteActuelle: input.periodicite, caAnnuel: ca, seuil, ecartAuSeuil };
+  const origine: "registre" | "defaut" = duRegistre ? "registre" : "defaut";
+  const base = { periodiciteActuelle: input.periodicite, caAnnuel: ca, seuil, ecartAuSeuil, origine };
 
   if (input.periodicite === "trimestrielle" && ca > seuil) {
     return {
       ...base,
       conforme: false,
       action: "passer_mensuelle",
-      message: `Le chiffre d'affaires de l'exercice (${ca} FCFA) dépasse le seuil de la trimestrialité (${seuil} FCFA, à confirmer) : dépôt mensuel à envisager.`,
+      message: `Le chiffre d'affaires de l'exercice (${ca} FCFA) dépasse le seuil de la trimestrialité (${seuil} FCFA${suffixeSeuil(origine)}) : dépôt mensuel à envisager.`,
     };
   }
   if (input.periodicite === "mensuelle" && ca <= seuil) {
@@ -65,7 +77,7 @@ export function recommanderPeriodiciteTva(input: {
       ...base,
       conforme: true,
       action: "verifier_trimestrielle",
-      message: `Le chiffre d'affaires (${ca} FCFA) reste sous le seuil (${seuil} FCFA, à confirmer) : la trimestrialité est peut-être ouverte — décision à prendre avec le dossier.`,
+      message: `Le chiffre d'affaires (${ca} FCFA) reste sous le seuil (${seuil} FCFA${suffixeSeuil(origine)}) : la trimestrialité est peut-être ouverte — décision à prendre avec le dossier.`,
     };
   }
   return {

@@ -551,6 +551,13 @@ export interface TaxRuleRef {
   /** Catégories d'entreprise visées (taux différenciés). */
   categories?: string[];
   /**
+   * P178 — seuil de CA de la trimestrialité de TVA porté par la règle (27 bis).
+   * Absent = repli sur la valeur par défaut du code, nommée à l'écran.
+   */
+  seuilTvaTrimestrielle?: number;
+  /** P178 — durée de report des déficits portée par la règle IS (27 ter). */
+  reportDeficitAnnees?: number;
+  /**
    * P172 — date d'effet (AAAA-MM-JJ). Une règle ne vaut qu'à partir de ce jour :
    * une règle qui change au 1er juillet ne calcule pas la déclaration de juin.
    * Absente = règle en vigueur sur toute la période (comportement d'avant).

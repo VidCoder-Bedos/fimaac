@@ -4,13 +4,13 @@ import { storeCompanyId } from "./companyScope";
 import type {
   JournalType, TaxRegime, DeclarationStatus, DBState, DocFolder, DocStatus,
   ClientRequestStatus, PayrollConfig, DocumentRequest, EntryTemplate, JournalEntry, Payslip,
-  DocumentItem, AccountingPeriod, FiscalCheckDecision, Task,
+  DocumentItem, AccountingPeriod, FiscalCheckDecision, Task, TaxRuleRef,
 } from "./types";
 import { computeTax, IS_LABEL_CREDIT } from "./tax";
 import { deficitsReportablesAt } from "./fiscalite";
 import { estStatutTache, phraseStatutTache } from "./statutTache";
-import { estDateEffetValide } from "./dateEffet";
 import { phraseParametre, validerParametreRegle } from "./seuilsFiscaux";
+import { idVersion, verdictNouvelleVersion, type ChangementRegle } from "./versionsRegle";
 import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from "./fiscalite";
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
@@ -839,32 +839,64 @@ export function depreciationSchedule(cost: number, residual: number, years: numb
 }
 
 // ---------------- Tax ----------------
+
+/** « 2026-07-01 » ou « aucune (toute période) » — la même phrase que la P177. */
+function direDate(v: string | null | undefined): string {
+  return v ?? "aucune (toute période)";
+}
+
 /**
- * P177 — la date d'effet d'une règle fiscale se pose depuis l'écran.
+ * P179 — un changement de taux est un fait daté : il **crée une version**.
  *
- * La P172 faisait déjà respecter `effectiveFrom` au calcul ; rien ne permettait
- * de l'écrire. Ici la date est **refusée** si elle n'existe pas (`2026-02-30`,
- * `2026-13-01`, `01/07/2026`), la règle inconnue est refusée nommément, un
- * changement nul ne trace rien, et un changement réel laisse une trace qui dit
- * l'avant et l'après. `null` retire la date : la règle vaut alors sur toute
- * période, comportement d'avant la P172, et la trace le dit en clair.
+ * Avant, changer le taux réécrivait toutes les reprises du code et décaler la
+ * date écrasait la précédente : la version remplacée n'existait plus que dans
+ * le journal, et deux règles du même code pouvaient prendre effet le même jour
+ * sans que rien ne le dise. Ici la devancière reste **intacte**, la date déjà
+ * prise est refusée, et il n'y a qu'un geste — donc qu'une trace.
  */
-export function daterRegleFiscale(id: string, date: string | null): ActionIssue {
-  if (date !== null && !estDateEffetValide(date)) {
-    return { ok: false, error: `Date d'effet refusée : « ${String(date)} » n'est pas une date réelle au format AAAA-MM-JJ.` };
-  }
+export function enregistrerVersionRegle(id: string, changement: ChangementRegle): ActionIssue {
   const db = getDB();
-  const regle = db.taxRules.find((r) => r.id === id);
-  if (!regle) return { ok: false, error: `Règle fiscale inconnue : ${id}.` };
-  const avant = regle.effectiveFrom ?? null;
-  if (avant === date) return { ok: true };
+  const rule = db.taxRules.find((r) => r.id === id);
+  if (!rule) return { ok: false, error: `Règle fiscale inconnue : ${id}.` };
+  const verdict = verdictNouvelleVersion(db.taxRules, rule, changement);
+  if (!verdict.ok) return { ok: false, error: verdict.error };
+
+  if (verdict.mode === "rien") return { ok: true };
+  const date = changement.dateEffet === null || changement.dateEffet === "" ? null : changement.dateEffet;
+  const taux = changement.taux;
+
   mutate((s) => {
     const r = s.taxRules.find((x) => x.id === id);
     if (!r) return;
-    r.effectiveFrom = date ?? undefined;
-    const dire = (v: string | null) => v ?? "aucune (toute période)";
-    audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_DATE", "TaxRule", id,
-      `${r.code} — date d'effet : ${dire(avant)} → ${dire(date)}`);
+    if (verdict.mode === "maj") {
+      const avant = `${r.rate} %${r.verified ? " · vérifiée" : ""}`;
+      r.rate = taux;
+      r.verified = changement.verifie;
+      const apres = `${taux} %${changement.verifie ? " · vérifiée" : ""}`;
+      audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_EDIT", "TaxRule", id,
+        `${r.code} — ${avant} → ${apres}`);
+      return;
+    }
+    if (verdict.mode === "date") {
+      const avant = r.effectiveFrom ?? null;
+      r.effectiveFrom = date ?? undefined;
+      r.verified = changement.verifie;
+      audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_DATE", "TaxRule", id,
+        `${r.code} — date d'effet : ${direDate(avant)} → ${direDate(date)}`);
+      return;
+    }
+    // Nouvelle version : la devancière n'est pas touchée, pas même son badge.
+    const copie: TaxRuleRef = {
+      ...r,
+      id: idVersion(r, date),
+      rate: taux,
+      verified: changement.verifie,
+      note: r.note,
+      effectiveFrom: date ?? undefined,
+    };
+    s.taxRules.push(copie);
+    audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_VERSION", "TaxRule", copie.id,
+      `${r.code} — nouvelle version ${date ? `au ${date}` : "sans date"} : ${r.rate} % → ${taux} %`);
   });
   return { ok: true };
 }
@@ -899,17 +931,6 @@ export function parametrerRegle(
       `${r.code} — ${phraseParametre(parametre, avant, apres)}`);
   });
   return { ok: true };
-}
-
-export function updateTaxRate(code: string, rate: number, verified: boolean): void {
-  mutate((s) => {
-    const r = s.taxRules.find((x) => x.code === code);
-    if (r) {
-      r.rate = rate;
-      r.verified = verified;
-      audit(s, currentUserId() || "", "org-platform", "TAX_RULE_EDIT", "TaxRule", code, `${code} → ${rate}% (vérifié=${verified})`);
-    }
-  });
 }
 
 /** Libellé de période TVA (« novembre 2026 ») — même format que l'écran. */

@@ -1,12 +1,21 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { getDB, resetDB } from "../store";
-import { daterRegleFiscale } from "../actions";
+import { enregistrerVersionRegle } from "../actions";
 import { estDateEffetValide, libelleDateEffet } from "../dateEffet";
 import { resolveTaxRule, profileOfCompany } from "../taxRegime";
 
 const sleep = () => new Promise((r) => setTimeout(r, 150));
 const lire = (p: string) => readFileSync(p, "utf8");
+/**
+ * P179 — la date ne se pose plus par un geste à part : elle s'enregistre avec
+ * le taux. Ces cas restent des cas de **date** (le taux ne bouge pas), donc la
+ * date se corrige sur place et la trace reste `TAX_RULE_DATE`.
+ */
+const dater = (id: string, date: string | null) => {
+  const r = getDB().taxRules.find((x) => x.id === id);
+  return enregistrerVersionRegle(id, { taux: r ? r.rate : 0, dateEffet: date, verifie: r ? r.verified : false });
+};
 
 /**
  * P177 — une règle datée se voit et s'édite là où on la lit.
@@ -53,7 +62,7 @@ describe("P177 — la date d'effet se pose à l'écran", () => {
 
   it("une règle inconnue est refusée, sans trace", async () => {
     const avant = getDB().auditLogs.length;
-    const r = daterRegleFiscale("regle-inexistante", "2026-07-01");
+    const r = dater("regle-inexistante", "2026-07-01");
     await sleep();
     expect(r.ok).toBe(false);
     expect(r.error).toContain("Règle fiscale inconnue");
@@ -64,7 +73,7 @@ describe("P177 — la date d'effet se pose à l'écran", () => {
     const regle = getDB().taxRules[0]!;
     const avantDate = regle.effectiveFrom;
     const avant = getDB().auditLogs.length;
-    const r = daterRegleFiscale(regle.id, "2026-02-30");
+    const r = dater(regle.id, "2026-02-30");
     await sleep();
     expect(r.ok).toBe(false);
     expect(r.error).toContain("n'est pas une date réelle");
@@ -75,7 +84,7 @@ describe("P177 — la date d'effet se pose à l'écran", () => {
   it("poser une date l'écrit et la trace, avec l'avant et l'après", async () => {
     const regle = getDB().taxRules[0]!;
     const avantDate = regle.effectiveFrom!;
-    expect(daterRegleFiscale(regle.id, "2026-07-01").ok).toBe(true);
+    expect(dater(regle.id, "2026-07-01").ok).toBe(true);
     await sleep();
     expect(getDB().taxRules[0]!.effectiveFrom).toBe("2026-07-01");
     const trace = getDB().auditLogs[0]!;
@@ -86,7 +95,7 @@ describe("P177 — la date d'effet se pose à l'écran", () => {
 
   it("retirer la date se dit en clair (« aucune — toute période »)", async () => {
     const regle = getDB().taxRules[0]!;
-    expect(daterRegleFiscale(regle.id, null).ok).toBe(true);
+    expect(dater(regle.id, null).ok).toBe(true);
     await sleep();
     expect(getDB().taxRules[0]!.effectiveFrom).toBeUndefined();
     expect(getDB().auditLogs[0]!.after).toBe(`${regle.code} — date d'effet : ${regle.effectiveFrom} → aucune (toute période)`);
@@ -95,14 +104,14 @@ describe("P177 — la date d'effet se pose à l'écran", () => {
   it("reposer la même date ne trace rien", async () => {
     const regle = getDB().taxRules[0]!;
     const avant = getDB().auditLogs.length;
-    expect(daterRegleFiscale(regle.id, regle.effectiveFrom!).ok).toBe(true);
+    expect(dater(regle.id, regle.effectiveFrom!).ok).toBe(true);
     await sleep();
     expect(getDB().auditLogs.length).toBe(avant);
   });
 
   it("une règle datée au 1er juillet ne vaut pas pour juin — la P172 le dit à l'écran", async () => {
     const regle = getDB().taxRules.find((r) => r.code === "TVA")!;
-    daterRegleFiscale(regle.id, "2026-07-01");
+    dater(regle.id, "2026-07-01");
     await sleep();
     const profil = profileOfCompany(getDB().companies[0]!);
     const juin = resolveTaxRule(getDB().taxRules, "TVA", profil, 2026, "2026-06-30");
@@ -118,7 +127,7 @@ describe("P177 — la date d'effet se pose à l'écran", () => {
   it("une datation tardive ne recalcule aucune déclaration — mais change la lecture", async () => {
     const regle = getDB().taxRules.find((r) => r.code === "IS")!;
     const avant = getDB().taxDeclarations.map((d) => `${d.taxCode}:${d.periodLabel}:${d.amount}:${d.base}`);
-    daterRegleFiscale(regle.id, "2027-01-01");
+    dater(regle.id, "2027-01-01");
     await sleep();
     // Les déclarations déjà générées sont figées : la date ne les retouche pas.
     expect(getDB().taxDeclarations.map((d) => `${d.taxCode}:${d.periodLabel}:${d.amount}:${d.base}`)).toEqual(avant);
@@ -131,7 +140,7 @@ describe("P177 — la date d'effet se pose à l'écran", () => {
 
   it("l'écran pose la date, et le moteur réglementaire l'affiche", () => {
     const tax = lire("src/pages/Tax.tsx");
-    expect(tax).toContain("daterRegleFiscale");
+    expect(tax).toContain("enregistrerVersionRegle");
     expect(tax).toContain("Date d'effet de la règle ${rule.code}");
     expect(tax).toContain("Une déclaration déjà générée n&apos;est pas recalculée");
     const admin = lire("src/pages/AdminPages.tsx");

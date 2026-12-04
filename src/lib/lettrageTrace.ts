@@ -124,3 +124,33 @@ export function datesDeLettrageParLigne(logs: AuditLog[]): Map<string, string> {
   }
   return dates;
 }
+
+/**
+ * P183 — le motif d'un délettrage, relu dans la trace.
+ *
+ * La P176 l'a placé **avant** le marqueur machine pour que `refsTrace` continue
+ * de lire les lignes ; l'écran qui raconte l'historique d'un code doit pouvoir
+ * l'extraire sans connaître cet ordre.
+ */
+export function motifTrace(after: string | null | undefined): string | null {
+  const tete = texteSansRefs(after);
+  const marque = " — motif : ";
+  const i = tete.indexOf(marque);
+  if (i < 0) return null;
+  const motif = tete.slice(i + marque.length).trim();
+  return motif || null;
+}
+
+/**
+ * P183 — combien de lignes une trace a touchées.
+ *
+ * Les traces de la P138 portent la désignation machine ; celles d'avant ne
+ * l'ont pas, mais leur tête annonce « 2 ligne(s) … ». On lit donc la tête en
+ * dernier recours, au lieu de compter zéro.
+ */
+export function nombreLignesTrace(log: AuditLog): number {
+  const refs = refsTrace(log).length;
+  if (refs > 0) return refs;
+  const m = /^(\d+) ligne/.exec(texteSansRefs(log.after));
+  return m ? Number(m[1]) : 0;
+}

@@ -16,6 +16,7 @@ import { fcfa, fcfaCompact, formatDate } from "../lib/format";
 import { buildStatements, runChecks } from "../lib/liasse";
 import { runCrossChecks } from "../lib/crossCheck";
 import { runCabinetFiscalChecks } from "../lib/fiscalCoherence";
+import { phraseTaux, tauxTvaDeEntreprise } from "../lib/tauxDossier";
 import { exerciceDe, exerciceOuvert } from "../lib/periods";
 import { missingFor } from "../lib/emptyStates";
 import PrintSheet from "../components/PrintSheet";
@@ -322,17 +323,19 @@ export function Compliance() {
   // P56 — sur **son** exercice ouvert, pas sur l'année civile du jour : un
   // dossier clos en 2025 ne se contrôle pas sur 2026.
   const exerciceDuDossier = (companyIdDossier: string) => exerciceOuvert(db.fiscalYears, companyIdDossier);
-  const tauxTva = db.taxRules.find((r) => r.code === "TVA")?.rate ?? 18;
   const cabinet = runCabinetFiscalChecks(db.companies.map((c) => {
     const exercice = exerciceDuDossier(c.id);
     const bornesExercice = exerciceDe(db.fiscalYears, c.id, exercice);
+    // P182 — le taux du dossier : son régime, son exercice, ses bornes.
+    const taux = tauxTvaDeEntreprise(db.taxRules, c, exercice, bornesExercice?.endDate);
     return {
       company: { id: c.id, name: c.tradeName || c.name, tvaPeriodicity: c.tvaPeriodicity },
       entries: db.entries.filter((e) => e.companyId === c.id),
       accounts: db.accounts,
       declarations: db.taxDeclarations.filter((d) => d.companyId === c.id),
       taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === c.id),
-      tvaRate: tauxTva,
+      tvaRate: taux.taux,
+      tvaRateLibelle: phraseTaux(taux),
       // P181 — la vue cabinet lit la même fenêtre de report que le dossier.
       taxRules: db.taxRules,
       exercise: exercice,

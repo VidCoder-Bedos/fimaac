@@ -59,6 +59,11 @@ interface FiscalCoherenceInput {
   tvaPeriodicite?: TvaPeriodicite;
   /** Taux de TVA appliqué pour recalculer l'année. */
   tvaRate: number;
+  /**
+   * P182 — d'où vient ce taux : « 20 % (règle du 2027-01-01, vérifiée) ».
+   * Un écart de TVA doit dire avec quel taux il a été calculé.
+   */
+  tvaRateLibelle?: string;
   /** Liquidation IS de la liasse, quand elle est connue (P44). */
   liasseIs?: { impotDu: number; resultatFiscal: number; creditReporte: number } | null;
   /** P52 — décisions déjà prises sur les contrôles de cet exercice. */
@@ -187,7 +192,7 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
     1,
     declaredOfYear.length === 0
       ? "Aucune déclaration TVA sur l'exercice : rien à comparer — l'absence de dépôt n'est pas un écart."
-      : `${declaredOfYear.length} déclaration(s) TVA totalisent ${declared} FCFA ; le recalcul des écritures donne ${recalcul.aPayer} FCFA.`,
+      : `${declaredOfYear.length} déclaration(s) TVA totalisent ${declared} FCFA ; le recalcul des écritures donne ${recalcul.aPayer} FCFA avec un taux de ${input.tvaRateLibelle ?? `${input.tvaRate} %`}.`,
   );
   // P51 — ne pas avoir encore déposé n'est pas une incohérence : on informe.
   if (declaredOfYear.length === 0) tvaSomme.status = "info";
@@ -462,6 +467,8 @@ interface DossierFiscalInput {
   taxAdjustments: TaxAdjustment[];
   /** Taux de TVA de la règle applicable. */
   tvaRate: number;
+  /** P182 — libellé du taux (règle, date, vérification), repris par les contrôles. */
+  tvaRateLibelle?: string;
   /** P180 — règles fiscales du dossier (fenêtre de report des déficits). */
   taxRules?: TaxRuleRef[];
   /** Exercice contrôlé (AAAA, année de début de l'exercice). */
@@ -508,6 +515,7 @@ export function fiscalChecksPourDossier(input: DossierFiscalInput): FiscalCohere
     bornes: input.bornes,
     tvaPeriodicite: input.company.tvaPeriodicity ?? "mensuelle",
     tvaRate: input.tvaRate,
+    tvaRateLibelle: input.tvaRateLibelle,
     taxRules: input.taxRules ?? [],
     liasseIs: liquidation.available
       ? { impotDu: liquidation.impotDu, resultatFiscal: liquidation.resultatFiscal, creditReporte: liquidation.creditReporte }

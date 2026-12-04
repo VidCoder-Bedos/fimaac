@@ -7,6 +7,7 @@ import { computeTax } from "../lib/tax";
 import { NATURES_RETRAITEMENT, natureRetraitement, validerDeclaration } from "../lib/naturesRetraitement";
 import { libelleDateEffet } from "../lib/dateEffet";
 import { libelleVersion, versionsDuCode } from "../lib/versionsRegle";
+import { phraseTaux } from "../lib/tauxDossier";
 import { REPORT_DEFICIT_DEFAUT, SEUIL_TVA_DEFAUT } from "../lib/seuilsFiscaux";
 import { generateTvaDeclaration, generateIsDeclaration, enregistrerVersionRegle, parametrerRegle, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
 import { entriesDeExercice, entriesForExercise, entriesForMonth, entriesForQuarter, exerciceDe, exerciceOuvert, libelleExercice, quarterOf } from "../lib/periods";
@@ -151,6 +152,14 @@ export default function Tax() {
       declarations: declarationsSociete,
       taxAdjustments: db.taxAdjustments.filter((a) => a.companyId === companyId),
       tvaRate: tva.rule.rate,
+      // P182 — un écart de TVA dit avec quel taux il a été calculé.
+      tvaRateLibelle: phraseTaux({
+        taux: tva.rule.rate,
+        regleId: tva.rule.id,
+        dateEffet: tva.rule.effectiveFrom,
+        verifie: tva.rule.verified,
+        indicatif: scopeTVA0?.indicativeOnly ?? true,
+      }),
       // P180 — la fenêtre de report des déficits se lit dans la règle IS.
       taxRules: db.taxRules,
       exercise,

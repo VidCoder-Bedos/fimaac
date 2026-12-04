@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #195.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #196.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -184,6 +184,7 @@
 | P177 | **Une règle datée se voit et s'édite là où on la lit** : la P172 faisait respecter la date d'effet au calcul, mais l'écran n'en montrait rien et n'en écrivait rien — et le registre de démonstration ne portait aucune date ; `daterRegleFiscale` refuse une date qui n'existe pas (`2026-02-30`, `2026-13-01`), refuse une règle inconnue, trace `TAX_RULE_DATE` avec l'avant et l'après, ne trace rien sans changement ; champ « En vigueur depuis » dans la fiche de la règle, date affichée au moteur réglementaire, registre de démonstration daté au 1er janvier sans déplacer un montant | #193 |
 | P178 | **Un seuil fiscal n'est pas une constante du code** : le seuil de trimestrialité TVA (27 bis) et la durée de report des déficits (27 ter) vivaient en dur — une option existait, aucun écran ne la passait ; ils s'attachent maintenant à la règle qui les porte (`seuilTvaTrimestrielle`, `reportDeficitAnnees`), se règlent à l'écran avec refus nommés (mauvais code, valeur nulle ou négative, durée non entière ou hors 1–30), se tracent (`TAX_RULE_PARAM`) avec la valeur par défaut en face, et la recommandation de périodicité dit d'où vient le seuil | #194 |
 | P179 | **Une règle qui change prend une version, elle ne se réécrit pas** : `updateTaxRate` réécrivait toutes les reprises du code, `daterRegleFiscale` écrasait la date, deux règles du même code pouvaient prendre effet le même jour, et deux boutons produisaient deux traces pour un seul geste. Désormais un verdict pur (`rien` / `maj` / `date` / `nouvelle`) tranche, la devancière reste intacte, une date déjà prise ou antérieure est refusée, l'écran n'a plus qu'un bouton et liste les versions du code par date. Les deux actions d'avant sont supprimées | #195 |
+| P180 | **Une seule fenêtre de report, lue dans la règle** : la P178 n'avait branché que la déclaration d'IS ; `deficit-chaine`, `deficit-expire` et la liasse restaient sur la constante de 5 ans — mesuré, une règle à 1 an rendait la perte d'un déficit **muette**. `fenetreReportDepuisRegles` calcule la fenêtre une fois (règle IS datée la plus récente), les quatre lecteurs la reçoivent, et la phrase du contrôle dit d'où elle vient | #196 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

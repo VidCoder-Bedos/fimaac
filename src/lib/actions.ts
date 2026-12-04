@@ -11,6 +11,7 @@ import { deficitsReportablesAt } from "./fiscalite";
 import { estStatutTache, phraseStatutTache } from "./statutTache";
 import { phraseParametre, validerParametreRegle } from "./seuilsFiscaux";
 import { idVersion, verdictNouvelleVersion, type ChangementRegle } from "./versionsRegle";
+import { fenetreReportDepuisRegles, optionsFenetre } from "./fenetreDeficit";
 import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from "./fiscalite";
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
 import { sealLog } from "./auditChain";
@@ -1223,13 +1224,13 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
     : 0;
   // P46 — le déficit des exercices antérieurs n'est plus perdu : `base` étant
   // bornée à zéro, il fallait un champ signé pour le transporter.
-  // P178 — la fenêtre de report vient de la règle IS quand elle la porte (27 ter) ;
-  // à défaut, le repli du code reste, et il ne prétend pas être une vérité.
-  const regleIs = resolveTaxRule(db.taxRules, "IS", profileOfCompany(company), Number(exercise), `${exercise}-12-31`).rule;
+  // P178/P180 — la fenêtre de report vient de la règle IS en vigueur (27 ter), et
+  // se lit **ici** comme dans les contrôles et la liasse : un seul lieu, une
+  // seule valeur, donc une seule vérité sur ce qui est encore imputable.
   const deficitsReportables = deficitsReportablesAt(
     db.taxDeclarations.filter((d) => d.companyId === companyId && d.taxCode === "IS"),
     exercise,
-    regleIs?.reportDeficitAnnees !== undefined ? { limiteAnnees: regleIs.reportDeficitAnnees } : {},
+    optionsFenetre(fenetreReportDepuisRegles(db.taxRules, exercise)),
   );
   // P55 — la déclaration porte sur **son** exercice. Elle était calculée sur
   // toutes les écritures du dossier : une déclaration 2025 aurait repris le

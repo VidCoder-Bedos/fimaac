@@ -14,7 +14,8 @@
  *   - crédit antérieur = crédit de la déclaration IS de l'exercice précédent.
  * Aucun calcul fiscal n'est refait ici : tout vient de `computeIsFiscal`.
  */
-import type { TaxAdjustment, TaxDeclaration } from "./types";
+import type { TaxAdjustment, TaxDeclaration, TaxRuleRef } from "./types";
+import { fenetreReportDepuisRegles, optionsFenetre } from "./fenetreDeficit";
 import {
   adjustmentsForExercise,
   computeIsFiscal,
@@ -269,6 +270,11 @@ interface DossierLiquidationContext {
   declarations: TaxDeclaration[];
   /** Retraitements fiscaux du dossier (tout exercice confondu : le module borne). */
   taxAdjustments: TaxAdjustment[];
+  /**
+   * P180 — règles fiscales du dossier : la fenêtre de report des déficits se lit
+   * dans la règle IS en vigueur, ici comme dans la déclaration et les contrôles.
+   */
+  taxRules?: TaxRuleRef[];
 }
 
 export function liquidationOptionsDossier(ctx: DossierLiquidationContext): LiquidationOptions {
@@ -277,7 +283,11 @@ export function liquidationOptionsDossier(ctx: DossierLiquidationContext): Liqui
   return {
     creditAnterieur: Math.max(0, previous?.creditReporte ?? 0),
     adjustments: adjustmentsForExercise(ctx.taxAdjustments, ctx.exercise),
-    deficitsReportables: deficitsReportablesAt(isDecls, ctx.exercise),
+    deficitsReportables: deficitsReportablesAt(
+      isDecls,
+      ctx.exercise,
+      optionsFenetre(fenetreReportDepuisRegles(ctx.taxRules ?? [], ctx.exercise)),
+    ),
   };
 }
 

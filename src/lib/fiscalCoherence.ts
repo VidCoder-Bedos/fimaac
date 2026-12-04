@@ -14,7 +14,7 @@
 import type { Account, FiscalCheckDecision, JournalEntry, TaxAdjustment, TaxDeclaration, TaxRuleRef } from "./types";
 import { movementsByAccount } from "./accounting";
 import { analyserDeficitsReportables, computeTvaFiscal, deficitsReportablesAt, fiscalBaseFromMoves } from "./fiscalite";
-import { fenetreReportDepuisRegles, optionsFenetre, phraseFenetre } from "./fenetreDeficit";
+import { expliquerEcartDeficit, fenetreReportDepuisRegles, optionsFenetre, phraseFenetre } from "./fenetreDeficit";
 import { ventilateVat } from "./tvaVentilation";
 import { trialBalance } from "./accounting";
 import { liquidationDossier } from "./liasseLiquidation";
@@ -307,6 +307,9 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
   const fenetre = fenetreReportDepuisRegles(input.taxRules ?? [], String(input.year));
   const recalculDeficit = deficitsReportablesAt(is, String(input.year), optionsFenetre(fenetre));
   const stocke = Math.max(0, isOfYear?.deficitsReportables ?? 0);
+  // P181 — un écart de déficit n'est pas forcément une erreur : il peut venir
+  // d'un changement de fenêtre. Le contrôle dit lequel, et comment le résoudre.
+  const ecartDeficit = stocke === recalculDeficit ? null : expliquerEcartDeficit(stocke, recalculDeficit, fenetre, String(input.year));
   checks.push(
     check(
       "deficit-chaine",
@@ -315,9 +318,12 @@ export function runFiscalChecks(input: FiscalCoherenceInput): FiscalCheck[] {
       stocke,
       0,
       isOfYear
-        ? `Chaînage sur les déclarations : ${recalculDeficit} ; montant porté par la déclaration ${input.year} : ${stocke}.`
+        ? `Chaînage sur les déclarations : ${recalculDeficit} ; montant porté par la déclaration ${input.year} : ${stocke}.${ecartDeficit ? ` ${ecartDeficit.phrase}` : ""}`
         : `Aucune déclaration IS ${input.year} : rien à comparer.`,
-      "warning",
+      // Un écart que la fenêtre explique reste un avertissement — la déclaration
+      // porte un montant que la règle actuelle ne permet plus ; un déficit non
+      // transporté, lui, est une anomalie franche.
+      ecartDeficit?.attendu ? "warning" : "critical",
     ),
   );
 

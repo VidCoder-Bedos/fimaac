@@ -9,7 +9,7 @@ import { measureSerialized, type StorageUsage } from "./storage";
  * DB_VERSION et être traitée dans migrate(). Sinon, le visiteur récurrent charge
  * un état partiel et l'UI crashe (TypeError sur champ manquant).
  */
-export const DB_VERSION = 8;
+export const DB_VERSION = 9;
 const KEY = "fimaac_db_v1";
 
 /** Lot 1 — DB_VERSION 3 : liaison cabinet ↔ entreprise.
@@ -22,6 +22,9 @@ const KEY = "fimaac_db_v1";
  *  une migration. */
 /** P66 — DB_VERSION 8 : scellements de liasses (empreinte des chiffres arrêtés).
  *  Collection initialisée à vide : on ne scelle pas à la place du dossier. */
+/** P189 — DB_VERSION 9 : corbeille des versions de règles retirées (P185).
+ *  Collection initialisée à vide : une version retirée avant ce lot n'est pas
+ *  ressuscitée — seul le journal en garde la trace. */
 /** Collections ajoutées après le premier seed — initialisées à vide si absentes. */
 export const COLLECTION_KEYS = [
   "documents", "bankAccounts", "bankTransactions", "fixedAssets", "taxProfiles",
@@ -32,6 +35,7 @@ export const COLLECTION_KEYS = [
   "tiers", "fsSessions", "regulatoryVersions", "taxRulesV2", "taxBrackets",
   "socialRules", "declarationTemplates", "payrollComponents", "declarationWorkflows",
   "taxAdjustments", "manualNotes", "holidays", "fiscalCheckDecisions", "liasseSeals",
+  "taxRuleTrash",
 ] as const;
 
 /**

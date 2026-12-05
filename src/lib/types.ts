@@ -575,6 +575,22 @@ export type DeclarationStatus =
   | "overdue"
   | "not_applicable";
 
+/**
+ * P189 — une version retirée du registre se **range**, elle ne s'évapore pas.
+ *
+ * La P185 a appris à retirer une version avec son motif ; le retrait effaçait la
+ * ligne. Le motif survivait au journal, la version elle-même non : une règle
+ * retirée par erreur ne se remettait qu'à la main, en ressaisissant taux et date.
+ */
+export interface TaxRuleTrashEntry {
+  /** La version retirée, intacte (même id, pour la restaurer à l'identique). */
+  regle: TaxRuleRef;
+  /** Date du retrait (ISO). */
+  retireeLe: string;
+  /** Pourquoi elle a été retirée — « ab » est refusé au retrait. */
+  motif: string;
+}
+
 export interface TaxDeclaration {
   id: ID;
   companyId: ID;
@@ -967,6 +983,8 @@ export interface DBState {
   fixedAssets: FixedAsset[];
   taxProfiles: TaxProfile[];
   taxRules: TaxRuleRef[];
+  /** P189 — les versions retirées, en attente de restauration ou d'oubli. */
+  taxRuleTrash: TaxRuleTrashEntry[];
   taxDeclarations: TaxDeclaration[];
   taxDeadlines: TaxDeadline[];
   employees: Employee[];

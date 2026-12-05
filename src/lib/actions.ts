@@ -10,6 +10,7 @@ import { computeTax, IS_LABEL_CREDIT } from "./tax";
 import { deficitsReportablesAt } from "./fiscalite";
 import { estStatutTache, phraseStatutTache } from "./statutTache";
 import { phraseParametre, validerParametreRegle } from "./seuilsFiscaux";
+import { verdictRestauration } from "./corbeilleRegles";
 import { phraseDelettragePartiel, verdictDelettragePartiel } from "./delettragePartiel";
 import { idVersion, verdictNouvelleVersion, type ChangementRegle } from "./versionsRegle";
 import { regrouperParCode, verdictRetraitVersion } from "./registreParCode";
@@ -906,9 +907,36 @@ export function retirerVersionRegle(id: string, motif: string): ActionIssue {
     const i = s.taxRules.findIndex((r) => r.id === id);
     if (i < 0) return;
     const [retiree] = s.taxRules.splice(i, 1);
+    // P189 — la version retirée se range : le registre la perd, la corbeille la garde.
+    s.taxRuleTrash.push({ regle: retiree, retireeLe: new Date().toISOString(), motif: texte });
     const quand = retiree.effectiveFrom ?? "sans date";
     audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_DELETE", "TaxRule", id,
       `${rule.code} — version du ${quand} (${retiree.rate} %) retirée — motif : ${texte}`);
+  });
+  return { ok: true };
+}
+
+/**
+ * P189 — ce qui a été retiré se restaure là où il a été retiré.
+ *
+ * La corbeille garde la version **intacte** (id, taux, base, date, paramètres) ;
+ * la restauration la remet telle quelle, exige son motif, refuse de recréer un
+ * chevauchement de dates, et laisse une trace. Rien n'est recalculé : les
+ * déclarations déjà générées ne changent pas.
+ */
+export function restaurerVersionRegle(id: string, motif: string): ActionIssue {
+  const db = getDB();
+  const verdict = verdictRestauration(db.taxRuleTrash, db.taxRules, id, motif);
+  if (!verdict.ok) return { ok: false, error: verdict.error! };
+  const texte = String(motif ?? "").trim();
+  mutate((s) => {
+    const i = s.taxRuleTrash.findIndex((e) => e.regle.id === id);
+    if (i < 0) return;
+    const [entree] = s.taxRuleTrash.splice(i, 1);
+    s.taxRules.push(entree.regle);
+    const quand = entree.regle.effectiveFrom ?? "sans date";
+    audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_RESTORE", "TaxRule", id,
+      `${entree.regle.code} — version du ${quand} (${entree.regle.rate} %) restaurée — motif : ${texte}`);
   });
   return { ok: true };
 }

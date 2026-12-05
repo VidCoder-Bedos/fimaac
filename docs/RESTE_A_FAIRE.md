@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #204.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #205.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -193,6 +193,7 @@
 | P186 | **Un délettrage peut retirer un montant, pas tout le code** : la P150 lettrait un montant partiel, mais `unletterLines` retirait le code entier — ramener un règlement de 60 000 à 40 000 imposait de tout délettrer puis relettrer. `verdictDelettragePartiel` refuse un montant nul ou supérieur au lettrage, `unletterMontant` retire le montant, exige son motif et trace dans la forme P138/P176, et l'écran liste les lignes de chaque code avec le bouton « Retirer un montant » | #202 |
 | P187 | **Aucun geste n'écrit hors du module d'actions, ou il est nommé** : `audit-trace.mjs` ne lisait que `src/lib/actions.ts`, si bien qu'un module neuf important `mutate` serait passé inaperçu — et `auth.ts` (4 gestes) n'était pas vérifié du tout. La garde lit désormais tout `src/`, exige que chaque module mutant soit nommé avec son motif (`store.ts`, `auth.ts`), vérifie que chaque geste trace par `audit(` ou `pushAudit(`, et signale les modules nommés qui n'écrivent plus | #203 |
 | P188 | **Le seuil dont parle l'écran est celui que le calcul utilise** : la vue par code ne montrait pas les paramètres P178, et deux lectures divergentes coexistaient — `Tax.tsx` prenait la **première** règle TVA du tableau (donc souvent une version périmée, ou aucune), `fenetreDeficit.ts` sa propre sélection. `parametreEnVigueur` lit désormais une fois (version en vigueur du code porteur, repli nommé), la fenêtre IS et l'écran passent par elle, et le registre affiche provenance et paramètre porté par version | #204 |
+| P189 | **Une version retirée se range, elle ne s'évapore pas** : le retrait de la P185 effaçait la ligne (taux, base, date, paramètres, id) en laissant le motif au journal, si bien qu'une règle retirée par erreur ne se remettait qu'à la main. `taxRuleTrash` (DB_VERSION 9) garde la version intacte, `verdictRestauration` refuse entrée inconnue / motif court / version déjà là / chevauchement de date, `restaurerVersionRegle` la remet à l'identique et trace `TAX_RULE_RESTORE` ; la corbeille se lit dans l'écran d'administration | #205 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

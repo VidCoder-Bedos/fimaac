@@ -11,7 +11,8 @@ import { Page } from "../components/Layout";
 import { Card, Badge, StatusBadge, EmptyState, StatCard, SectionHeading, Avatar, Button, Field, Input, Select, Modal, ProgressBar } from "../components/ui";
 import { ROLE_LABELS } from "../lib/permissions";
 import { fcfa, fcfaCompact, formatDateTime, formatDate } from "../lib/format";
-import { toggleCabinetSuspension, setPlatformLogo, setCabinetLogo, publishAnnouncement, updatePlanPrice, retirerVersionRegle, DEFAULT_PLANS, type PlatformPlan } from "../lib/actions";
+import { toggleCabinetSuspension, setPlatformLogo, setCabinetLogo, publishAnnouncement, updatePlanPrice, retirerVersionRegle, restaurerVersionRegle, DEFAULT_PLANS, type PlatformPlan } from "../lib/actions";
+import { phraseEntree } from "../lib/corbeilleRegles";
 import { X, Building2, Users, Database, CreditCard, Globe2, TrendingUp, ShieldAlert, Activity, Ban, Play, Image, Megaphone, FileText, ClipboardList, Receipt, HardDrive, Download, Search, ArrowUpDown, Mail, Phone, MapPin, Check, Layers, BarChart3, ShieldCheck, CheckCircle2, AlertTriangle, Info } from "lucide-react";
 import { toast } from "../lib/toast";
 import { bestTextOn } from "../lib/contrast";
@@ -364,6 +365,8 @@ export function AdminRegulatory() {
   const jourDuJour = new Date().toISOString().slice(0, 10);
   // P185 — un chevauchement nommé se résout ici : le retrait demande son motif.
   const [retrait, setRetrait] = useState<{ id: string; code: string; date: string; motif: string } | null>(null);
+  // P189 — ce qui a été retiré se restaure ici, avec son motif.
+  const [restauration, setRestauration] = useState<{ id: string; phrase: string; motif: string } | null>(null);
   const groupes = regrouperParCode(db.taxRules, jourDuJour);
   return (
     <Page>
@@ -432,6 +435,50 @@ export function AdminRegulatory() {
                 toast("Version retirée du registre.", "Le retrait et son motif sont au journal.", "success");
                 setRetrait(null);
               }}>Retirer</Button>
+            </div>
+          </div>
+        </Modal>
+      </Card>
+      {/* P189 — la corbeille du registre : une version retirée reste lisible, et
+          se restaure à l'identique — taux, date, base et paramètres compris. */}
+      <Card className="mt-6 p-5">
+        <SectionHeading title="Corbeille du registre" />
+        {db.taxRuleTrash.length === 0
+          ? <p className="text-sm text-slate-500">Aucune version retirée. Un retrait motivé se range ici au lieu de disparaître.</p>
+          : (
+            <ul className="space-y-2">
+              {db.taxRuleTrash.map((e) => (
+                <li key={e.regle.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2">
+                  <span className="text-xs text-slate-600">{phraseEntree(e)}</span>
+                  <Button size="sm" variant="outline" onClick={() => setRestauration({ id: e.regle.id, phrase: phraseEntree(e), motif: "" })}>
+                    Restaurer
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        <Modal open={restauration !== null} onClose={() => setRestauration(null)} title="Restaurer une version du registre">
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              <b>{restauration?.phrase}</b> sera remise au registre, à l&apos;identique. Les déclarations déjà générées ne sont pas recalculées.
+            </p>
+            <Field label="Motif de la restauration" required hint="Trois caractères au moins — le journal d'audit le cite.">
+              <Input
+                aria-label="Motif de la restauration"
+                value={restauration?.motif ?? ""}
+                onChange={(ev) => setRestauration((r) => (r ? { ...r, motif: ev.target.value } : r))}
+                placeholder="ex. retrait fait par erreur"
+              />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setRestauration(null)}>Annuler</Button>
+              <Button onClick={() => {
+                if (!restauration) return;
+                const r = restaurerVersionRegle(restauration.id, restauration.motif);
+                if (!r.ok) { toast(r.error); return; }
+                toast("Version restaurée.", "Elle est revenue au registre, et la restauration est au journal.", "success");
+                setRestauration(null);
+              }}>Restaurer</Button>
             </div>
           </div>
         </Modal>

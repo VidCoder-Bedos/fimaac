@@ -26,6 +26,20 @@ En creusant, une cause probable et mesurable : **le délai par défaut de Vitest
 est 5 s par test**. Sur un runner partagé, un test qui lit 181 fichiers ou lance
 un script Node peut le dépasser sans être faux.
 
+Et la cause a fini par être **nommée**, non par le journal (illisible) mais par
+l'annotation du check :
+
+```text
+src/lib/__tests__/auditsEchouent.test.ts:60
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or
+configure it globally with "testTimeout".
+```
+
+Ce test lance **trois scripts Node** (`audit-aria`, `dead-exports`,
+`audit-tables`) sur le dépôt réel : il est légitimement long, et le délai de 5 s
+le condamnait au hasard selon la charge du runner.
+
 ## La règle
 
 > **Une CI qui échoue doit pouvoir dire pourquoi — sinon on ne corrige que le
@@ -42,6 +56,13 @@ un script Node peut le dépasser sans être faux.
   court pour masquer une boucle infinie ;
 - une garde (`preuveCi.test.ts`) tient les cinq points, et refuse le retour du
   `tee` sans `pipefail`.
+
+## Portée de la PR
+
+La P191 était déjà poussée sur la même branche et sa CI était rouge **pour cette
+cause** : corriger sans fusionner aurait laissé `main` rouge. Les deux lots
+partent donc dans la **même PR #207** — la P192 répare ce qui bloque la P191, et
+le dit.
 
 ## Livré
 

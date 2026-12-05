@@ -2077,3 +2077,14 @@
 | Gardes | `attendreMutations` rendu immédiat (`Promise.resolve()`) → **2 rouges** · `setTimeout` réintroduit dans `pays.test.ts` → **3 rouges** · restauré → 6/6. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1910/1910** (179 fichiers) · `npm run verify` vert · build 12,18 s / 2 663,39 kB (gzip 757,04) · `audit:dead` **1026 / 881 / 106 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **111 / 107 / 4**. |
 | Reste | `attendreMutations` n'attend que la file **du magasin** : une écriture hors `mutate` (aucune aujourd'hui, cf. P187) n'est pas couverte · les tests qui attendent un `storage` event gardent leur propre mécanisme · la CI reste mono-OS, mono-Node (P164) et ne bloque pas la fusion. |
+
+## P191 — Un code partiel dit ce qui reste ouvert (PR #207)
+| Point | Détail |
+|---|---|
+| Symptôme | Reste nommé par la P186 : le groupe d'un code partiel affichait un badge « partiel 40000 » — le montant **lettré** sous un mot qui se lit aussi « reste à lettrer », sans le total des lignes ni le reste ouvert ; et la fenêtre « Retirer un montant » s'ouvrait vide, sans dire la borne (« on ne retire pas plus qu'il n'y a »). |
+| Décision | **Un badge de lettrage dit trois nombres — lettré, total, reste — et propose ce que la ligne porte.** `resteDuCode` lit les trois (reste jamais négatif, montants arrondis, un code qui ne lettre rien n'est pas « partiel »), `phraseResteDuCode` les met en phrase, et la fenêtre de retrait s'ouvre avec le montant porté par la ligne et la borne dite. |
+| Livré | `src/lib/lettrageReste.ts` (`resteDuCode`, `phraseResteDuCode`) · `src/pages/Accounting.tsx` (badge à trois nombres, montant proposé, borne affichée) · `src/lib/__tests__/lettrageReste.test.ts` (11 tests). |
+| Mesures | tout lettré → phrase `null` · 60 000 sur 100 000 → « partiel : 60000 FCFA lettrés sur 100000 · 40000 encore ouverts » · 3 lignes (60 000 + 40 000 + 5 000) → lettré 105 000 · total 150 000 · reste 45 000 · ligne lettrée sans `letteredAmount` → compte pour son total · montant déclaré = total → ligne entière · code sans lettrage → `partiel: false` · montants non entiers → entiers et `lettre + reste = total` · code vide → `{0,0,0,false,0}`. |
+| Gardes | `partiel` réduit à `reste > 0` → **1 rouge** · chaque ligne comptée comme lettrée en entier → **3 rouges** · restauré → 11/11. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1921/1921** (180 fichiers) · `npm run verify` vert · build 12,37 s / 2 663,71 kB (gzip 757,15) · `audit:dead` **1028 / 883 / 106 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **111 / 107 / 4**. |
+| Reste | le reste du code est dit **en montant**, pas ligne à ligne dans le badge (la liste du dessous le fait) · rien ne propose de **lettrer** le reste (c'est le geste de la P150, à la sélection) · un code dont toutes les lignes sont partiellement lettrées affiche un reste sans dire combien de lignes le portent. |

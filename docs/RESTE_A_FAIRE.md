@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #206.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #207.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -195,6 +195,7 @@
 | P188 | **Le seuil dont parle l'écran est celui que le calcul utilise** : la vue par code ne montrait pas les paramètres P178, et deux lectures divergentes coexistaient — `Tax.tsx` prenait la **première** règle TVA du tableau (donc souvent une version périmée, ou aucune), `fenetreDeficit.ts` sa propre sélection. `parametreEnVigueur` lit désormais une fois (version en vigueur du code porteur, repli nommé), la fenêtre IS et l'écran passent par elle, et le registre affiche provenance et paramètre porté par version | #204 |
 | P189 | **Une version retirée se range, elle ne s'évapore pas** : le retrait de la P185 effaçait la ligne (taux, base, date, paramètres, id) en laissant le motif au journal, si bien qu'une règle retirée par erreur ne se remettait qu'à la main. `taxRuleTrash` (DB_VERSION 9) garde la version intacte, `verdictRestauration` refuse entrée inconnue / motif court / version déjà là / chevauchement de date, `restaurerVersionRegle` la remet à l'identique et trace `TAX_RULE_RESTORE` ; la corbeille se lit dans l'écran d'administration | #205 |
 | P190 | **Un test n'attend pas au hasard : il attend la file** : la CI de la P189 a échoué puis est repassée sans changement de code — les tests dormaient (`setTimeout` 0 à 180 ms, **67** fois dans 49 fichiers) pour laisser la file de mutations se vider. `attendreMutations()` rend la file observable, les 49 fichiers l'attendent, une garde refuse tout `setTimeout` dans les tests, et le plafond d'exports de test seul devient **98 + les règles nommées**. Durée des tests : 67,84 s → 19,42 s | #206 |
+| P191 | **Un code partiel dit ce qui reste ouvert** : le badge affichait « partiel 40000 » — le montant lettré sous un mot qui se lit aussi « reste à lettrer », sans total ni reste ; la fenêtre de retrait s'ouvrait vide sans dire la borne. `resteDuCode` rend lettré / total / reste, `phraseResteDuCode` les dit (« partiel : 60000 FCFA lettrés sur 100000 · 40000 encore ouverts »), et le retrait propose le montant porté par la ligne | #207 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

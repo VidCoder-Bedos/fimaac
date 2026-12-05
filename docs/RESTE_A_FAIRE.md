@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #203.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #204.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -192,6 +192,7 @@
 | P185 | **Un chevauchement nommé se résout là où il est nommé** : la P184 signalait deux versions datées du même jour sans offrir de geste. `verdictRetraitVersion` refuse la dernière version d'un code, un code ou une version inconnus et un motif de moins de 3 caractères ; `retirerVersionRegle` retire et trace `TAX_RULE_DELETE` (date, taux, motif), l'écran d'administration portant le bouton « Retirer » et sa modale de motif | #201 |
 | P186 | **Un délettrage peut retirer un montant, pas tout le code** : la P150 lettrait un montant partiel, mais `unletterLines` retirait le code entier — ramener un règlement de 60 000 à 40 000 imposait de tout délettrer puis relettrer. `verdictDelettragePartiel` refuse un montant nul ou supérieur au lettrage, `unletterMontant` retire le montant, exige son motif et trace dans la forme P138/P176, et l'écran liste les lignes de chaque code avec le bouton « Retirer un montant » | #202 |
 | P187 | **Aucun geste n'écrit hors du module d'actions, ou il est nommé** : `audit-trace.mjs` ne lisait que `src/lib/actions.ts`, si bien qu'un module neuf important `mutate` serait passé inaperçu — et `auth.ts` (4 gestes) n'était pas vérifié du tout. La garde lit désormais tout `src/`, exige que chaque module mutant soit nommé avec son motif (`store.ts`, `auth.ts`), vérifie que chaque geste trace par `audit(` ou `pushAudit(`, et signale les modules nommés qui n'écrivent plus | #203 |
+| P188 | **Le seuil dont parle l'écran est celui que le calcul utilise** : la vue par code ne montrait pas les paramètres P178, et deux lectures divergentes coexistaient — `Tax.tsx` prenait la **première** règle TVA du tableau (donc souvent une version périmée, ou aucune), `fenetreDeficit.ts` sa propre sélection. `parametreEnVigueur` lit désormais une fois (version en vigueur du code porteur, repli nommé), la fenêtre IS et l'écran passent par elle, et le registre affiche provenance et paramètre porté par version | #204 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

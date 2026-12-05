@@ -11,6 +11,7 @@
 // signalées (la P179 les refuse à la saisie ; les données antérieures, elles,
 // peuvent en contenir). Aucune fonction de ce module n'écrit en base.
 // ============================================================================
+import { parametreEnVigueur, parametresDuCode, phraseParametreEnVigueur } from "./seuilsFiscaux";
 import type { TaxRuleRef } from "./types";
 
 interface GroupeRegles {
@@ -22,6 +23,12 @@ interface GroupeRegles {
   enVigueur: TaxRuleRef | null;
   /** Dates d'effet portées par plus d'une version : un chevauchement à voir. */
   doublons: string[];
+  /**
+   * P188 — les paramètres fiscaux que ce code porte (27 bis / 27 ter), lus à la
+   * date demandée : la valeur **en vigueur**, ou son repli nommé. La vue par code
+   * disait le taux mais pas le seuil, qui vit pourtant sur la même règle.
+   */
+  parametres: string[];
 }
 
 /** Les règles groupées par code, dans l'ordre alphabétique des codes. */
@@ -44,7 +51,10 @@ export function regrouperParCode(rules: TaxRuleRef[], dateDuJour: string): Group
       vues.set(v.effectiveFrom, (vues.get(v.effectiveFrom) ?? 0) + 1);
     }
     const doublons = [...vues.entries()].filter(([, n]) => n > 1).map(([d]) => d).sort();
-    out.push({ code, nom: versions[0]?.name ?? code, versions, enVigueur, doublons });
+    const parametres = parametresDuCode(code).map((p) =>
+      phraseParametreEnVigueur(p, parametreEnVigueur(rules, p, dateDuJour)),
+    );
+    out.push({ code, nom: versions[0]?.name ?? code, versions, enVigueur, doublons, parametres });
   }
   return out;
 }

@@ -1,5 +1,6 @@
 import { libelleDateEffet } from "../lib/dateEffet";
 import { phraseDoublons, phraseGroupe, regrouperParCode } from "../lib/registreParCode";
+import { parametrePorte } from "../lib/seuilsFiscaux";
 import { useState } from "react";
 import { verifyAuditChain } from "../lib/auditChain";
 import { libelleActionAudit, libelleEntiteAudit } from "../lib/auditLibelles";
@@ -378,6 +379,13 @@ export function AdminRegulatory() {
             </div>
             <p className="mt-1 text-xs text-slate-600">{phraseGroupe(g, jourDuJour)}</p>
             {phraseDoublons(g) && <p className="mt-1 rounded-lg bg-rose-50 px-2 py-1 text-xs text-rose-700">{phraseDoublons(g)}</p>}
+            {/* P188 — le seuil vit sur la même règle que le taux : il se lit ici,
+                avec sa provenance (registre daté, ou valeur par défaut nommée). */}
+            {g.parametres.length > 0 && (
+              <ul className="mt-1 space-y-0.5 text-xs text-slate-600">
+                {g.parametres.map((p) => <li key={p}>{p}</li>)}
+              </ul>
+            )}
             <ul className="mt-2 space-y-1">
               {g.versions.map((r) => (
                 <li key={r.id} className={`flex flex-wrap items-center gap-2 text-sm ${r.id === g.enVigueur?.id ? "font-semibold text-slate-800" : "text-slate-500"}`}>
@@ -385,6 +393,8 @@ export function AdminRegulatory() {
                   {/* P177 — la date d'effet se lit ici aussi : c'est elle qui décide des périodes. */}
                   <span className="text-xs">· {libelleDateEffet(r.effectiveFrom)}</span>
                   <span className="text-xs">· base : {r.base}</span>
+                  {/* P188 — ce que cette version porte elle-même ; les autres n'affichent rien. */}
+                  {parametrePorte(r) && <span className="text-xs">· {parametrePorte(r)}</span>}
                   {r.id === g.enVigueur?.id && <Badge tone="emerald">en vigueur</Badge>}
                   {g.versions.length > 1 && (
                     <button

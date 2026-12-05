@@ -8,7 +8,7 @@ import { NATURES_RETRAITEMENT, natureRetraitement, validerDeclaration } from "..
 import { libelleDateEffet } from "../lib/dateEffet";
 import { libelleVersion, versionsDuCode } from "../lib/versionsRegle";
 import { phraseTaux } from "../lib/tauxDossier";
-import { REPORT_DEFICIT_DEFAUT, SEUIL_TVA_DEFAUT } from "../lib/seuilsFiscaux";
+import { REPORT_DEFICIT_DEFAUT, SEUIL_TVA_DEFAUT, parametreEnVigueur } from "../lib/seuilsFiscaux";
 import { generateTvaDeclaration, generateIsDeclaration, enregistrerVersionRegle, parametrerRegle, setDeadlineStatus, tvaGrid, addTaxAdjustment, deleteTaxAdjustment, bookAutoliquidation, tvaCreditDePeriode, tvaPeriodLabel, tvaQuarterLabel, resolveTvaPeriode, setCompanyTvaPeriodicite, type TvaPeriodicite } from "../lib/actions";
 import { entriesDeExercice, entriesForExercise, entriesForMonth, entriesForQuarter, exerciceDe, exerciceOuvert, libelleExercice, quarterOf } from "../lib/periods";
 import { fcfa, formatDate } from "../lib/format";
@@ -129,7 +129,12 @@ export default function Tax() {
   const caExercice = useMemo(() => fiscalBaseFromMoves(movementsByAccount(entriesExercice)).chiffreAffaires, [entriesExercice]);
   // P178 — le seuil vient de la règle TVA quand elle le porte ; sinon du repli,
   // et la phrase le dit (« seuil par défaut (non vérifié) »).
-  const seuilTvaRegistre = db.taxRules.find((r) => r.code === "TVA")?.seuilTvaTrimestrielle;
+  // P188 — la règle qui le porte est celle **en vigueur** aujourd'hui, pas la
+  // première du tableau : depuis la P179, un code peut avoir plusieurs versions,
+  // et `.find` retombait sur la plus ancienne (seuil périmé, ou absent alors que
+  // la version en vigueur le porte).
+  const seuilTvaEnVigueur = parametreEnVigueur(db.taxRules, "seuilTvaTrimestrielle", new Date().toISOString().slice(0, 10));
+  const seuilTvaRegistre = seuilTvaEnVigueur.origine === "registre" ? seuilTvaEnVigueur.valeur : undefined;
   const recommandationPeriodicite = useMemo(
     () => recommanderPeriodiciteTva({ periodicite: periodiciteTva, caAnnuel: caExercice, seuil: seuilTvaRegistre }),
     [periodiciteTva, caExercice, seuilTvaRegistre],

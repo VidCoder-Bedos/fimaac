@@ -11,6 +11,7 @@
 // provenance : la règle en vigueur, ou le repli du code nommé comme tel.
 // ============================================================================
 import { REPORT_DEFICIT_ANNEES_DEFAUT } from "./fiscalite";
+import { parametreEnVigueur } from "./seuilsFiscaux";
 import type { TaxRuleRef } from "./types";
 
 interface FenetreReport {
@@ -29,20 +30,11 @@ interface FenetreReport {
  * récemment datée, si elle porte `reportDeficitAnnees` ; sinon le repli.
  */
 export function fenetreReportDepuisRegles(rules: TaxRuleRef[], exercise: string): FenetreReport {
-  const fin = `${exercise}-12-31`;
-  const candidates = rules
-    .filter((r) => r.code === "IS")
-    .filter((r) => !r.effectiveFrom || r.effectiveFrom <= fin)
-    .filter((r) => r.reportDeficitAnnees !== undefined)
-    .sort((a, b) => (a.effectiveFrom ?? "").localeCompare(b.effectiveFrom ?? ""));
-  const regle = candidates.at(-1);
-  if (!regle) return { limiteAnnees: REPORT_DEFICIT_ANNEES_DEFAUT, origine: "defaut" };
-  return {
-    limiteAnnees: regle.reportDeficitAnnees!,
-    origine: "registre",
-    regleId: regle.id,
-    dateEffet: regle.effectiveFrom,
-  };
+  // P188 — même lecture que le reste du produit : la valeur du paramètre en
+  // vigueur, lue une fois (`parametreEnVigueur`), jamais refaite ici.
+  const p = parametreEnVigueur(rules, "reportDeficitAnnees", `${exercise}-12-31`);
+  if (p.origine === "defaut") return { limiteAnnees: REPORT_DEFICIT_ANNEES_DEFAUT, origine: "defaut" };
+  return { limiteAnnees: p.valeur, origine: "registre", regleId: p.regleId, dateEffet: p.dateEffet };
 }
 
 /** Ce que `deficitsReportablesAt` attend — une seule forme, un seul lieu. */

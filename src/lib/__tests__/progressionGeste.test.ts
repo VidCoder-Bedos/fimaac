@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { setMissionProgress } from "../actions";
 import { bornerProgression, ecartProgression } from "../rattachementTache";
 
 const lire = (p: string) => readFileSync(p, "utf8");
 
 /** `mutate` est asynchrone (file d'écriture de `store.ts`) : on laisse le flush se faire. */
-const flush = () => new Promise((r) => setTimeout(r, 150));
+const flush = () => attendreMutations();
 
 describe("P170 — la progression d'une mission se change d'un geste, borné", () => {
   it("la valeur reçue est bornée, jamais écrite telle quelle", () => {

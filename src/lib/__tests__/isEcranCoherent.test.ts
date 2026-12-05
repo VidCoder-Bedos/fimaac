@@ -9,7 +9,7 @@
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import { generateIsDeclaration } from "../actions";
 import { computeTax } from "../tax";
 import { trialBalance } from "../accounting";
@@ -17,7 +17,7 @@ import { entriesForExercise } from "../periods";
 import { liquidationDossier, liquidationOptionsDossier } from "../liasseLiquidation";
 import type { TaxDeclaration } from "../types";
 
-const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 const YEAR = new Date().getFullYear();
 const cid = () => getDB().companies[0].id;
 
@@ -106,7 +106,7 @@ describe("écran Fiscalité, déclaration IS et liasse : un seul impôt dû (P57
   it("donne le même impôt dû que la déclaration générée", async () => {
     const ecran = ecranIs();
     expect(generateIsDeclaration(cid(), String(YEAR)).ok).toBe(true);
-    await sleep(150);
+    await sleep();
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "IS" && d.periodLabel === `Exercice ${YEAR}`).at(-1)!;
     expect(decl.breakdown.find((b) => b.label === "Impôt dû (le plus élevé des deux)")!.amount).toBe(ecran.montant);
     expect(decl.resultatFiscal).toBe(3_620_000);
@@ -127,7 +127,7 @@ describe("écran Fiscalité, déclaration IS et liasse : un seul impôt dû (P57
     expect(ecran.is!.resteAPayer).toBe(139_300);
 
     expect(generateIsDeclaration(cid(), String(YEAR)).ok).toBe(true);
-    await sleep(150);
+    await sleep();
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "IS" && d.periodLabel === `Exercice ${YEAR}`).at(-1)!;
     expect(decl.amount).toBe(ecran.is!.resteAPayer);
     expect(liasse().resteAPayer).toBe(ecran.is!.resteAPayer);

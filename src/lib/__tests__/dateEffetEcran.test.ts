@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { enregistrerVersionRegle } from "../actions";
 import { estDateEffetValide, libelleDateEffet } from "../dateEffet";
 import { resolveTaxRule, profileOfCompany } from "../taxRegime";
 
-const sleep = () => new Promise((r) => setTimeout(r, 150));
+const sleep = () => attendreMutations();
 const lire = (p: string) => readFileSync(p, "utf8");
 /**
  * P179 — la date ne se pose plus par un geste à part : elle s'enregistre avec

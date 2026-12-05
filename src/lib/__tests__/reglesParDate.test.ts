@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolveTaxRule, type TaxProfile } from "../taxRegime";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { generateTvaDeclaration } from "../actions";
 import type { TaxRuleRef } from "../types";
 
 const lire = (p: string) => readFileSync(p, "utf8");
-const flush = () => new Promise((r) => setTimeout(r, 150));
+const flush = () => attendreMutations();
 
 const PROFIL: TaxProfile = { regime: "ri", category: undefined } as TaxProfile;
 

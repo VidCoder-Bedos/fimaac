@@ -9,12 +9,12 @@
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { generateTvaDeclaration } from "../actions";
 import { entriesForMonth } from "../periods";
 import { computeTax } from "../tax";
 
-const sleep = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 const companyId = () => getDB().companies[0].id;
 
 describe("entriesForMonth — le filtre de période", () => {
@@ -57,7 +57,7 @@ describe("la déclaration TVA d'un mois ne contient que ce mois", () => {
     for (let month = 0; month < 12; month++) {
       const r = generateTvaDeclaration(cid, { year, month });
       expect(r.ok).toBe(true);
-      await sleep(60);
+      await sleep();
       const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
       labels.push(decl.periodLabel);
       total += decl.amount;
@@ -73,7 +73,7 @@ describe("la déclaration TVA d'un mois ne contient que ce mois", () => {
     const cid = companyId();
     const year = new Date().getFullYear();
     generateTvaDeclaration(cid, { year, month: 0 });
-    await sleep(60);
+    await sleep();
     const janvier = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
     expect(janvier.periodLabel).toBe(`janvier ${year}`);
     expect(janvier.amount).toBe(274_686);
@@ -86,13 +86,13 @@ describe("la déclaration TVA d'un mois ne contient que ce mois", () => {
     const cid = companyId();
     const year = new Date().getFullYear();
     generateTvaDeclaration(cid, { year, month: 2 }); // mars : créditeur
-    await sleep(60);
+    await sleep();
     const mars = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
     expect(mars.amount).toBe(0);
     expect(mars.creditReporte).toBe(339_847);
 
     generateTvaDeclaration(cid, { year, month: 3 }); // avril : impute le crédit
-    await sleep(60);
+    await sleep();
     const avril = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
     expect(avril.creditAnterieur).toBe(339_847);
     expect(avril.amount).toBe(0);
@@ -104,7 +104,7 @@ describe("la déclaration TVA d'un mois ne contient que ce mois", () => {
     // 2031 n'a aucune écriture : la déclaration est nulle, jamais silencieuse.
     const r = generateTvaDeclaration(cid, { year: 2031, month: 4 });
     expect(r.ok).toBe(true);
-    await sleep(60);
+    await sleep();
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
     expect(decl.periodLabel).toBe("mai 2031");
     expect(decl.amount).toBe(0);
@@ -118,7 +118,7 @@ describe("la déclaration TVA d'un mois ne contient que ce mois", () => {
     const entries = getDB().entries.filter((e) => e.companyId === cid);
     const fromScreen = computeTax("TVA", entriesForMonth(entries, year, 0), getDB().taxRules)!;
     generateTvaDeclaration(cid, { year, month: 0 });
-    await sleep(60);
+    await sleep();
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
     expect(decl.amount).toBe(fromScreen.montant);
     expect(decl.base).toBe(fromScreen.base);
@@ -127,7 +127,7 @@ describe("la déclaration TVA d'un mois ne contient que ce mois", () => {
   it("trace dans l'audit le nombre d'écritures de la période", async () => {
     const cid = companyId();
     generateTvaDeclaration(cid, { year: new Date().getFullYear(), month: 0 });
-    await sleep(150);
+    await sleep();
     const log = getDB().auditLogs.filter((l) => l.action === "GEN_TVA").at(-1)!;
     expect(JSON.stringify(log.after)).toMatch(/écriture\(s\) de la période/);
   });

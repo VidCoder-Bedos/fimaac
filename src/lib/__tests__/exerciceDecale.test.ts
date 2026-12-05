@@ -8,7 +8,7 @@
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import {
   anneeExercice, entriesDeExercice, exerciceDe, libelleExercice,
 } from "../periods";
@@ -16,7 +16,7 @@ import { exerciseMonths, fiscalChecksPourDossier, runFiscalChecks } from "../fis
 import { generateIsDeclaration, generateTvaDeclaration } from "../actions";
 import type { JournalEntry } from "../types";
 
-const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 const cid = () => getDB().companies[0].id;
 const BORNES = { startDate: "2025-07-01", endDate: "2026-06-30" };
 
@@ -106,7 +106,7 @@ describe("bornes d'exercice — un exercice décalé reste un exercice (P58)", (
 
   it("déclare l'IS sur les seules écritures de l'exercice", async () => {
     expect(generateIsDeclaration(cid(), "2025").ok).toBe(true);
-    await sleep(150);
+    await sleep();
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "IS").at(-1)!;
     expect(decl.periodLabel).toBe("Exercice 2025");
     // 2 000 000 + 3 000 000 = 5 000 000 : ni les 9 000 000 d'avant ouverture,
@@ -122,9 +122,9 @@ describe("bornes d'exercice — un exercice décalé reste un exercice (P58)", (
   it("contrôle la TVA sur les douze mois des bornes", async () => {
     const cidDemo = cid();
     generateTvaDeclaration(cidDemo, { year: 2025, month: 7 }); // août 2025 : 360 000
-    await sleep(80);
+    await sleep();
     generateTvaDeclaration(cidDemo, { year: 2026, month: 2 }); // mars 2026 : 540 000
-    await sleep(120);
+    await sleep();
 
     const avecBornes = dossierControle(BORNES);
     const somme = avecBornes.checks.find((c) => c.id === "tva-somme")!;
@@ -136,9 +136,9 @@ describe("bornes d'exercice — un exercice décalé reste un exercice (P58)", (
 
   it("sans les bornes, la même déclaration est jugée sur une demi-année", async () => {
     generateTvaDeclaration(cid(), { year: 2025, month: 7 });
-    await sleep(80);
+    await sleep();
     generateTvaDeclaration(cid(), { year: 2026, month: 2 });
-    await sleep(120);
+    await sleep();
 
     const calcule = runFiscalChecks({
       declarations: getDB().taxDeclarations.filter((d) => d.companyId === cid()),
@@ -158,7 +158,7 @@ describe("bornes d'exercice — un exercice décalé reste un exercice (P58)", (
 
   it("nomme le mois manquant avec son année quand l'exercice enjambe deux ans", async () => {
     generateTvaDeclaration(cid(), { year: 2025, month: 7 });
-    await sleep(120);
+    await sleep();
     const summary = dossierControle(BORNES);
     const manquant = summary.checks.find((c) => c.id === "tva-manquant")!;
     expect(manquant.status).toBe("warning");

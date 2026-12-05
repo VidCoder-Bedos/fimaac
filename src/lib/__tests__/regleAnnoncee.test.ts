@@ -19,11 +19,11 @@ import { resolve } from "node:path";
 import type { JournalEntry, TaxRuleRef } from "../types";
 import { resolveTaxRule, profileOfCompany } from "../taxRegime";
 import { computeTax } from "../tax";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import { ensureFiscalYear, generateIsDeclaration, setCompanyTaxProfile } from "../actions";
 
 const YEAR = new Date().getFullYear();
-const sleep = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 const rule = (o: Partial<TaxRuleRef>): TaxRuleRef => ({
   id: "r", code: "IS", name: "IS", rate: 27, base: "amount", country: "TG",

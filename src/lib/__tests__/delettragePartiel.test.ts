@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { letterLines, unletterMontant } from "../actions";
 import { phraseDelettragePartiel, verdictDelettragePartiel } from "../delettragePartiel";
 import { montantLettre, montantOuvert } from "../lettragePartiel";
 
-const sleep = () => new Promise((r) => setTimeout(r, 150));
+const sleep = () => attendreMutations();
 const lire = (p: string) => readFileSync(p, "utf8");
 
 /**

@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { buildFec } from "../fec";
 import { datesDeLettrageParLigne, refsTrace, resumerDelettrage, resumerLettrage, texteSansRefs } from "../lettrageTrace";
 import type { Account, AuditLog, JournalEntry } from "../types";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { seedDatabase } from "../seed";
 import { letterLines, unletterLines } from "../actions";
 
@@ -156,7 +156,7 @@ describe("P138 — dans l'export FEC", () => {
 
 describe("P138 — le journal d'audit des actions", () => {
   // `mutate` est une file asynchrone (voir cloture.test.ts) : on la laisse passer.
-  const sleep = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+  const sleep = () => attendreMutations();
 
   it("lettrer écrit une trace qui nomme la ligne, délettrer aussi", async () => {
     resetDB();

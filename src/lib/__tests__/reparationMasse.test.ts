@@ -10,10 +10,10 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addEntry, reparerTiersDuCompte } from "../actions";
-import { getDB, mutate, resetDB } from "../store";
+import { getDB, mutate, resetDB, attendreMutations } from "../store";
 import { lignesIncoherentes } from "../thirdParties";
 
-const vider = () => new Promise((r) => setTimeout(r, 0));
+const vider = () => attendreMutations();
 const lire = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
 function piece(label: string, tierId: string | null) {

@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { sealLiasse } from "../actions";
 import {
   empreinteCourte,
@@ -20,7 +20,7 @@ import {
   type FigureLiasse,
 } from "../scellementLiasse";
 
-const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 const figures = (): FigureLiasse[] => [
   { code: "bilan.actifTotal", label: "Total actif", montant: 27_960_921 },

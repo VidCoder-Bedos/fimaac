@@ -9,12 +9,12 @@
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import { ensureFiscalYear, generateIsDeclaration } from "../actions";
 import { entriesForExercise } from "../periods";
 import { computeTax } from "../tax";
 
-const sleep = (ms = 100) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 const YEAR = new Date().getFullYear();
 const cid = () => getDB().companies[0].id;
 const lastIs = () => getDB().taxDeclarations.filter((d) => d.taxCode === "IS").at(-1)!;
@@ -112,7 +112,7 @@ describe("déclaration IS — bornée à son exercice (P55)", () => {
   it("l'audit dit sur combien d'écritures la déclaration a été établie", async () => {
     await venteSurExercice(YEAR - 1, 4_000_000);
     generateIsDeclaration(cid(), String(YEAR - 1));
-    await sleep(150);
+    await sleep();
     const log = getDB().auditLogs.filter((l) => l.action === "GEN_IS").at(-1)!;
     expect(log.after).toContain("sur 1 écriture(s) de l'exercice");
     expect(log.after).toContain(`IS ${YEAR - 1} généré`);

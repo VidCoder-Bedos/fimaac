@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { resolveTaxRule, ruleMatchesProfile, describeProfile, validateCategory, TAX_REGIME_LABELS } from "../taxRegime";
 import { setCompanyTaxProfile, generateIsDeclaration, generateTvaDeclaration } from "../actions";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import type { TaxRuleRef } from "../types";
 
 const rule = (o: Partial<TaxRuleRef>): TaxRuleRef => ({
@@ -98,7 +98,7 @@ describe("Portée — effets sur le dossier", () => {
     const db = getDB();
     const companyId = db.companies[0].id;
     expect(setCompanyTaxProfile(companyId, { taxRegime: "exempt" }).ok).toBe(true);
-    await new Promise((r) => setTimeout(r, 150));
+    await attendreMutations();
     expect(getDB().companies[0].taxRegime).toBe("exempt");
 
     const tva = generateTvaDeclaration(companyId);
@@ -112,7 +112,7 @@ describe("Portée — effets sur le dossier", () => {
   it("le profil déclaré est audité, et une redite ne crée pas d'entrée", async () => {
     const companyId = getDB().companies[0].id;
     setCompanyTaxProfile(companyId, { taxRegime: "ri", taxCategory: "PME" });
-    await new Promise((r) => setTimeout(r, 150));
+    await attendreMutations();
     const after = getDB();
     expect(after.companies[0].taxCategory).toBe("PME");
     expect(after.auditLogs[0].action).toBe("COMPANY_TAX_PROFILE_UPDATE");
@@ -120,7 +120,7 @@ describe("Portée — effets sur le dossier", () => {
 
     const before = after.auditLogs.length;
     expect(setCompanyTaxProfile(companyId, { taxRegime: "ri", taxCategory: "PME" }).ok).toBe(true);
-    await new Promise((r) => setTimeout(r, 150));
+    await attendreMutations();
     expect(getDB().auditLogs.length).toBe(before);
   });
 

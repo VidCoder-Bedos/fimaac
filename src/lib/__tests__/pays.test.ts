@@ -25,7 +25,7 @@ import {
 import { achatsEtrangersSansAutoliquidation } from "../autoliquidation";
 import { ventilateVat } from "../tvaVentilation";
 import { addThirdParty, setCompanyCountry, updateThirdParty } from "../actions";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { seedDatabase } from "../seed";
 import type { JournalEntry } from "../types";
 
@@ -41,7 +41,7 @@ const entry = (number: string, lines: Line[]): JournalEntry =>
     })),
   }) as unknown as JournalEntry;
 
-const sleep = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 describe("P38 > catalogue de pays", () => {
   it("le Togo est le pays du dossier et le seul « national »", () => {

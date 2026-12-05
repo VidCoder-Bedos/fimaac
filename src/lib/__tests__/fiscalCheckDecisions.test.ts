@@ -8,7 +8,7 @@
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import { COLLECTION_KEYS, DB_VERSION } from "../store";
 import { applyDecisions, fiscalChecksPourDossier, isCheckResolved, runCabinetFiscalChecks } from "../fiscalCoherence";
 import { decideFiscalCheck, resetFiscalCheckDecision, fiscalCheckDecisionsFor, generateTvaDeclaration } from "../actions";
@@ -17,7 +17,7 @@ import { join, resolve } from "node:path";
 
 const lire = (rel: string) => readFileSync(join(resolve(__dirname, "../../.."), rel), "utf8");
 
-const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 const YEAR = new Date().getFullYear();
 const EXERCICE = String(YEAR);
 
@@ -48,13 +48,13 @@ describe("décisions sur les contrôles fiscaux (P52)", () => {
     const r = decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "justifie", note: "   " });
     expect(r.ok).toBe(false);
     expect(r.error).toContain("note est obligatoire");
-    await sleep(60);
+    await sleep();
     expect(getDB().fiscalCheckDecisions).toHaveLength(0);
   });
 
   it("enregistre statut, note, auteur et horodatage, et scelle une trace d'audit", async () => {
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "justifie", note: "Déclaration de démonstration du seed, hors période contrôlée" });
-    await sleep(120);
+    await sleep();
 
     const db = getDB();
     expect(db.fiscalCheckDecisions).toHaveLength(1);
@@ -76,7 +76,7 @@ describe("décisions sur les contrôles fiscaux (P52)", () => {
     expect(ecart.actual).toBe(90_000);
 
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "justifie", note: "Déclaration de démonstration à retirer par le client" });
-    await sleep(140);
+    await sleep();
 
     const apres = fiscalChecksPourDossier(dossierDe());
     const traite = apres.checks.find((c) => c.id === "tva-somme")!;
@@ -93,7 +93,7 @@ describe("décisions sur les contrôles fiscaux (P52)", () => {
 
   it("ne blanchit pas un « corrigé » quand l'écart est toujours là", async () => {
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "corrige", note: "Déclaration de mars redressée à 2 473 332" });
-    await sleep(140);
+    await sleep();
 
     const summary = fiscalChecksPourDossier(dossierDe());
     const c = summary.checks.find((x) => x.id === "tva-somme")!;
@@ -110,14 +110,14 @@ describe("décisions sur les contrôles fiscaux (P52)", () => {
     // On corrige la donnée : la déclaration de démonstration est remplacée par
     // la déclaration complète de l'exercice, puis on enregistre la décision.
     mutate((s) => { s.taxDeclarations = s.taxDeclarations.filter((d) => d.taxCode !== "TVA"); });
-    await sleep(80);
+    await sleep();
     for (let m = 0; m < 12; m++) {
       generateTvaDeclaration(cid(), { year: YEAR, month: m });
-      await sleep(40);
+      await sleep();
     }
-    await sleep(120);
+    await sleep();
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "corrige", note: "Les 12 déclarations ont été régénérées depuis le grand livre" });
-    await sleep(140);
+    await sleep();
 
     const summary = fiscalChecksPourDossier(dossierDe());
     const c = summary.checks.find((x) => x.id === "tva-somme")!;
@@ -129,9 +129,9 @@ describe("décisions sur les contrôles fiscaux (P52)", () => {
 
   it("garde une seule décision par contrôle : la dernière gagne", async () => {
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "justifie", note: "Premier motif avancé" });
-    await sleep(100);
+    await sleep();
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "corrige", note: "Finalement corrigée côté déclaration" });
-    await sleep(140);
+    await sleep();
 
     const list = fiscalCheckDecisionsFor(getDB().fiscalCheckDecisions, cid(), EXERCICE);
     expect(list).toHaveLength(1);
@@ -141,11 +141,11 @@ describe("décisions sur les contrôles fiscaux (P52)", () => {
 
   it("retire une décision : l'écart redevient à traiter", async () => {
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "justifie", note: "Motif provisoire du cabinet" });
-    await sleep(120);
+    await sleep();
     expect(fiscalChecksPourDossier(dossierDe()).traites).toBe(1);
 
     resetFiscalCheckDecision(cid(), "tva-somme", EXERCICE);
-    await sleep(140);
+    await sleep();
     const summary = fiscalChecksPourDossier(dossierDe());
     expect(summary.traites).toBe(0);
     expect(summary.checks.find((c) => c.id === "tva-somme")!.decision).toBeUndefined();
@@ -154,7 +154,7 @@ describe("décisions sur les contrôles fiscaux (P52)", () => {
 
   it("ne fait pas fuiter une décision d'un exercice sur un autre", async () => {
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "justifie", note: "Motif propre à l'exercice courant" });
-    await sleep(120);
+    await sleep();
 
     const autre = fiscalChecksPourDossier({ ...dossierDe(), exercise: String(YEAR - 1), decisions: getDB().fiscalCheckDecisions.filter((d) => d.exercise === String(YEAR - 1)) });
     expect(autre.checks.every((c) => c.decision === undefined)).toBe(true);
@@ -184,7 +184,7 @@ describe("suivi des écarts dans la vue cabinet (P52)", () => {
     expect(avant.summary.traites).toBe(0);
 
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "justifie", note: "Pièce fournie par le client, écart assumé" });
-    await sleep(140);
+    await sleep();
 
     const apres = runCabinetFiscalChecks([dossierDe()])[0];
     expect(apres.points.some((p) => p.id === "tva-somme")).toBe(false);
@@ -196,7 +196,7 @@ describe("suivi des écarts dans la vue cabinet (P52)", () => {
   it("laisse le dossier critique quand le « corrigé » n'a rien corrigé", async () => {
     const avant = runCabinetFiscalChecks([dossierDe()])[0];
     decideFiscalCheck(cid(), "tva-somme", EXERCICE, { status: "corrige", note: "Correction annoncée mais non constatée" });
-    await sleep(140);
+    await sleep();
 
     const apres = runCabinetFiscalChecks([dossierDe()])[0];
     expect(apres.summary.criticals).toBe(avant.summary.criticals);

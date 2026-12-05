@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { enregistrerVersionRegle } from "../actions";
 import { idVersion, libelleVersion, verdictNouvelleVersion, versionsDuCode } from "../versionsRegle";
 import { profileOfCompany, resolveTaxRule } from "../taxRegime";
 
-const sleep = () => new Promise((r) => setTimeout(r, 150));
+const sleep = () => attendreMutations();
 const regle = (code: string) => getDB().taxRules.find((r) => r.code === code)!;
 const versions = (code: string) => versionsDuCode(getDB().taxRules, code);
 

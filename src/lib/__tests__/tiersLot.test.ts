@@ -13,7 +13,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ecrituresDuTiers, motifRefusSuppression, planifierSuppression } from "../suppressionTiers";
 import { csvTiers, resumeSelectionTiers } from "../selectionTiers";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { seedDatabase } from "../seed";
 import { addThirdParty, deleteThirdParties, deleteThirdParty } from "../actions";
 import { incoherencesTiers } from "../thirdParties";
@@ -22,7 +22,7 @@ import type { ThirdParty } from "../types";
 
 const ROOT = resolve(__dirname, "../../..");
 const lire = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
-const sleep = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 const tiers = [
   { id: "t1", code: "CLI001", name: "Client Un", type: "customer" },
@@ -96,12 +96,12 @@ describe("P139 — les actions refusent, et tracent", () => {
       // Sur la démonstration, **toutes** les fiches portent des écritures : c'est
       // le cas qui rendait le défaut visible. On crée donc une fiche libre.
       addThirdParty(db.companies[0].id, { code: "CLI999", name: "Fiche sans écriture", type: "customer" });
-      await sleep(60);
+      await sleep();
       id = getDB().tiers.find((t) => t.code === "CLI999")!.id;
     }
     const avant = getDB().auditLogs.length;
     const r = deleteThirdParty(id);
-    await sleep(60);
+    await sleep();
     expect(r.ok).toBe(true);
     expect(getDB().tiers.some((t) => t.id === id)).toBe(false);
     expect(getDB().auditLogs.length).toBe(avant + 1);

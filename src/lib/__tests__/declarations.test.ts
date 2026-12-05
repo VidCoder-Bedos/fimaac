@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB } from "../store";
+import { getDB, attendreMutations } from "../store";
 import { generateTvaDeclaration, generateIsDeclaration, addTaxAdjustment } from "../actions";
 
 const companyId = () => getDB().companies[0].id;
@@ -15,7 +15,7 @@ describe("Déclarations — TVA", () => {
     const year = new Date().getFullYear();
     const r = generateTvaDeclaration(companyId(), { year, month: 0 });
     expect(r.ok).toBe(true);
-    await new Promise((res) => setTimeout(res, 150));
+    await attendreMutations();
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
     expect(decl).toBeTruthy();
     // P47 — la déclaration porte sur SON mois : janvier, pas l'exercice entier.
@@ -37,7 +37,7 @@ describe("Déclarations — IS", () => {
     const year = new Date().getFullYear();
     const r = generateIsDeclaration(companyId(), String(year));
     expect(r.ok).toBe(true);
-    await new Promise((res) => setTimeout(res, 150));
+    await attendreMutations();
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "IS").at(-1)!;
     // P36 — la déclaration dit ce qui RESTE à payer. Le seed a déjà versé
     // 520 000 d'acompte (écriture « Acompte IS — 1re tranche », compte 441) :
@@ -62,11 +62,11 @@ describe("Déclarations — IS", () => {
       exercise: String(year), type: "reintegration", label: "Amendes fiscales", amount: 1_000_000, reference: "PV n°12",
     });
     expect(created.ok).toBe(true);
-    await new Promise((res) => setTimeout(res, 150));
+    await attendreMutations();
 
     const r = generateIsDeclaration(companyId(), String(year));
     expect(r.ok).toBe(true);
-    await new Promise((res) => setTimeout(res, 150));
+    await attendreMutations();
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "IS").at(-1)!;
     const reintegration = decl.breakdown.find((b) => b.label === "Réintégrations fiscales")!;
     expect(reintegration.amount).toBe(1_000_000);
@@ -84,7 +84,7 @@ describe("Déclarations — IS", () => {
     const year = new Date().getFullYear();
 
     expect(generateIsDeclaration(companyId(), String(year)).ok).toBe(true);
-    await new Promise((res) => setTimeout(res, 150));
+    await attendreMutations();
     const n = getDB().taxDeclarations.filter((d) => d.taxCode === "IS").at(-1)!;
     const creditN = n.breakdown.find((b) => b.label === "Crédit d'impôt reportable sur l'exercice suivant")!.amount;
     expect(creditN).toBe(318_100);
@@ -97,7 +97,7 @@ describe("Déclarations — IS", () => {
     const refuse = generateIsDeclaration(companyId(), String(year + 1));
     expect(refuse.ok).toBe(false);
     expect(refuse.error).toContain(`Aucune écriture sur l'exercice ${year + 1}`);
-    await new Promise((res) => setTimeout(res, 150));
+    await attendreMutations();
     expect(getDB().taxDeclarations.filter((d) => d.taxCode === "IS" && d.periodLabel === `Exercice ${year + 1}`)).toHaveLength(0);
     // Le crédit constaté sur N reste bien celui de la déclaration N.
     expect(creditN).toBe(318_100);

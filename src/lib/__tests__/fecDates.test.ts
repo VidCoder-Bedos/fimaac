@@ -11,7 +11,7 @@ import { buildFec } from "../fec";
 import { resolveLetteringDates, resolveValidationDates, jourDe } from "../fecDates";
 import type { Account, AuditLog, JournalEntry } from "../types";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { setEntryStatus } from "../actions";
 
 const accounts = [
@@ -147,7 +147,7 @@ describe("P62 — petit outillage", () => {
 });
 
 describe("P62 — le geste de validation écrit sa date", () => {
-  const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+  const sleep = () => attendreMutations();
 
   it("valider pose validatedAt, rejeter l'efface, l'audit garde les deux traces", async () => {
     resetDB();

@@ -18,7 +18,7 @@ import {
 } from "../autoliquidation";
 import { CHART_OF_ACCOUNTS } from "../chartOfAccounts";
 import { bookAutoliquidation } from "../actions";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import type { JournalEntry } from "../types";
 
 type Line = Partial<JournalEntry["lines"][number]>;
@@ -33,7 +33,7 @@ const entry = (number: string, lines: Line[]): JournalEntry =>
     })),
   }) as unknown as JournalEntry;
 
-const sleep = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 describe("Autoliquidation — codes et comptes", () => {
   it("ne reconnaît comme autoliquidation que ses propres codes", () => {

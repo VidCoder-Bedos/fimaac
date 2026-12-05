@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { buildNotesAnnex } from "../notesAnnex";
 import { saveManualNote, clearManualNote } from "../actions";
 import {
@@ -115,7 +115,7 @@ describe("Saisie — persistance et traçabilité", () => {
     ]);
     expect(res.ok).toBe(true);
     expect(res.filled).toBe(1);
-    await new Promise((r) => setTimeout(r, 150));
+    await attendreMutations();
     const after = getDB();
     // P153 — la démo porte désormais une note (NOTE_23) : on compte celle qu'on
     // vient d'écrire, pas le total du dossier d'exemple.
@@ -130,9 +130,9 @@ describe("Saisie — persistance et traçabilité", () => {
   it("remplace la saisie existante au lieu de la dupliquer", async () => {
     const companyId = getDB().companies[0].id;
     saveManualNote(companyId, "2026", "NOTE_29", [{ label: "CA — activités de services", n: 1, n1: null }]);
-    await new Promise((r) => setTimeout(r, 120));
+    await attendreMutations();
     saveManualNote(companyId, "2026", "NOTE_29", [{ label: "CA — activités de services", n: 2, n1: null }]);
-    await new Promise((r) => setTimeout(r, 120));
+    await attendreMutations();
     const note29 = getDB().manualNotes.filter((n) => n.code === "NOTE_29");
     expect(note29).toHaveLength(1);
     expect(note29[0].rows[0].n).toBe(2);
@@ -150,7 +150,7 @@ describe("Saisie — persistance et traçabilité", () => {
     const companyId = db.companies[0].id;
     saveManualNote(companyId, "2026", "NOTE_18", [{ label: "a", n: 100, n1: null }]);
     saveManualNote(companyId, "2025", "NOTE_18", [{ label: "a", n: 50, n1: null }]);
-    await new Promise((r) => setTimeout(r, 150));
+    await attendreMutations();
     const map2026 = manualNotesFor(getDB().manualNotes, companyId, "2026");
     // NOTE_23 vient de la démo (P153) ; NOTE_18 est celle du test.
     expect([...map2026.keys()].sort()).toEqual(["NOTE_18", "NOTE_23"]);
@@ -161,9 +161,9 @@ describe("Saisie — persistance et traçabilité", () => {
   it("efface une saisie : la note redevient à compléter", async () => {
     const companyId = getDB().companies[0].id;
     saveManualNote(companyId, "2026", "NOTE_18", [{ label: "a", n: 100, n1: null }]);
-    await new Promise((r) => setTimeout(r, 120));
+    await attendreMutations();
     expect(clearManualNote(companyId, "2026", "NOTE_18").ok).toBe(true);
-    await new Promise((r) => setTimeout(r, 120));
+    await attendreMutations();
     expect(getDB().manualNotes.filter((n) => n.code === "NOTE_18")).toHaveLength(0);
     expect(getDB().auditLogs[0].action).toBe("SUPPR_NOTE");
   });

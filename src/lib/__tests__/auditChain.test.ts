@@ -11,7 +11,7 @@ import { describe, it, expect } from "vitest";
 import { sha256, sealLog, verifyAuditChain, canonicalPayload, GENESIS_HASH } from "../auditChain";
 import { seedDatabase } from "../seed";
 import { runPayroll } from "../actions";
-import { getDB } from "../store";
+import { getDB, attendreMutations } from "../store";
 import type { AuditLog } from "../types";
 
 const log = (over: Partial<AuditLog> = {}): AuditLog => ({
@@ -124,7 +124,7 @@ describe("audit > vérification", () => {
     runPayroll(db.companies[0].id, "novembre 2026");
     // Les mutations du store passent par une file sérialisée : on laisse le
     // flush se produire avant de lire (comportement documenté de store.ts).
-    await new Promise((r) => setTimeout(r, 150));
+    await attendreMutations();
     const logs = getDB().auditLogs;
     const sealed = logs.filter((l) => l.hash).length;
     expect(sealed).toBeGreaterThan(before);

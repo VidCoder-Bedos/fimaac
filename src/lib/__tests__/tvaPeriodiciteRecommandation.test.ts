@@ -10,10 +10,10 @@
 import { describe, expect, it } from "vitest";
 import { recommanderPeriodiciteTva, SEUIL_TRIMESTRIEL_DEFAUT } from "../tvaPeriodicite";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { setCompanyTvaPeriodicite } from "../actions";
 
-const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 describe("recommandation de périodicité TVA (P61)", () => {
   it("trimestrielle au-dessus du seuil : passer en mensuelle, écart chiffré", () => {

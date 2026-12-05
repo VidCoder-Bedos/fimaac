@@ -19,10 +19,10 @@ import {
 } from "../entryImport";
 import { sheetToGrid, gridIsEmpty, type SheetLike } from "../xlsxGrid";
 import { importEntries } from "../actions";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { seedDatabase } from "../seed";
 
-const sleep = (ms = 180) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 const HEADER = "Date;Pièce;Journal;Compte;Libellé;Débit;Crédit";
 const CSV = [

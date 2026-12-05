@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { setTaskStatus } from "../actions";
 import { TASK_STATUS_LABELS, basculerStatut, estStatutTache, phraseStatutTache } from "../statutTache";
 import { ecartProgression, resumeTachesDeMission, tachesDeMission } from "../rattachementTache";
 
 const lire = (p: string) => readFileSync(p, "utf8");
-const flush = () => new Promise((r) => setTimeout(r, 150));
+const flush = () => attendreMutations();
 
 /**
  * P173 — la coche d'une tâche depuis la mission dépliée.

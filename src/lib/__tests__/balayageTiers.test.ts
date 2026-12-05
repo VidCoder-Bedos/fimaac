@@ -12,12 +12,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { lignesIncoherentes, missingThirdPartyLines, motifIncoherenceLigne } from "../thirdParties";
 import { corrigerTiersLigne, detacherTiersLigne } from "../actions";
-import { getDB, mutate, resetDB } from "../store";
+import { getDB, mutate, resetDB, attendreMutations } from "../store";
 
 const lire = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
 /** `mutate` est mis en file : on laisse la file se vider avant de mesurer. */
-const vider = () => new Promise((r) => setTimeout(r, 0));
+const vider = () => attendreMutations();
 
 /** Rend incohérente la première ligne d'un compte donné, en y posant `tierId`. */
 async function poserTiers(prefixeCompte: string, tierId: string) {

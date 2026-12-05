@@ -11,6 +11,7 @@ import { deficitsReportablesAt } from "./fiscalite";
 import { estStatutTache, phraseStatutTache } from "./statutTache";
 import { phraseParametre, validerParametreRegle } from "./seuilsFiscaux";
 import { idVersion, verdictNouvelleVersion, type ChangementRegle } from "./versionsRegle";
+import { regrouperParCode, verdictRetraitVersion } from "./registreParCode";
 import { fenetreReportDepuisRegles, optionsFenetre } from "./fenetreDeficit";
 import { computeTvaFiscal, fiscalBaseFromMoves, adjustmentsForExercise } from "./fiscalite";
 import { calculerBulletin, paieParamsFromConfig, totaliserBulletins, ecrituresPaie } from "./paie";
@@ -844,6 +845,33 @@ export function depreciationSchedule(cost: number, residual: number, years: numb
 /** « 2026-07-01 » ou « aucune (toute période) » — la même phrase que la P177. */
 function direDate(v: string | null | undefined): string {
   return v ?? "aucune (toute période)";
+}
+
+/**
+ * P185 — retirer une version du registre, en disant pourquoi.
+ *
+ * La P184 signale deux versions datées du même jour sans offrir de geste : un
+ * écart nommé doit pouvoir se résoudre là où il est nommé. Le retrait exige un
+ * motif, laisse au moins une version du code, et laisse une trace — sans quoi un
+ * registre se viderait en silence.
+ */
+export function retirerVersionRegle(id: string, motif: string): ActionIssue {
+  const db = getDB();
+  const rule = db.taxRules.find((r) => r.id === id);
+  if (!rule) return { ok: false, error: `Règle fiscale inconnue : ${id}.` };
+  const groupes = regrouperParCode(db.taxRules, new Date().toISOString().slice(0, 10));
+  const verdict = verdictRetraitVersion(groupes, rule.code, id, motif);
+  if (!verdict.ok) return { ok: false, error: verdict.error! };
+  const texte = String(motif ?? "").trim();
+  mutate((s) => {
+    const i = s.taxRules.findIndex((r) => r.id === id);
+    if (i < 0) return;
+    const [retiree] = s.taxRules.splice(i, 1);
+    const quand = retiree.effectiveFrom ?? "sans date";
+    audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_DELETE", "TaxRule", id,
+      `${rule.code} — version du ${quand} (${retiree.rate} %) retirée — motif : ${texte}`);
+  });
+  return { ok: true };
 }
 
 /**

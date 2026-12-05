@@ -69,3 +69,31 @@ export function phraseDoublons(g: GroupeRegles): string | null {
   const jours = g.doublons.join(", ");
   return `Deux versions portent la même date d'effet (${jours}) : une seule peut s'appliquer, la plus récente l'emporte en silence.`;
 }
+
+/**
+ * P185 — un chevauchement nommé se résout là où il est nommé.
+ *
+ * La P184 signale deux versions datées du même jour mais n'offre aucun geste :
+ * l'écran dit le problème et laisse l'utilisateur aller le corriger ailleurs, ou
+ * nulle part. Ici le verdict d'un retrait, calculé sans écrire : il faut un
+ * motif, il doit rester **au moins une version** du code, et la règle doit
+ * exister.
+ */
+export function verdictRetraitVersion(
+  groupes: GroupeRegles[],
+  code: string,
+  id: string,
+  motif: string,
+): { ok: boolean; error?: string; groupe?: GroupeRegles; version?: TaxRuleRef } {
+  const groupe = groupes.find((g) => g.code === code);
+  if (!groupe) return { ok: false, error: `Aucune règle « ${code} » au registre.` };
+  const version = groupe.versions.find((v) => v.id === id);
+  if (!version) return { ok: false, error: `Version inconnue pour ${code} : ${id}.` };
+  if (groupe.versions.length <= 1) {
+    return { ok: false, error: `Retrait refusé : ${code} n'a qu'une version — la retirer effacerait la règle au lieu de la corriger.` };
+  }
+  if (String(motif ?? "").trim().length < 3) {
+    return { ok: false, error: "Retrait refusé : il doit dire son motif (au moins 3 caractères)." };
+  }
+  return { ok: true, groupe, version };
+}

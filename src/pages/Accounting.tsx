@@ -7,7 +7,7 @@ import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, GroupedTabs, type TabGroupe, Modal, Field, Input, Select, Textarea, EmptyState, SectionHeading, ProgressBar } from "../components/ui";
 import { entryTotals, trialBalance, classTotals, accountSituation } from "../lib/accounting";
 import { PAYS, PAYS_DEFAUT, paysDe, paysDossierDe, paysLabel, regimeTvaLabel, regimeTvaTiers, tiersEtranger } from "../lib/pays";
-import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, deleteThirdParties, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne, reparerTiersDuCompte, reparerGroupeTiers, setExigerTiers } from "../lib/actions";
+import { ensureFiscalYear, addJournal, importEntries, setEntryStatus, counterEntry, letterLines, unletterLines, unletterMontant, autoLetter, addThirdParty, updateThirdParty, deleteThirdParty, deleteThirdParties, guidedSettlement, closePeriod, reopenPeriod, closeFiscalYear, reopenFiscalYear, assignThirdPartyToAccount, assignThirdPartyToLine, corrigerTiersLigne, detacherTiersLigne, reparerTiersDuCompte, reparerGroupeTiers, setExigerTiers } from "../lib/actions";
 import { fcfa, formatDate, parseFcfa } from "../lib/format";
 import { CLASS_LABELS } from "../lib/chartOfAccounts";
 import { JOURNAL_TYPE_LABELS } from "../lib/journals";
@@ -928,6 +928,15 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
    * nombre de lignes qu'il emporte.
    */
   const [delettrage, setDelettrage] = useState<{ code: string; motif: string } | null>(null);
+  // P186 — retirer un montant d'un lettrage, sans emporter tout le code.
+  const [retraitPartiel, setRetraitPartiel] = useState<{ entryId: string; lineId: string; code: string; montant: string; motif: string } | null>(null);
+  const doRetraitPartiel = () => {
+    if (!retraitPartiel) return;
+    const r = unletterMontant(retraitPartiel.entryId, retraitPartiel.lineId, Number(retraitPartiel.montant.replace(",", ".")), retraitPartiel.motif);
+    if (!r.ok) { toastError(r.error!); return; }
+    toastSuccess("Montant retiré du lettrage (tracé dans l'audit).");
+    setRetraitPartiel(null);
+  };
   const unletter = (code: string, motif: string) => {
     const targets = lettered.filter((r) => r.line.letter === code).map((r) => ({ entryId: r.entry.id, lineId: r.line.id }));
     const r = unletterLines(targets, motif);
@@ -998,6 +1007,24 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
                     <button onClick={() => setDelettrage({ code: code || "", motif: "" })} className="text-xs font-semibold text-rose-700 hover:text-rose-700">Délettrer</button>
                   </div>
                 </div>
+                {/* P186 — les lignes du code, et le retrait d'un montant. */}
+                <ul className="mt-2 space-y-0.5 text-xs text-slate-600">
+                  {g.map((r) => {
+                    const lettre = montantLettre(r.line);
+                    const total = Math.abs((r.line.debit || 0) - (r.line.credit || 0));
+                    return (
+                      <li key={r.line.id} className="flex flex-wrap items-center gap-2">
+                        <span className="tabular-nums">{formatDate(r.entry.date)} · {r.entry.number} · {r.line.label}</span>
+                        <span className="tabular-nums text-slate-500">{fcfa(lettre)} lettrés{lettre < total ? ` sur ${fcfa(total)}` : ""}</span>
+                        <button
+                          onClick={() => setRetraitPartiel({ entryId: r.entry.id, lineId: r.line.id, code: String(code || ""), montant: "", motif: "" })}
+                          className="font-semibold text-rose-700 hover:text-rose-800"
+                          aria-label={`Retirer un montant du lettrage de la ligne ${r.entry.number}`}
+                        >Retirer un montant</button>
+                      </li>
+                    );
+                  })}
+                </ul>
                 {/* P183 — le passé du code, là où on le délettre. */}
                 {historique === String(code || "") && (
                   <div className="mt-2 border-t border-slate-100 pt-2">
@@ -1038,6 +1065,35 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
           </div>
         </div>
       </Modal>
+      {/* P186 — retirer un montant : le reste du lettrage tient. */}
+      <Modal open={retraitPartiel !== null} onClose={() => setRetraitPartiel(null)} title="Retirer un montant du lettrage">
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">
+            Sur le code <b>{retraitPartiel?.code}</b>, seul le montant saisi est retiré : ce qui reste demeure lettré, et le motif part au journal.
+          </p>
+          <Field label="Montant à retirer" required hint="En FCFA — il ne peut pas dépasser ce qui est lettré.">
+            <Input
+              aria-label="Montant à retirer du lettrage"
+              value={retraitPartiel?.montant ?? ""}
+              onChange={(e) => setRetraitPartiel((r) => (r ? { ...r, montant: e.target.value } : r))}
+              placeholder="ex. 20000"
+            />
+          </Field>
+          <Field label="Motif du retrait" required hint="Trois caractères au moins — le journal d'audit le cite.">
+            <Input
+              aria-label="Motif du retrait partiel"
+              value={retraitPartiel?.motif ?? ""}
+              onChange={(e) => setRetraitPartiel((r) => (r ? { ...r, motif: e.target.value } : r))}
+              placeholder="ex. règlement ramené à 40 000"
+            />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setRetraitPartiel(null)}>Annuler</Button>
+            <Button variant="danger" onClick={doRetraitPartiel}>Retirer le montant</Button>
+          </div>
+        </div>
+      </Modal>
+
     </Card>
   );
 }

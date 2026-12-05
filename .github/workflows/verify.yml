@@ -18,6 +18,8 @@ jobs:
   verify:
     name: npm run verify
     runs-on: ubuntu-latest
+    # P192 — un `verify` bloqué n'est pas une raison de tenir un runner 6 heures.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,5 +28,22 @@ jobs:
           cache: npm
       - name: Installer les dépendances
         run: npm ci
+      # P192 — la CI garde la preuve de son échec.
+      #
+      # Deux fois (P189, P191), `verify` est passé rouge ici puis vert à la
+      # relance sans qu'une ligne change, et **aucun journal n'était lisible** :
+      # l'API rendait une erreur de stockage. Le diagnostic se faisait à
+      # l'aveugle, en rejouant la même commande. La sortie complète part donc en
+      # artefact dès qu'un maillon casse.
       - name: Conflits, types, audits, tests, build
-        run: npm run verify
+        run: |
+          set -o pipefail
+          npm run verify 2>&1 | tee verify.log
+      - name: Conserver la trace de l'échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-log
+          path: verify.log
+          if-no-files-found: warn
+          retention-days: 7

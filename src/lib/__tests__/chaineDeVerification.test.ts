@@ -28,7 +28,10 @@ describe("P164 — la chaîne de vérification tourne sur chaque PR", () => {
     expect(wf).toMatch(/^on:/m);
     expect(wf).toContain("pull_request:");
     expect(wf).toContain("run: npm ci");
-    expect(wf).toContain("run: npm run verify");
+    // P192 — la commande est lancée dans un bloc `run: |` qui la recopie dans
+    // `verify.log` (la CI garde la preuve de son échec) : c'est la commande qui
+    // compte, plus la forme d'une ligne.
+    expect(wf).toContain("npm run verify");
     // Installer sans verrou reproduirait une autre arborescence que celle testée ici.
     expect(wf).not.toContain("npm install");
   });

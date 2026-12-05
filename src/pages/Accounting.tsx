@@ -52,6 +52,7 @@ import { basculer, basculerPage, etatPage, phraseResultat, resumeSelection, reti
 import { basculerGroupe, basculerTousLesGroupes, cleGroupe, groupesSelectionnes, reparerLaSelection, resumeGroupes, tiersCommuns, type GroupeFautif } from "../lib/reparationGroupee";
 import { usePublierSelection } from "../lib/usePublierSelection";
 import { montantLettre, repartirLettrage } from "../lib/lettragePartiel";
+import { phraseResteDuCode, resteDuCode } from "../lib/lettrageReste";
 import { historiqueParCode, phraseCodeRepris, phraseEvenement, reprisesDuCode } from "../lib/historiqueLettrage";
 import { politiqueTiersDe, libelleOrigine } from "../lib/politiqueTiers";
 
@@ -929,7 +930,8 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
    */
   const [delettrage, setDelettrage] = useState<{ code: string; motif: string } | null>(null);
   // P186 — retirer un montant d'un lettrage, sans emporter tout le code.
-  const [retraitPartiel, setRetraitPartiel] = useState<{ entryId: string; lineId: string; code: string; montant: string; motif: string } | null>(null);
+  // P191 — le montant proposé est celui que la ligne porte, et la borne est dite.
+  const [retraitPartiel, setRetraitPartiel] = useState<{ entryId: string; lineId: string; code: string; montant: string; motif: string; lettre: number } | null>(null);
   const doRetraitPartiel = () => {
     if (!retraitPartiel) return;
     const r = unletterMontant(retraitPartiel.entryId, retraitPartiel.lineId, Number(retraitPartiel.montant.replace(",", ".")), retraitPartiel.motif);
@@ -1001,7 +1003,8 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
             return (
               <div key={code} className="rounded-xl border border-slate-100 px-4 py-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2"><Badge tone="emerald">{code}</Badge><span className="text-xs text-slate-500">{g.length} ligne(s) · D {fcfa(gd)} / C {fcfa(gc)}</span>{g.some((r) => (r.line.letteredAmount ?? 0) > 0 && (r.line.letteredAmount ?? 0) < Math.abs(r.line.debit - r.line.credit)) && <Badge tone="amber">partiel {fcfa(g.reduce((s, r) => s + montantLettre(r.line), 0))}</Badge>}{reprisesDuCode(db.auditLogs, String(code || "")) > 1 && <Badge tone="sky">code repris</Badge>}</div>
+                  <div className="flex items-center gap-2"><Badge tone="emerald">{code}</Badge><span className="text-xs text-slate-500">{g.length} ligne(s) · D {fcfa(gd)} / C {fcfa(gc)}</span>{/* P191 — un code partiel dit ses trois nombres : lettré, total, reste. */}
+                  {phraseResteDuCode(resteDuCode(g.map((r) => r.line))) && <Badge tone="amber">{phraseResteDuCode(resteDuCode(g.map((r) => r.line)))}</Badge>}{reprisesDuCode(db.auditLogs, String(code || "")) > 1 && <Badge tone="sky">code repris</Badge>}</div>
                   <div className="flex items-center gap-3">
                     <button onClick={() => setHistorique((h) => (h === code ? null : String(code || "")))} className="text-xs font-semibold text-indigo-700 hover:text-indigo-800" aria-expanded={historique === code}>Historique</button>
                     <button onClick={() => setDelettrage({ code: code || "", motif: "" })} className="text-xs font-semibold text-rose-700 hover:text-rose-700">Délettrer</button>
@@ -1017,7 +1020,7 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
                         <span className="tabular-nums">{formatDate(r.entry.date)} · {r.entry.number} · {r.line.label}</span>
                         <span className="tabular-nums text-slate-500">{fcfa(lettre)} lettrés{lettre < total ? ` sur ${fcfa(total)}` : ""}</span>
                         <button
-                          onClick={() => setRetraitPartiel({ entryId: r.entry.id, lineId: r.line.id, code: String(code || ""), montant: "", motif: "" })}
+                          onClick={() => setRetraitPartiel({ entryId: r.entry.id, lineId: r.line.id, code: String(code || ""), montant: String(montantLettre(r.line)), motif: "", lettre: montantLettre(r.line) })}
                           className="font-semibold text-rose-700 hover:text-rose-800"
                           aria-label={`Retirer un montant du lettrage de la ligne ${r.entry.number}`}
                         >Retirer un montant</button>
@@ -1071,7 +1074,7 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
           <p className="text-sm text-slate-600">
             Sur le code <b>{retraitPartiel?.code}</b>, seul le montant saisi est retiré : ce qui reste demeure lettré, et le motif part au journal.
           </p>
-          <Field label="Montant à retirer" required hint="En FCFA — il ne peut pas dépasser ce qui est lettré.">
+          <Field label="Montant à retirer" required hint={`En FCFA — au plus ${fcfa(retraitPartiel?.lettre ?? 0)}, c'est ce que cette ligne porte.`}>
             <Input
               aria-label="Montant à retirer du lettrage"
               value={retraitPartiel?.montant ?? ""}

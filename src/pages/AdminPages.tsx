@@ -10,7 +10,7 @@ import { Page } from "../components/Layout";
 import { Card, Badge, StatusBadge, EmptyState, StatCard, SectionHeading, Avatar, Button, Field, Input, Select, Modal, ProgressBar } from "../components/ui";
 import { ROLE_LABELS } from "../lib/permissions";
 import { fcfa, fcfaCompact, formatDateTime, formatDate } from "../lib/format";
-import { toggleCabinetSuspension, setPlatformLogo, setCabinetLogo, publishAnnouncement, updatePlanPrice, DEFAULT_PLANS, type PlatformPlan } from "../lib/actions";
+import { toggleCabinetSuspension, setPlatformLogo, setCabinetLogo, publishAnnouncement, updatePlanPrice, retirerVersionRegle, DEFAULT_PLANS, type PlatformPlan } from "../lib/actions";
 import { X, Building2, Users, Database, CreditCard, Globe2, TrendingUp, ShieldAlert, Activity, Ban, Play, Image, Megaphone, FileText, ClipboardList, Receipt, HardDrive, Download, Search, ArrowUpDown, Mail, Phone, MapPin, Check, Layers, BarChart3, ShieldCheck, CheckCircle2, AlertTriangle, Info } from "lucide-react";
 import { toast } from "../lib/toast";
 import { bestTextOn } from "../lib/contrast";
@@ -361,13 +361,16 @@ export function AdminRegulatory() {
   const db = useDB();
   // P184 — la date qui décide de la version en vigueur, lue une fois.
   const jourDuJour = new Date().toISOString().slice(0, 10);
+  // P185 — un chevauchement nommé se résout ici : le retrait demande son motif.
+  const [retrait, setRetrait] = useState<{ id: string; code: string; date: string; motif: string } | null>(null);
+  const groupes = regrouperParCode(db.taxRules, jourDuJour);
   return (
     <Page>
       <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Moteur réglementaire</h2><p className="text-sm text-slate-500">Administration des règles (Togo)</p></div>
       <Card className="p-5"><div className="mb-4 flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700"><ShieldAlert size={14} className="mt-0.5 shrink-0" /> Toute règle doit être sourcée, versionnée et validée par un humain. L&apos;IA ne publie jamais seule.</div>
         {/* P184 — par code, et la version en vigueur désignée : deux reprises
             d'une même règle ne se lisent plus comme deux règles. */}
-        <div className="space-y-3">{regrouperParCode(db.taxRules, jourDuJour).map((g) => (
+        <div className="space-y-3">{groupes.map((g) => (
           <div key={g.code} className="rounded-xl border border-slate-100 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><p className="font-bold text-slate-800">{g.code} — {g.nom}</p><p className="text-xs text-slate-500">{g.versions[0]?.source}{g.versions[0] ? ` · v${g.versions[0].version}` : ""}</p></div>
@@ -383,12 +386,45 @@ export function AdminRegulatory() {
                   <span className="text-xs">· {libelleDateEffet(r.effectiveFrom)}</span>
                   <span className="text-xs">· base : {r.base}</span>
                   {r.id === g.enVigueur?.id && <Badge tone="emerald">en vigueur</Badge>}
+                  {g.versions.length > 1 && (
+                    <button
+                      onClick={() => setRetrait({ id: r.id, code: g.code, date: r.effectiveFrom ?? "sans date", motif: "" })}
+                      className="text-xs font-semibold text-rose-700 hover:text-rose-800"
+                      aria-label={`Retirer la version ${r.rate} % de la règle ${g.code}`}
+                    >Retirer</button>
+                  )}
                 </li>
               ))}
             </ul>
             {g.enVigueur?.note && <p className="mt-1 text-xs text-slate-500">{g.enVigueur.note}</p>}
           </div>
         ))}</div>
+        {/* P185 — le retrait exige un motif : le registre ne se vide pas en silence. */}
+        <Modal open={retrait !== null} onClose={() => setRetrait(null)} title="Retirer une version du registre">
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              La version <b>{retrait?.code} du {retrait?.date}</b> sera retirée du registre. Les déclarations déjà générées ne sont pas recalculées ; il restera au moins une version du code.
+            </p>
+            <Field label="Motif du retrait" required hint="Trois caractères au moins — le journal d'audit le cite.">
+              <Input
+                aria-label="Motif du retrait"
+                value={retrait?.motif ?? ""}
+                onChange={(e) => setRetrait((r) => (r ? { ...r, motif: e.target.value } : r))}
+                placeholder="ex. doublon de date d'effet"
+              />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setRetrait(null)}>Annuler</Button>
+              <Button variant="danger" onClick={() => {
+                if (!retrait) return;
+                const r = retirerVersionRegle(retrait.id, retrait.motif);
+                if (!r.ok) { toast(r.error); return; }
+                toast("Version retirée du registre.", "Le retrait et son motif sont au journal.", "success");
+                setRetrait(null);
+              }}>Retirer</Button>
+            </div>
+          </div>
+        </Modal>
       </Card>
       <Card className="mt-6 p-5"><SectionHeading title="Country packs" /><div className="flex flex-wrap gap-2">{["🇹🇬 Togo", "🇧🇯 Bénin", "🇨🇮 Côte d'Ivoire", "🇸🇳 Sénégal", "🇧🇫 Burkina Faso"].map((c) => <Badge key={c} tone={c.includes("Togo") ? "emerald" : "slate"}><Globe2 size={11} /> {c}</Badge>)}</div></Card>
     </Page>

@@ -10,6 +10,7 @@ import { computeTax, IS_LABEL_CREDIT } from "./tax";
 import { deficitsReportablesAt } from "./fiscalite";
 import { estStatutTache, phraseStatutTache } from "./statutTache";
 import { phraseParametre, validerParametreRegle } from "./seuilsFiscaux";
+import { phraseDelettragePartiel, verdictDelettragePartiel } from "./delettragePartiel";
 import { idVersion, verdictNouvelleVersion, type ChangementRegle } from "./versionsRegle";
 import { regrouperParCode, verdictRetraitVersion } from "./registreParCode";
 import { fenetreReportDepuisRegles, optionsFenetre } from "./fenetreDeficit";
@@ -845,6 +846,44 @@ export function depreciationSchedule(cost: number, residual: number, years: numb
 /** « 2026-07-01 » ou « aucune (toute période) » — la même phrase que la P177. */
 function direDate(v: string | null | undefined): string {
   return v ?? "aucune (toute période)";
+}
+
+/**
+ * P186 — retirer **un montant** d'un lettrage, au lieu de tout le code.
+ *
+ * La P150 savait lettrer un montant partiel ; le geste inverse n'existait pas :
+ * ramener un règlement de 60 000 à 40 000 obligeait à délettrer tout le code puis
+ * à relettrer, et le journal perdait la nuance. Ici on retire un montant, on dit
+ * ce qui reste, et la ligne redevient ouverte quand le retrait emporte tout.
+ */
+export function unletterMontant(entryId: string, lineId: string, montant: number, motif: string): ActionIssue {
+  const texte = String(motif ?? "").trim();
+  if (texte.length < 3) return { ok: false, error: "Retrait refusé : il doit dire son motif (au moins 3 caractères)." };
+  const db = getDB();
+  const entree = db.entries.find((e) => e.id === entryId);
+  const ligne = entree?.lines.find((l) => l.id === lineId);
+  if (!entree || !ligne) return { ok: false, error: "Retrait refusé : cette ligne est introuvable." };
+  const verrou = verrouLettrage([{ entryId, lineId }], db);
+  if (verrou) return refus("Retrait refusé : période clôturée pour", verrou);
+  const verdict = verdictDelettragePartiel(ligne, montant);
+  if (!verdict.ok) return { ok: false, error: verdict.error! };
+  const code = String(ligne.letter);
+
+  mutate((s) => {
+    const e = s.entries.find((x) => x.id === entryId);
+    const l = e?.lines.find((x) => x.id === lineId);
+    if (!l) return;
+    const retire = Math.round(montant);
+    if (verdict.retireTout) {
+      l.letter = null;
+      l.letteredAmount = null;
+    } else {
+      l.letteredAmount = verdict.restant && verdict.restant > 0 ? verdict.restant : null;
+    }
+    audit(s, currentUserId() || "", currentOrgId() || "", "UNLETTER", "JournalEntryLine", code,
+      `${phraseDelettragePartiel(code, retire, verdict.restant ?? 0)} — motif : ${texte}` + ` · lignes: ${entryId}:${lineId}`);
+  });
+  return { ok: true };
 }
 
 /**

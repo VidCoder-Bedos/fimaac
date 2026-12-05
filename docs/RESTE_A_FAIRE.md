@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #201.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #202.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -190,6 +190,7 @@
 | P183 | **L'historique d'un code de lettrage se lit là où on le délettre** : l'écran montrait le code, ses lignes et son solde, jamais son passé — un code repris ressemblait à un lettrage neuf et le motif de la P176 ne se relisait qu'en texte brut. `historiqueParCode` reconstitue les traces `LETTER`/`UNLETTER` (jour, lignes, motif) du plus récent au plus ancien, `nombreLignesTrace` lit aussi les traces d'avant la P138, et l'écran affiche un panneau « Historique » avec le badge « code repris » | #199 |
 | P184 | **Le registre se lit par code, et la version en vigueur se voit** : `AdminRegulatory` listait les règles à plat, si bien que deux reprises d'un même code (P179) se lisaient comme deux règles et que rien ne disait laquelle valait aujourd'hui ; deux versions datées du même jour restaient invisibles. `regrouperParCode` rend des groupes par code avec versions triées, version en vigueur désignée et doublons signalés, et l'écran porte le badge « en vigueur » | #200 |
 | P185 | **Un chevauchement nommé se résout là où il est nommé** : la P184 signalait deux versions datées du même jour sans offrir de geste. `verdictRetraitVersion` refuse la dernière version d'un code, un code ou une version inconnus et un motif de moins de 3 caractères ; `retirerVersionRegle` retire et trace `TAX_RULE_DELETE` (date, taux, motif), l'écran d'administration portant le bouton « Retirer » et sa modale de motif | #201 |
+| P186 | **Un délettrage peut retirer un montant, pas tout le code** : la P150 lettrait un montant partiel, mais `unletterLines` retirait le code entier — ramener un règlement de 60 000 à 40 000 imposait de tout délettrer puis relettrer. `verdictDelettragePartiel` refuse un montant nul ou supérieur au lettrage, `unletterMontant` retire le montant, exige son motif et trace dans la forme P138/P176, et l'écran liste les lignes de chaque code avec le bouton « Retirer un montant » | #202 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

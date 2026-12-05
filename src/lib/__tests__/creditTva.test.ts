@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { computeTvaFiscal, type FiscalBase } from "../fiscalite";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import {
   generateTvaDeclaration,
   previousMonth,
@@ -31,7 +31,7 @@ const vide = (over: Partial<FiscalBase> = {}): FiscalBase => ({
   ...over,
 });
 
-const sleep = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 const companyId = () => getDB().companies[0].id;
 

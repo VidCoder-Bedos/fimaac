@@ -11,7 +11,7 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import { seedDatabase } from "../seed";
 import { missingFor, SCREEN_LABELS, SCREEN_PREREQUISITES, type ScreenId } from "../emptyStates";
 import { computeOnboarding } from "../onboarding";
@@ -22,7 +22,7 @@ const SOURCE = readdirSync(PAGES)
   .map((f) => readFileSync(join(PAGES, f), "utf8"))
   .join("\n");
 
-const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 describe("branchement des écrans sur le parcours d'amorçage (P60)", () => {
   const screens = Object.keys(SCREEN_PREREQUISITES) as ScreenId[];

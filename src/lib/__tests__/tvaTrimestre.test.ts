@@ -9,7 +9,7 @@
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import {
   generateTvaDeclaration,
   resolveTvaPeriode,
@@ -19,7 +19,7 @@ import {
 import { entriesForQuarter, quarterOf } from "../periods";
 import { computeIsFiscal, EMPTY_FISCAL_BASE } from "../fiscalite";
 
-const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 const companyId = () => getDB().companies[0].id;
 const lastTva = () => getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
 
@@ -105,7 +105,7 @@ describe("déclarations trimestrielles", () => {
     for (const q of [1, 2, 3, 4] as const) {
       const r = generateTvaDeclaration(cid, { year, quarter: q });
       expect(r.ok).toBe(true);
-      await sleep(60);
+      await sleep();
       const decl = lastTva();
       labels.push(decl.periodLabel);
       total += decl.amount;
@@ -118,7 +118,7 @@ describe("déclarations trimestrielles", () => {
     const cid = companyId();
     const year = new Date().getFullYear();
     generateTvaDeclaration(cid, { year, quarter: 1 });
-    await sleep(60);
+    await sleep();
     const t1 = lastTva();
     expect(t1.periodLabel).toBe(`T1 ${year}`);
     expect(t1.dueDate).toBe(`${year}-04-15`);
@@ -148,14 +148,14 @@ describe("déclarations trimestrielles", () => {
     await sleep();
 
     generateTvaDeclaration(cid, { year, quarter: 1 });
-    await sleep(80);
+    await sleep();
     const t1 = lastTva();
     expect(t1.periodLabel).toBe(`T1 ${year}`);
     expect(t1.amount).toBe(0);
     expect(t1.creditReporte).toBeGreaterThan(0);
 
     generateTvaDeclaration(cid, { year, quarter: 2 });
-    await sleep(80);
+    await sleep();
     const t2 = lastTva();
     expect(t2.periodLabel).toBe(`T2 ${year}`);
     expect(t2.creditAnterieur).toBe(t1.creditReporte ?? 0);
@@ -168,7 +168,7 @@ describe("déclarations trimestrielles", () => {
   it("un trimestre sans écriture se déclare « néant », en le disant", async () => {
     const cid = companyId();
     generateTvaDeclaration(cid, { year: 2031, quarter: 2 });
-    await sleep(80);
+    await sleep();
     const decl = lastTva();
     expect(decl.periodLabel).toBe("T2 2031");
     expect(decl.amount).toBe(0);
@@ -177,12 +177,12 @@ describe("déclarations trimestrielles", () => {
 
   it("un dossier mensuel déclare toujours des mois, même si on demande un trimestre", async () => {
     setCompanyTvaPeriodicite(companyId(), "mensuelle");
-    await sleep(80);
+    await sleep();
     const cid = companyId();
     expect(getDB().companies[0].tvaPeriodicity).toBe("mensuelle");
     const year = new Date().getFullYear();
     generateTvaDeclaration(cid, { year, month: 0 });
-    await sleep(60);
+    await sleep();
     const decl = lastTva();
     expect(decl.periodLabel).toBe(`janvier ${year}`);
     // Le 15 février 2026 tombe un dimanche : l'échéance est reportée au lundi.

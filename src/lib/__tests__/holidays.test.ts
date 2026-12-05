@@ -12,7 +12,7 @@ import {
   isNonWorkingDay, holidaysWithExtras,
 } from "../obligations";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { addHoliday, removeHoliday, holidayMonthMap } from "../actions";
 
 describe("Calendrier — jours fériés saisis", () => {
@@ -66,7 +66,7 @@ describe("Calendrier — persistance", () => {
   it("déclare un jour férié, le date et l'audite", async () => {
     const r = addHoliday("2026-03-20", "Aïd el-Fitr", "Communiqué OTR n°2026-14");
     expect(r.ok).toBe(true);
-    await new Promise((res) => setTimeout(res, 150));
+    await attendreMutations();
     const db = getDB();
     expect(db.holidays).toHaveLength(1);
     expect(db.holidays[0].date).toBe("2026-03-20");
@@ -77,7 +77,7 @@ describe("Calendrier — persistance", () => {
 
   it("refuse une date invalide, un libellé vide et un doublon", async () => {
     addHoliday("2026-03-20", "Aïd el-Fitr");
-    await new Promise((res) => setTimeout(res, 120));
+    await attendreMutations();
     expect(addHoliday("20/03/2026", "Aïd el-Fitr").ok).toBe(false);
     expect(addHoliday("2026-03-20", "   ").ok).toBe(false);
     expect(addHoliday("2026-03-20", "Aïd el-Fitr").ok).toBe(false);
@@ -86,11 +86,11 @@ describe("Calendrier — persistance", () => {
 
   it("retire un jour férié et rend l'échéance à sa date légale", async () => {
     addHoliday("2026-04-15", "Aïd el-Fitr");
-    await new Promise((res) => setTimeout(res, 120));
+    await attendreMutations();
     expect(computeMonthlyDueDate(2026, 2, holidayMonthMap())).toBe("2026-04-16");
     const id = getDB().holidays[0].id;
     expect(removeHoliday(id).ok).toBe(true);
-    await new Promise((res) => setTimeout(res, 120));
+    await attendreMutations();
     expect(holidayMonthMap()).toEqual({});
     expect(computeMonthlyDueDate(2026, 2, holidayMonthMap())).toBe("2026-04-15");
     expect(getDB().auditLogs[0].action).toBe("REMOVE_HOLIDAY");

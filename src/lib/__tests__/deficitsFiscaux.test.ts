@@ -17,11 +17,11 @@ import {
 } from "../fiscalite";
 import { buildLiasseLiquidation } from "../liasseLiquidation";
 import { seedDatabase } from "../seed";
-import { getDB, mutate } from "../store";
+import { getDB, mutate, attendreMutations } from "../store";
 import { ensureFiscalYear, generateIsDeclaration } from "../actions";
 
 const base = (ca: number, resultat: number) => ({ ...EMPTY_FISCAL_BASE, chiffreAffaires: ca, resultatComptable: resultat });
-const sleep = () => new Promise((r) => setTimeout(r, 150));
+const sleep = () => attendreMutations();
 
 describe("deficitsReportablesAt — chaînage des reports", () => {
   const D = (year: number, resultatFiscal: number): DeclarationFiscale => ({

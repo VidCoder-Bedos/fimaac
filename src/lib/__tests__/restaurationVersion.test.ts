@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { getDB, resetDB, COLLECTION_KEYS, DB_VERSION } from "../store";
+import { getDB, resetDB, COLLECTION_KEYS, DB_VERSION, attendreMutations } from "../store";
 import { enregistrerVersionRegle, restaurerVersionRegle, retirerVersionRegle } from "../actions";
 import { phraseEntree, verdictRestauration } from "../corbeilleRegles";
 import { regrouperParCode } from "../registreParCode";
 import type { TaxRuleRef, TaxRuleTrashEntry } from "../types";
 
-const sleep = () => new Promise((r) => setTimeout(r, 150));
+const sleep = () => attendreMutations();
 const jour = () => new Date().toISOString().slice(0, 10);
 const tva = () => getDB().taxRules.filter((r) => r.code === "TVA")[0]!;
 const corbeille = () => getDB().taxRuleTrash;

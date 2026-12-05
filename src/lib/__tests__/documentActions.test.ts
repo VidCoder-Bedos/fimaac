@@ -13,9 +13,9 @@
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import { setDocStatus, setDocCategory, setDocumentRequestStatus, runAllEntryTemplates, createDocumentRequest } from "../actions";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 
-const sleep = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 function seedDocument(companyId: string): string {
   const id = "doc-test";

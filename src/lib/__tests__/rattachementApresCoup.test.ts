@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { setTaskMission } from "../actions";
 import { texteRattachement, verifierRattachementTache } from "../rattachementTache";
 import type { Mission } from "../types";
@@ -54,7 +54,7 @@ describe("P167 — une tâche se rattache à une mission, même après coup", ()
 
 describe("P167 — le geste sur le dossier de démonstration", () => {
   /** `mutate` est asynchrone (file d'écriture de `store.ts`) : on laisse le flush se faire. */
-  const flush = () => new Promise((r) => setTimeout(r, 150));
+  const flush = () => attendreMutations();
 
   beforeEach(() => {
     resetDB();

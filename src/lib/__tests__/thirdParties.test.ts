@@ -11,7 +11,7 @@ import {
 } from "../thirdParties";
 import { assignThirdPartyToAccount, assignThirdPartyToLine } from "../actions";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import type { ThirdParty } from "../types";
 
 const tier = (o: Partial<ThirdParty>): ThirdParty => ({
@@ -104,7 +104,7 @@ describe("Tiers — affectation tracée", () => {
     const target = missingThirdPartyLines(db.entries, cid)[0];
     const r = assignThirdPartyToLine(target.entryId, target.lineIndex, "tier-fourn-1");
     expect(r.ok).toBe(true);
-    await new Promise((res) => setTimeout(res, 150));
+    await attendreMutations();
     const after = getDB();
     const line = after.entries.find((e) => e.id === target.entryId)!.lines[target.lineIndex];
     expect(line.thirdPartyId).toBe("tier-fourn-1");
@@ -118,7 +118,7 @@ describe("Tiers — affectation tracée", () => {
     expect(r.ok).toBe(true);
     // P107 — une seule ligne fournisseur reste à affecter dans la démonstration.
     expect(r.count).toBe(1);
-    await new Promise((res) => setTimeout(res, 150));
+    await attendreMutations();
     const remaining = missingThirdPartyLines(getDB().entries, cid);
     expect(remaining.every((l) => l.accountId !== "4011")).toBe(true);
     expect(remaining).toHaveLength(0); // les lignes clients portaient déjà leur tiers
@@ -127,7 +127,7 @@ describe("Tiers — affectation tracée", () => {
   it("ne réaffecte jamais silencieusement une ligne déjà rattachée", async () => {
     const cid = getDB().companies[0].id;
     assignThirdPartyToAccount(cid, "4011", "tier-fourn-1");
-    await new Promise((res) => setTimeout(res, 150));
+    await attendreMutations();
     const second = assignThirdPartyToAccount(cid, "4011", "tier-fourn-2");
     expect(second.count).toBe(0);
   });

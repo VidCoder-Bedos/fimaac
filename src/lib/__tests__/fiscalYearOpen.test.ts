@@ -10,10 +10,10 @@
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import { ensureFiscalYear, addCompanyWithAccess } from "../actions";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import { resolveAccountingDate } from "../periods";
 
-const sleep = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 describe("Ouverture d'exercice", () => {
   beforeEach(() => resetDB());

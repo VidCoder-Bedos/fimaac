@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { enregistrerVersionRegle, retirerVersionRegle } from "../actions";
 import { regrouperParCode, verdictRetraitVersion } from "../registreParCode";
 
-const sleep = () => new Promise((r) => setTimeout(r, 150));
+const sleep = () => attendreMutations();
 const lire = (p: string) => readFileSync(p, "utf8");
 const jour = () => new Date().toISOString().slice(0, 10);
 const groupes = () => regrouperParCode(getDB().taxRules, jour());

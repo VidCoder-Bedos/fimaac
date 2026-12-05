@@ -8,12 +8,12 @@
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import { fiscalChecksPourDossier } from "../fiscalCoherence";
 import { generateTvaDeclaration } from "../actions";
 import type { JournalEntry } from "../types";
 
-const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 const YEAR = new Date().getFullYear();
 const MOIS = 2; // mars
 const cid = () => getDB().companies[0].id;
@@ -96,7 +96,7 @@ describe("contrôle de ventilation par taux (P59)", () => {
 
   it("conforme quand les bases déclarées sont celles des écritures", async () => {
     generateTvaDeclaration(cid(), { year: YEAR, month: MOIS });
-    await sleep(150);
+    await sleep();
     const decl = getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
     expect(base18(decl)).toBe(1_000_000);
     expect(base9(decl)).toBe(300_000);
@@ -110,7 +110,7 @@ describe("contrôle de ventilation par taux (P59)", () => {
 
   it("critique quand la base est répartie sur les mauvais taux, même à montant juste", async () => {
     generateTvaDeclaration(cid(), { year: YEAR, month: MOIS });
-    await sleep(150);
+    await sleep();
     const avant = controle();
     const montantTva = avant.checks.find((c) => c.id === "tva-somme")!;
     expect(montantTva.status).toBe("ok");
@@ -139,7 +139,7 @@ describe("contrôle de ventilation par taux (P59)", () => {
 
   it("critique quand une tranche entière manque à la déclaration", async () => {
     generateTvaDeclaration(cid(), { year: YEAR, month: MOIS });
-    await sleep(150);
+    await sleep();
     mutate((s) => {
       const d = s.taxDeclarations.filter((x) => x.taxCode === "TVA").at(-1)!;
       d.breakdown = d.breakdown.filter((b) => b.label !== "Base HT Taux 9 %");
@@ -160,7 +160,7 @@ describe("contrôle de ventilation par taux (P59)", () => {
     mutate((s) => { s.entries.push(vente("fa-avril", 5_000_000, 18, `${YEAR}-04-10`)); });
     await sleep();
     generateTvaDeclaration(cid(), { year: YEAR, month: MOIS });
-    await sleep(150);
+    await sleep();
 
     const v = controle().checks.find((c) => c.id === "tva-ventilation")!;
     expect(v.status).toBe("ok");

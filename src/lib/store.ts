@@ -189,6 +189,19 @@ export function mutate(fn: (s: DBState) => void): void {
 }
 
 /**
+ * P190 — attendre la file de mutations, au lieu de parier sur un délai.
+ *
+ * Les tests (et un écran qui doit mesurer après coup) faisaient
+ * `await new Promise((r) => setTimeout(r, 150))` : un pari. Mesuré en CI, la P189
+ * a fait échouer `verify` sur un runner plus lent, puis est passée à la relance —
+ * un test qui échoue au hasard n'apprend rien. Ici on attend **la file** : tout
+ * ce qui était en attente au moment de l'appel est appliqué au retour.
+ */
+export function attendreMutations(): Promise<void> {
+  return chain.then(() => undefined);
+}
+
+/**
  * m13 — Détection de conflit multi-onglets.
  * Un second onglet qui écrit prévient les autres : l'état est rechargé et les
  * vues se mettent à jour (au lieu du « dernier écrivain gagne » silencieux).

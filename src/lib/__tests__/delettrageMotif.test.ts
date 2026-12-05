@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { letterLines, unletterLines } from "../actions";
 import { datesDeLettrageParLigne, refsTrace, resumerDelettrage, texteSansRefs } from "../lettrageTrace";
 
-const sleep = () => new Promise((r) => setTimeout(r, 150));
+const sleep = () => attendreMutations();
 const lire = (p: string) => readFileSync(p, "utf8");
 
 /** Une ligne validée d'une période ouverte, seule sur sa ligne. */

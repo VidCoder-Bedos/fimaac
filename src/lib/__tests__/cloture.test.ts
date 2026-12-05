@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import {
   addEntry,
   autoLetter,
@@ -21,7 +21,7 @@ import {
 } from "../actions";
 import { verrouEcriture } from "../periods";
 
-const sleep = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 /** Prépare la démo et rend la société, une écriture validée de janvier et janvier. */
 function dossier() {

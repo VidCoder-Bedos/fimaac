@@ -11,9 +11,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { politiqueTiersDe, libelleOrigine } from "../politiqueTiers";
 import { addEntry, setEntryStatus, setExigerTiers, setExigerTiersCabinet } from "../actions";
-import { getDB, mutate, resetDB } from "../store";
+import { getDB, mutate, resetDB, attendreMutations } from "../store";
 
-const vider = () => new Promise((r) => setTimeout(r, 0));
+const vider = () => attendreMutations();
 const lire = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
 function pieceMuette() {

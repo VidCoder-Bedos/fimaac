@@ -8,12 +8,12 @@
  */
 import { describe, expect, it } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import { addEntry, closeFiscalYear, closePeriod, reopenFiscalYear, reopenPeriod } from "../actions";
 import { controlerClotureExercice } from "../clotureExercice";
 import { resolveAccountingDate } from "../periods";
 
-const sleep = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 
 function dossier() {
   resetDB();
@@ -29,7 +29,7 @@ function dossier() {
 async function toutClore(periods: { id: string }[]) {
   for (const p of periods) {
     expect(closePeriod(p.id).ok).toBe(true);
-    await sleep(60);
+    await sleep();
   }
 }
 

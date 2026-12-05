@@ -9,10 +9,10 @@
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import { generateTvaDeclaration, setCompanyTvaPeriodicite } from "../actions";
 
-const sleep = (ms = 80) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 const cid = () => getDB().companies[0].id;
 const YEAR = new Date().getFullYear();
 const lastTva = () => getDB().taxDeclarations.filter((d) => d.taxCode === "TVA").at(-1)!;
@@ -36,7 +36,7 @@ async function achatExceptionnel(mois: number) {
       ],
     } as never);
   });
-  await sleep(80);
+  await sleep();
 }
 
 describe("déclaration TVA trimestrielle — le détail des trois mois (P54)", () => {

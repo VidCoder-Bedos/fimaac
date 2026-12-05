@@ -11,6 +11,17 @@
 import { describe, expect, it } from "vitest";
 import { analyserExports } from "../../../scripts/dead-exports.mjs";
 
+const REGLES_NOMMEES: Record<string, string> = {
+  "src/lib/contrast.ts:PALETTE": "les teintes du produit, mesurées par les tests de contraste",
+  "src/lib/contrast.ts:NON_TEXT_MIN": "le seuil WCAG 1.4.11, nommé une seule fois",
+  "src/lib/contrast.ts:wcagLevel": "la règle AA/AAA sur un rapport de contraste",
+  "src/lib/contrast.ts:bestTextRatio": "« même la meilleure encre échoue-t-elle ? » — posée sur les couleurs venues des données",
+  "src/lib/engine/index.ts:runEngine": "oracle de contre-vérification, interdit hors `__tests__` (engineOracle.test.ts)",
+  "src/lib/pays.ts:paysInfo": "la fiche pays du catalogue (libellé, zone), donnée de référence",
+  "src/lib/toast.ts:resetToasts": "remise à zéro d'un magasin de module : le seul moyen de tester un état global",
+  "src/lib/store.ts:attendreMutations": "la file de mutations rendue attendable : le seul moyen d'observer un état après coup sans parier sur un délai (P190)",
+};
+
 describe("P83 — aucun export mort", () => {
   const analyse = analyserExports(process.cwd());
   const nonVivants = analyse.resultat;
@@ -59,7 +70,11 @@ describe("P87 — aucun export inutile", () => {
     // supprimé les doublons et branché ce qui manquait à l'écran. Le plafond
     // force la question à se reposer si un nouvel export n'est plus utilisé
     // que par son test.
-    expect(analyse.compte.tests).toBeLessThanOrEqual(105);
+    // P190 — le plafond n'est plus un nombre posé à la main : il vaut le fond
+    // (98 constats) **plus les règles nommées**. Ajouter une règle justifiée
+    // est donc le seul chemin pour dépasser 105 ; un export muet de plus, lui,
+    // fait toujours échouer.
+    expect(analyse.compte.tests).toBeLessThanOrEqual(98 + Object.keys(REGLES_NOMMEES).length);
   });
 
   it("le dépôt n'a pas été vidé de ses exports pour autant", () => {
@@ -88,15 +103,6 @@ describe("P87 — aucun export inutile", () => {
 describe("P91 — aucun export ne survit par son seul test", () => {
   const analyse = analyserExports(process.cwd());
 
-  const REGLES_NOMMEES: Record<string, string> = {
-    "src/lib/contrast.ts:PALETTE": "les teintes du produit, mesurées par les tests de contraste",
-    "src/lib/contrast.ts:NON_TEXT_MIN": "le seuil WCAG 1.4.11, nommé une seule fois",
-    "src/lib/contrast.ts:wcagLevel": "la règle AA/AAA sur un rapport de contraste",
-    "src/lib/contrast.ts:bestTextRatio": "« même la meilleure encre échoue-t-elle ? » — posée sur les couleurs venues des données",
-    "src/lib/engine/index.ts:runEngine": "oracle de contre-vérification, interdit hors `__tests__` (engineOracle.test.ts)",
-    "src/lib/pays.ts:paysInfo": "la fiche pays du catalogue (libellé, zone), donnée de référence",
-    "src/lib/toast.ts:resetToasts": "remise à zéro d'un magasin de module : le seul moyen de tester un état global",
-  };
 
   it("les exports sans usage applicatif ni usage interne sont exactement les règles nommées", () => {
     const orphelins = analyse.resultat

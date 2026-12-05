@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import {
   addFixedAsset, addMission, addRequestAttachment, addRequestMessage, addStockItem, addTask,
   adjustStock, deletePermanentDoc, addPermanentDoc, resolveCompliance, setDeadlineStatus,
@@ -11,7 +11,7 @@ import {
 } from "../actions";
 import { verifyAuditChain } from "../auditChain";
 
-const flush = () => new Promise((r) => setTimeout(r, 150));
+const flush = () => attendreMutations();
 
 /**
  * Le mot est reconstruit à l'exécution : `audit:dead` lit les exports **dans le

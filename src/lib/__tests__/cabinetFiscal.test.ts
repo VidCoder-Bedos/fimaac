@@ -7,11 +7,11 @@
  */
 import { describe, expect, it, beforeEach } from "vitest";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB, mutate } from "../store";
+import { getDB, resetDB, mutate, attendreMutations } from "../store";
 import { fiscalChecksPourDossier, runCabinetFiscalChecks } from "../fiscalCoherence";
 import { generateTvaDeclaration, generateIsDeclaration } from "../actions";
 
-const sleep = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const sleep = () => attendreMutations();
 const YEAR = new Date().getFullYear();
 
 function dossierDe(companyIndex = 0) {
@@ -58,13 +58,13 @@ describe("fiscalChecksPourDossier — un dossier, une vérité", () => {
     const cid = getDB().companies[0].id;
     // La déclaration d'exemple du seed est retirée : elle porte sur le mois courant.
     mutate((s) => { s.taxDeclarations = s.taxDeclarations.filter((d) => d.taxCode !== "TVA"); });
-    await sleep(80);
+    await sleep();
     for (let m = 0; m < 12; m++) {
       generateTvaDeclaration(cid, { year: YEAR, month: m });
-      await sleep(40);
+      await sleep();
     }
     generateIsDeclaration(cid, String(YEAR));
-    await sleep(150);
+    await sleep();
 
     const summary = fiscalChecksPourDossier(dossierDe());
     const somme = summary.checks.find((c) => c.id === "tva-somme")!;
@@ -81,14 +81,14 @@ describe("fiscalChecksPourDossier — un dossier, une vérité", () => {
   it("détecte un doublon de période introduit par un changement de périodicité", async () => {
     const cid = getDB().companies[0].id;
     generateTvaDeclaration(cid, { year: YEAR, month: 0 });
-    await sleep(80);
+    await sleep();
     mutate((s) => {
       const c = s.companies.find((x) => x.id === cid)!;
       c.tvaPeriodicity = "trimestrielle";
     });
-    await sleep(80);
+    await sleep();
     generateTvaDeclaration(cid, { year: YEAR, quarter: 1 });
-    await sleep(80);
+    await sleep();
 
     const summary = fiscalChecksPourDossier(dossierDe());
     const doublon = summary.checks.find((c) => c.id === "tva-doublon")!;
@@ -123,7 +123,7 @@ describe("runCabinetFiscalChecks — plusieurs dossiers, un classement", () => {
         { id: "d2", companyId: "c-second", taxCode: "TVA", periodLabel: `T1 ${YEAR}`, base: 0, amount: 0, breakdown: [], status: "ready", dueDate: `${YEAR}-04-15`, createdAt: `${YEAR}-01-01T00:00:00Z` },
       );
     });
-    await sleep(150);
+    await sleep();
 
     const companies = getDB().companies;
     const list = runCabinetFiscalChecks(companies.map((_, i) => dossierDe(i)));

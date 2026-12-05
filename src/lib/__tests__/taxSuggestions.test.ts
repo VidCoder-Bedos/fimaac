@@ -11,7 +11,7 @@ import { suggestAdjustments, describeSuggestions, type TaxSuggestion } from "../
 import { NATURES_RETRAITEMENT } from "../naturesRetraitement";
 import { addTaxAdjustment } from "../actions";
 import { seedDatabase } from "../seed";
-import { getDB, resetDB } from "../store";
+import { getDB, resetDB, attendreMutations } from "../store";
 import type { TaxAdjustment } from "../types";
 
 const row = (code: string, label: string, debit: number, credit = 0.0) => ({ code, label, debit, credit });
@@ -91,7 +91,7 @@ describe("Propositions — reprise et traçabilité", () => {
       amount: suggestion.amount, reference: suggestion.reference, suggestionId: suggestion.id,
     });
     expect(res.ok).toBe(true);
-    await new Promise((r) => setTimeout(r, 150));
+    await attendreMutations();
 
     const after = getDB();
     const saved = after.taxAdjustments.find((a) => a.suggestionId === suggestion.id)!;
@@ -106,7 +106,7 @@ describe("Propositions — reprise et traçabilité", () => {
   it("la saisie libre reste possible et n'est pas marquée comme reprise", async () => {
     const companyId = getDB().companies[0].id;
     addTaxAdjustment(companyId, { exercise: "2026", type: "reintegration", label: "Charge non justifiée", amount: 75_000 });
-    await new Promise((r) => setTimeout(r, 150));
+    await attendreMutations();
     expect(getDB().taxAdjustments[0].suggestionId).toBeUndefined();
   });
 

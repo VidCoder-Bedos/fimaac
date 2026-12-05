@@ -14,6 +14,7 @@
 // ============================================================================
 import { REPORT_DEFICIT_ANNEES_DEFAUT } from "./fiscalite";
 import { SEUIL_TRIMESTRIEL_DEFAUT } from "./tvaPeriodicite";
+import type { TaxRuleRef } from "./types";
 
 /** Repli du seuil de CA au-delà duquel la trimestrialité TVA se re-vérifie. */
 export const SEUIL_TVA_DEFAUT = SEUIL_TRIMESTRIEL_DEFAUT;
@@ -74,4 +75,82 @@ export function phraseParametre(parametre: ParametreRegle, avant: number | null 
     return parametre === "reportDeficitAnnees" ? `${v} ans` : `${v} FCFA`;
   };
   return `${LIBELLES_PARAMETRE[parametre]} : ${dire(avant)} → ${dire(apres)}`;
+}
+
+/**
+ * P188 — le paramètre **en vigueur** à une date, et d'où il vient.
+ *
+ * La P178 a posé le paramètre sur la règle ; la P179 a permis plusieurs versions
+ * d'un même code. Il fallait donc une seule lecture : la version du code porteur
+ * **la plus récemment datée** qui porte le paramètre et dont la date d'effet est
+ * passée — ou le repli du code, nommé comme tel.
+ *
+ * Une version postérieure qui ne dit rien du paramètre ne l'efface pas : elle
+ * change autre chose (un taux), elle ne retire pas une valeur du registre.
+ */
+interface ParametreEnVigueur {
+  valeur: number;
+  origine: "registre" | "defaut";
+  /** La règle qui le porte, quand elle existe. */
+  regleId?: string;
+  dateEffet?: string;
+}
+
+export function parametreEnVigueur(
+  rules: TaxRuleRef[],
+  parametre: ParametreRegle,
+  dateMax: string,
+): ParametreEnVigueur {
+  const porte = PORTEURS[parametre];
+  const candidates = rules
+    .filter((r) => r.code === porte)
+    .filter((r) => !r.effectiveFrom || r.effectiveFrom <= dateMax)
+    .filter((r) => r[parametre] !== undefined)
+    .sort((a, b) => (a.effectiveFrom ?? "").localeCompare(b.effectiveFrom ?? ""));
+  const regle = candidates.at(-1);
+  if (!regle) return { valeur: defautDe(parametre), origine: "defaut" };
+  return {
+    valeur: regle[parametre]!,
+    origine: "registre",
+    regleId: regle.id,
+    dateEffet: regle.effectiveFrom,
+  };
+}
+
+function defautDe(parametre: ParametreRegle): number {
+  return parametre === "reportDeficitAnnees" ? REPORT_DEFICIT_DEFAUT : SEUIL_TVA_DEFAUT;
+}
+
+/** Les paramètres qu'un code du registre peut porter (« TVA », « IS »). */
+export function parametresDuCode(code: string): ParametreRegle[] {
+  return (Object.keys(PORTEURS) as ParametreRegle[]).filter((p) => PORTEURS[p] === code);
+}
+
+/** « seuil de trimestrialité : 40 000 000 FCFA (règle du 2026-01-01) ». */
+export function phraseParametreEnVigueur(parametre: ParametreRegle, p: ParametreEnVigueur): string {
+  const unite = parametre === "reportDeficitAnnees" ? " an" : " FCFA";
+  const pluriel = parametre === "reportDeficitAnnees" && p.valeur > 1 ? "s" : "";
+  const valeur = parametre === "reportDeficitAnnees"
+    ? `${p.valeur}${unite}${pluriel}`
+    : `${p.valeur}${unite}`;
+  const source = p.origine === "registre"
+    ? `règle du ${p.dateEffet ?? "registre"}`
+    : "valeur par défaut, à confirmer";
+  return `${LIBELLES_PARAMETRE[parametre]} : ${valeur} (${source})`;
+}
+
+/**
+ * Ce qu'une **version** porte elle-même, s'il y a lieu.
+ *
+ * Une version sans paramètre n'affiche rien : le registre ne doit pas laisser
+ * croire qu'elle porte un seuil qu'elle ignore.
+ */
+export function parametrePorte(regle: TaxRuleRef): string | null {
+  const morceaux: string[] = [];
+  if (regle.seuilTvaTrimestrielle !== undefined) morceaux.push(`seuil : ${regle.seuilTvaTrimestrielle} FCFA`);
+  if (regle.reportDeficitAnnees !== undefined) {
+    const n = regle.reportDeficitAnnees;
+    morceaux.push(`report : ${n} an${n > 1 ? "s" : ""}`);
+  }
+  return morceaux.length > 0 ? morceaux.join(" · ") : null;
 }

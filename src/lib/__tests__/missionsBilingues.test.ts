@@ -190,7 +190,8 @@ describe("P198 > le thermomètre ne remonte pas", () => {
      */
     // P199 — 2 603 : les étiquettes de statut quittent `ui.tsx` pour `libellesStatut.ts`.
     // P202 — 2 476 : `Operations.tsx` (quatre modules) passe au catalogue.
-    const PLAFOND = 2476;
+    // P203 — 2 380 : `Obligations.tsx` et les trois vides de `videObligations.ts`.
+    const PLAFOND = 2380;
     const compte = (rel: string) => {
       const src = lire(rel).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
       return [...src.matchAll(/[À-ÿ]/g)].length;

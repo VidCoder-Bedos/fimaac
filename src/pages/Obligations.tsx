@@ -19,20 +19,36 @@ import { sortRows, type SortState } from "../lib/tableSort";
 import { SortableTh } from "../components/SortableTh";
 import { useFiltreUrl, useOngletUrl } from "../lib/useOngletUrl";
 import { raisonVideObligations } from "../lib/videObligations";
+import { t, texteur, type Cle, type Langue } from "../lib/i18n";
 
-const STATUS_META: Record<string, { tone: BadgeTone; label: string; icon: React.ReactNode }> = {
-  a_venir: { tone: "slate", label: "À venir", icon: <Clock size={12} /> },
-  a_preparer: { tone: "sky", label: "À préparer", icon: <FileText size={12} /> },
-  en_attente: { tone: "amber", label: "En attente de pièces", icon: <Clock size={12} /> },
-  en_preparation: { tone: "violet", label: "En préparation", icon: <FileText size={12} /> },
-  a_valider: { tone: "indigo", label: "À valider", icon: <CheckCircle2 size={12} /> },
-  a_deposer: { tone: "amber", label: "À déposer", icon: <Receipt size={12} /> },
-  depose: { tone: "sky", label: "Déposée", icon: <CheckCircle2 size={12} /> },
-  a_payer: { tone: "rose", label: "À payer", icon: <Receipt size={12} /> },
-  paye: { tone: "emerald", label: "Payée", icon: <CheckCircle2 size={12} /> },
-  en_retard: { tone: "rose", label: "En retard", icon: <AlertTriangle size={12} /> },
-  corrige: { tone: "violet", label: "Corrigée", icon: <CheckCircle2 size={12} /> },
-  archive: { tone: "slate", label: "Archivée", icon: <CheckCircle2 size={12} /> },
+const STATUS_META: Record<string, { tone: BadgeTone; cle: Cle; icon: React.ReactNode }> = {
+  a_venir: { tone: "slate", cle: "obligations.statut.a_venir", icon: <Clock size={12} /> },
+  a_preparer: { tone: "sky", cle: "obligations.statut.a_preparer", icon: <FileText size={12} /> },
+  en_attente: { tone: "amber", cle: "obligations.statut.en_attente", icon: <Clock size={12} /> },
+  en_preparation: { tone: "violet", cle: "obligations.statut.en_preparation", icon: <FileText size={12} /> },
+  a_valider: { tone: "indigo", cle: "obligations.statut.a_valider", icon: <CheckCircle2 size={12} /> },
+  a_deposer: { tone: "amber", cle: "obligations.statut.a_deposer", icon: <Receipt size={12} /> },
+  depose: { tone: "sky", cle: "obligations.statut.depose", icon: <CheckCircle2 size={12} /> },
+  a_payer: { tone: "rose", cle: "obligations.statut.a_payer", icon: <Receipt size={12} /> },
+  paye: { tone: "emerald", cle: "obligations.statut.paye", icon: <CheckCircle2 size={12} /> },
+  en_retard: { tone: "rose", cle: "obligations.statut.en_retard", icon: <AlertTriangle size={12} /> },
+  corrige: { tone: "violet", cle: "obligations.statut.corrige", icon: <CheckCircle2 size={12} /> },
+  archive: { tone: "slate", cle: "obligations.statut.archive", icon: <CheckCircle2 size={12} /> },
+};
+
+/**
+ * P203 — la catégorie d'une obligation est sa **source**, pas un mot.
+ *
+ * Elle sert de valeur de filtre dans l'URL (`?categorie=fiscal`) : la traduire
+ * casserait un lien partagé au changement de langue. Le mot s'affiche par cette
+ * table, et un code inconnu s'affiche tel quel (P199).
+ */
+const CATEGORIE: Record<string, Cle> = {
+  fiscal: "obligations.cat.fiscal",
+  document: "obligations.cat.document",
+  declaration: "obligations.cat.declaration",
+  payment: "obligations.cat.payment",
+  task: "obligations.cat.task",
 };
 
 interface UnifiedObligation {
@@ -55,14 +71,14 @@ interface UnifiedObligation {
  * donc avant une échéance à 3 jours, ce que le libellé affiché (« 12j de
  * retard ») ne permettrait pas de comparer.
  */
-function obligationSortValue(o: UnifiedObligation, key: string): unknown {
+function obligationSortValue(o: UnifiedObligation, key: string, langue: Langue): unknown {
   switch (key) {
     case "client": return o.companyName;
     case "label": return o.label;
     case "due": return o.dueDate;
     case "days": return daysUntil(o.dueDate);
     case "amount": return o.amount;
-    case "status": return (STATUS_META[o.status] || STATUS_META.a_venir).label;
+    case "status": return t((STATUS_META[o.status] || STATUS_META.a_venir).cle, langue);
     default: return "";
   }
 }
@@ -87,6 +103,8 @@ const ONGLETS_DEFAUT = "matrix";
 
 export default function Obligations() {
   const db = useDB();
+  const langue = db.preferences.langue;
+  const tr = texteur(langue);
   const { user } = useAuth();
   const { id: scopeCompanyId } = useCompanyScope();
   const [tab, choisirOnglet] = useOngletUrl(ONGLETS, ONGLETS_DEFAUT);
@@ -109,7 +127,7 @@ export default function Obligations() {
       if (scopeCompanyId && d.companyId !== scopeCompanyId) continue;
       out.push({
         id: d.id, source: "fiscal", companyId: d.companyId, companyName: companyMap.get(d.companyId) || "—",
-        category: "Fiscal", label: d.label, dueDate: d.dueDate, status: normalizeStatus(d.status),
+        category: "fiscal", label: d.label, dueDate: d.dueDate, status: normalizeStatus(d.status),
         assigneeId: d.assigneeId,
       });
     }
@@ -119,7 +137,7 @@ export default function Obligations() {
       if (scopeCompanyId && r.companyId !== scopeCompanyId) continue;
       out.push({
         id: r.id, source: "document", companyId: r.companyId, companyName: companyMap.get(r.companyId) || "—",
-        category: "Documentaire", label: `${r.docType} (${r.periodLabel})`, dueDate: r.dueDate,
+        category: "document", label: `${r.docType} (${r.periodLabel})`, dueDate: r.dueDate,
         status: r.status === "received" ? "paye" : r.status === "overdue" ? "en_retard" : "en_attente",
         periodLabel: r.periodLabel,
       });
@@ -130,7 +148,7 @@ export default function Obligations() {
       if (scopeCompanyId && d.companyId !== scopeCompanyId) continue;
       out.push({
         id: d.id, source: "declaration", companyId: d.companyId, companyName: companyMap.get(d.companyId) || "—",
-        category: "Déclaration", label: `${d.taxCode} — ${d.periodLabel}`, dueDate: d.dueDate,
+        category: "declaration", label: `${d.taxCode} — ${d.periodLabel}`, dueDate: d.dueDate,
         status: normalizeStatus(d.status), amount: d.amount, periodLabel: d.periodLabel,
       });
     }
@@ -140,7 +158,7 @@ export default function Obligations() {
       if (scopeCompanyId && p.companyId !== scopeCompanyId) continue;
       out.push({
         id: p.id, source: "payment", companyId: p.companyId, companyName: companyMap.get(p.companyId) || "—",
-        category: "Paiement fiscal", label: p.label, dueDate: p.dueDate,
+        category: "payment", label: p.label, dueDate: p.dueDate,
         status: p.status === "paid" ? "paye" : "a_payer", amount: p.amount,
       });
     }
@@ -150,8 +168,8 @@ export default function Obligations() {
       if (!companyMap.has(t.companyId || "")) continue;
       if (scopeCompanyId && t.companyId !== scopeCompanyId) continue;
       out.push({
-        id: t.id, source: "task", companyId: t.companyId || "", companyName: t.companyId ? companyMap.get(t.companyId) || "—" : "Cabinet",
-        category: "Tâche", label: t.title, dueDate: t.dueDate, status: t.status === "in_progress" ? "en_preparation" : "a_preparer",
+        id: t.id, source: "task", companyId: t.companyId || "", companyName: t.companyId ? companyMap.get(t.companyId) || "—" : tr("obligations.cabinet"),
+        category: "task", label: t.title, dueDate: t.dueDate, status: t.status === "in_progress" ? "en_preparation" : "a_preparer",
         assigneeId: t.assigneeId,
       });
     }
@@ -183,10 +201,10 @@ export default function Obligations() {
    */
   const videObligations = useMemo(
     () => raisonVideObligations(allObligations.length, filtered.length, { categorie: filterCat, etat: filterStatus }, {
-      categorie: filterCat === "all" ? "toutes" : filterCat,
-      etat: filterStatus === "all" ? "tous" : (STATUS_META[filterStatus]?.label || filterStatus),
-    }),
-    [allObligations.length, filtered.length, filterCat, filterStatus],
+      categorie: filterCat === "all" ? tr("obligations.toutesCategories") : (CATEGORIE[filterCat] ? tr(CATEGORIE[filterCat]) : filterCat),
+      etat: filterStatus === "all" ? tr("obligations.tousStatuts") : tr(STATUS_META[filterStatus]?.cle ?? "obligations.statut.a_venir"),
+    }, langue),
+    [allObligations.length, filtered.length, filterCat, filterStatus, langue, tr],
   );
 
   // Statistiques
@@ -265,7 +283,7 @@ export default function Obligations() {
       const key = i.dueDate.slice(0, 7);
       let bucket = byMonth.find((b) => b.key === key);
       if (!bucket) {
-        bucket = { key, items: [], label: new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}-01T00:00:00Z`)) };
+        bucket = { key, items: [], label: new Intl.DateTimeFormat(db.preferences.langue === "en" ? "en-GB" : "fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}-01T00:00:00Z`)) };
         byMonth.push(bucket);
       }
       bucket.items.push(i);
@@ -276,36 +294,36 @@ export default function Obligations() {
   return (
     <Page>
       <div className="mb-5">
-        <h2 className="text-xl font-black tracking-tight text-slate-900">Centre des Obligations</h2>
-        <p className="text-sm text-slate-500">Vue unifiée fiscal · social · documentaire · tâches — toutes les obligations de votre portefeuille</p>
+        <h2 className="text-xl font-black tracking-tight text-slate-900">{tr("obligations.titre")}</h2>
+        <p className="text-sm text-slate-500">{tr("obligations.sousTitre")}</p>
       </div>
       {/* Stats */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <StatCard title="Total" value={String(stats.total)} icon={<CalendarClock size={18} />} tone="indigo" />
-        <StatCard title="🔴 En retard" value={String(stats.enRetard)} icon={<AlertTriangle size={18} />} tone="rose" />
-        <StatCard title="🟠 Urgent (≤ 7j)" value={String(stats.urgent)} icon={<Clock size={18} />} tone="amber" />
-        <StatCard title="🔵 À faire" value={String(stats.aFaire)} icon={<FileText size={18} />} tone="sky" />
-        <StatCard title="🟢 Terminées" value={String(stats.terminees)} icon={<CheckCircle2 size={18} />} tone="emerald" />
+        <StatCard title={tr("obligations.total")} value={String(stats.total)} icon={<CalendarClock size={18} />} tone="indigo" />
+        <StatCard title={tr("obligations.enRetard")} value={String(stats.enRetard)} icon={<AlertTriangle size={18} />} tone="rose" />
+        <StatCard title={tr("obligations.urgent")} value={String(stats.urgent)} icon={<Clock size={18} />} tone="amber" />
+        <StatCard title={tr("obligations.aFaire")} value={String(stats.aFaire)} icon={<FileText size={18} />} tone="sky" />
+        <StatCard title={tr("obligations.terminees")} value={String(stats.terminees)} icon={<CheckCircle2 size={18} />} tone="emerald" />
       </div>
       <div className="mb-6">
         <Tabs active={tab} onChange={choisirOnglet} tabs={[
-          { id: "matrix", label: "Matrice des obligations", icon: <LayoutGrid size={15} /> },
-          { id: "calendar", label: "Calendrier", icon: <CalendarDays size={15} /> },
-          { id: "legal", label: "Calendrier légal", icon: <CalendarClock size={15} /> },
+          { id: "matrix", label: tr("obligations.onglet.matrice"), icon: <LayoutGrid size={15} /> },
+          { id: "calendar", label: tr("obligations.onglet.calendrier"), icon: <CalendarDays size={15} /> },
+          { id: "legal", label: tr("obligations.onglet.legal"), icon: <CalendarClock size={15} /> },
         ]} />
       </div>
       {/* Filtres */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Filter size={15} className="text-slate-500" />
-        <Select aria-label="Filtrer par catégorie" value={filterCat} onChange={(e) => setFilterCat(e.target.value)} className="h-9 w-48">
-          <option value="all">Toutes catégories</option>
-          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+        <Select aria-label={tr("obligations.filtrerCategorie")} value={filterCat} onChange={(e) => setFilterCat(e.target.value)} className="h-9 w-48">
+          <option value="all">{tr("obligations.toutesCategories")}</option>
+          {categories.map((c) => <option key={c} value={c}>{CATEGORIE[c] ? tr(CATEGORIE[c]) : c}</option>)}
         </Select>
-        <Select aria-label="Filtrer par statut" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 w-48">
-          <option value="all">Tous statuts</option>
-          {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+        <Select aria-label={tr("obligations.filtrerStatut")} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-9 w-48">
+          <option value="all">{tr("obligations.tousStatuts")}</option>
+          {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{tr(v.cle)}</option>)}
         </Select>
-        <span className="text-xs text-slate-500">{filtered.length} obligation(s)</span>
+        <span className="text-xs text-slate-500">{tr("obligations.compte", { n: filtered.length })}</span>
       </div>
       {tab === "matrix" && (
         <div className="space-y-6">
@@ -314,33 +332,33 @@ export default function Obligations() {
             // cache tout (il se nomme, et un bouton le retire), ou tout terminé.
             <EmptyState
               icon={videObligations?.reinitialiser ? <Filter /> : <CheckCircle2 />}
-              title={videObligations?.titre || "Aucune obligation"}
+              title={videObligations?.titre || tr("obligations.aucune")}
               description={videObligations?.description}
               action={videObligations?.reinitialiser
-                ? <Button size="sm" variant="outline" onClick={() => { setFilterCat("all"); setFilterStatus("all"); }}>Retirer les filtres</Button>
+                ? <Button size="sm" variant="outline" onClick={() => { setFilterCat("all"); setFilterStatus("all"); }}>{tr("obligations.retirerFiltres")}</Button>
                 : undefined}
             />
           ) : (
             Object.entries(byCategory).map(([cat, items]) => (
               <Card key={cat} className="overflow-hidden p-0">
                 <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-5 py-3">
-                  <h3 className="font-bold text-slate-800">{cat}</h3>
+                  <h3 className="font-bold text-slate-800">{CATEGORIE[cat] ? tr(CATEGORIE[cat]) : cat}</h3>
                   <Badge tone="slate">{items.length}</Badge>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm" aria-label="Obligations par catégorie">
+                  <table className="w-full text-sm" aria-label={tr("obligations.tableParCategorie")}>
                     <thead>
                       <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
-                        <SortableTh label="Client" sortKey="client" state={sort} onToggle={setSort} />
-                        <SortableTh label="Obligation" sortKey="label" state={sort} onToggle={setSort} />
-                        <SortableTh label="Échéance" sortKey="due" state={sort} onToggle={setSort} align="right" />
-                        <SortableTh label="J restants" sortKey="days" state={sort} onToggle={setSort} align="right" />
-                        <SortableTh label="Montant" sortKey="amount" state={sort} onToggle={setSort} align="right" />
-                        <SortableTh label="Statut" sortKey="status" state={sort} onToggle={setSort} align="right" />
+                        <SortableTh label={tr("obligations.client")} sortKey="client" state={sort} onToggle={setSort} />
+                        <SortableTh label={tr("obligations.obligation")} sortKey="label" state={sort} onToggle={setSort} />
+                        <SortableTh label={tr("obligations.echeance")} sortKey="due" state={sort} onToggle={setSort} align="right" />
+                        <SortableTh label={tr("obligations.jRestants")} sortKey="days" state={sort} onToggle={setSort} align="right" />
+                        <SortableTh label={tr("obligations.montant")} sortKey="amount" state={sort} onToggle={setSort} align="right" />
+                        <SortableTh label={tr("obligations.statut")} sortKey="status" state={sort} onToggle={setSort} align="right" />
                       </tr>
                     </thead>
                     <tbody>
-                      {sortRows(items, sort, obligationSortValue).map((o) => {
+                      {sortRows(items, sort, (o, key) => obligationSortValue(o, key, langue)).map((o) => {
                         const days = daysUntil(o.dueDate);
                         const isLate = days < 0 && o.status !== "paye" && o.status !== "depose";
                         const meta = STATUS_META[o.status] || STATUS_META.a_venir;
@@ -351,12 +369,12 @@ export default function Obligations() {
                             <td className="px-4 py-2.5 text-right text-slate-500">{formatDate(o.dueDate)}</td>
                             <td className="px-4 py-2.5 text-center">
                               <span className={`text-xs font-bold tabular-nums ${isLate ? "text-rose-700" : days <= 7 ? "text-amber-700" : "text-slate-500"}`}>
-                                {isLate ? `${Math.abs(days)}j de retard` : days === 0 ? "Aujourd'hui" : `${days}j`}
+                                {isLate ? tr("obligations.joursRetard", { n: Math.abs(days) }) : days === 0 ? tr("obligations.aujourdhui") : tr("obligations.jours", { n: days })}
                               </span>
                             </td>
                             <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{o.amount ? fcfa(o.amount) : "—"}</td>
                             <td className="px-4 py-2.5 text-center">
-                              <Badge tone={meta.tone}>{meta.icon} {meta.label}</Badge>
+                              <Badge tone={meta.tone}>{meta.icon} {tr(meta.cle)}</Badge>
                             </td>
                           </tr>
                         );
@@ -372,14 +390,14 @@ export default function Obligations() {
       {tab === "calendar" && (
         <Card className="p-5">
           <div className="mb-4 flex items-center justify-between">
-            <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))} aria-label="Mois précédent" className="rounded-lg p-2 hover:bg-slate-100"><ChevronLeft size={18} /></button>
+            <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))} aria-label={tr("obligations.moisPrecedent")} className="rounded-lg p-2 hover:bg-slate-100"><ChevronLeft size={18} /></button>
             <h3 className="font-display text-lg font-bold text-slate-900">
-              {new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(calMonth)}
+              {new Intl.DateTimeFormat(langue === "en" ? "en-GB" : "fr-FR", { month: "long", year: "numeric" }).format(calMonth)}
             </h3>
-            <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))} aria-label="Mois suivant" className="rounded-lg p-2 hover:bg-slate-100"><ChevronRight size={18} /></button>
+            <button onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))} aria-label={tr("obligations.moisSuivant")} className="rounded-lg p-2 hover:bg-slate-100"><ChevronRight size={18} /></button>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-slate-500">
-            {["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((d) => <div key={d} className="py-1">{d}</div>)}
+            {tr("obligations.joursSemaine").split(",").map((d) => <div key={d} className="py-1">{d}</div>)}
           </div>
           <div className="mt-1 grid grid-cols-7 gap-1">
             {calendarDays.map((day, i) => {
@@ -405,7 +423,7 @@ export default function Obligations() {
                         </div>
                       );
                     })}
-                    {day.obligations.length > 3 && <p className="text-[9px] text-slate-500">+{day.obligations.length - 3} autres</p>}
+                    {day.obligations.length > 3 && <p className="text-[9px] text-slate-500">+{tr("obligations.autres", { n: day.obligations.length - 3 })}</p>}
                   </div>
                 </motion.div>
               );
@@ -413,34 +431,34 @@ export default function Obligations() {
           </div>
           {/* Légende */}
           <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-slate-500">
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-rose-700" /> En retard</span>
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-700" /> ≤ 3 jours</span>
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-sky-700" /> ≤ 7 jours</span>
-            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-slate-600" /> Plus tard</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-rose-700" /> {tr("obligations.legende.retard")}</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-700" /> {tr("obligations.legende.troisJours")}</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-sky-700" /> {tr("obligations.legende.septJours")}</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-slate-600" /> {tr("obligations.legende.plusTard")}</span>
           </div>
         </Card>
       )}
       {tab === "legal" && (
         <Card className="mb-6 p-5">
           <SectionHeading
-            title="Jours fériés exceptionnels et prorogations"
-            subtitle="Fêtes musulmanes (Aïd el-Fitr, Aïd el-Adha) et prorogations décidées par l'administration : aucune date n'est calculée, elles sont saisies"
-            action={<Badge tone={db.holidays.length ? "emerald" : "slate"}>{db.holidays.length} déclaré(s)</Badge>}
+            title={tr("obligations.feries.titre")}
+            subtitle={tr("obligations.feries.sousTitre")}
+            action={<Badge tone={db.holidays.length ? "emerald" : "slate"}>{tr("obligations.feries.declares", { n: db.holidays.length })}</Badge>}
           />
           <div className="grid items-end gap-3 sm:grid-cols-[160px_1fr_1fr_auto]">
-            <Field label="Date" required><Input type="date" value={holidayForm.date} onChange={(e) => setHolidayForm({ ...holidayForm, date: e.target.value })} /></Field>
-            <Field label="Libellé" required><Input placeholder="Aïd el-Fitr" value={holidayForm.label} onChange={(e) => setHolidayForm({ ...holidayForm, label: e.target.value })} /></Field>
-            <Field label="Référence" hint="Communiqué OTR, arrêté…"><Input placeholder="Communiqué n°…" value={holidayForm.reference} onChange={(e) => setHolidayForm({ ...holidayForm, reference: e.target.value })} /></Field>
+            <Field label={tr("obligations.date")} required><Input type="date" value={holidayForm.date} onChange={(e) => setHolidayForm({ ...holidayForm, date: e.target.value })} /></Field>
+            <Field label={tr("obligations.libelle")} required><Input placeholder="Aïd el-Fitr" value={holidayForm.label} onChange={(e) => setHolidayForm({ ...holidayForm, label: e.target.value })} /></Field>
+            <Field label={tr("obligations.reference")} hint={tr("obligations.referenceHint")}><Input placeholder={tr("obligations.placeholderReference")} value={holidayForm.reference} onChange={(e) => setHolidayForm({ ...holidayForm, reference: e.target.value })} /></Field>
             <Button
               onClick={() => {
                 const r = addHoliday(holidayForm.date, holidayForm.label, holidayForm.reference);
                 if (!r.ok) { toast(r.error); return; }
-                toast("Jour férié déclaré : les échéances de ce jour sont reportées.", "Le motif du report est affiché sur chaque obligation concernée.", "success");
+                toast(tr("obligations.toast.ferieAjoute"), tr("obligations.toast.ferieAjouteDetail"), "success");
                 setHolidayForm({ date: "", label: "", reference: "" });
               }}
               disabled={!holidayForm.date || !holidayForm.label}
             >
-              <Plus size={15} /> Déclarer
+              <Plus size={15} /> {tr("obligations.declarer")}
             </Button>
           </div>
           {db.holidays.length > 0 ? (
@@ -452,9 +470,9 @@ export default function Obligations() {
                     {h.reference && <p className="text-xs text-slate-500">{h.reference}</p>}
                   </div>
                   <button
-                    onClick={() => { removeHoliday(h.id); toast("Jour férié retiré : les échéances reprennent leur date légale.", undefined, "info"); }}
+                    onClick={() => { removeHoliday(h.id); toast(tr("obligations.toast.ferieRetire"), undefined, "info"); }}
                     className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
-                    aria-label={`Retirer le jour férié ${h.label}`}
+                    aria-label={tr("obligations.retirerFerie", { nom: h.label })}
                   >
                     <Trash2 size={15} />
                   </button>
@@ -463,7 +481,7 @@ export default function Obligations() {
             </div>
           ) : (
             <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
-              Aucun jour férié exceptionnel déclaré. Les échéances suivent le calendrier légal (jours fixes, Pâques, Ascension, Pentecôte).
+              {tr("obligations.aucunFerie")}
             </p>
           )}
         </Card>
@@ -471,27 +489,26 @@ export default function Obligations() {
       {tab === "legal" && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatCard title={`Échéances (${horizon} mois)`} value={String(legalCalendar.summary.total)} icon={<CalendarClock size={18} />} tone="indigo" />
-            <StatCard title="En retard" value={String(legalCalendar.summary.overdue)} icon={<AlertTriangle size={18} />} tone="rose" />
-            <StatCard title="Sous 30 jours" value={String(legalCalendar.summary.next30)} icon={<Clock size={18} />} tone="amber" />
-            <StatCard title="Reportées (jour non ouvré)" value={String(legalCalendar.summary.prorogated)} icon={<CalendarDays size={18} />} tone="sky" />
+            <StatCard title={tr("obligations.echeancesMois", { n: horizon })} value={String(legalCalendar.summary.total)} icon={<CalendarClock size={18} />} tone="indigo" />
+            <StatCard title={tr("obligations.statut.en_retard")} value={String(legalCalendar.summary.overdue)} icon={<AlertTriangle size={18} />} tone="rose" />
+            <StatCard title={tr("obligations.sous30Jours")} value={String(legalCalendar.summary.next30)} icon={<Clock size={18} />} tone="amber" />
+            <StatCard title={tr("obligations.reportees")} value={String(legalCalendar.summary.prorogated)} icon={<CalendarDays size={18} />} tone="sky" />
           </div>
           <Card className="p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="font-bold text-slate-800">Calendrier légal des obligations</h3>
+                <h3 className="font-bold text-slate-800">{tr("obligations.calendrierLegalTitre")}</h3>
                 <p className="text-xs text-slate-500">
-                  Catalogue Togo 2026 · échéances au 15 du mois suivant, trimestres au 15 du mois suivant le trimestre, annuelles au 31 mars ·
-                  report automatique au jour ouvré suivant (week-ends et jours fériés togolais)
+                  {tr("obligations.calendrierLegalDetail")}
                 </p>
               </div>
-              <Select aria-label="Horizon des échéances" value={String(horizon)} onChange={(e) => setHorizon(Number(e.target.value))} className="h-9 w-40">
-                <option value="12">12 prochains mois</option>
-                <option value="24">24 prochains mois</option>
+              <Select aria-label={tr("obligations.horizon")} value={String(horizon)} onChange={(e) => setHorizon(Number(e.target.value))} className="h-9 w-40">
+                <option value="12">{tr("obligations.douzeMois")}</option>
+                <option value="24">{tr("obligations.vingtQuatreMois")}</option>
               </Select>
             </div>
             {legalCalendar.instances.length === 0 ? (
-              <EmptyState icon={<CalendarClock />} title="Aucune échéance" description="Sélectionnez une ou plusieurs entreprises." />
+              <EmptyState icon={<CalendarClock />} title={tr("obligations.aucuneEcheance")} description={tr("obligations.selectionnerEntreprises")} />
             ) : (
               <div className="space-y-5">
                 {legalCalendar.byMonth.map((bucket) => (
@@ -501,16 +518,16 @@ export default function Obligations() {
                       <Badge tone="slate">{bucket.items.length}</Badge>
                     </div>
                     <div className="overflow-x-auto">
-                      <table className="w-full text-sm" aria-label="Échéances des obligations">
+                      <table className="w-full text-sm" aria-label={tr("obligations.tableEcheances")}>
                         <thead>
                           <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
-                            <th scope="col" className="px-3 py-2">Entreprise</th>
-                            <th scope="col" className="px-3 py-2">Obligation</th>
-                            <th scope="col" className="px-3 py-2">Organisme</th>
-                            <th scope="col" className="px-3 py-2">Période</th>
-                            <th scope="col" className="px-3 py-2 text-right">Échéance</th>
-                            <th scope="col" className="px-3 py-2">Report</th>
-                            <th scope="col" className="px-3 py-2 text-center">Statut</th>
+                            <th scope="col" className="px-3 py-2">{tr("obligations.entreprise")}</th>
+                            <th scope="col" className="px-3 py-2">{tr("obligations.obligation")}</th>
+                            <th scope="col" className="px-3 py-2">{tr("obligations.organisme")}</th>
+                            <th scope="col" className="px-3 py-2">{tr("obligations.periode")}</th>
+                            <th scope="col" className="px-3 py-2 text-right">{tr("obligations.echeance")}</th>
+                            <th scope="col" className="px-3 py-2">{tr("obligations.report")}</th>
+                            <th scope="col" className="px-3 py-2 text-center">{tr("obligations.statut")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -521,9 +538,9 @@ export default function Obligations() {
                               <td className="px-3 py-2.5"><Badge tone="slate">{i.organism}</Badge></td>
                               <td className="px-3 py-2.5 capitalize text-slate-500">{i.periodLabel}</td>
                               <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{formatDate(i.dueDate)}</td>
-                              <td className="px-3 py-2.5 text-xs text-slate-500">{i.prorogatedFrom ? `${formatDate(i.prorogatedFrom)} → reporté` : "—"}</td>
+                              <td className="px-3 py-2.5 text-xs text-slate-500">{i.prorogatedFrom ? tr("obligations.reportLe", { date: formatDate(i.prorogatedFrom) }) : "—"}</td>
                               <td className="px-3 py-2.5 text-center">
-                                <Badge tone={i.status === "en_retard" ? "rose" : "sky"}>{i.status === "en_retard" ? "En retard" : "À venir"}</Badge>
+                                <Badge tone={i.status === "en_retard" ? "rose" : "sky"}>{tr(i.status === "en_retard" ? "obligations.statut.en_retard" : "obligations.statut.a_venir")}</Badge>
                               </td>
                             </tr>
                           ))}
@@ -536,7 +553,7 @@ export default function Obligations() {
             )}
           </Card>
           <Card className="p-5">
-            <h3 className="mb-2 text-sm font-bold text-slate-800">Limites du calendrier — affichées, pas masquées</h3>
+            <h3 className="mb-2 text-sm font-bold text-slate-800">{tr("obligations.limitesTitre")}</h3>
             <ul className="space-y-1 text-xs text-slate-500">
               {legalCalendar.summary.limits.map((l) => (
                 <li key={l} className="flex gap-2"><AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-700" /><span>{l}</span></li>

@@ -92,10 +92,13 @@ describe("P111 > l'écran suit ces phrases", () => {
 
   it("le bouton remet les deux filtres au défaut (donc l'URL redevient propre, P104)", () => {
     expect(src).toContain("onClick={() => { setFilterCat(\"all\"); setFilterStatus(\"all\"); }}");
-    expect(src).toContain("Retirer les filtres");
+    // P203 : le libellé est passé au catalogue ; l'intention reste la même.
+    expect(src).toContain('{tr("obligations.retirerFiltres")}');
   });
 
   it("le statut est nommé avec son libellé, jamais son identifiant", () => {
-    expect(src).toContain("STATUS_META[filterStatus]?.label");
+    // P203 : le statut porte désormais une **clé** de catalogue, et c'est elle
+    // qui est traduite — jamais l'identifiant technique.
+    expect(src).toContain('tr(STATUS_META[filterStatus]?.cle ?? "obligations.statut.a_venir")');
   });
 });

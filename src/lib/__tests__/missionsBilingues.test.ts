@@ -188,7 +188,8 @@ describe("P198 > le thermomètre ne remonte pas", () => {
      * chaque lot rend chaque oubli visible. Il se met à jour **à la baisse**
      * seulement — une hausse demande un motif écrit dans le prompt du lot.
      */
-    const PLAFOND = 2619;
+    // P199 — 2 603 : les étiquettes de statut quittent `ui.tsx` pour `libellesStatut.ts`.
+    const PLAFOND = 2603;
     const compte = (rel: string) => {
       const src = lire(rel).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
       return [...src.matchAll(/[À-ÿ]/g)].length;

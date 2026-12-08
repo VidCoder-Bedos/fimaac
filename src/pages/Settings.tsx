@@ -6,7 +6,7 @@ import { Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, SectionHeading, Tabs, Avatar, Field, Input, Modal } from "../components/ui";
 import { Can } from "../components/Can";
 import { changePlan, payInvoice, changeOwnPassword, changeOwnEmail, setExigerTiersCabinet } from "../lib/actions";
-import { ROLE_LABELS } from "../lib/permissions";
+import { libelleRole } from "../lib/permissions";
 import type { Organization } from "../lib/types";
 import { fcfa, formatDate } from "../lib/format";
 import { toast } from "../lib/toast";
@@ -79,7 +79,8 @@ function PolitiqueCabinetCard({ org }: { org: Organization }) {
 export function Settings() {
   const db = useDB();
   const { user } = useAuth();
-  const tr = texteur(db.preferences.langue);
+  const langue = db.preferences.langue;
+  const tr = texteur(langue);
   const [tab, choisirOnglet] = useOngletUrl(ONGLETS, ONGLETS_DEFAUT);
   // P12 — une réinitialisation ne se demande pas dans un `confirm()` natif, qui
   // ne dit ni ce qui est effacé ni ce qui est conservé.
@@ -117,7 +118,7 @@ export function Settings() {
             <div>
               <p className="text-lg font-bold text-slate-900">{user.firstName} {user.lastName}</p>
               <p className="text-sm text-slate-500">{user.email}</p>
-              <Badge tone="indigo">{ROLE_LABELS[user.role]}</Badge>
+              <Badge tone="indigo">{libelleRole(user.role, langue)}</Badge>
             </div>
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -209,7 +210,8 @@ export function Settings() {
 export function Billing() {
   const db = useDB();
   const { user } = useAuth();
-  const tr = texteur(db.preferences.langue);
+  const langue = db.preferences.langue;
+  const tr = texteur(langue);
   const org = db.organizations.find((o) => o.id === user?.organizationId);
   const sub = db.subscriptions.find((s) => s.organizationId === user?.organizationId);
   const invoices = db.invoices.filter((i) => i.organizationId === user?.organizationId);
@@ -234,7 +236,7 @@ export function Billing() {
               {fcfa(sub?.monthlyAmount || 0)}{tr("facturation.parMois")}
             </p>
           </div>
-          <Badge tone={sub?.status === "trialing" ? "violet" : "emerald"}><StatusBadge status={sub?.status || "active"} /></Badge>
+          <Badge tone={sub?.status === "trialing" ? "violet" : "emerald"}><StatusBadge status={sub?.status || "active"} langue={langue} /></Badge>
         </div>
       </Card>
       <SectionHeading title={tr("facturation.plansDisponibles")} />

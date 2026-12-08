@@ -10,7 +10,7 @@ import {
   setClientRequestStatus,
   activateTemplate, runTemplateWithAmount,
 } from "../lib/actions";
-import { STATUS_LABELS } from "../lib/clientCatalog";
+import { STATUS_TONES, libelleStatutDemande } from "../lib/clientCatalog";
 import { TEMPLATE_CATEGORIES } from "../lib/entryTemplates";
 import { availableTemplates } from "../lib/actions";
 import { fcfa, formatDate, relativeTime } from "../lib/format";
@@ -243,7 +243,7 @@ function ClientReqsTab({ items }: { items: ClientRequest[] }) {
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
             <div className="min-w-0"><div className="flex items-center gap-2"><span className="font-mono text-xs text-slate-500">{r.number}</span><p className="truncate font-semibold text-slate-800">{r.title}</p></div><p className="text-xs text-slate-500">{relativeTime(r.createdAt)} · {r.messages.length} message(s)</p></div>
             <div className="flex items-center gap-2">
-              <Badge tone={STATUS_LABELS[r.status]?.tone}>{STATUS_LABELS[r.status]?.label || r.status}</Badge>
+              <Badge tone={STATUS_TONES[r.status] ?? "slate"}>{libelleStatutDemande(r.status)}</Badge>
               <select aria-label={`Statut de la demande ${r.number}`} value={r.status} onChange={(e) => setClientRequestStatus(r.id, e.target.value as ClientRequestStatus, "cabinet")} className="h-8 rounded-lg border border-slate-200 px-2 text-xs">
                 <option value="soumise">Soumise</option><option value="prise_en_charge">Prise en charge</option><option value="en_traitement">En traitement</option><option value="livree">Livrée</option><option value="archivee">Archivée</option><option value="rejetee">Rejetée</option>
               </select>

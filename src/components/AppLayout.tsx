@@ -17,7 +17,7 @@ import { cn } from "../utils/cn";
 import { Avatar } from "./ui";
 import { markAllNotificationsRead, markNotificationRead, setCurrentCompany, setLangue } from "../lib/actions";
 import { getStoredCompanyId } from "../lib/companyScope";
-import { ROLE_LABELS } from "../lib/permissions";
+import { libelleRole } from "../lib/permissions";
 import { relativeTime } from "../lib/format";
 import { LANGUES, NOM_LANGUE, t, type Cle, type Langue } from "../lib/i18n";
 
@@ -238,7 +238,7 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
                 <div className="border-b border-slate-100 px-4 py-3">
                   <p className="text-sm font-bold text-slate-900">{user?.firstName} {user?.lastName}</p>
                   <p className="truncate text-xs text-slate-500">{user?.email}</p>
-                  <p className="mt-1 text-[11px] font-semibold text-indigo-600">{ROLE_LABELS[user?.role || "assistant"]}</p>
+                  <p className="mt-1 text-[11px] font-semibold text-indigo-600">{libelleRole(user?.role || "assistant", db.preferences.langue)}</p>
                   <p className="text-[11px] text-slate-500">{org?.name}</p>
                 </div>
                 <button onClick={() => { setUserOpen(false); navigate("/app/parametres"); }} className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50"><Settings size={15} /> {t("nav.parametres", db.preferences.langue)}</button>

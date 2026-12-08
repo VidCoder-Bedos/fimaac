@@ -2168,3 +2168,14 @@
 | Gardes | `title="Nouvelle mission"` en dur → **2 rouges** · anglais laissé en français → **1 rouge** · `phraseRetard` ignorant la langue → **1 rouge** · phrase française ajoutée dans un autre écran → **1 rouge** (2621 > 2619) · clé retirée → **ne compile pas** (`TS2345`) · restauré → 15/15. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1989/1989** (187 fichiers) · `npm run verify` vert · build 14,75 s / 2 698,50 kB (gzip 766,91) · `audit:dead` **1042 / 896 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | 32 fichiers d'écrans (2 619 accents) · libellés de données (`StatusBadge`, `ROLE_LABELS`, types stockés) · **messages d'erreur d'`actions.ts`** (142 sites, le plus rentable) · dates et montants monolingues · fr/en seulement. |
+
+## P199 — Les libellés de données parlent la langue du dossier (PR #214)
+| Point | Détail |
+|---|---|
+| Symptôme | P196–P198 avaient traduit les mots **écrits dans les écrans** ; restaient ceux que les écrans ne portent pas. Mesure : `ui.tsx` gardait **25** statuts (code → couleur → libellé français, lus par `StatusBadge` dans six écrans), `permissions.ts` **13** rôles, `clientCatalog.ts` **6** états de demande — une seule langue. Pire, le portail lisait `STATUS_LABELS[req.status]?.label` : un état inconnu rendait un **badge vide**, qui ne disait même pas le code. |
+| Décision | **La couleur est une présentation ; le mot est une donnée.** |
+| Livré | `libellesStatut.ts` (25 codes × 2 langues, repli sur le code) · `ui.tsx` : `STATUS_TONES` seulement, `StatusBadge({ status, langue })` · `libelleRole` et table française non exportée · `STATUS_TONES` + `libelleStatutDemande` dans `clientCatalog` · Portal, Requests, Settings, AdminPages, Missions, AppLayout passent la langue · `libellesDonnees.test.ts` (12 tests). |
+| Gardes | `validated` traduit « Validée » en anglais → **2 rouges** · code retiré de `STATUS_TONES` → **1 rouge** (les deux listes divergent) · code inconnu rendu vide → **1 rouge** · rôle sans traduction → **ne compile pas** (`TS2741`) · restauré → 12/12. |
+| Plafond | 2 619 → **2 603** : les étiquettes quittent `ui.tsx`. La règle du plafond ne change pas — il ne se met à jour qu'à la baisse. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **2001/2001** (188 fichiers) · `npm run verify` vert · build 13,30 s / 2 699,65 kB (gzip 767,41) · `audit:dead` **1047 / 901 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
+| Reste | 32 fichiers d'écrans (2 603 accents) · types stockés, priorités, catégories de documents (lot de données) · **messages d'erreur d'`actions.ts`** (142 sites) · dates et montants monolingues · fr/en seulement. |

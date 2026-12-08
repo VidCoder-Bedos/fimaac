@@ -1,4 +1,5 @@
 import type { Permission, UserRole } from "./types";
+import type { Langue } from "./i18n";
 
 const ALL_PERMISSIONS: Permission[] = [
   "accounting.read",
@@ -54,7 +55,13 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   client_user: ["documents.read", "documents.upload"],
 };
 
-export const ROLE_LABELS: Record<UserRole, string> = {
+/**
+ * P199 — le rôle se dit dans la langue du dossier.
+ *
+ * La table française n'est plus exportée : le libellé se lit par la fonction,
+ * avec le français pour défaut. Un rôle inconnu s'affiche tel quel.
+ */
+const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: "Super Administrateur",
   cabinet_admin: "Administrateur cabinet",
   partner: "Associé",
@@ -69,6 +76,28 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   client_accountant: "Comptable client",
   client_user: "Utilisateur client",
 };
+
+/** Les mêmes rôles, dans l'autre langue. Table typée : un rôle sans traduction ne compile pas. */
+const ROLE_LABELS_EN: Record<UserRole, string> = {
+  super_admin: "Super administrator",
+  cabinet_admin: "Firm administrator",
+  partner: "Partner",
+  director: "Director",
+  manager: "Engagement manager",
+  accountant: "Accountant",
+  tax_specialist: "Tax specialist",
+  payroll_manager: "Payroll manager",
+  assistant: "Assistant",
+  auditor: "Auditor",
+  client_admin: "Client administrator",
+  client_accountant: "Client accountant",
+  client_user: "Client user",
+};
+
+export function libelleRole(role: UserRole, langue: Langue = "fr"): string {
+  const table = langue === "en" ? ROLE_LABELS_EN : ROLE_LABELS;
+  return table[role] ?? ROLE_LABELS[role] ?? role;
+}
 
 export function hasPermission(role: UserRole | undefined, permission: Permission): boolean {
   if (!role) return false;

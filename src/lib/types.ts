@@ -967,6 +967,8 @@ export interface Holiday {
   createdAt: string;
 }
 
+import type { Langue } from "./i18n";
+
 export interface DBState {
   version: number;
   accounts: Account[];
@@ -1021,6 +1023,12 @@ export interface DBState {
   declarationTemplates: DeclarationTemplate[];
   payrollComponents: PayrollComponent[];
   declarationWorkflows: DeclarationWorkflow[];
+  /**
+   * P194 — les préférences d'affichage du poste (langue de l'interface). Ce
+   * n'est pas un fait de dossier : rien n'y est audité, rien n'en dépend
+   * comptablement.
+   */
+  preferences: { langue: Langue };
   session: { userId: ID | null };
   booted: boolean;
 }

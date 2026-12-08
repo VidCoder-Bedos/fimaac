@@ -45,6 +45,7 @@ const EXEMPTIONS = {
   markAllNotificationsRead: "état de lecture personnel (« lu »), pas un fait de dossier",
   runEntryTemplate: "l'écriture créée est tracée par addEntry (CREATE_ENTRY) ; seul lastRun change ici",
   runTemplateWithAmount: "l'écriture créée est tracée par addEntry (CREATE_ENTRY) ; seul lastRun change ici",
+  setLangue: "préférence d'affichage du poste (langue), pas un fait de dossier — rien n'en dépend comptablement",
 };
 
 /**

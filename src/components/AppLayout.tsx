@@ -15,88 +15,91 @@ import { useDB } from "../lib/store";
 import { useAuth, logout } from "../lib/auth";
 import { cn } from "../utils/cn";
 import { Avatar } from "./ui";
-import { markAllNotificationsRead, markNotificationRead, setCurrentCompany } from "../lib/actions";
+import { markAllNotificationsRead, markNotificationRead, setCurrentCompany, setLangue } from "../lib/actions";
 import { getStoredCompanyId } from "../lib/companyScope";
 import { ROLE_LABELS } from "../lib/permissions";
 import { relativeTime } from "../lib/format";
+import { LANGUES, NOM_LANGUE, t, type Cle, type Langue } from "../lib/i18n";
 
-interface NavItem { to: string; label: string; icon: React.ReactNode; end?: boolean }
+/** P194 — une entrée de navigation porte une **clé** de catalogue, pas un texte. */
+interface NavItem { to: string; cle: Cle; icon: React.ReactNode; end?: boolean }
+interface NavSection { cle: Cle; items: NavItem[] }
 
-const WORKSPACE_NAV: { section: string; items: NavItem[] }[] = [
-  { section: "Pilotage", items: [
-    { to: "/app", label: "Tableau de bord", icon: <LayoutDashboard size={18} />, end: true },
-    { to: "/app/entreprises", label: "Entreprises", icon: <Building2 size={18} /> },
-    { to: "/app/missions", label: "Missions & tâches", icon: <Briefcase size={18} /> },
-    { to: "/app/obligations", label: "Centre des obligations", icon: <CalendarClock size={18} /> },
+const WORKSPACE_NAV: NavSection[] = [
+  { cle: "section.pilotage", items: [
+    { to: "/app", cle: "nav.tableauDeBord", icon: <LayoutDashboard size={18} />, end: true },
+    { to: "/app/entreprises", cle: "nav.entreprises", icon: <Building2 size={18} /> },
+    { to: "/app/missions", cle: "nav.missions", icon: <Briefcase size={18} /> },
+    { to: "/app/obligations", cle: "nav.obligations", icon: <CalendarClock size={18} /> },
   ] },
-  { section: "Production", items: [
-    { to: "/app/comptabilite", label: "Comptabilité", icon: <BookOpen size={18} /> },
-    { to: "/app/documents", label: "Documents & OCR", icon: <FileText size={18} /> },
-    { to: "/app/demandes", label: "Demandes & modèles", icon: <FileInput size={18} /> },
-    { to: "/app/fiscalite", label: "Fiscalité", icon: <Receipt size={18} /> },
-    { to: "/app/banque", label: "Banque & rapprochement", icon: <Landmark size={18} /> },
+  { cle: "section.production", items: [
+    { to: "/app/comptabilite", cle: "nav.comptabilite", icon: <BookOpen size={18} /> },
+    { to: "/app/documents", cle: "nav.documents", icon: <FileText size={18} /> },
+    { to: "/app/demandes", cle: "nav.demandes", icon: <FileInput size={18} /> },
+    { to: "/app/fiscalite", cle: "nav.fiscalite", icon: <Receipt size={18} /> },
+    { to: "/app/banque", cle: "nav.banque", icon: <Landmark size={18} /> },
   ] },
-  { section: "Gestion", items: [
-    { to: "/app/immobilisations", label: "Immobilisations", icon: <Boxes size={18} /> },
-    { to: "/app/stocks", label: "Stocks", icon: <Package size={18} /> },
-    { to: "/app/paie", label: "Paie & social", icon: <Users size={18} /> },
+  { cle: "section.gestion", items: [
+    { to: "/app/immobilisations", cle: "nav.immobilisations", icon: <Boxes size={18} /> },
+    { to: "/app/stocks", cle: "nav.stocks", icon: <Package size={18} /> },
+    { to: "/app/paie", cle: "nav.paie", icon: <Users size={18} /> },
   ] },
-  { section: "Clôture & conformité", items: [
-    { to: "/app/atelier-etats", label: "Atelier états financiers", icon: <FileSpreadsheet size={18} /> },
-    { to: "/app/atelier-conformite", label: "Atelier conformité & cohérence", icon: <ShieldCheck size={18} /> },
-    { to: "/app/liasse", label: "Liasses fiscales GUDEF", icon: <FileSpreadsheet size={18} /> },
-    { to: "/app/etats-financiers", label: "États financiers", icon: <FileBarChart size={18} /> },
-    { to: "/app/conformite", label: "Centre de conformité", icon: <ShieldCheck size={18} /> },
-    { to: "/app/rapports", label: "Rapports", icon: <BarChart3 size={18} /> },
+  { cle: "section.cloture", items: [
+    { to: "/app/atelier-etats", cle: "nav.atelierEtats", icon: <FileSpreadsheet size={18} /> },
+    { to: "/app/atelier-conformite", cle: "nav.atelierConformite", icon: <ShieldCheck size={18} /> },
+    { to: "/app/liasse", cle: "nav.liasse", icon: <FileSpreadsheet size={18} /> },
+    { to: "/app/etats-financiers", cle: "nav.etatsFinanciers", icon: <FileBarChart size={18} /> },
+    { to: "/app/conformite", cle: "nav.conformite", icon: <ShieldCheck size={18} /> },
+    { to: "/app/rapports", cle: "nav.rapports", icon: <BarChart3 size={18} /> },
   ] },
-  { section: "Intelligence", items: [
-    { to: "/app/ia", label: "Assistant IA", icon: <Sparkles size={18} /> },
+  { cle: "section.intelligence", items: [
+    { to: "/app/ia", cle: "nav.assistant", icon: <Sparkles size={18} /> },
   ] },
-  { section: "Administration", items: [
-    { to: "/app/facturation", label: "Facturation & plans", icon: <CreditCard size={18} /> },
-    { to: "/app/parametres", label: "Paramètres", icon: <Settings size={18} /> },
+  { cle: "section.administration", items: [
+    { to: "/app/facturation", cle: "nav.facturation", icon: <CreditCard size={18} /> },
+    { to: "/app/parametres", cle: "nav.parametres", icon: <Settings size={18} /> },
   ] },
 ];
 
 const PORTAL_NAV: NavItem[] = [
-  { to: "/portail", label: "Accueil", icon: <LayoutDashboard size={18} />, end: true },
-  { to: "/portail/documents", label: "Mes documents", icon: <FileText size={18} /> },
-  { to: "/portail/demandes", label: "Centre de demandes", icon: <ClipboardList size={18} /> },
-  { to: "/portail/etats", label: "Mes états", icon: <FileBarChart size={18} /> },
-  { to: "/portail/factures", label: "Factures", icon: <Receipt size={18} /> },
+  { to: "/portail", cle: "nav.accueil", icon: <LayoutDashboard size={18} />, end: true },
+  { to: "/portail/documents", cle: "nav.mesDocuments", icon: <FileText size={18} /> },
+  { to: "/portail/demandes", cle: "nav.centreDemandes", icon: <ClipboardList size={18} /> },
+  { to: "/portail/etats", cle: "nav.mesEtats", icon: <FileBarChart size={18} /> },
+  { to: "/portail/factures", cle: "nav.factures", icon: <Receipt size={18} /> },
 ];
 
 const ADMIN_NAV: NavItem[] = [
-  { to: "/admin", label: "Vue d'ensemble", icon: <LayoutDashboard size={18} />, end: true },
-  { to: "/admin/cabinets", label: "Cabinets", icon: <Building2 size={18} /> },
-  { to: "/admin/utilisateurs", label: "Utilisateurs", icon: <Users size={18} /> },
-  { to: "/admin/facturation", label: "Tarifs & revenus", icon: <Coins size={18} /> },
-  { to: "/admin/annonces", label: "Annonces", icon: <Megaphone size={18} /> },
-  { to: "/admin/reglementaire", label: "Moteur réglementaire", icon: <Globe2 size={18} /> },
-  { to: "/admin/donnees", label: "Données plateforme", icon: <HardDrive size={18} /> },
-  { to: "/admin/audit", label: "Journal d'audit", icon: <Database size={18} /> },
+  { to: "/admin", cle: "nav.vueEnsemble", icon: <LayoutDashboard size={18} />, end: true },
+  { to: "/admin/cabinets", cle: "nav.cabinets", icon: <Building2 size={18} /> },
+  { to: "/admin/utilisateurs", cle: "nav.utilisateurs", icon: <Users size={18} /> },
+  { to: "/admin/facturation", cle: "nav.tarifsRevenus", icon: <Coins size={18} /> },
+  { to: "/admin/annonces", cle: "nav.annonces", icon: <Megaphone size={18} /> },
+  { to: "/admin/reglementaire", cle: "nav.moteurReglementaire", icon: <Globe2 size={18} /> },
+  { to: "/admin/donnees", cle: "nav.donneesPlateforme", icon: <HardDrive size={18} /> },
+  { to: "/admin/audit", cle: "nav.journalAudit", icon: <Database size={18} /> },
 ];
 
 /* Company scope (for cabinet modules) */
 const CompanyCtx = createContext<{ id: string | null; set: (id: string) => void }>({ id: null, set: () => {} });
 export function useCompanyScope() { return useContext(CompanyCtx); }
 
-function Sidebar({ nav, sectioned, dark }: { nav: { section: string; items: NavItem[] }[] | NavItem[]; sectioned: boolean; dark?: boolean }) {
+function Sidebar({ nav, sectioned, dark, langue }: { nav: NavSection[] | NavItem[]; sectioned: boolean; dark?: boolean; langue: Langue }) {
   return (
     <nav className="relative z-10 flex-1 space-y-1 overflow-y-auto px-3 py-4">
       {sectioned
-        ? (nav as { section: string; items: NavItem[] }[]).map((g) => (
-            <div key={g.section} className="mb-4">
-              <p className={cn("px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider", dark ? "text-slate-500" : "text-slate-500")}>{g.section}</p>
-              {g.items.map((it) => <NavBtn key={it.to} item={it} dark={dark} />)}
+        ? (nav as NavSection[]).map((g) => (
+            <div key={g.cle} className="mb-4">
+              <p className={cn("px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider", dark ? "text-slate-500" : "text-slate-500")}>{t(g.cle, langue)}</p>
+              {g.items.map((it) => <NavBtn key={it.to} item={it} dark={dark} langue={langue} />)}
             </div>
           ))
-        : (nav as NavItem[]).map((it) => <NavBtn key={it.to} item={it} dark={dark} />)}
+        : (nav as NavItem[]).map((it) => <NavBtn key={it.to} item={it} dark={dark} langue={langue} />)}
     </nav>
   );
 }
 
-function NavBtn({ item, dark }: { item: NavItem; dark?: boolean }) {
+function NavBtn({ item, dark, langue }: { item: NavItem; dark?: boolean; langue: Langue }) {
   return (
     <NavLink to={item.to} end={item.end}
       className={({ isActive }) => cn("group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
@@ -106,7 +109,7 @@ function NavBtn({ item, dark }: { item: NavItem; dark?: boolean }) {
           {isActive && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 shadow-lg shadow-indigo-600/40" transition={{ type: "spring", duration: 0.4 }} />}
           {isActive && <span className="absolute left-0 top-1/2 z-20 h-6 w-1 -translate-y-1/2 rounded-r-full bg-fuchsia-400" />}
           <span className="relative z-10 shrink-0">{item.icon}</span>
-          <span className="relative z-10 truncate">{item.label}</span>
+          <span className="relative z-10 truncate">{t(item.cle, langue)}</span>
         </>
       )}
     </NavLink>
@@ -204,6 +207,22 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
         </AnimatePresence>
       </div>
 
+      {/* P194 — la langue se choisit ici, et se garde dans le dossier. */}
+      <div className="flex items-center gap-1 rounded-xl border border-slate-200 p-0.5" role="group" aria-label={t("shell.langue", db.preferences.langue)}>
+        {LANGUES.map((l) => (
+          <button
+            key={l}
+            onClick={() => setLangue(l)}
+            aria-pressed={db.preferences.langue === l}
+            title={NOM_LANGUE[l]}
+            className={cn(
+              "rounded-lg px-2 py-1 text-[11px] font-bold uppercase tracking-wide transition",
+              db.preferences.langue === l ? "bg-indigo-600 text-white" : "text-slate-500 hover:bg-slate-100",
+            )}
+          >{l}</button>
+        ))}
+      </div>
+
       {/* User menu */}
       <div className="relative">
         <button onClick={() => { setUserOpen((v) => !v); setNotifOpen(false); }} aria-label="Menu utilisateur" className="flex items-center gap-2 rounded-xl p-1 pr-2 hover:bg-slate-100">
@@ -222,8 +241,8 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
                   <p className="mt-1 text-[11px] font-semibold text-indigo-600">{ROLE_LABELS[user?.role || "assistant"]}</p>
                   <p className="text-[11px] text-slate-500">{org?.name}</p>
                 </div>
-                <button onClick={() => { setUserOpen(false); navigate("/app/parametres"); }} className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50"><Settings size={15} /> Paramètres</button>
-                <button onClick={() => { logout(); navigate("/login"); }} className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-rose-700 hover:bg-rose-50"><LogOut size={15} /> Déconnexion</button>
+                <button onClick={() => { setUserOpen(false); navigate("/app/parametres"); }} className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50"><Settings size={15} /> {t("nav.parametres", db.preferences.langue)}</button>
+                <button onClick={() => { logout(); navigate("/login"); }} className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-rose-700 hover:bg-rose-50"><LogOut size={15} /> {t("shell.deconnexion", db.preferences.langue)}</button>
               </motion.div>
             </>
           )}
@@ -233,7 +252,9 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
   );
 }
 
-function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: { section: string; items: NavItem[] }[] | NavItem[]; sectioned: boolean; subtitle: string; title: string; toolbar?: React.ReactNode; logoUrl?: string }) {
+function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: NavSection[] | NavItem[]; sectioned: boolean; subtitle: string; title: string; toolbar?: React.ReactNode; logoUrl?: string }) {
+  // P194 — la langue vient du dossier : la navigation se dit dans la langue choisie.
+  const langue = useDB().preferences.langue;
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   useEffect(() => { setMobileOpen(false); }, [location.pathname]);
@@ -252,7 +273,7 @@ function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: { s
         <div className="pointer-events-none absolute -left-16 -top-12 h-56 w-56 rounded-full bg-indigo-300/35 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-16 right-0 h-48 w-48 rounded-full bg-fuchsia-300/25 blur-3xl" />
         <div className="relative z-10"><Brand subtitle={subtitle} logoUrl={logoUrl} /></div>
-        <Sidebar nav={nav} sectioned={sectioned} />
+        <Sidebar nav={nav} sectioned={sectioned} langue={langue} />
         <div className="relative z-10 border-t border-slate-100 p-3">
           <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-700"><AlertTriangle size={13} /> Données de démonstration — non réglementaires</div>
         </div>
@@ -267,7 +288,7 @@ function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: { s
               initial={{ x: -300 }} animate={{ x: 0 }} exit={{ x: -300 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
               <div className="pointer-events-none absolute -left-16 top-0 h-48 w-48 rounded-full bg-indigo-300/35 blur-3xl" />
               <div className="relative z-10 flex items-center justify-between"><Brand subtitle={subtitle} logoUrl={logoUrl} /><button onClick={() => setMobileOpen(false)} aria-label="Fermer le menu" className="mr-3 p-2 text-slate-500 hover:text-slate-700"><X size={20} /></button></div>
-              <Sidebar nav={nav} sectioned={sectioned} />
+              <Sidebar nav={nav} sectioned={sectioned} langue={langue} />
             </motion.aside>
           </>
         )}
@@ -296,9 +317,9 @@ function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: { s
   );
 }
 
-function pageTitleFromNav(path: string, navItems: NavItem[]): string {
+function pageTitleFromNav(path: string, navItems: NavItem[], langue: Langue): string {
   const found = navItems.find((i) => (i.end ? path === i.to : path.startsWith(i.to)));
-  return found?.label || "FIMAAC";
+  return found ? t(found.cle, langue) : "FIMAAC";
 }
 
 function CompanyScopeProvider({ children }: { children: React.ReactNode }) {
@@ -332,13 +353,14 @@ function CompanySwitcher() {
 
 export function WorkspaceLayout() {
   const location = useLocation();
+  const langue = useDB().preferences.langue;
   const title = useMemo(() => {
     for (const g of WORKSPACE_NAV) {
       const f = g.items.find((i) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to) && i.to !== "/app"));
-      if (f) return f.label;
+      if (f) return t(f.cle, langue);
     }
-    return "Tableau de bord";
-  }, [location.pathname]);
+    return t("nav.tableauDeBord", langue);
+  }, [location.pathname, langue]);
   const db = useDB();
   const { user } = useAuth();
   const org = db.organizations.find((o) => o.id === user?.organizationId);
@@ -352,16 +374,18 @@ export function WorkspaceLayout() {
 export function PortalLayout() {
   const location = useLocation();
   const db = useDB();
+  const langue = db.preferences.langue;
   const { user } = useAuth();
   const org = db.organizations.find((o) => o.id === user?.organizationId);
-  return <Shell nav={PORTAL_NAV} sectioned={false} title={pageTitleFromNav(location.pathname, PORTAL_NAV)} subtitle="Portail client" logoUrl={org?.logoDataUrl} />;
+  return <Shell nav={PORTAL_NAV} sectioned={false} title={pageTitleFromNav(location.pathname, PORTAL_NAV, langue)} subtitle="Portail client" logoUrl={org?.logoDataUrl} />;
 }
 
 export function AdminLayout() {
   const location = useLocation();
   const db = useDB();
+  const langue = db.preferences.langue;
   const platform = db.organizations.find((o) => o.id === "org-platform");
-  return <Shell nav={ADMIN_NAV} sectioned={false} title={pageTitleFromNav(location.pathname, ADMIN_NAV)} subtitle="Console plateforme" logoUrl={platform?.logoDataUrl} />;
+  return <Shell nav={ADMIN_NAV} sectioned={false} title={pageTitleFromNav(location.pathname, ADMIN_NAV, langue)} subtitle="Console plateforme" logoUrl={platform?.logoDataUrl} />;
 }
 
 export function Page({ children }: { children: React.ReactNode }) {

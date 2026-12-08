@@ -9,7 +9,7 @@ import { measureSerialized, type StorageUsage } from "./storage";
  * DB_VERSION et être traitée dans migrate(). Sinon, le visiteur récurrent charge
  * un état partiel et l'UI crashe (TypeError sur champ manquant).
  */
-export const DB_VERSION = 9;
+export const DB_VERSION = 10;
 const KEY = "fimaac_db_v1";
 
 /** Lot 1 — DB_VERSION 3 : liaison cabinet ↔ entreprise.
@@ -25,6 +25,8 @@ const KEY = "fimaac_db_v1";
 /** P189 — DB_VERSION 9 : corbeille des versions de règles retirées (P185).
  *  Collection initialisée à vide : une version retirée avant ce lot n'est pas
  *  ressuscitée — seul le journal en garde la trace. */
+/** P194 — DB_VERSION 10 : préférences d'affichage (`preferences.langue`).
+ *  Un état antérieur reçoit le français : c'est la langue qu'il affichait. */
 /** Collections ajoutées après le premier seed — initialisées à vide si absentes. */
 export const COLLECTION_KEYS = [
   "documents", "bankAccounts", "bankTransactions", "fixedAssets", "taxProfiles",
@@ -55,6 +57,12 @@ function migrate(parsed: Record<string, unknown>): DBState {
   if (!Array.isArray(s.periods)) s.periods = [];
   if (!Array.isArray(s.entries)) s.entries = [];
   if (!s.session || typeof s.session !== "object") s.session = { userId: null };
+  // P194 — préférences d'affichage : absentes des états antérieurs → français.
+  if (!s.preferences || typeof s.preferences !== "object") {
+    s.preferences = { langue: "fr" };
+  } else if (!["fr", "en"].includes(String((s.preferences as { langue?: string }).langue))) {
+    (s.preferences as { langue: string }).langue = "fr";
+  }
   if (!s.payrollConfig || typeof s.payrollConfig !== "object") {
     s.payrollConfig = seedDatabase().payrollConfig;
   }

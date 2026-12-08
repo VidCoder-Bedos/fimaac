@@ -14,8 +14,77 @@
 // ============================================================================
 import type { TaxRuleRef, TaxRuleTrashEntry } from "./types";
 
-/** Un motif de retrait ou de restauration : trois caractères au moins. */
+/** Un motif de retrait, de restauration ou d'oubli : trois caractères au moins. */
 const MOTIF_MIN = 3;
+
+/**
+ * P193 — combien de jours une version reste dans la corbeille avant de pouvoir
+ * être **oubliée**.
+ *
+ * La P189 a rangé les versions retirées au lieu de les effacer ; sans borne, la
+ * corbeille garde tout pour toujours et « oublié » n'est plus un mot possible.
+ * Un trimestre est le délai d'une relecture : le temps de s'apercevoir qu'un
+ * retrait était une erreur, et de le réparer.
+ */
+const JOURS_AVANT_OUBLI = 90;
+
+/** Jours entiers passés dans la corbeille (0 si la date est illisible). */
+function joursEnCorbeille(e: TaxRuleTrashEntry, dateJour: string): number {
+  const debut = Date.parse(e.retireeLe.slice(0, 10));
+  const fin = Date.parse(dateJour.slice(0, 10));
+  if (!Number.isFinite(debut) || !Number.isFinite(fin)) return 0;
+  return Math.max(0, Math.floor((fin - debut) / 86_400_000));
+}
+
+/** « oubliable à partir du 2027-03-01 » ou « oubliable dès maintenant ». */
+export function phraseOubli(e: TaxRuleTrashEntry, dateJour: string): string {
+  const debut = Date.parse(e.retireeLe.slice(0, 10));
+  // Une date de retrait illisible (donnée ancienne, import abîmé) ne doit pas
+  // faire planter l'écran : le badge est rendu pour **chaque** entrée.
+  if (!Number.isFinite(debut)) return "date de retrait illisible — oubliable après vérification";
+  const jours = joursEnCorbeille(e, dateJour);
+  if (jours >= JOURS_AVANT_OUBLI) return "oubliable dès maintenant";
+  const jour = new Date(debut + JOURS_AVANT_OUBLI * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return `oubliable à partir du ${jour} (encore ${JOURS_AVANT_OUBLI - jours} jour(s))`;
+}
+
+/**
+ * Le verdict d'un **oubli**, calculé sans écrire.
+ *
+ * Une version retirée peut être oubliée — mais pas tout de suite, et pas sans
+ * motif : l'oubli détruit la seule copie de la version, le journal en garde la
+ * description. Refus nommés : entrée inconnue, motif vide, entrée trop récente
+ * (avec la date à partir de laquelle elle devient oubliable).
+ */
+export function verdictOubli(
+  corbeille: TaxRuleTrashEntry[],
+  id: string,
+  motif: string,
+  dateJour: string,
+): { ok: boolean; error?: string; entree?: TaxRuleTrashEntry } {
+  const entree = corbeille.find((e) => e.regle.id === id);
+  if (!entree) return { ok: false, error: `Version inconnue dans la corbeille : ${id}.` };
+  if (String(motif ?? "").trim().length < MOTIF_MIN) {
+    return { ok: false, error: "Oubli refusé : il doit dire son motif (au moins 3 caractères)." };
+  }
+  const jours = joursEnCorbeille(entree, dateJour);
+  if (jours < JOURS_AVANT_OUBLI) {
+    return {
+      ok: false,
+      error: `Oubli refusé : cette version est en corbeille depuis ${jours} jour(s) — elle ne peut être oubliée qu'après ${JOURS_AVANT_OUBLI} jours (${phraseOubli(entree, dateJour)}).`,
+    };
+  }
+  return { ok: true, entree };
+}
+
+/** Ce que le journal écrit pour un oubli : tout ce qui disparaît de la corbeille. */
+export function phraseOubliTrace(e: TaxRuleTrashEntry, motif: string): string {
+  const r = e.regle;
+  const quand = r.effectiveFrom ? `du ${r.effectiveFrom}` : "sans date d'effet";
+  return `${r.code} — version ${quand} (${r.rate} %) oubliée de la corbeille (retirée le ${e.retireeLe.slice(0, 10)}, motif du retrait : ${e.motif}) — motif de l'oubli : ${motif.trim()}`;
+}
 
 /**
  * Le verdict d'une restauration, calculé sans écrire.

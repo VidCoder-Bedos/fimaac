@@ -113,6 +113,7 @@ const ACTIONS: Record<string, string> = {
   TAX_RULE_VERSION: "Nouvelle version d'une règle fiscale",
   TAX_RULE_DELETE: "Retrait d'une version de règle fiscale",
   TAX_RULE_RESTORE: "Restauration d'une version de règle fiscale",
+  TAX_RULE_FORGET: "Oubli d'une version retirée (corbeille)",
   TAX_RULE_EDIT: "Modification d'une règle fiscale",
   TIER_PAYS: "Pays d'un tiers",
   UNLETTER: "Délettrage",

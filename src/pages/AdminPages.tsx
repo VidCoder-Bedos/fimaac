@@ -11,8 +11,8 @@ import { Page } from "../components/Layout";
 import { Card, Badge, StatusBadge, EmptyState, StatCard, SectionHeading, Avatar, Button, Field, Input, Select, Modal, ProgressBar } from "../components/ui";
 import { ROLE_LABELS } from "../lib/permissions";
 import { fcfa, fcfaCompact, formatDateTime, formatDate } from "../lib/format";
-import { toggleCabinetSuspension, setPlatformLogo, setCabinetLogo, publishAnnouncement, updatePlanPrice, retirerVersionRegle, restaurerVersionRegle, DEFAULT_PLANS, type PlatformPlan } from "../lib/actions";
-import { phraseEntree } from "../lib/corbeilleRegles";
+import { toggleCabinetSuspension, setPlatformLogo, setCabinetLogo, publishAnnouncement, updatePlanPrice, retirerVersionRegle, restaurerVersionRegle, oublierVersionRegle, DEFAULT_PLANS, type PlatformPlan } from "../lib/actions";
+import { phraseEntree, phraseOubli } from "../lib/corbeilleRegles";
 import { X, Building2, Users, Database, CreditCard, Globe2, TrendingUp, ShieldAlert, Activity, Ban, Play, Image, Megaphone, FileText, ClipboardList, Receipt, HardDrive, Download, Search, ArrowUpDown, Mail, Phone, MapPin, Check, Layers, BarChart3, ShieldCheck, CheckCircle2, AlertTriangle, Info } from "lucide-react";
 import { toast } from "../lib/toast";
 import { bestTextOn } from "../lib/contrast";
@@ -367,6 +367,8 @@ export function AdminRegulatory() {
   const [retrait, setRetrait] = useState<{ id: string; code: string; date: string; motif: string } | null>(null);
   // P189 — ce qui a été retiré se restaure ici, avec son motif.
   const [restauration, setRestauration] = useState<{ id: string; phrase: string; motif: string } | null>(null);
+  // P193 — et ce qui est resté un trimestre en corbeille peut être oublié.
+  const [oubli, setOubli] = useState<{ id: string; phrase: string; motif: string } | null>(null);
   const groupes = regrouperParCode(db.taxRules, jourDuJour);
   return (
     <Page>
@@ -449,10 +451,21 @@ export function AdminRegulatory() {
             <ul className="space-y-2">
               {db.taxRuleTrash.map((e) => (
                 <li key={e.regle.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2">
-                  <span className="text-xs text-slate-600">{phraseEntree(e)}</span>
-                  <Button size="sm" variant="outline" onClick={() => setRestauration({ id: e.regle.id, phrase: phraseEntree(e), motif: "" })}>
-                    Restaurer
-                  </Button>
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-600">{phraseEntree(e)}</p>
+                    {/* P193 — la corbeille dit quand une version devient oubliable. */}
+                    <p className="text-[11px] text-slate-500">{phraseOubli(e, jourDuJour)}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Button size="sm" variant="outline" onClick={() => setRestauration({ id: e.regle.id, phrase: phraseEntree(e), motif: "" })}>
+                      Restaurer
+                    </Button>
+                    <button
+                      onClick={() => setOubli({ id: e.regle.id, phrase: phraseEntree(e), motif: "" })}
+                      className="text-xs font-semibold text-rose-700 hover:text-rose-800"
+                      aria-label={`Oublier la version retirée ${e.regle.code} du ${e.regle.effectiveFrom ?? "sans date"}`}
+                    >Oublier</button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -479,6 +492,32 @@ export function AdminRegulatory() {
                 toast("Version restaurée.", "Elle est revenue au registre, et la restauration est au journal.", "success");
                 setRestauration(null);
               }}>Restaurer</Button>
+            </div>
+          </div>
+        </Modal>
+        {/* P193 — oublier détruit la seule copie : le journal garde le reste. */}
+        <Modal open={oubli !== null} onClose={() => setOubli(null)} title="Oublier une version de la corbeille">
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              <b>{oubli?.phrase}</b> quittera la corbeille <b>définitivement</b> : elle ne pourra plus être restaurée. Le journal d&apos;audit en gardera la description (code, date d&apos;effet, taux, motif du retrait).
+            </p>
+            <Field label="Motif de l'oubli" required hint="Trois caractères au moins — le journal d'audit le cite.">
+              <Input
+                aria-label="Motif de l'oubli"
+                value={oubli?.motif ?? ""}
+                onChange={(ev) => setOubli((o) => (o ? { ...o, motif: ev.target.value } : o))}
+                placeholder="ex. retrait confirmé, plus rien à restaurer"
+              />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setOubli(null)}>Annuler</Button>
+              <Button variant="danger" onClick={() => {
+                if (!oubli) return;
+                const r = oublierVersionRegle(oubli.id, oubli.motif);
+                if (!r.ok) { toast(r.error); return; }
+                toast("Version oubliée.", "La corbeille est plus courte, et l'oubli est au journal.", "success");
+                setOubli(null);
+              }}>Oublier</Button>
             </div>
           </div>
         </Modal>

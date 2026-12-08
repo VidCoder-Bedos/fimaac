@@ -2212,3 +2212,14 @@
 | Gardes | titre remis en dur → **2 rouges** · anglais laissé en français → **1 rouge** · place `{n}` perdue → **3 rouges** · `texteur` sans places → **1 rouge** · phrase ajoutée dans un autre écran (plafond) → **2 rouges** · restauré → 13/13. Garde nouvelle : **les deux langues portent les mêmes places**. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **2040/2040** (191 fichiers) · `npm run verify` vert · build 13,10 s / 2 731,15 kB (gzip 776,77) · `audit:dead` **1053 / 907 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | 28 fichiers d'écran (plafond 2 476) : `Accounting` 443, `Liasse` 375, `Tax` 349, `Financials` 206 · libellés de données restants · dates et montants monolingues · fr/en seulement. |
+
+## P203 — Les obligations parlent la langue du dossier (PR #218)
+| Point | Détail |
+|---|---|
+| Symptôme | `Obligations.tsx` agrège cinq sources sous trois onglets : **97** accents hors commentaires. Deux défauts de fond : la **catégorie** était un libellé (« Fiscal », « Documentaire »…) qui servait aussi de valeur de filtre dans l'URL (`?categorie=Fiscal`) — la traduire cassait un lien partagé ; et les trois phrases du vide venaient de `videObligations.ts`, en français, quel que soit le lecteur. |
+| Décision | **Une catégorie est un code ; un statut est une clé ; un mot s'affiche dans la langue du dossier.** |
+| Livré | **84** clés `obligations.*` × 2 langues · `category` = la **source** (`fiscal`, `document`, `declaration`, `payment`, `task`) et table `CATEGORIE` (code inconnu affiché tel quel) · `STATUS_META` porte une `cle: Cle` au lieu d'un `label` · `obligationSortValue(o, key, langue)` : le tri suit le libellé traduit · mois du calendrier et en-têtes de mois via `Intl.DateTimeFormat(en-GB/fr-FR)` · `raisonVideObligations(…, langue = "fr")` avec conjonction par langue · `obligationsBilingues.test.ts` (16 tests) · plafond **2 476 → 2 380**. |
+| Ce qui reste français | `Aïd el-Fitr` : un nom propre, identique dans les deux langues (nommé dans le test). |
+| Gardes | titre remis en dur → **2 rouges** · `videObligations` ignorant la langue → **3 rouges** · catégorie revenue au libellé `"Fiscal"` → **1 rouge** · phrase ajoutée ailleurs (plafond) → **2 rouges** · restauré → 16/16. Deux gardes de source : plus de `label:` en dur dans les statuts, plus de mois recopié dans l'écran. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **2056/2056** (192 fichiers) · `npm run verify` vert · build 12,11 s / 2 741,45 kB (gzip 778,95) · `audit:dead` **1053 / 907 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
+| Reste | 27 fichiers d'écran (plafond 2 380) : `Accounting` 443, `Liasse` 375, `Tax` 349, `Financials` 206 · libellés de données restants · dates et montants monolingues · fr/en seulement. |

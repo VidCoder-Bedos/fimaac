@@ -2135,3 +2135,14 @@
 | Gardes | un libellé anglais laissé en français → **1 rouge** · `libelleActionAudit` ignorant la langue → **2 rouges** · restauré → 7/7. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1952/1952** (184 fichiers) · `npm run verify` vert · build 9,71 s / 2 676,27 kB (gzip 760,71) · `audit:dead` **1040 / 894 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | **≈ 1 300 chaînes d'écrans** encore françaises (reste P194) · les messages d'erreur d'`actions.ts` et les textes `after` du journal sont écrits en français au moment du geste — un journal ne réécrit pas son passé · dates et montants monolingues · fr/en seulement. |
+
+## P196 — Un écran entier parle deux langues : le portail client (PR #211)
+| Point | Détail |
+|---|---|
+| Symptôme | Après P194 (mécanique) et P195 (journal), le catalogue n'avait qu'un consommateur. Mesure dans `src/pages/Portal.tsx` : **41** caractères accentués hors commentaires, **57** phrases françaises en dur, **5** vides monolingues, et un `<Button> aria-label="…"` écrit **dans** le texte du bouton — étiquette affichée, bouton sans nom accessible. |
+| Décision | **Un écran se traduit en entier, ou il ne se traduit pas.** Traduire la moitié d'un écran produit le pire des deux mondes. |
+| Livré | 52 clés `portail.*` (FR/EN) dans `i18n.ts` · `Portal.tsx` : cinq écrans localisés, reformatés (lignes de 1 400–3 300 caractères), `aria-label` réparé en attribut · `videPortail.ts` : `langue: Langue = "fr"` sur les cinq vides · étiquettes de statut de facture en clés · `portailBilingue.test.ts` (12 tests) · gardes P121 de `videPortail.test.ts` adaptées. |
+| Gardes | phrase française remise en dur → **2 rouges** · anglais laissé en français → **1 rouge** · `aria-label` dans le texte → **2 rouges** · clé retirée du catalogue → **ne compile pas** (`TS2345`) · restauré → 12/12. |
+| Thermomètre | Accents hors commentaires : `Portal.tsx` **41 → 0** ; reste **2 411** sur 19 fichiers d'écrans (`Accounting` 443, `Liasse` 375, `Tax` 349…). Grossier par construction (41 des 57 phrases), d'où la liste des phrases sans accent dans la garde. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1964/1964** (185 fichiers) · `npm run verify` vert · build 18,58 s / 2 682,51 kB (gzip 762,76) · `audit:dead` **1040 / 894 / 107 / 0 / 0** · `audit:aria` **0** (259 contrôles, 324 boutons) · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
+| Reste | 19 fichiers d'écrans (2 411 accents) · libellés de données du portail (`STATUS_LABELS`, `r.category`, `r.docType`, `d.status`, `f.plan`) : lot de données, pas d'écran · textes `after` du journal et messages d'erreur d'`actions.ts` (reste P195) · dates et montants monolingues · fr/en seulement. |

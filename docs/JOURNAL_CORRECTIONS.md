@@ -2157,3 +2157,14 @@
 | Thermomètre | Accents hors commentaires : `Settings.tsx` **82 → 0** ; reste **2 642** sur 32 fichiers pages+composants (`Accounting` 443, `Liasse` 375, `Tax` 349…). |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1974/1974** (186 fichiers) · `npm run verify` vert · build 15,88 s / 2 693,15 kB (gzip 765,33) · `audit:dead` **1042 / 896 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | 32 fichiers d'écrans (2 642 accents) · libellés de données (`ROLE_LABELS`, plans en base, statuts) · messages d'erreur d'`actions.ts` (lus par `r.error`) · dates et montants monolingues · fr/en seulement. |
+
+## P198 — Un troisième écran, et les phrases qui venaient d'ailleurs (PR #213)
+| Point | Détail |
+|---|---|
+| Symptôme | P196/P197 avaient traduit les libellés **écrits dans l'écran**. Mesure dans `Missions.tsx` : **26** accents hors commentaires, **43** phrases, et surtout des phrases qui n'étaient pas dans le fichier — trois bibliothèques (`videMissions.ts` : les deux vides et `libelleDossier` ; `rattachementTache.ts` : résumé des tâches, écart de progression, retard ; `statutTache.ts` : les trois états) rendaient du français quel que soit le lecteur. Deux codes machine s'affichaient tels quels : la priorité (`medium`) et le type de mission. |
+| Décision | **Une phrase se traduit là où elle est écrite, pas là où elle s'affiche.** Traduire l'écran seul aurait rendu un mélange. |
+| Livré | 43 clés `missions.*` · `langue: Langue = "fr"` sur les trois bibliothèques (aucun appelant existant ne change) · `PRIORITE` et `TYPE_MISSION` en tables typées, code inconnu rendu tel quel · `libelleStatutTache(statut, langue)` pour l'écran, `phraseStatutTache` (trace d'audit) laissé en français, `TASK_STATUS_LABELS` **dés-exporté** · `missionsBilingues.test.ts` (15 tests, dont le plafond) · 9 gardes de source P117→P173 mises à jour. |
+| Plafond | La mesure d'accents devient un **plafond qui ne baisse qu'à la baisse** : `PLAFOND = 2619` (2 642 avant le lot). Ajouter du français dans un autre écran fait échouer un test. |
+| Gardes | `title="Nouvelle mission"` en dur → **2 rouges** · anglais laissé en français → **1 rouge** · `phraseRetard` ignorant la langue → **1 rouge** · phrase française ajoutée dans un autre écran → **1 rouge** (2621 > 2619) · clé retirée → **ne compile pas** (`TS2345`) · restauré → 15/15. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1989/1989** (187 fichiers) · `npm run verify` vert · build 14,75 s / 2 698,50 kB (gzip 766,91) · `audit:dead` **1042 / 896 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
+| Reste | 32 fichiers d'écrans (2 619 accents) · libellés de données (`StatusBadge`, `ROLE_LABELS`, types stockés) · **messages d'erreur d'`actions.ts`** (142 sites, le plus rentable) · dates et montants monolingues · fr/en seulement. |

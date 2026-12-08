@@ -62,7 +62,7 @@ describe("P169 — la progression d'une mission ne contredit pas ses tâches en 
 
   it("l'écran affiche l'écart sous la barre (garde de source)", () => {
     const page = lire("src/pages/Missions.tsx");
-    expect(page).toContain("ecartProgression(m.progress, sesTaches)");
+    expect(page).toContain("ecartProgression(m.progress, sesTaches, langue)");
     // P170 — l'écart porte désormais la cible du geste qui le résout.
     expect(page).toContain("{progression.phrase && progression.calcule !== null && (");
     expect(page).toContain('<p className="text-xs text-amber-700">{progression.phrase}</p>');

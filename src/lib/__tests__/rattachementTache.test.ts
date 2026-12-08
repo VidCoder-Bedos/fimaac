@@ -95,7 +95,7 @@ describe("P127 > l'écran câble le rattachement (garde de source)", () => {
 
   it("la modale « Tâche » propose les missions du dossier", () => {
     expect(page).toContain("const missionsTache = missionsDuDossier(missions, taskForm.companyId);");
-    expect(page).toContain('aria-label="Mission de la tâche"');
+    expect(page).toContain('aria-label={tr("missions.missionDeLaTache")}');
     expect(page).toContain("disabled={!taskForm.companyId}");
   });
 
@@ -116,7 +116,7 @@ describe("P127 > l'écran câble le rattachement (garde de source)", () => {
   it("la mission compte ses tâches et la tâche nomme sa mission", () => {
     // P168 — le compte passe désormais par le résumé, qui décrit aussi les tâches.
     expect(page).toContain("tachesDeMission(tasks, m.id)");
-    expect(page).toContain("resumeTachesDeMission(sesTaches)");
+    expect(page).toContain("resumeTachesDeMission(sesTaches, langue)");
     expect(page).toContain("missionDeTache(t.missionId, missions)");
   });
 });

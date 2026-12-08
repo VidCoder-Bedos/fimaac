@@ -12,6 +12,7 @@
  */
 
 import type { Mission, Task } from "./types";
+import type { Langue } from "./i18n";
 
 /** Les missions d'un dossier. Une tâche de cabinet (`""`) n'en a aucune. */
 export function missionsDuDossier(missions: readonly Mission[], companyId: string): Mission[] {
@@ -92,15 +93,21 @@ export function texteRattachement(mission: Mission | null): string {
  * Ce résumé-ci ne calcule rien du dossier : il dit ce que la liste contient,
  * avec l'accord français qui convient.
  */
-export function resumeTachesDeMission(taches: readonly Task[]): { totales: number; faites: number; phrase: string } {
+export function resumeTachesDeMission(
+  taches: readonly Task[],
+  langue: Langue = "fr",
+): { totales: number; faites: number; phrase: string } {
   const totales = taches.length;
   const faites = taches.filter((t) => t.status === "done").length;
-  if (totales === 0) return { totales, faites, phrase: "Aucune tâche rattachée" };
-  if (totales === 1) return { totales, faites, phrase: faites === 1 ? "1 tâche, terminée" : "1 tâche, à faire" };
-  const morceaux = [`${totales} tâches`];
-  if (faites > 0) morceaux.push(`${faites} terminée${faites > 1 ? "s" : ""}`);
+  const en = langue === "en";
+  if (totales === 0) return { totales, faites, phrase: en ? "No task attached" : "Aucune tâche rattachée" };
+  if (totales === 1) {
+    return { totales, faites, phrase: en ? (faites === 1 ? "1 task, done" : "1 task, to do") : faites === 1 ? "1 tâche, terminée" : "1 tâche, à faire" };
+  }
+  const morceaux = [en ? `${totales} tasks` : `${totales} tâches`];
+  if (faites > 0) morceaux.push(en ? `${faites} done` : `${faites} terminée${faites > 1 ? "s" : ""}`);
   const restantes = totales - faites;
-  if (restantes > 0) morceaux.push(`${restantes} à faire`);
+  if (restantes > 0) morceaux.push(en ? `${restantes} to do` : `${restantes} à faire`);
   return { totales, faites, phrase: morceaux.join(" · ") };
 }
 
@@ -123,14 +130,20 @@ function progressionDesTaches(taches: readonly Task[]): number | null {
   return Math.round((faites / taches.length) * 100);
 }
 
-export function ecartProgression(declare: number, taches: readonly Task[]): { calcule: number | null; phrase: string | null } {
+export function ecartProgression(
+  declare: number,
+  taches: readonly Task[],
+  langue: Langue = "fr",
+): { calcule: number | null; phrase: string | null } {
   const calcule = progressionDesTaches(taches);
   // Sans tâche, il n'y a rien à comparer : la progression déclarée reste seule.
   if (calcule === null) return { calcule, phrase: null };
   if (Math.abs(declare - calcule) < 1) return { calcule, phrase: null };
   return {
     calcule,
-    phrase: `${declare} % déclaré · ${calcule} % fait selon les tâches — l'écart est nommé, pas corrigé.`,
+    phrase: langue === "en"
+      ? `${declare} % declared · ${calcule} % done according to the tasks — the gap is named, not corrected.`
+      : `${declare} % déclaré · ${calcule} % fait selon les tâches — l'écart est nommé, pas corrigé.`,
   };
 }
 
@@ -176,8 +189,9 @@ function jourEnClair(jour: string): string {
   return a && m && j ? `${j}/${m}/${a}` : jour;
 }
 
-export function phraseRetard(taches: readonly Task[], aujourdhui: string): string | null {
+export function phraseRetard(taches: readonly Task[], aujourdhui: string, langue: Langue = "fr"): string | null {
   const retard = tachesEnRetard(taches, aujourdhui).length;
   if (retard === 0) return null;
+  if (langue === "en") return `${retard} ${retard > 1 ? "tasks" : "task"} overdue as of ${jourEnClair(aujourdhui)}`;
   return `${retard} tâche${retard > 1 ? "s" : ""} en retard au ${jourEnClair(aujourdhui)}`;
 }

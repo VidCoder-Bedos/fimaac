@@ -117,7 +117,7 @@ describe("P167 — le geste sur le dossier de démonstration", () => {
     expect(page).toContain("setTaskMission");
     expect(page).toContain("onChange={(e) => setTaskMission(t.id, e.target.value || null)}");
     // Chaque sélecteur est nommé par sa tâche : deux tâches, deux noms.
-    expect(page).toContain("aria-label={`Mission de la tâche « ${t.title} »`}");
+    expect(page).toContain('aria-label={`${tr("missions.missionDeLaTache")} « ${t.title} »`}');
     // Une tâche de cabinet n'affiche pas de sélecteur : elle n'a pas de dossier.
     expect(page).toContain("{t.companyId ? (");
   });

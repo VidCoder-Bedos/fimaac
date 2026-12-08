@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { getDB, resetDB, attendreMutations } from "../store";
 import { setTaskStatus } from "../actions";
-import { TASK_STATUS_LABELS, basculerStatut, estStatutTache, phraseStatutTache } from "../statutTache";
+import { basculerStatut, estStatutTache, libelleStatutTache, phraseStatutTache } from "../statutTache";
 import { ecartProgression, resumeTachesDeMission, tachesDeMission } from "../rattachementTache";
 
 const lire = (p: string) => readFileSync(p, "utf8");
@@ -27,7 +27,11 @@ describe("P173 — une tâche se termine là où la mission la montre", () => {
   });
 
   it("les trois états se disent en français, et rien d'autre n'est un état", () => {
-    expect(TASK_STATUS_LABELS).toEqual({ todo: "à faire", in_progress: "en cours", done: "terminée" });
+    // P198 — le vocabulaire est sorti de l'export : il se lit par la fonction,
+    // avec le français pour défaut (c'est le mot du journal).
+    expect(libelleStatutTache("todo")).toBe("à faire");
+    expect(libelleStatutTache("in_progress")).toBe("en cours");
+    expect(libelleStatutTache("done")).toBe("terminée");
     expect(estStatutTache("done")).toBe(true);
     expect(estStatutTache("fini")).toBe(false);
     expect(estStatutTache(null)).toBe(false);
@@ -115,6 +119,6 @@ describe("P173 — une tâche se termine là où la mission la montre", () => {
     const page = lire("src/pages/Missions.tsx");
     const depliage = page.slice(page.indexOf("mission-taches-"));
     expect(depliage).toContain("setTaskStatus(t.id, basculerStatut(t.status))");
-    expect(depliage).toContain("aria-label={`Marquer « ${t.title} » comme ${TASK_STATUS_LABELS[basculerStatut(t.status)]}`}");
+    expect(depliage).toContain('aria-label={`${tr("missions.marquer")} « ${t.title} » ${tr("missions.comme")} ${libelleStatutTache(basculerStatut(t.status), langue)}`}');
   });
 });

@@ -94,6 +94,6 @@ describe("P170 — le geste sur le dossier de démonstration", () => {
     // Le bouton n'apparaît que si un écart existe **et** qu'il a une cible.
     expect(page).toContain("{progression.phrase && progression.calcule !== null && (");
     expect(page).toContain("onClick={() => setMissionProgress(m.id, progression.calcule!)}");
-    expect(page).toContain("Aligner sur les tâches ({progression.calcule} %)");
+    expect(page).toContain('{tr("missions.aligner")} ({progression.calcule} %)');
   });
 });

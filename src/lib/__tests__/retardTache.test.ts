@@ -51,10 +51,10 @@ describe("P171 — une tâche en retard se voit", () => {
   it("l'écran met le retard en avant, aux deux endroits (gardes de source)", () => {
     const page = lire("src/pages/Missions.tsx");
     expect(page).toContain("const aujourdhui = new Date().toISOString().slice(0, 10)");
-    expect(page).toContain("phraseRetard(tasks, aujourdhui)");
+    expect(page).toContain("phraseRetard(tasks, aujourdhui, langue)");
     // Le compteur sous le titre, puis le badge sur chaque ligne de tâche…
     expect(page).toContain("{retard && <p className=\"mb-2 text-xs font-semibold text-rose-700\">{retard}.</p>}");
-    const badges = page.match(/tacheEnRetard\(t, aujourdhui\) && <span/g) ?? [];
+    const badges = page.match(/tacheEnRetard\(t, aujourdhui\) && \(/g) ?? [];
     // … et dans le dépliage d'une mission (P168).
     expect(badges.length).toBe(2);
   });

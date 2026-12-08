@@ -112,8 +112,8 @@ describe("P117 > l'écran passe par ces fonctions (garde de source)", () => {
   const source = lire("src/pages/Missions.tsx");
 
   it("les deux vides sont pilotés par la raison, avec leur geste", () => {
-    expect(source).toContain("const videMissions = raisonVideMissions(companies.length);");
-    expect(source).toContain("const videTaches = raisonVideTaches(missions.length);");
+    expect(source).toContain("raisonVideMissions(companies.length, langue)");
+    expect(source).toContain("raisonVideTaches(missions.length, langue)");
     expect(source).toContain("title={videMissions.titre}");
     expect(source).toContain("title={videTaches.titre}");
     expect(source).toContain("description={videMissions.description}");
@@ -125,13 +125,13 @@ describe("P117 > l'écran passe par ces fonctions (garde de source)", () => {
   });
 
   it("les deux lignes portent leur dossier par la fonction", () => {
-    expect(source).toContain("{libelleDossier(m.companyId, c?.name)}");
-    expect(source).toContain("{libelleDossier(t.companyId, c?.name)}");
+    expect(source).toContain("{libelleDossier(m.companyId, c?.name, langue)}");
+    expect(source).toContain("{libelleDossier(t.companyId, c?.name, langue)}");
     expect(source).not.toContain('{c?.name} ·');
   });
 
   it("la tâche créée ici porte son dossier : le champ existe et l'appel le transmet", () => {
-    expect(source).toContain('label="Client (optionnel)"');
+    expect(source).toContain('label={tr("missions.champClientOptionnel")}');
     expect(source).toContain("addTask(taskForm.companyId || null");
     expect(source).not.toContain("addTask(null,");
   });

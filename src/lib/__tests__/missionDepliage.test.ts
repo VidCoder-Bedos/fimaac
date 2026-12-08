@@ -71,9 +71,9 @@ describe("P168 — une mission s'ouvre sur ses tâches", () => {
     expect(page).toContain("{ouverte && (");
     // Les tâches sont nommées, datées et marquées faites.
     expect(page).toContain("{sesTaches.map((t) => (");
-    expect(page).toContain("échéance {formatDate(t.dueDate)}");
+    expect(page).toContain('{tr("missions.echeance")} {formatDate(t.dueDate)}');
     expect(page).toContain('t.status === "done" ? "text-slate-500 line-through" : "text-slate-700"');
     // Une mission sans tâche le dit, et dit où l'on rattache.
-    expect(page).toContain("une tâche se rattache depuis la liste des tâches");
+    expect(page).toContain('{tr("missions.sansTache")}');
   });
 });

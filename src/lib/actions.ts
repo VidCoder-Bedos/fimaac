@@ -10,7 +10,7 @@ import { computeTax, IS_LABEL_CREDIT } from "./tax";
 import { deficitsReportablesAt } from "./fiscalite";
 import { estStatutTache, phraseStatutTache } from "./statutTache";
 import { phraseParametre, validerParametreRegle } from "./seuilsFiscaux";
-import { verdictRestauration } from "./corbeilleRegles";
+import { phraseOubliTrace, verdictOubli, verdictRestauration } from "./corbeilleRegles";
 import { phraseDelettragePartiel, verdictDelettragePartiel } from "./delettragePartiel";
 import { idVersion, verdictNouvelleVersion, type ChangementRegle } from "./versionsRegle";
 import { regrouperParCode, verdictRetraitVersion } from "./registreParCode";
@@ -937,6 +937,29 @@ export function restaurerVersionRegle(id: string, motif: string): ActionIssue {
     const quand = entree.regle.effectiveFrom ?? "sans date";
     audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_RESTORE", "TaxRule", id,
       `${entree.regle.code} — version du ${quand} (${entree.regle.rate} %) restaurée — motif : ${texte}`);
+  });
+  return { ok: true };
+}
+
+/**
+ * P193 — une version retirée peut être **oubliée**, pas effacée en silence.
+ *
+ * La P189 a rangé les versions retirées : le registre les perd, la corbeille les
+ * garde. Sans borne, « oublié » redevenait impossible. Ici l'oubli existe — après
+ * un trimestre de corbeille, avec son motif, et le journal garde la description
+ * complète de ce qui disparaît (code, date d'effet, taux, motif du retrait).
+ */
+export function oublierVersionRegle(id: string, motif: string): ActionIssue {
+  const db = getDB();
+  const verdict = verdictOubli(db.taxRuleTrash, id, motif, new Date().toISOString().slice(0, 10));
+  if (!verdict.ok) return { ok: false, error: verdict.error! };
+  const entree = verdict.entree!;
+  mutate((s) => {
+    const i = s.taxRuleTrash.findIndex((e) => e.regle.id === id);
+    if (i < 0) return;
+    s.taxRuleTrash.splice(i, 1);
+    audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_FORGET", "TaxRule", id,
+      phraseOubliTrace(entree, motif));
   });
   return { ok: true };
 }

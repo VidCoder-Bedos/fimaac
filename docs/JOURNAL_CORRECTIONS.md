@@ -2201,3 +2201,14 @@
 | Gardes | `monthLabel` ignorant la langue → **1 rouge** · `tiers inconnu du dossier` remis en dur → **1 rouge** · `OUBLI_POSSIBLE` remis en français → **1 rouge** · `langueDuDossier` toujours `fr` → **7 rouges** · restauré → 13/13. Deux gardes de source nouvelles : aucun `error:` littéral dans les six modules, et la table **n'importe pas** `store`. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **2027/2027** (190 fichiers) · `npm run verify` vert · build 13,79 s / 2 715,72 kB (gzip 773,61) · `audit:dead` **1051 / 905 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | 32 fichiers d'écrans (plafond 2 603) · modules non couverts (`tax.ts`, `import*.ts`, `liasse*.ts`) à mesurer · libellés de données restants · dates et montants monolingues · fr/en seulement. |
+
+## P202 — Les quatre modules d'opérations parlent la langue du dossier (PR #217)
+| Point | Détail |
+|---|---|
+| Symptôme | `Operations.tsx` porte **quatre** entrées de navigation (Banque, Immobilisations, Stocks, Paie) et **128** accents hors commentaires : titres, libellés de champs, en-têtes de tableaux, vides, mais aussi **4** `aria-label` (« Supprimer l'article X ») et **4** `toast` — du français que l'écran ne montre pas. |
+| Décision | **Ce qu'un écran montre se dit dans la langue du dossier ; ce qu'il enregistre garde son mot.** |
+| Livré | **135** clés `operations.*` × 2 langues · `remplirPlaces` extraite dans `i18n` (place non fournie **visible**, règle P200 partagée avec `refusAction`) · `texteur(langue)(cle, params?)` — même signature d'appel pour les écrans existants · 4 × `const tr = texteur(db.preferences.langue)` · `operationsBilingues.test.ts` (13 tests) · plafond **2 603 → 2 476**. |
+| Ce qui reste français | deux **valeurs par défaut** du formulaire d'article (`Fournitures`, `Lomé`) : des données que l'utilisateur peut changer, pas des phrases d'écran. |
+| Gardes | titre remis en dur → **2 rouges** · anglais laissé en français → **1 rouge** · place `{n}` perdue → **3 rouges** · `texteur` sans places → **1 rouge** · phrase ajoutée dans un autre écran (plafond) → **2 rouges** · restauré → 13/13. Garde nouvelle : **les deux langues portent les mêmes places**. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **2040/2040** (191 fichiers) · `npm run verify` vert · build 13,10 s / 2 731,15 kB (gzip 776,77) · `audit:dead` **1053 / 907 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
+| Reste | 28 fichiers d'écran (plafond 2 476) : `Accounting` 443, `Liasse` 375, `Tax` 349, `Financials` 206 · libellés de données restants · dates et montants monolingues · fr/en seulement. |

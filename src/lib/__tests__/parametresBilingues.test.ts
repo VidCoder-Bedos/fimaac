@@ -94,7 +94,10 @@ describe("P197 > l'écran ne garde aucune phrase en dur", () => {
 
 describe("P197 > la langue n'est plus recopiée d'écran en écran", () => {
   it("`texteur` vit dans i18n.ts, à côté de t()", () => {
-    expect(i18n).toContain("export function texteur(langue: Langue): (cle: Cle) => string");
+    // P202 : `texteur` remplit aussi les `{places}` — même signature d'appel,
+    // un paramètre optionnel de plus ; les écrans existants n'ont pas bougé.
+    expect(i18n).toContain("export function texteur(langue: Langue): (cle: Cle, params?: Record<string, string | number>) => string");
+    expect(i18n).toContain("export function remplirPlaces(");
     expect(t("parametres.titre", "en")).toBe("Settings");
     expect(texteur("en")("parametres.statut")).toBe("Status");
     expect(texteur("fr")("parametres.statut")).toBe("Statut");

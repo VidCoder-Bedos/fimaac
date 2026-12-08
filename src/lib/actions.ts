@@ -2948,7 +2948,7 @@ export function postRegularisation(companyId: string, data: { type: "CCA" | "PCA
     default: return { ok: false, error: messageRefus("TYPE_INCONNU") };
   }
   const id = addEntry(companyId, { date: data.date, journalId: journal.id, reference: "REGUL", label: `Régularisation ${data.type} — ${lbl}`, status: "draft", lines });
-  return { ok: !!id, error: id ? undefined : "Période clôturée." };
+  return { ok: !!id, error: id ? undefined : messageRefus("PERIODE_CLOTUREE") };
 }
 
 // ---------------- Retraitements fiscaux (réintégrations / déductions) ----------------

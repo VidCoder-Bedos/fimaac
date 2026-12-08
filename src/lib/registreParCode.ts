@@ -13,6 +13,7 @@
 // ============================================================================
 import { parametreEnVigueur, parametresDuCode, phraseParametreEnVigueur } from "./seuilsFiscaux";
 import type { TaxRuleRef } from "./types";
+import { messageRefus } from "./refusAction";
 
 interface GroupeRegles {
   code: string;
@@ -65,19 +66,20 @@ export function regrouperParCode(rules: TaxRuleRef[], dateDuJour: string): Group
  */
 export function phraseGroupe(g: GroupeRegles, dateDuJour: string): string {
   const n = g.versions.length;
-  const compte = `${n} version${n > 1 ? "s" : ""}`;
+  const compte = n > 1 ? messageRefus("REGISTRE_VERSIONS", { n }) : messageRefus("REGISTRE_UNE_VERSION");
   if (g.enVigueur) {
-    const depuis = g.enVigueur.effectiveFrom ? `depuis le ${g.enVigueur.effectiveFrom}` : "sur toute période";
-    return `${compte} · en vigueur au ${dateDuJour} : ${g.enVigueur.rate} % ${depuis}`;
+    const depuis = g.enVigueur.effectiveFrom
+      ? messageRefus("REGISTRE_DEPUIS", { date: g.enVigueur.effectiveFrom })
+      : messageRefus("REGISTRE_TOUTE_PERIODE");
+    return messageRefus("REGISTRE_EN_VIGUEUR", { compte, jour: dateDuJour, taux: g.enVigueur.rate, depuis });
   }
-  return `${compte} · aucune version en vigueur au ${dateDuJour}`;
+  return messageRefus("REGISTRE_AUCUNE_VIGUEUR", { compte, jour: dateDuJour });
 }
 
 /** Ce qu'il faut dire quand deux versions portent la même date d'effet. */
 export function phraseDoublons(g: GroupeRegles): string | null {
   if (g.doublons.length === 0) return null;
-  const jours = g.doublons.join(", ");
-  return `Deux versions portent la même date d'effet (${jours}) : une seule peut s'appliquer, la plus récente l'emporte en silence.`;
+  return messageRefus("REGISTRE_DOUBLONS", { dates: g.doublons.join(", ") });
 }
 
 /**
@@ -96,14 +98,14 @@ export function verdictRetraitVersion(
   motif: string,
 ): { ok: boolean; error?: string; groupe?: GroupeRegles; version?: TaxRuleRef } {
   const groupe = groupes.find((g) => g.code === code);
-  if (!groupe) return { ok: false, error: `Aucune règle « ${code} » au registre.` };
+  if (!groupe) return { ok: false, error: messageRefus("REGISTRE_AUCUNE_REGLE", { code }) };
   const version = groupe.versions.find((v) => v.id === id);
-  if (!version) return { ok: false, error: `Version inconnue pour ${code} : ${id}.` };
+  if (!version) return { ok: false, error: messageRefus("REGISTRE_VERSION_INCONNUE", { code, id }) };
   if (groupe.versions.length <= 1) {
-    return { ok: false, error: `Retrait refusé : ${code} n'a qu'une version — la retirer effacerait la règle au lieu de la corriger.` };
+    return { ok: false, error: messageRefus("REGISTRE_UNE_SEULE_VERSION", { code }) };
   }
   if (String(motif ?? "").trim().length < 3) {
-    return { ok: false, error: "Retrait refusé : il doit dire son motif (au moins 3 caractères)." };
+    return { ok: false, error: messageRefus("RETRAIT_MOTIF") };
   }
   return { ok: true, groupe, version };
 }

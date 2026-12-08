@@ -13,6 +13,7 @@
 // chevauchement de dates. Aucune fonction de ce module n'écrit en base.
 // ============================================================================
 import type { TaxRuleRef, TaxRuleTrashEntry } from "./types";
+import { messageRefus } from "./refusAction";
 
 /** Un motif de retrait, de restauration ou d'oubli : trois caractères au moins. */
 const MOTIF_MIN = 3;
@@ -41,13 +42,13 @@ export function phraseOubli(e: TaxRuleTrashEntry, dateJour: string): string {
   const debut = Date.parse(e.retireeLe.slice(0, 10));
   // Une date de retrait illisible (donnée ancienne, import abîmé) ne doit pas
   // faire planter l'écran : le badge est rendu pour **chaque** entrée.
-  if (!Number.isFinite(debut)) return "date de retrait illisible — oubliable après vérification";
+  if (!Number.isFinite(debut)) return messageRefus("OUBLI_DATE_ILLISIBLE");
   const jours = joursEnCorbeille(e, dateJour);
-  if (jours >= JOURS_AVANT_OUBLI) return "oubliable dès maintenant";
+  if (jours >= JOURS_AVANT_OUBLI) return messageRefus("OUBLI_POSSIBLE");
   const jour = new Date(debut + JOURS_AVANT_OUBLI * 86_400_000)
     .toISOString()
     .slice(0, 10);
-  return `oubliable à partir du ${jour} (encore ${JOURS_AVANT_OUBLI - jours} jour(s))`;
+  return messageRefus("OUBLI_A_PARTIR", { jour, jours: JOURS_AVANT_OUBLI - jours });
 }
 
 /**
@@ -65,15 +66,15 @@ export function verdictOubli(
   dateJour: string,
 ): { ok: boolean; error?: string; entree?: TaxRuleTrashEntry } {
   const entree = corbeille.find((e) => e.regle.id === id);
-  if (!entree) return { ok: false, error: `Version inconnue dans la corbeille : ${id}.` };
+  if (!entree) return { ok: false, error: messageRefus("CORBEILLE_VERSION_INCONNUE", { id }) };
   if (String(motif ?? "").trim().length < MOTIF_MIN) {
-    return { ok: false, error: "Oubli refusé : il doit dire son motif (au moins 3 caractères)." };
+    return { ok: false, error: messageRefus("OUBLI_MOTIF") };
   }
   const jours = joursEnCorbeille(entree, dateJour);
   if (jours < JOURS_AVANT_OUBLI) {
     return {
       ok: false,
-      error: `Oubli refusé : cette version est en corbeille depuis ${jours} jour(s) — elle ne peut être oubliée qu'après ${JOURS_AVANT_OUBLI} jours (${phraseOubli(entree, dateJour)}).`,
+      error: messageRefus("OUBLI_TROP_TOT", { jours, seuil: JOURS_AVANT_OUBLI, phrase: phraseOubli(entree, dateJour) }),
     };
   }
   return { ok: true, entree };
@@ -100,19 +101,22 @@ export function verdictRestauration(
   motif: string,
 ): { ok: boolean; error?: string; entree?: TaxRuleTrashEntry } {
   const entree = corbeille.find((e) => e.regle.id === id);
-  if (!entree) return { ok: false, error: `Version inconnue dans la corbeille : ${id}.` };
+  if (!entree) return { ok: false, error: messageRefus("CORBEILLE_VERSION_INCONNUE", { id }) };
   if (String(motif ?? "").trim().length < MOTIF_MIN) {
-    return { ok: false, error: "Restauration refusée : elle doit dire son motif (au moins 3 caractères)." };
+    return { ok: false, error: messageRefus("RESTAURATION_MOTIF") };
   }
   if (rules.some((r) => r.id === id)) {
-    return { ok: false, error: `Cette version est déjà au registre : ${id}.` };
+    return { ok: false, error: messageRefus("CORBEILLE_DEJA_AU_REGISTRE", { id }) };
   }
   const jour = entree.regle.effectiveFrom;
   const conflit = rules.find((r) => r.code === entree.regle.code && (r.effectiveFrom ?? null) === (jour ?? null));
   if (conflit) {
     return {
       ok: false,
-      error: `Restauration refusée : ${entree.regle.code} porte déjà une version ${jour ? `du ${jour}` : "sans date d'effet"} — deux versions du même jour se chevaucheraient.`,
+      error: messageRefus("RESTAURATION_CHEVAUCHEMENT", {
+        code: entree.regle.code,
+        quand: jour ? messageRefus("VERSION_DU", { jour }) : messageRefus("VERSION_SANS_DATE_EFFET"),
+      }),
     };
   }
   return { ok: true, entree };
@@ -126,6 +130,10 @@ export function verdictRestauration(
  */
 export function phraseEntree(e: TaxRuleTrashEntry): string {
   const r = e.regle;
-  const quand = r.effectiveFrom ? `du ${r.effectiveFrom}` : "sans date d'effet";
-  return `${r.code} — version ${quand} (${r.rate} %) retirée le ${e.retireeLe.slice(0, 10)} — motif : ${e.motif}`;
+  const quand = r.effectiveFrom
+    ? messageRefus("VERSION_DU", { jour: r.effectiveFrom })
+    : messageRefus("VERSION_SANS_DATE_EFFET");
+  return messageRefus("CORBEILLE_ENTREE", {
+    code: r.code, quand, taux: r.rate, jour: e.retireeLe.slice(0, 10), motif: e.motif,
+  });
 }

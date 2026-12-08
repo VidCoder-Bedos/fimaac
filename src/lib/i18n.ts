@@ -543,6 +543,34 @@ export const CATALOGUE: Record<Langue, Record<Cle, string>> = { fr: FR, en: EN }
 /** La langue par défaut, quand rien n'est choisi ou que la valeur est inconnue. */
 const LANGUE_DEFAUT: Langue = "fr";
 
+/**
+ * P201 — la langue du dossier, pour qui ne peut pas lire l'état.
+ *
+ * Un module de calcul (`periods`, `thirdParties`…) doit prononcer ses refus dans
+ * la langue du dossier, mais il ne connaît pas `store` : l'importer depuis la
+ * table des refus créait un cycle (`store → periods → refusAction → store`) qui
+ * faisait tomber `NOW` à l'initialisation.
+ *
+ * `store` **branche** donc la lecture ici, une fois, au chargement. Sans
+ * branchement (catalogue seul, test d'un module pur), on répond la langue par
+ * défaut : un refus se dit toujours, il ne lève jamais.
+ */
+let lireLangueDossier: (() => Langue) | null = null;
+
+/** Branche la lecture de la langue du dossier (appelée une fois par `store`). */
+export function brancherLangueDossier(lire: () => Langue): void {
+  lireLangueDossier = lire;
+}
+
+/** La langue du dossier, ou la langue par défaut si l'état n'est pas branché. */
+export function langueDuDossier(): Langue {
+  try {
+    return langueDepuis(lireLangueDossier?.());
+  } catch {
+    return LANGUE_DEFAUT;
+  }
+}
+
 /** Normalise une valeur venue du dossier, d'un import ou d'un formulaire. */
 export function langueDepuis(valeur: unknown): Langue {
   return LANGUES.includes(valeur as Langue) ? (valeur as Langue) : LANGUE_DEFAUT;

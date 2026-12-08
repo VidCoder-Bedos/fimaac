@@ -17,8 +17,7 @@
 // technique. Aucune fonction de ce module n'écrit en base.
 // ============================================================================
 
-import type { Langue } from "./i18n";
-import { getDB } from "./store";
+import { langueDuDossier, type Langue } from "./i18n";
 
 const REFUS = {
   ACCES_PORTAIL_EXISTANT: { fr: "Cette entreprise a déjà un accès portail.", en: "This company already has portal access." },
@@ -106,6 +105,58 @@ const REFUS = {
   TIERS_INTROUVABLE: { fr: "Tiers introuvable.", en: "Third party not found." },
   TVA_NON_CALCULABLE: { fr: "TVA non calculable sur ce dossier.", en: "VAT cannot be computed on this file." },
   TYPE_INCONNU: { fr: "Type inconnu.", en: "Unknown type." },
+  DELETTRAGE_LIGNE_NON_LETTREE: { fr: "Retrait refusé : cette ligne n'est pas lettrée.", en: "Removal refused: this line is not lettered." },
+  DELETTRAGE_MONTANT_NON_POSITIF: { fr: "Retrait refusé : « {montant} » n'est pas un montant positif.", en: "Removal refused: “{montant}” is not a positive amount." },
+  DELETTRAGE_TROP_RETIRE: { fr: "Retrait refusé : {retire} FCFA demandés, {lettre} FCFA lettrés — on ne retire pas plus qu'il n'y a.", en: "Removal refused: {retire} FCFA requested, {lettre} FCFA lettered — one cannot remove more than there is." },
+  REGISTRE_AUCUNE_REGLE: { fr: "Aucune règle « {code} » au registre.", en: "No “{code}” rule in the register." },
+  REGISTRE_VERSION_INCONNUE: { fr: "Version inconnue pour {code} : {id}.", en: "Unknown version for {code}: {id}." },
+  REGISTRE_UNE_SEULE_VERSION: { fr: "Retrait refusé : {code} n'a qu'une version — la retirer effacerait la règle au lieu de la corriger.", en: "Removal refused: {code} has a single version — removing it would erase the rule instead of correcting it." },
+  OUBLI_MOTIF: { fr: "Oubli refusé : il doit dire son motif (au moins 3 caractères).", en: "Forgetfulness refused: it must state its reason (at least 3 characters)." },
+  RESTAURATION_MOTIF: { fr: "Restauration refusée : elle doit dire son motif (au moins 3 caractères).", en: "Restoration refused: it must state its reason (at least 3 characters)." },
+  CORBEILLE_VERSION_INCONNUE: { fr: "Version inconnue dans la corbeille : {id}.", en: "Unknown version in the bin: {id}." },
+  OUBLI_TROP_TOT: { fr: "Oubli refusé : cette version est en corbeille depuis {jours} jour(s) — elle ne peut être oubliée qu'après {seuil} jours ({phrase}).", en: "Forgetfulness refused: this version has been in the bin for {jours} day(s) — it can only be forgotten after {seuil} days ({phrase})." },
+  CORBEILLE_DEJA_AU_REGISTRE: { fr: "Cette version est déjà au registre : {id}.", en: "This version is already in the register: {id}." },
+  RESTAURATION_CHEVAUCHEMENT: { fr: "Restauration refusée : {code} porte déjà une version {quand} — deux versions du même jour se chevaucheraient.", en: "Restoration refused: {code} already carries a version {quand} — two versions of the same day would overlap." },
+  VERSION_SANS_DATE_EFFET: { fr: "sans date d'effet", en: "with no effective date" },
+  VERSION_DU: { fr: "du {jour}", en: "dated {jour}" },
+  VERSION_DATE_INVALIDE: { fr: "Date d'effet refusée : « {date} » n'est pas une date réelle au format AAAA-MM-JJ.", en: "Effective date refused: “{date}” is not a real date in YYYY-MM-DD format." },
+  VERSION_TAUX_INVALIDE: { fr: "Taux refusé : « {taux} » — attendu un nombre entre 0 et 100.", en: "Rate refused: “{taux}” — expected a number between 0 and 100." },
+  VERSION_DATE_PRISE: { fr: "Date refusée : la règle {code} {nom} ({taux} %) prend déjà effet {quand}.", en: "Date refused: rule {code} {nom} ({taux} %) already takes effect {quand}." },
+  VERSION_SANS_DATE: { fr: "sans date", en: "with no date" },
+  VERSION_SANS_DATE_LIBELLE: { fr: "sans date (toute période)", en: "no date (all periods)" },
+  VERSION_AU: { fr: "au {date}", en: "on {date}" },
+  VERSION_DATE_AVANT: { fr: "Date refusée : une nouvelle version ne peut pas prendre effet avant celle qu'elle remplace ({date}).", en: "Date refused: a new version cannot take effect before the one it replaces ({date})." },
+  PLACEMENT_DATE_INVALIDE: { fr: "Date comptable invalide : « {date} ». Format attendu AAAA-MM-JJ.", en: "Invalid accounting date: “{date}”. Expected format YYYY-MM-DD." },
+  PLACEMENT_HORS_EXERCICE: { fr: "La date {date} n'appartient à aucun exercice du dossier : {exercices}. Créez l'exercice correspondant ou choisissez une date dans ces bornes.", en: "Date {date} belongs to no financial year of the file: {exercices}. Create the matching financial year, or choose a date within those bounds." },
+  PLACEMENT_PERIODE_CLOTUREE: { fr: "La période {periode} est clôturée : la date {date} n'est pas modifiable.", en: "Period {periode} is closed: date {date} cannot be changed." },
+  PLACEMENT_RATTACHEE: { fr: "Écriture rattachée à {exercice}, période {periode}.", en: "Entry attached to {exercice}, period {periode}." },
+  PLACEMENT_PERIODE_CREEE: { fr: "Période {periode} absente : elle sera créée dans {exercice}.", en: "Period {periode} missing: it will be created in {exercice}." },
+  EXERCICES_AUCUN: { fr: "aucun exercice n'est défini", en: "no financial year is defined" },
+  EXERCICES_CLOS: { fr: ", clos", en: ", closed" },
+  TIERS_COMPTE_NON_TIERS: { fr: "le compte {compte} n'est pas un compte de tiers — un tiers ne se rattache qu'à un compte 40x ou 41x.", en: "account {compte} is not a third-party account — a third party only attaches to a 40x or 41x account." },
+  TIERS_NATURE_INCOMPATIBLE: { fr: "le tiers {code} ({nature}) ne peut pas être rattaché au compte {compte} (compte {attendu}).", en: "third party {code} ({nature}) cannot be attached to account {compte} (account {attendu})." },
+  PLACEMENT_EXERCICE_CLOS: { fr: "L'exercice {exercice} est clos : la date {date} n'est pas saisissable.", en: "Financial year {exercice} is closed: date {date} cannot be entered." },
+  TIERS_INCONNU_DOSSIER: { fr: "tiers inconnu du dossier ({id}).", en: "third party unknown to the file ({id})." },
+  NATURE_FOURNISSEUR: { fr: "fournisseur", en: "supplier" },
+  NATURE_CLIENT: { fr: "client", en: "customer" },
+  ASSIGNATION_UNE_LIGNE: { fr: "1 ligne du compte {compte} sera rattachée à {code} — {nom}.", en: "1 line on account {compte} will be attached to {code} — {nom}." },
+  ASSIGNATION_LIGNES: { fr: "{n} lignes du compte {compte} seront rattachées à {code} — {nom}.", en: "{n} lines on account {compte} will be attached to {code} — {nom}." },
+  OUBLI_DATE_ILLISIBLE: { fr: "date de retrait illisible — oubliable après vérification", en: "removal date unreadable — discardable after review" },
+  OUBLI_POSSIBLE: { fr: "oubliable dès maintenant", en: "discardable now" },
+  OUBLI_A_PARTIR: { fr: "oubliable à partir du {jour} (encore {jours} jour(s))", en: "discardable from {jour} ({jours} day(s) left)" },
+  CORBEILLE_ENTREE: { fr: "{code} — version {quand} ({taux} %) retirée le {jour} — motif : {motif}", en: "{code} — version {quand} ({taux} %) removed on {jour} — reason: {motif}" },
+  REGISTRE_UNE_VERSION: { fr: "1 version", en: "1 version" },
+  REGISTRE_VERSIONS: { fr: "{n} versions", en: "{n} versions" },
+  REGISTRE_DEPUIS: { fr: "depuis le {date}", en: "since {date}" },
+  REGISTRE_TOUTE_PERIODE: { fr: "sur toute période", en: "for every period" },
+  REGISTRE_EN_VIGUEUR: { fr: "{compte} · en vigueur au {jour} : {taux} % {depuis}", en: "{compte} · in force on {jour}: {taux} % {depuis}" },
+  REGISTRE_AUCUNE_VIGUEUR: { fr: "{compte} · aucune version en vigueur au {jour}", en: "{compte} · no version in force on {jour}" },
+  REGISTRE_DOUBLONS: { fr: "Deux versions portent la même date d'effet ({dates}) : une seule peut s'appliquer, la plus récente l'emporte en silence.", en: "Two versions carry the same effective date ({dates}): only one can apply, the latest wins silently." },
+  VERSION_VERIFIEE: { fr: " · vérifiée", en: " · verified" },
+  ANOMALIE_EXERCICE_INCONNU: { fr: "exercice inconnu", en: "unknown financial year" },
+  ANOMALIE_PERIODE_INCONNUE: { fr: "période inconnue", en: "unknown period" },
+  ANOMALIE_HORS_EXERCICE: { fr: "exercice {exercice} ({debut} → {fin})", en: "financial year {exercice} ({debut} → {fin})" },
+  ANOMALIE_HORS_PERIODE: { fr: "période {periode}", en: "period {periode}" },
 } as const;
 
 type CodeRefus = keyof typeof REFUS;
@@ -121,14 +172,15 @@ function remplir(modele: string, params?: Record<string, string | number>): stri
     Object.prototype.hasOwnProperty.call(params, cle) ? String(params[cle]) : entier);
 }
 
-/** La langue du dossier, lue au moment du refus. */
-function langueDuDossier(): Langue {
-  try {
-    return getDB().preferences.langue === "en" ? "en" : "fr";
-  } catch {
-    return "fr";
-  }
-}
+/**
+ * La langue du dossier, ré-exportée pour les modules qui n'importent que la
+ * table des refus.
+ *
+ * La lecture elle-même vit dans `i18n` depuis la P201 : `store` la branche une
+ * fois au chargement. L'importer directement ici créait le cycle
+ * `store → periods → refusAction → store`, qui faisait tomber `NOW`.
+ */
+export { langueDuDossier };
 
 /** Le message d'un refus, dans la langue du dossier (ou celle qu'on impose). */
 export function messageRefus(code: CodeRefus, params?: Record<string, string | number>, langue?: Langue): string {

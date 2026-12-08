@@ -11,6 +11,7 @@
 // Aucune fonction de ce module n'écrit en base.
 // ============================================================================
 import { montantLettre } from "./lettragePartiel";
+import { messageRefus } from "./refusAction";
 
 interface LigneLettree {
   debit?: number;
@@ -36,14 +37,14 @@ interface VerdictDelettragePartiel {
  * n'est pas refusé — c'est un délettrage total, et il le dit.
  */
 export function verdictDelettragePartiel(ligne: LigneLettree, montant: number): VerdictDelettragePartiel {
-  if (!ligne.letter) return { ok: false, error: "Retrait refusé : cette ligne n'est pas lettrée." };
+  if (!ligne.letter) return { ok: false, error: messageRefus("DELETTRAGE_LIGNE_NON_LETTREE") };
   const lettre = montantLettre(ligne);
   if (!Number.isFinite(montant) || montant <= 0) {
-    return { ok: false, error: `Retrait refusé : « ${String(montant)} » n'est pas un montant positif.` };
+    return { ok: false, error: messageRefus("DELETTRAGE_MONTANT_NON_POSITIF", { montant: String(montant) }) };
   }
   const retire = Math.round(montant);
   if (retire > lettre) {
-    return { ok: false, error: `Retrait refusé : ${retire} FCFA demandés, ${lettre} FCFA lettrés — on ne retire pas plus qu'il n'y a.` };
+    return { ok: false, error: messageRefus("DELETTRAGE_TROP_RETIRE", { retire, lettre }) };
   }
   return { ok: true, restant: lettre - retire, retireTout: retire === lettre };
 }

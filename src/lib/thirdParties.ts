@@ -8,6 +8,7 @@
 // ============================================================================
 
 import type { JournalEntry, ThirdParty } from "./types";
+import { messageRefus } from "./refusAction";
 
 /** Compte de tiers : 40x (fournisseurs) ou 41x (clients), comme dans le FEC. */
 export function isThirdPartyAccount(accountCode: string): boolean {
@@ -141,7 +142,8 @@ export function tiersForAccount(tiers: ThirdParty[], accountCode: string, compan
 /** Résumé d'une affectation en masse, pour l'annoncer avant de l'exécuter. */
 export function describeAssignment(group: MissingTierGroup, tier: ThirdParty): string {
   const n = group.lines.length;
-  return `${n} ligne${n > 1 ? "s" : ""} du compte ${group.accountId} seront rattachées à ${tier.code} — ${tier.name}.`;
+  const valeurs = { n, compte: group.accountId, code: tier.code, nom: tier.name };
+  return messageRefus(n > 1 ? "ASSIGNATION_LIGNES" : "ASSIGNATION_UNE_LIGNE", valeurs);
 }
 
 // ============================================================================
@@ -182,14 +184,14 @@ export function motifIncoherenceLigne(
   const id = (tierId ?? "").trim();
   if (!id) return null;
   const tiersTrouve = tiers.find((t) => t.id === id);
-  if (!tiersTrouve) return `tiers inconnu du dossier (${id}).`;
+  if (!tiersTrouve) return messageRefus("TIERS_INCONNU_DOSSIER", { id });
   if (!isThirdPartyAccount(accountId)) {
-    return `le compte ${accountId} n'est pas un compte de tiers — un tiers ne se rattache qu'à un compte 40x ou 41x.`;
+    return messageRefus("TIERS_COMPTE_NON_TIERS", { compte: accountId });
   }
   if (!tierCompatibleAvecCompte(tiersTrouve, accountId)) {
-    const nature = tiersTrouve.type === "supplier" ? "fournisseur" : "client";
-    const attendu = expectedTierType(accountId) === "supplier" ? "fournisseur" : "client";
-    return `le tiers ${tiersTrouve.code} (${nature}) ne peut pas être rattaché au compte ${accountId} (compte ${attendu}).`;
+    const nature = messageRefus(tiersTrouve.type === "supplier" ? "NATURE_FOURNISSEUR" : "NATURE_CLIENT");
+    const attendu = messageRefus(expectedTierType(accountId) === "supplier" ? "NATURE_FOURNISSEUR" : "NATURE_CLIENT");
+    return messageRefus("TIERS_NATURE_INCOMPATIBLE", { code: tiersTrouve.code, nature, compte: accountId, attendu });
   }
   return null;
 }

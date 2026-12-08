@@ -17,6 +17,7 @@
 // ============================================================================
 import { estDateEffetValide } from "./dateEffet";
 import type { TaxRuleRef } from "./types";
+import { messageRefus } from "./refusAction";
 
 export interface ChangementRegle {
   taux: number;
@@ -40,8 +41,11 @@ export function versionsDuCode(rules: TaxRuleRef[], code: string): TaxRuleRef[] 
 
 /** « au 2026-07-01 · 20 % » — ce que la liste des versions affiche. */
 export function libelleVersion(r: TaxRuleRef): string {
-  const date = r.effectiveFrom ? `au ${r.effectiveFrom}` : "sans date (toute période)";
-  return `${date} · ${r.rate} %${r.verified ? " · vérifiée" : ""}`;
+  const date = r.effectiveFrom
+    ? messageRefus("VERSION_AU", { date: r.effectiveFrom })
+    : messageRefus("VERSION_SANS_DATE_LIBELLE");
+  const verifie = r.verified ? messageRefus("VERSION_VERIFIEE") : "";
+  return `${date} · ${r.rate} %${verifie}`;
 }
 
 /**
@@ -56,10 +60,10 @@ export function verdictNouvelleVersion(
   const { taux, verifie } = changement;
   const date = changement.dateEffet === null || changement.dateEffet === "" ? null : changement.dateEffet;
   if (date !== null && !estDateEffetValide(date)) {
-    return { ok: false, error: `Date d'effet refusée : « ${date} » n'est pas une date réelle au format AAAA-MM-JJ.` };
+    return { ok: false, error: messageRefus("VERSION_DATE_INVALIDE", { date }) };
   }
   if (!Number.isFinite(taux) || taux < 0 || taux > 100) {
-    return { ok: false, error: `Taux refusé : « ${String(changement.taux)} » — attendu un nombre entre 0 et 100.` };
+    return { ok: false, error: messageRefus("VERSION_TAUX_INVALIDE", { taux: String(changement.taux) }) };
   }
   const dateActuelle = rule.effectiveFrom ?? null;
   const memeTaux = Math.abs(rule.rate - taux) < 1e-9;
@@ -77,7 +81,7 @@ export function verdictNouvelleVersion(
   if (prise) {
     return {
       ok: false,
-      error: `Date refusée : la règle ${rule.code} ${prise.name} (${prise.rate} %) prend déjà effet ${date === null ? "sans date" : `au ${date}`}.`,
+      error: messageRefus("VERSION_DATE_PRISE", { code: rule.code, nom: prise.name, taux: prise.rate, quand: date === null ? messageRefus("VERSION_SANS_DATE") : messageRefus("VERSION_AU", { date }) }),
     };
   }
 
@@ -90,7 +94,7 @@ export function verdictNouvelleVersion(
   if (date !== null && dateActuelle !== null && date < dateActuelle) {
     return {
       ok: false,
-      error: `Date refusée : une nouvelle version ne peut pas prendre effet avant celle qu'elle remplace (${dateActuelle}).`,
+      error: messageRefus("VERSION_DATE_AVANT", { date: dateActuelle }),
     };
   }
   return { ok: true, mode: "nouvelle" };

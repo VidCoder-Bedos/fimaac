@@ -6,7 +6,8 @@
  * lisait « Exercice hors bornes (1990-2100). » au milieu d'un écran anglais, et
  * traduire l'écran n'y changeait rien — le mot naissait dans l'action.
  *
- * Le lot déplace les **mots** dans `refusAction.ts` (85 codes, deux langues) et
+ * Le lot déplace les **mots** dans `refusAction.ts` (85 codes en P200, 120 après
+ * P201, deux langues) et
  * laisse dans `actions.ts` les **valeurs** (`messageRefus("COMPTE_PAS_TIERS",
  * { compte })`).
  *
@@ -30,7 +31,12 @@ const ROOT = resolve(__dirname, "../../..");
 const actions = readFileSync(join(ROOT, "src/lib/actions.ts"), "utf8");
 const module = readFileSync(join(ROOT, "src/lib/refusAction.ts"), "utf8");
 
-/** Les 85 codes, lus dans la table elle-même (c'est la source de vérité). */
+/**
+ * Les codes, lus dans la table elle-même (c'est la source de vérité).
+ *
+ * Le plancher porte sur le lot P200 (85) : les lots suivants ajoutent des
+ * codes, aucun n'en retire.
+ */
 const CODES = [...module.matchAll(/^ {2}([A-Z][A-Z0-9_]+): \{ fr: /gm)].map((m) => m[1]);
 
 const placer = (modele: string) => [...modele.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -102,8 +108,8 @@ describe("P200 > un refus se dit dans la langue du dossier", () => {
 });
 
 describe("P200 > le catalogue des refus est complet et paritaire", () => {
-  it("85 codes, deux formulations non vides, l'anglais n'est pas du français", () => {
-    expect(CODES.length).toBe(85);
+  it("85 codes au moins, deux formulations non vides, l'anglais n'est pas du français", () => {
+    expect(CODES.length).toBeGreaterThanOrEqual(85);
     const marquesFrancaises = /[éèêëàâçùûôîïœ]|\b(d'|l'|une|des|du|aux?|d'un|d'une)\b/i;
     const fautifs: string[] = [];
     for (const code of CODES) {
@@ -117,15 +123,24 @@ describe("P200 > le catalogue des refus est complet et paritaire", () => {
 
   it("les deux langues portent les mêmes places", () => {
     const modeles = [...module.matchAll(/^ {2}([A-Z][A-Z0-9_]+): \{ fr: "((?:[^"\\]|\\.)*)", en: "((?:[^"\\]|\\.)*)" \},/gm)];
-    expect(modeles.length).toBe(85);
+    expect(modeles.length).toBe(CODES.length);
     const ecarts = modeles
       .filter(([, , fr, en]) => placer(fr).join(",") !== placer(en).join(","))
       .map(([, code]) => code);
     expect(ecarts, `places différentes : ${ecarts.join(", ")}`).toEqual([]);
   });
 
-  it("chaque code est réellement prononcé par une action", () => {
-    const muets = CODES.filter((code) => !actions.includes(`messageRefus("${code}"`));
+  it("chaque code est réellement prononcé quelque part", () => {
+    // P201 : les refus ne naissent plus seulement dans `actions.ts`, mais aussi
+    // dans les modules de calcul (`periods`, `thirdParties`, corbeille…).
+    const sources = ["src/lib/actions.ts", "src/lib/periods.ts", "src/lib/thirdParties.ts",
+      "src/lib/delettragePartiel.ts", "src/lib/registreParCode.ts", "src/lib/corbeilleRegles.ts",
+      "src/lib/versionsRegle.ts"].map((f) => readFileSync(join(ROOT, f), "utf8")).join("\n");
+    // Un code peut être choisi par un ternaire (`messageRefus(cond ? "A" : "B")`) :
+    // on exige qu'il soit cité sur une ligne qui appelle `messageRefus`.
+    const muets = CODES.filter((code) =>
+      !sources.split("\n").some((l) => l.includes("messageRefus(") && l.includes(`"${code}"`)),
+    );
     expect(muets, `codes jamais employés : ${muets.join(", ")}`).toEqual([]);
   });
 });

@@ -12,6 +12,8 @@
 // le disant. Jamais déplacée.
 // ============================================================================
 import type { AccountingPeriod, FiscalYear } from "./types";
+import type { Langue } from "./i18n";
+import { langueDuDossier, messageRefus } from "./refusAction";
 
 type PlacementCode =
   | "ok"
@@ -48,9 +50,16 @@ const MONTHS = [
   "juillet", "août", "septembre", "octobre", "novembre", "décembre",
 ];
 
-const monthLabel = (iso: string) => {
+/** P201 — les mêmes mois, dans l'autre langue : un refus anglais ne dit pas « décembre ». */
+const MONTHS_EN = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+const monthLabel = (iso: string, langue: Langue = "fr") => {
   const [y, m] = iso.split("-");
-  return `${MONTHS[Number(m) - 1]} ${y}`;
+  const noms = langue === "en" ? MONTHS_EN : MONTHS;
+  return `${noms[Number(m) - 1]} ${y}`;
 };
 
 /** Exercice qui contient la date (bornes incluses), le plus récent en cas de chevauchement. */
@@ -61,12 +70,12 @@ export function fiscalYearFor(date: string, fiscalYears: FiscalYear[]): FiscalYe
 }
 
 /** Liste lisible des exercices du dossier, pour un message d'erreur utile. */
-export function describeFiscalYears(fiscalYears: FiscalYear[]): string {
-  if (fiscalYears.length === 0) return "aucun exercice n'est défini";
+export function describeFiscalYears(fiscalYears: FiscalYear[], langue: Langue = "fr"): string {
+  if (fiscalYears.length === 0) return messageRefus("EXERCICES_AUCUN", undefined, langue);
   return fiscalYears
     .slice()
     .sort((a, b) => a.startDate.localeCompare(b.startDate))
-    .map((f) => `${f.label} (${f.startDate} → ${f.endDate}${f.status === "closed" ? ", clos" : ""})`)
+    .map((f) => `${f.label} (${f.startDate} → ${f.endDate}${f.status === "closed" ? messageRefus("EXERCICES_CLOS", undefined, langue) : ""})`)
     .join(" · ");
 }
 
@@ -128,19 +137,20 @@ export function resolveAccountingDate(
   });
 
   if (!isValidIsoDate(date)) {
-    return fail("invalid-date", `Date comptable invalide : « ${String(date)} ». Format attendu AAAA-MM-JJ.`);
+    return fail("invalid-date", messageRefus("PLACEMENT_DATE_INVALIDE", { date: String(date) }));
   }
 
   const scopedYears = opts.companyId ? fiscalYears.filter((f) => f.companyId === opts.companyId) : fiscalYears;
   const fy = fiscalYearFor(date, scopedYears);
   if (!fy) {
+    const langue = langueDuDossier();
     return fail(
       "outside-fiscal-year",
-      `La date ${date} n'appartient à aucun exercice du dossier : ${describeFiscalYears(scopedYears)}. Créez l'exercice correspondant ou choisissez une date dans ces bornes.`,
+      messageRefus("PLACEMENT_HORS_EXERCICE", { date, exercices: describeFiscalYears(scopedYears, langue) }, langue),
     );
   }
   if (fy.status === "closed") {
-    return fail("closed-fiscal-year", `L'exercice ${fy.label} est clos : la date ${date} n'est pas saisissable.`, fy);
+    return fail("closed-fiscal-year", messageRefus("PLACEMENT_EXERCICE_CLOS", { exercice: fy.label, date }), fy);
   }
 
   const month = Number(date.slice(5, 7));
@@ -150,12 +160,13 @@ export function resolveAccountingDate(
 
   if (period) {
     if (period.status === "closed") {
-      return fail("closed-period", `La période ${monthLabel(date)} est clôturée : la date ${date} n'est pas modifiable.`, fy, period);
+      const langue = langueDuDossier();
+      return fail("closed-period", messageRefus("PLACEMENT_PERIODE_CLOTUREE", { periode: monthLabel(date, langue), date }, langue), fy, period);
     }
     return {
       ok: true,
       code: "ok",
-      message: `Écriture rattachée à ${fy.label}, période ${monthLabel(date)}.`,
+      message: messageRefus("PLACEMENT_RATTACHEE", { exercice: fy.label, periode: monthLabel(date, langueDuDossier()) }),
       fiscalYear: fy,
       period,
       periodCreated: false,
@@ -167,7 +178,7 @@ export function resolveAccountingDate(
   return {
     ok: true,
     code: "ok",
-    message: `Période ${monthLabel(date)} absente : elle sera créée dans ${fy.label}.`,
+    message: messageRefus("PLACEMENT_PERIODE_CREEE", { periode: monthLabel(date, langueDuDossier()), exercice: fy.label }),
     fiscalYear: fy,
     period: null,
     periodCreated: true,
@@ -235,12 +246,12 @@ export function auditFiscalYearPlacement(
     const period = periodById.get(e.periodId);
     if (!fy || !period) {
       unassigned += 1;
-      anomalies.push({ entryId: e.id, number: e.number, date: e.date, reason: !fy ? "exercice inconnu" : "période inconnue" });
+      anomalies.push({ entryId: e.id, number: e.number, date: e.date, reason: !fy ? messageRefus("ANOMALIE_EXERCICE_INCONNU") : messageRefus("ANOMALIE_PERIODE_INCONNUE") });
       continue;
     }
     if (!(fy.startDate <= e.date && e.date <= fy.endDate)) {
       wrongFiscalYear += 1;
-      anomalies.push({ entryId: e.id, number: e.number, date: e.date, reason: `exercice ${fy.label} (${fy.startDate} → ${fy.endDate})` });
+      anomalies.push({ entryId: e.id, number: e.number, date: e.date, reason: messageRefus("ANOMALIE_HORS_EXERCICE", { exercice: fy.label, debut: fy.startDate, fin: fy.endDate }) });
       continue;
     }
     if (!(period.startDate <= e.date && e.date <= period.endDate)) {
@@ -249,7 +260,7 @@ export function auditFiscalYearPlacement(
       const sameMonth = period.startDate.slice(0, 7) === e.date.slice(0, 7);
       if (!sameMonth) {
         wrongPeriod += 1;
-        anomalies.push({ entryId: e.id, number: e.number, date: e.date, reason: `période ${period.startDate.slice(0, 7)}` });
+        anomalies.push({ entryId: e.id, number: e.number, date: e.date, reason: messageRefus("ANOMALIE_HORS_PERIODE", { periode: period.startDate.slice(0, 7) }) });
       }
     }
   }

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { DBState, JournalEntry } from "./types";
 import { seedDatabase } from "./seed";
+import { brancherLangueDossier } from "./i18n";
 import { measureSerialized, type StorageUsage } from "./storage";
 
 /**
@@ -257,3 +258,14 @@ export function importDB(json: string): boolean {
 export function useDB(): DBState {
   return useSyncExternalStore(subscribe, getDB, getDB);
 }
+
+/**
+ * P201 — la table des refus lit la langue ici, sans importer ce module.
+ *
+ * Un refus prononcé par un module de calcul (`periods`, `thirdParties`…) doit
+ * suivre la langue du dossier. Faire lire `getDB()` depuis `refusAction.ts`
+ * fermait le cycle `store → periods → refusAction → store` : `NOW` tombait à
+ * l'initialisation. Le branchement est donc posé **ici**, une seule fois, au
+ * chargement — et la table ne dépend plus que d'`i18n`.
+ */
+brancherLangueDossier(() => getDB().preferences.langue);

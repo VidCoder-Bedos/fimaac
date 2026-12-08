@@ -2146,3 +2146,14 @@
 | Thermomètre | Accents hors commentaires : `Portal.tsx` **41 → 0** ; reste **2 411** sur 19 fichiers d'écrans (`Accounting` 443, `Liasse` 375, `Tax` 349…). Grossier par construction (41 des 57 phrases), d'où la liste des phrases sans accent dans la garde. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **1964/1964** (185 fichiers) · `npm run verify` vert · build 18,58 s / 2 682,51 kB (gzip 762,76) · `audit:dead` **1040 / 894 / 107 / 0 / 0** · `audit:aria` **0** (259 contrôles, 324 boutons) · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | 19 fichiers d'écrans (2 411 accents) · libellés de données du portail (`STATUS_LABELS`, `r.category`, `r.docType`, `d.status`, `f.plan`) : lot de données, pas d'écran · textes `after` du journal et messages d'erreur d'`actions.ts` (reste P195) · dates et montants monolingues · fr/en seulement. |
+
+## P197 — Un deuxième écran entier, et la langue qui cesse d'être recopiée (PR #212)
+| Point | Détail |
+|---|---|
+| Symptôme | P196 avait laissé une fonction locale `texteur(langue)` dans `Portal.tsx` ; un deuxième écran allait la copier. Mesure dans `Settings.tsx` : **82** caractères accentués hors commentaires, **95** phrases françaises en dur, et l'offre commerciale écrite dans la constante `PLANS` (`features: ["3 utilisateurs", "Clients illimités", …]`) — un client anglophone lisait « 3 utilisateurs » sous un bouton « Choose ». |
+| Décision | **La langue se lit à un seul endroit, sinon elle se recopie.** |
+| Livré | `texteur()` exporté par `i18n.ts` (le portail l'importe) · 95 clés (`parametres.*` 70, `facturation.*` 25) · `Settings.tsx` : Paramètres (profil, sécurité, organisation, données), Facturation (abonnement, plans, factures), politique de tiers et `SecurityPanel` localisés et reformatés · `PLANS` typé en clés (`nom: Cle`, `features: Cle[]`) · `parametresBilingues.test.ts` (10 tests). |
+| Gardes | `title="Factures"` remis en dur → **2 rouges** · `facturation.planEssai` = « Essai » en anglais → **1 rouge** · `texteur` recopié dans un écran → **1 rouge** · clé retirée du catalogue → **ne compile pas** (`TS2345`) · restauré → 10/10. |
+| Thermomètre | Accents hors commentaires : `Settings.tsx` **82 → 0** ; reste **2 642** sur 32 fichiers pages+composants (`Accounting` 443, `Liasse` 375, `Tax` 349…). |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **1974/1974** (186 fichiers) · `npm run verify` vert · build 15,88 s / 2 693,15 kB (gzip 765,33) · `audit:dead` **1042 / 896 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
+| Reste | 32 fichiers d'écrans (2 642 accents) · libellés de données (`ROLE_LABELS`, plans en base, statuts) · messages d'erreur d'`actions.ts` (lus par `r.error`) · dates et montants monolingues · fr/en seulement. |

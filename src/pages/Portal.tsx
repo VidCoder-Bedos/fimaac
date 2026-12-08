@@ -13,7 +13,7 @@ import { financialSummary } from "../lib/accounting";
 import { fcfa, fcfaCompact, formatDate, formatDateTime, relativeTime } from "../lib/format";
 import { toast } from "../lib/toast";
 import { useOngletUrl } from "../lib/useOngletUrl";
-import { t, type Cle, type Langue } from "../lib/i18n";
+import { texteur, type Cle, type Langue } from "../lib/i18n";
 import {
   raisonSansEntreprisePortail,
   raisonVideDemandesCabinet,
@@ -25,16 +25,6 @@ import {
 /** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
 const ONGLETS: string[] = ["cabinet", "mine", "new"];
 const ONGLETS_DEFAUT = "cabinet";
-
-/**
- * P196 — le portail parle la langue du dossier.
- *
- * `tr` n'est qu'un raccourci : la clé reste typée (`Cle`), donc une clé qui
- * n'existe pas ne compile pas, et la parité fr/en est tenue par `i18n.ts`.
- */
-function texteur(langue: Langue) {
-  return (cle: Cle) => t(cle, langue);
-}
 
 export function PortalHome() {
   const db = useDB();

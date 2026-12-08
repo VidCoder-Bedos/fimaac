@@ -12,13 +12,33 @@
 // n'écrit en base.
 // ============================================================================
 import type { Task } from "./types";
+import type { Langue } from "./i18n";
 
-/** Les trois états d'une tâche, écrits comme l'écran les lit. */
-export const TASK_STATUS_LABELS: Record<Task["status"], string> = {
+/**
+ * Les trois états d'une tâche, écrits comme l'écran les lit.
+ *
+ * C'est le texte **du journal** : une trace garde le mot de son geste (P195).
+ * L'écran, lui, passe par `libelleStatutTache(…, langue)` (P198) — d'où le
+ * tableau non exporté : le vocabulaire se lit par la fonction, pas par la table.
+ */
+const TASK_STATUS_LABELS: Record<Task["status"], string> = {
   todo: "à faire",
   in_progress: "en cours",
   done: "terminée",
 };
+
+/** Les mêmes états, dans l'autre langue. Table typée : un état sans traduction ne compile pas. */
+const TASK_STATUS_LABELS_EN: Record<Task["status"], string> = {
+  todo: "to do",
+  in_progress: "in progress",
+  done: "done",
+};
+
+/** P198 — l'état d'une tâche se dit dans la langue du dossier. */
+export function libelleStatutTache(statut: Task["status"], langue: Langue = "fr"): string {
+  const table = langue === "en" ? TASK_STATUS_LABELS_EN : TASK_STATUS_LABELS;
+  return table[statut] ?? TASK_STATUS_LABELS[statut] ?? statut;
+}
 
 const STATUTS: Task["status"][] = ["todo", "in_progress", "done"];
 

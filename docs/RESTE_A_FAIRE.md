@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #212.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #213.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -202,6 +202,7 @@
 | P195 | **Le journal se lit dans la langue choisie, la base garde ses codes** : **106** actions et **41** entités n'avaient qu'un libellé français. Deux tables anglaises typées (une action sans traduction ne compile pas), `libelleActionAudit(action, langue)` / `libelleEntiteAudit(entity, langue)`, code inconnu rendu tel quel, écran et recherche bilingues. Garde : refuse le français dans l'anglais (accents, élisions, articles) et vérifie la parité des codes | #210 |
 | P196 | **Un écran entier parle deux langues : le portail client** : **57** phrases françaises en dur, **5** vides monolingues, et un `aria-label` écrit dans le texte d'un bouton (aucun nom accessible). 52 clés `portail.*`, cinq écrans, vides en deux langues (défaut français), étiquettes de statut en clés, écran reformaté. Garde : aucun accent hors commentaire, phrases retirées listées, aucune clé morte, aucune clé inventée | #211 |
 | P197 | **Un deuxième écran entier, et la langue qui cesse d'être recopiée** : **95** phrases françaises en dur dans `Settings.tsx`, offre commerciale écrite dans la constante `PLANS`, `texteur` recopié d'écran en écran. `texteur()` remonté dans `i18n.ts`, 95 clés (`parametres.*`, `facturation.*`), plans typés en clés. Garde : aucun accent hors commentaire, aucune clé morte, aucun écran ne redéfinit `texteur` | #212 |
+| P198 | **Un troisième écran, et les phrases qui venaient d'ailleurs** : `Missions.tsx` (**26** accents, **43** phrases) appelait trois bibliothèques monolingues (`videMissions`, `rattachementTache`, `statutTache`) et affichait deux codes machine (priorité `medium`, type de mission). `langue = "fr"` par défaut partout, 43 clés `missions.*`, priorités et types étiquetés, `TASK_STATUS_LABELS` dés-exporté (la trace d'audit garde son mot). La mesure d'accents devient un **plafond qui ne baisse qu'à la baisse** (2 619) | #213 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

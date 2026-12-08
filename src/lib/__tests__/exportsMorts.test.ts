@@ -19,6 +19,7 @@ const REGLES_NOMMEES: Record<string, string> = {
   "src/lib/engine/index.ts:runEngine": "oracle de contre-vérification, interdit hors `__tests__` (engineOracle.test.ts)",
   "src/lib/pays.ts:paysInfo": "la fiche pays du catalogue (libellé, zone), donnée de référence",
   "src/lib/toast.ts:resetToasts": "remise à zéro d'un magasin de module : le seul moyen de tester un état global",
+  "src/lib/i18n.ts:CATALOGUE": "les deux catalogues de langue, lus par la garde de parité fr/en (mêmes clés, aucune valeur vide)",
   "src/lib/store.ts:attendreMutations": "la file de mutations rendue attendable : le seul moyen d'observer un état après coup sans parier sur un délai (P190)",
 };
 

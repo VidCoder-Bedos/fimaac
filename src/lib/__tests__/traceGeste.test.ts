@@ -58,7 +58,7 @@ describe("P174 — aucun geste ne se fait sans trace", () => {
     // Il ne reste que des **constats** (lecture personnelle, écriture déjà
     // tracée par `addEntry`) : la dette nommée par la P174 est soldée, et la
     // garde refuse d'en ajouter une.
-    expect(Number(exemptees)).toBeLessThanOrEqual(4);
+    expect(Number(exemptees)).toBeLessThanOrEqual(5);
   });
 
   it("un geste muet fait échouer l'audit, et l'audit le nomme", () => {
@@ -248,6 +248,6 @@ describe("P174 — aucun geste ne se fait sans trace", () => {
     const sortie = execFileSync(process.execPath, ["scripts/audit-trace.mjs"], { encoding: "utf8" });
     const [, mutants, tracees, exemptees] = sortie.match(/Gestes mutants : (\d+) · tracés : (\d+) · exemptions motivées : (\d+)/)!;
     expect(Number(tracees)).toBe(Number(mutants) - Number(exemptees));
-    expect(Number(exemptees)).toBeLessThanOrEqual(4);
+    expect(Number(exemptees)).toBeLessThanOrEqual(5);
   });
 });

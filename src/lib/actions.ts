@@ -11,6 +11,7 @@ import { deficitsReportablesAt } from "./fiscalite";
 import { estStatutTache, phraseStatutTache } from "./statutTache";
 import { phraseParametre, validerParametreRegle } from "./seuilsFiscaux";
 import { phraseOubliTrace, verdictOubli, verdictRestauration } from "./corbeilleRegles";
+import { langueDepuis } from "./i18n";
 import { phraseDelettragePartiel, verdictDelettragePartiel } from "./delettragePartiel";
 import { idVersion, verdictNouvelleVersion, type ChangementRegle } from "./versionsRegle";
 import { regrouperParCode, verdictRetraitVersion } from "./registreParCode";
@@ -937,6 +938,23 @@ export function restaurerVersionRegle(id: string, motif: string): ActionIssue {
     const quand = entree.regle.effectiveFrom ?? "sans date";
     audit(s, currentUserId() || "", currentOrgId() || "", "TAX_RULE_RESTORE", "TaxRule", id,
       `${entree.regle.code} — version du ${quand} (${entree.regle.rate} %) restaurée — motif : ${texte}`);
+  });
+  return { ok: true };
+}
+
+/**
+ * P194 — la langue de l'interface se choisit, et se garde.
+ *
+ * Ce n'est pas un fait de dossier : aucune trace d'audit, et le journal n'a rien
+ * à en dire (une exemption motivée le déclare à la garde `audit:trace`). Une
+ * valeur inconnue retombe sur le français au lieu d'être écrite.
+ */
+export function setLangue(langue: string): ActionIssue {
+  const propre = langueDepuis(langue);
+  const avant = getDB().preferences.langue;
+  if (avant === propre) return { ok: true };
+  mutate((s) => {
+    s.preferences = { ...s.preferences, langue: propre };
   });
   return { ok: true };
 }

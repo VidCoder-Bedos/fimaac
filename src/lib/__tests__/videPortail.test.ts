@@ -92,13 +92,16 @@ describe("P121 > l'écran Factures lit enfin les factures", () => {
 
   it("les brouillons sont comptés à part et exclus de la liste", () => {
     expect(source).toContain("const brouillons = factures.length - emises.length;");
-    expect(source).toContain("raisonVideFactures(emises.length, brouillons)");
+    // P196 — le vide des factures se demande dans la langue du dossier.
+    expect(source).toContain("raisonVideFactures(emises.length, brouillons, langue)");
   });
 
   it("le titre d'une facture émise porte son numéro, son plan, son montant et son statut", () => {
     expect(source).toContain("{f.number} · {f.plan}");
     expect(source).toContain("{fcfa(f.amount)}");
-    expect(source).toContain('const LIBELLE_FACTURE: Record<string, string> = { paid: "Payée", overdue: "En retard", draft: "Brouillon" };');
+    // P196 — les étiquettes de statut sont des clés, pas des mots : l'anglais
+    // lit « Paid », « Overdue », « Draft ».
+    expect(source).toContain('const LIBELLE_FACTURE: Record<string, Cle> = { paid: "portail.payee", overdue: "portail.enRetard", draft: "portail.brouillon" };');
   });
 
   it("sur la démo, la facture existante est un brouillon : elle ne s'affiche pas au client, et c'est dit", () => {
@@ -117,19 +120,19 @@ describe("P121 > les vides de l'écran passent par ces fonctions (garde de sourc
   const source = lire("src/pages/Portal.tsx");
 
   it("les quatre gardes d'entreprise passent par la même raison", () => {
-    const usages = source.split("raisonSansEntreprisePortail()").length - 1;
+    const usages = source.split("raisonSansEntreprisePortail(").length - 1;
     expect(usages).toBe(4);
     expect(source).not.toContain('title="Aucune entreprise associée"');
     expect(source).not.toContain('title="Aucune entreprise"');
   });
 
   it("documents, demandes et factures sont pilotés par leur raison", () => {
-    expect(source).toContain("const videDocs = raisonVideDocumentsPortail();");
+    expect(source).toContain("const videDocs = raisonVideDocumentsPortail(langue);");
     expect(source).toContain("title={videDocs.titre}");
     expect(source).toContain("action={videDocs.geste ?");
-    expect(source).toContain("const videCabinet = raisonVideDemandesCabinet();");
+    expect(source).toContain("const videCabinet = raisonVideDemandesCabinet(langue);");
     expect(source).toContain("title={videCabinet.titre}");
-    expect(source).toContain("const videMesDemandes = raisonVideMesDemandes();");
+    expect(source).toContain("const videMesDemandes = raisonVideMesDemandes(langue);");
     expect(source).toContain("title={videMesDemandes.titre}");
     expect(source).toContain("title={videFactures?.titre");
     expect(source).not.toContain('title="Aucun document"');

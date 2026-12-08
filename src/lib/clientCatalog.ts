@@ -1,4 +1,5 @@
 // FIMAAC — Catalogue des demandes client (formalités, actes, services)
+import type { Langue } from "./i18n";
 // Chaque acte définit un schéma de champs dynamiques (formulaire adaptatif).
 export type FieldType = "text" | "number" | "year" | "date" | "select" | "textarea" | "amount";
 
@@ -91,11 +92,31 @@ export function acteById(id: string): ActeDef | undefined {
   return ACTES.find((a) => a.id === id);
 }
 
-export const STATUS_LABELS: Record<string, { tone: BadgeToneName; label: string }> = {
-  soumise: { tone: "amber", label: "Soumise" },
-  prise_en_charge: { tone: "sky", label: "Prise en charge" },
-  en_traitement: { tone: "violet", label: "En traitement" },
-  livree: { tone: "emerald", label: "Livrée" },
-  archivee: { tone: "slate", label: "Archivée" },
-  rejetee: { tone: "rose", label: "Rejetée" },
+/**
+ * P199 — une demande client a six états. Le **ton** est une présentation, le
+ * **libellé** est un mot : il se dit dans la langue du dossier, et un état
+ * inconnu s'affiche tel qu'il est enregistré.
+ */
+export const STATUS_TONES: Record<string, BadgeToneName> = {
+  soumise: "amber",
+  prise_en_charge: "sky",
+  en_traitement: "violet",
+  livree: "emerald",
+  archivee: "slate",
+  rejetee: "rose",
 };
+
+const STATUS_LABELS: Record<string, { fr: string; en: string }> = {
+  soumise: { fr: "Soumise", en: "Submitted" },
+  prise_en_charge: { fr: "Prise en charge", en: "Taken on" },
+  en_traitement: { fr: "En traitement", en: "In progress" },
+  livree: { fr: "Livrée", en: "Delivered" },
+  archivee: { fr: "Archivée", en: "Archived" },
+  rejetee: { fr: "Rejetée", en: "Rejected" },
+};
+
+/** L'état d'une demande client, dans la langue du dossier ; inconnu → tel quel. */
+export function libelleStatutDemande(status: string, langue: Langue = "fr"): string {
+  const l = STATUS_LABELS[status];
+  return l ? l[langue === "en" ? "en" : "fr"] : status;
+}

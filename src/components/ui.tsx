@@ -6,6 +6,8 @@ import { cn } from "../utils/cn";
 import { FOCUSABLE_SELECTOR, nextFocusIndex, shouldTrapKey, isEscapeKey, dialogLabel } from "../lib/focusTrap";
 import { bestTextOn } from "../lib/contrast";
 import { memoriser, ongletCible } from "../lib/ongletsGroupes";
+import { libelleStatut } from "../lib/libellesStatut";
+import type { Langue } from "../lib/i18n";
 import { cleMemoireOnglets, ecrireMemoireOnglets, lireMemoireOnglets } from "../lib/memoireOnglets";
 
 /* ---------------- Button ---------------- */
@@ -113,37 +115,47 @@ export function Badge({ tone = "slate", children, className }: { tone?: BadgeTon
   return <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset", BADGE_TONES[tone], className)}>{children}</span>;
 }
 
-const STATUS_MAP: Record<string, { tone: BadgeTone; label: string }> = {
-  draft: { tone: "slate", label: "Brouillon" },
-  in_review: { tone: "sky", label: "En revue" },
-  validated: { tone: "emerald", label: "Validée" },
-  rejected: { tone: "rose", label: "Rejetée" },
-  cancelled: { tone: "slate", label: "Annulée" },
-  pending: { tone: "amber", label: "En attente" },
-  in_progress: { tone: "sky", label: "En cours" },
-  ready: { tone: "violet", label: "Prête" },
-  submitted: { tone: "indigo", label: "Déposée" },
-  paid: { tone: "emerald", label: "Payée" },
-  overdue: { tone: "rose", label: "En retard" },
-  not_applicable: { tone: "slate", label: "N/A" },
-  todo: { tone: "slate", label: "À faire" },
-  done: { tone: "emerald", label: "Terminée" },
-  review: { tone: "sky", label: "Revue" },
-  open: { tone: "amber", label: "Ouvert" },
-  closed: { tone: "emerald", label: "Clôturé" },
-  answered: { tone: "sky", label: "Répondu" },
-  trialing: { tone: "violet", label: "Essai" },
-  active: { tone: "emerald", label: "Actif" },
-  past_due: { tone: "rose", label: "En retard" },
-  uploaded: { tone: "sky", label: "Téléversé" },
-  processing: { tone: "amber", label: "Traitement" },
-  extracted: { tone: "violet", label: "Extrait" },
-  archived: { tone: "slate", label: "Archivé" },
+/**
+ * P199 — la **couleur** d'un statut reste ici (c'est de la présentation) ; son
+ * libellé vit dans `libellesStatut.ts`, avec sa traduction. Deux tables, une
+ * seule liste de codes : la garde P199 vérifie qu'elles ne divergent pas.
+ */
+const STATUS_TONES: Record<string, BadgeTone> = {
+  draft: "slate",
+  in_review: "sky",
+  validated: "emerald",
+  rejected: "rose",
+  cancelled: "slate",
+  pending: "amber",
+  in_progress: "sky",
+  ready: "violet",
+  submitted: "indigo",
+  paid: "emerald",
+  overdue: "rose",
+  not_applicable: "slate",
+  todo: "slate",
+  done: "emerald",
+  review: "sky",
+  open: "amber",
+  closed: "emerald",
+  answered: "sky",
+  trialing: "violet",
+  active: "emerald",
+  past_due: "rose",
+  uploaded: "sky",
+  processing: "amber",
+  extracted: "violet",
+  archived: "slate",
 };
 
-export function StatusBadge({ status }: { status: string }) {
-  const map = STATUS_MAP[status] || { tone: "slate" as BadgeTone, label: status };
-  return <Badge tone={map.tone}>{map.label}</Badge>;
+/**
+ * P199 — le statut se dit dans la langue du dossier. Le défaut reste le
+ * français : un écran qui n'a pas encore sa langue garde le texte d'hier.
+ * Un code inconnu s'affiche tel qu'il est enregistré, en gris.
+ */
+export function StatusBadge({ status, langue = "fr" }: { status: string; langue?: Langue }) {
+  const tone = STATUS_TONES[status] ?? "slate";
+  return <Badge tone={tone}>{libelleStatut(status, langue)}</Badge>;
 }
 
 /* ---------------- Form ---------------- */

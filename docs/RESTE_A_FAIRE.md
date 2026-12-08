@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #213.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #214.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -203,6 +203,7 @@
 | P196 | **Un écran entier parle deux langues : le portail client** : **57** phrases françaises en dur, **5** vides monolingues, et un `aria-label` écrit dans le texte d'un bouton (aucun nom accessible). 52 clés `portail.*`, cinq écrans, vides en deux langues (défaut français), étiquettes de statut en clés, écran reformaté. Garde : aucun accent hors commentaire, phrases retirées listées, aucune clé morte, aucune clé inventée | #211 |
 | P197 | **Un deuxième écran entier, et la langue qui cesse d'être recopiée** : **95** phrases françaises en dur dans `Settings.tsx`, offre commerciale écrite dans la constante `PLANS`, `texteur` recopié d'écran en écran. `texteur()` remonté dans `i18n.ts`, 95 clés (`parametres.*`, `facturation.*`), plans typés en clés. Garde : aucun accent hors commentaire, aucune clé morte, aucun écran ne redéfinit `texteur` | #212 |
 | P198 | **Un troisième écran, et les phrases qui venaient d'ailleurs** : `Missions.tsx` (**26** accents, **43** phrases) appelait trois bibliothèques monolingues (`videMissions`, `rattachementTache`, `statutTache`) et affichait deux codes machine (priorité `medium`, type de mission). `langue = "fr"` par défaut partout, 43 clés `missions.*`, priorités et types étiquetés, `TASK_STATUS_LABELS` dés-exporté (la trace d'audit garde son mot). La mesure d'accents devient un **plafond qui ne baisse qu'à la baisse** (2 619) | #213 |
+| P199 | **Les libellés de données parlent la langue du dossier** : **25** statuts dans `ui.tsx`, **13** rôles dans `permissions.ts`, **6** états de demande dans `clientCatalog.ts` n'avaient qu'une langue — et un état inconnu rendait un badge **vide**. `libelleStatut`, `libelleRole`, `libelleStatutDemande` (repli sur le code), couleurs séparées des mots, deux listes de codes vérifiées égales, tables françaises dés-exportées. Plafond 2 619 → **2 603** | #214 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

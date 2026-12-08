@@ -99,7 +99,7 @@ export default function Missions() {
                   <div key={m.id} className="rounded-xl border border-slate-100 p-4">
                     <div className="flex items-center justify-between">
                       <p className="font-bold text-slate-800">{m.title}</p>
-                      <StatusBadge status={m.status} />
+                      <StatusBadge status={m.status} langue={langue} />
                     </div>
                     <p className="text-xs text-slate-500">
                       {libelleDossier(m.companyId, c?.name, langue)} · {TYPE_MISSION[m.type] ? tr(TYPE_MISSION[m.type]) : m.type} · {formatDate(m.dueDate)}

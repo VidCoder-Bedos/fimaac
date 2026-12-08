@@ -9,7 +9,7 @@ import { touchesClavier } from "../lib/clavier";
 import { useDB } from "../lib/store";
 import { Page } from "../components/Layout";
 import { Card, Badge, StatusBadge, EmptyState, StatCard, SectionHeading, Avatar, Button, Field, Input, Select, Modal, ProgressBar } from "../components/ui";
-import { ROLE_LABELS } from "../lib/permissions";
+import { libelleRole } from "../lib/permissions";
 import { fcfa, fcfaCompact, formatDateTime, formatDate } from "../lib/format";
 import { toggleCabinetSuspension, setPlatformLogo, setCabinetLogo, publishAnnouncement, updatePlanPrice, retirerVersionRegle, restaurerVersionRegle, oublierVersionRegle, DEFAULT_PLANS, type PlatformPlan } from "../lib/actions";
 import { phraseEntree, phraseOubli } from "../lib/corbeilleRegles";
@@ -242,7 +242,7 @@ function CabinetDetail({ cabinetId, onBack }: { cabinetId: string; onBack: () =>
       <Card className="mt-6 p-5">
         <SectionHeading title={`Utilisateurs du cabinet (${st.users.length})`} />
         <div className="space-y-2">{st.users.map((u) => (
-          <div key={u.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5"><Avatar name={`${u.firstName} ${u.lastName}`} color={u.avatarColor} size={32} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{u.firstName} {u.lastName}</p><p className="truncate text-xs text-slate-500">{u.email}</p></div><Badge tone="slate">{ROLE_LABELS[u.role]}</Badge><Badge tone={u.active ? "emerald" : "rose"}>{u.active ? "Actif" : "Inactif"}</Badge></div>
+          <div key={u.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5"><Avatar name={`${u.firstName} ${u.lastName}`} color={u.avatarColor} size={32} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{u.firstName} {u.lastName}</p><p className="truncate text-xs text-slate-500">{u.email}</p></div><Badge tone="slate">{libelleRole(u.role, db.preferences.langue)}</Badge><Badge tone={u.active ? "emerald" : "rose"}>{u.active ? "Actif" : "Inactif"}</Badge></div>
         ))}</div>
       </Card>
     </div>
@@ -280,7 +280,7 @@ export function AdminUsers() {
       <Card className="overflow-x-auto p-5"><table className="w-full text-sm" aria-label="Entreprises clientes du cabinet">
         <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Utilisateur</th><th scope="col" className="px-3 py-2">E-mail</th><th scope="col" className="px-3 py-2">Rôle</th><th scope="col" className="px-3 py-2">Organisation</th><th scope="col" className="px-3 py-2">Entreprise</th><th scope="col" className="px-3 py-2">Dernière connexion</th><th scope="col" className="px-3 py-2">Statut</th></tr></thead>
         <tbody>{list.map((u) => { const org = db.organizations.find((o) => o.id === u.organizationId); const co = db.companies.find((c) => c.id === u.companyId); return (
-          <tr key={u.id} className="border-b border-slate-50"><td className="px-3 py-2.5"><div className="flex items-center gap-2"><Avatar name={`${u.firstName} ${u.lastName}`} color={u.avatarColor} size={28} /><span className="font-medium text-slate-800">{u.firstName} {u.lastName}</span></div></td><td className="px-3 py-2.5 text-slate-500">{u.email}</td><td className="px-3 py-2.5"><Badge tone="indigo">{ROLE_LABELS[u.role]}</Badge></td><td className="px-3 py-2.5 text-slate-500">{org?.name}</td><td className="px-3 py-2.5 text-slate-500">{co?.tradeName || co?.name || "—"}</td><td className="px-3 py-2.5 text-slate-500">{u.lastLoginAt ? formatDate(u.lastLoginAt) : "Jamais"}</td><td className="px-3 py-2.5">{u.active ? <Badge tone="emerald">Actif</Badge> : <Badge tone="rose">Inactif</Badge>}</td></tr>
+          <tr key={u.id} className="border-b border-slate-50"><td className="px-3 py-2.5"><div className="flex items-center gap-2"><Avatar name={`${u.firstName} ${u.lastName}`} color={u.avatarColor} size={28} /><span className="font-medium text-slate-800">{u.firstName} {u.lastName}</span></div></td><td className="px-3 py-2.5 text-slate-500">{u.email}</td><td className="px-3 py-2.5"><Badge tone="indigo">{libelleRole(u.role, db.preferences.langue)}</Badge></td><td className="px-3 py-2.5 text-slate-500">{org?.name}</td><td className="px-3 py-2.5 text-slate-500">{co?.tradeName || co?.name || "—"}</td><td className="px-3 py-2.5 text-slate-500">{u.lastLoginAt ? formatDate(u.lastLoginAt) : "Jamais"}</td><td className="px-3 py-2.5">{u.active ? <Badge tone="emerald">Actif</Badge> : <Badge tone="rose">Inactif</Badge>}</td></tr>
         ); })}</tbody>
       </table></Card>
     </Page>

@@ -7,7 +7,7 @@ import { useAuth } from "../lib/auth";
 import { Page } from "../components/Layout";
 import { Card, Button, Badge, EmptyState, SectionHeading, StatCard, Field, Input, Textarea, Select, Modal, Tabs } from "../components/ui";
 import { addDocument, createClientRequest, addRequestMessage, addRequestAttachment, respondToDocRequest } from "../lib/actions";
-import { ACTES, FAMILIES, acteById, STATUS_LABELS } from "../lib/clientCatalog";
+import { ACTES, FAMILIES, acteById, STATUS_TONES, libelleStatutDemande } from "../lib/clientCatalog";
 import type { FieldDef, ClientRequest } from "../lib/clientCatalogTypes";
 import { financialSummary } from "../lib/accounting";
 import { fcfa, fcfaCompact, formatDate, formatDateTime, relativeTime } from "../lib/format";
@@ -231,7 +231,7 @@ export function PortalRequests() {
                       {formatDate(r.createdAt)} · {r.messages.length} {tr("portail.messages")}
                     </p>
                   </div>
-                  <Badge tone={STATUS_LABELS[r.status]?.tone}>{STATUS_LABELS[r.status]?.label}</Badge>
+                  <Badge tone={STATUS_TONES[r.status] ?? "slate"}>{libelleStatutDemande(r.status, langue)}</Badge>
                 </button>
               ))}
             </div>
@@ -317,7 +317,7 @@ function DetailModal({ req, authorId, langue, onClose }: { req: ClientRequest; a
   return (
     <Modal open onClose={onClose} title={`${req.number} — ${req.title}`} size="lg">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Badge tone={STATUS_LABELS[req.status]?.tone}>{STATUS_LABELS[req.status]?.label}</Badge>
+        <Badge tone={STATUS_TONES[req.status] ?? "slate"}>{libelleStatutDemande(req.status, langue)}</Badge>
         <span className="text-xs text-slate-500">{tr("portail.creee")} {relativeTime(req.createdAt)}</span>
       </div>
       {acte && acte.fields.length > 0 && (

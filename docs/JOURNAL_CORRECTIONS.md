@@ -2179,3 +2179,14 @@
 | Plafond | 2 619 → **2 603** : les étiquettes quittent `ui.tsx`. La règle du plafond ne change pas — il ne se met à jour qu'à la baisse. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **2001/2001** (188 fichiers) · `npm run verify` vert · build 13,30 s / 2 699,65 kB (gzip 767,41) · `audit:dead` **1047 / 901 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | 32 fichiers d'écrans (2 603 accents) · types stockés, priorités, catégories de documents (lot de données) · **messages d'erreur d'`actions.ts`** (142 sites) · dates et montants monolingues · fr/en seulement. |
+
+## P200 — Un refus se dit dans la langue du dossier (PR #215)
+| Point | Détail |
+|---|---|
+| Symptôme | Dernière source de français du produit : `actions.ts`. Mesure : **142** sites `error:` — **98** littéraux, **30** modèles, **14** relais — et **459** accents hors commentaires. Un cabinet anglophone lisait « Exercice hors bornes (1990-2100). » au milieu d'un écran anglais, et traduire l'écran n'y changeait rien : le mot naissait dans l'action. |
+| Décision | **Un refus est prononcé, pas enregistré : il se dit maintenant, dans la langue de maintenant.** Différence assumée avec la trace d'audit (P195), qui garde le mot de son geste. |
+| Livré | `refusAction.ts` : **85 codes** × 2 langues, places `{compte}`, place non fournie laissée **visible**, code inconnu rendu tel quel, langue lue dans le dossier · `actions.ts` : **128** appels `messageRefus(...)`, **0** littéral de refus · `refusBilingues.test.ts` (13 tests). |
+| Ce qui reste français | la **trace d'audit** (112 appels, enregistrée), les **notifications** (3, stockées), les **rapports d'import** (compte rendu d'une date), les **relais** d'autres modules (14). Nommé et mesuré : accents hors commentaires 459 → **294**. |
+| Gardes | `error: "Dossier manquant."` remis en dur → **2 rouges** · anglais laissé en français → **2 rouges** · place perdue dans la traduction → **3 rouges** · langue du dossier ignorée → **4 rouges** · restauré → 13/13. La garde exige aussi que **chaque code soit prononcé** : un code traduit que personne n'emploie est une promesse vide. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **2014/2014** (189 fichiers) · `npm run verify` vert · build 14,73 s / 2 708,92 kB (gzip 770,84) · `audit:dead` **1048 / 902 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
+| Reste | 32 fichiers d'écrans (plafond 2 603) · libellés de données restants (types stockés, priorités, catégories) · messages d'erreur des modules frères · dates et montants monolingues · fr/en seulement. |

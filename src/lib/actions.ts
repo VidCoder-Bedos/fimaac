@@ -12,6 +12,7 @@ import { estStatutTache, phraseStatutTache } from "./statutTache";
 import { phraseParametre, validerParametreRegle } from "./seuilsFiscaux";
 import { phraseOubliTrace, verdictOubli, verdictRestauration } from "./corbeilleRegles";
 import { langueDepuis } from "./i18n";
+import { messageRefus } from "./refusAction";
 import { phraseDelettragePartiel, verdictDelettragePartiel } from "./delettragePartiel";
 import { idVersion, verdictNouvelleVersion, type ChangementRegle } from "./versionsRegle";
 import { regrouperParCode, verdictRetraitVersion } from "./registreParCode";
@@ -168,9 +169,9 @@ function openFiscalYearIn(
  * d'audit dans ce cas, pour ne pas gonfler le journal à chaque clic).
  */
 export function ensureFiscalYear(companyId: string, year: number, startMonth = 1): { ok: boolean; created: boolean; error?: string } {
-  if (!companyId) return { ok: false, created: false, error: "Dossier manquant." };
-  if (!Number.isFinite(year) || year < 1990 || year > 2100) return { ok: false, created: false, error: "Exercice hors bornes (1990-2100)." };
-  if (startMonth < 1 || startMonth > 12) return { ok: false, created: false, error: "Mois de début attendu entre 1 et 12." };
+  if (!companyId) return { ok: false, created: false, error: messageRefus("DOSSIER_MANQUANT") };
+  if (!Number.isFinite(year) || year < 1990 || year > 2100) return { ok: false, created: false, error: messageRefus("EXERCICE_HORS_BORNES") };
+  if (startMonth < 1 || startMonth > 12) return { ok: false, created: false, error: messageRefus("MOIS_DEBUT_BORNES") };
 
   const db = getDB();
   const exists = db.fiscalYears.some((f) => f.companyId === companyId && (
@@ -289,7 +290,7 @@ export function importEntries(companyId: string, source: string | unknown[][]): 
 } {
   const db = getDB();
   const company = db.companies.find((c) => c.id === companyId);
-  if (!company) return { ok: false, imported: 0, refused: 0, issues: [], error: "Dossier introuvable." };
+  if (!company) return { ok: false, imported: 0, refused: 0, issues: [], error: messageRefus("DOSSIER_INTROUVABLE") };
 
   const scopedJournals = db.journals.filter((j) => j.companyId === companyId);
   const parseOpts = { accounts: db.accounts, journals: scopedJournals };
@@ -298,7 +299,7 @@ export function importEntries(companyId: string, source: string | unknown[][]): 
     ? parseEntriesDelimited(source, parseOpts)
     : parseEntriesGrid(source, parseOpts);
   const issues = [...parsed.issues];
-  if (!parsed.ok) return { ok: false, imported: 0, refused: 0, issues, error: issues.find((i) => i.level === "error")?.message ?? "Fichier illisible." };
+  if (!parsed.ok) return { ok: false, imported: 0, refused: 0, issues, error: issues.find((i) => i.level === "error")?.message ?? messageRefus("FICHIER_ILLISIBLE") };
 
   const companiesEntries = db.entries.filter((e) => e.companyId === companyId);
   const accepted: { entry: (typeof parsed.entries)[number]; fiscalYearId: string; periodId: string; journalId: string; number: string }[] = [];
@@ -330,7 +331,7 @@ export function importEntries(companyId: string, source: string | unknown[][]): 
   }
 
   if (accepted.length === 0) {
-    return { ok: false, imported: 0, refused: parsed.entries.length, issues, error: "Aucune pièce n'a pu être placée dans un exercice ouvert." };
+    return { ok: false, imported: 0, refused: parsed.entries.length, issues, error: messageRefus("AUCUNE_PIECE_PLACEE") };
   }
 
   mutate((s) => {
@@ -370,7 +371,7 @@ export function importEntries(companyId: string, source: string | unknown[][]): 
 export function setEntryStatus(entryId: string, status: "draft" | "in_review" | "validated" | "rejected" | "cancelled"): ActionIssue {
   const db = getDB();
   const courante = db.entries.find((x) => x.id === entryId);
-  if (!courante) return { ok: false, error: "Écriture introuvable." };
+  if (!courante) return { ok: false, error: messageRefus("ECRITURE_INTROUVABLE") };
   // P64 — un statut ne change plus dans une période close : réouvrir d'abord.
   const verrou = verrouDeLEntree(courante, db);
   if (verrou) {
@@ -420,7 +421,7 @@ export function setEntryStatus(entryId: string, status: "draft" | "in_review" | 
 export function counterEntry(entryId: string): ActionIssue {
   const db = getDB();
   const e = db.entries.find((x) => x.id === entryId);
-  if (!e) return { ok: false, error: "Écriture introuvable." };
+  if (!e) return { ok: false, error: messageRefus("ECRITURE_INTROUVABLE") };
   // P64 — la contrepassation recopiait la date de la source sans passer par le
   // contrôle de clôture : elle pouvait donc naître validée dans un mois clos.
   const verrou = verrouDeLEntree(e, db);
@@ -475,7 +476,7 @@ export function updateEntry(
 ): { ok: boolean; error?: string } {
   const db = getDB();
   const e = db.entries.find((x) => x.id === entryId);
-  if (!e) return { ok: false, error: "Écriture introuvable." };
+  if (!e) return { ok: false, error: messageRefus("ECRITURE_INTROUVABLE") };
 
   // P9 : même résolution qu'à la création — exercice ET période qui contiennent
   // la date ; un exercice clos ne peut pas recevoir d'écriture, même en édition.
@@ -494,18 +495,18 @@ export function updateEntry(
   const debit = data.lines.reduce((s, l) => s + Math.max(0, l.debit), 0);
   const credit = data.lines.reduce((s, l) => s + Math.max(0, l.credit), 0);
   if (debit !== credit) {
-    return { ok: false, error: `Écriture déséquilibrée : écart de ${debit - credit} FCFA.` };
+    return { ok: false, error: messageRefus("ECRITURE_DESEQUILIBREE", { ecart: debit - credit }) };
   }
   if (debit === 0) {
-    return { ok: false, error: "Montant nul — renseignez au moins deux lignes." };
+    return { ok: false, error: messageRefus("MONTANT_NUL") };
   }
 
   // Comptes imputables
   const byCode = new Map(db.accounts.map((a) => [a.code, a]));
   for (const l of data.lines) {
     const acc = byCode.get(l.accountId);
-    if (!acc) return { ok: false, error: `Compte ${l.accountId} introuvable dans le plan.` };
-    if (acc.postable === false) return { ok: false, error: `Le compte ${acc.code} (${acc.label}) n'est pas imputable.` };
+    if (!acc) return { ok: false, error: messageRefus("COMPTE_HORS_PLAN", { compte: l.accountId }) };
+    if (acc.postable === false) return { ok: false, error: messageRefus("COMPTE_NON_IMPUTABLE", { code: acc.code, libelle: acc.label }) };
   }
 
   const before = JSON.stringify({
@@ -860,11 +861,11 @@ function direDate(v: string | null | undefined): string {
  */
 export function unletterMontant(entryId: string, lineId: string, montant: number, motif: string): ActionIssue {
   const texte = String(motif ?? "").trim();
-  if (texte.length < 3) return { ok: false, error: "Retrait refusé : il doit dire son motif (au moins 3 caractères)." };
+  if (texte.length < 3) return { ok: false, error: messageRefus("RETRAIT_MOTIF") };
   const db = getDB();
   const entree = db.entries.find((e) => e.id === entryId);
   const ligne = entree?.lines.find((l) => l.id === lineId);
-  if (!entree || !ligne) return { ok: false, error: "Retrait refusé : cette ligne est introuvable." };
+  if (!entree || !ligne) return { ok: false, error: messageRefus("RETRAIT_LIGNE_INTROUVABLE") };
   const verrou = verrouLettrage([{ entryId, lineId }], db);
   if (verrou) return refus("Retrait refusé : période clôturée pour", verrou);
   const verdict = verdictDelettragePartiel(ligne, montant);
@@ -899,7 +900,7 @@ export function unletterMontant(entryId: string, lineId: string, montant: number
 export function retirerVersionRegle(id: string, motif: string): ActionIssue {
   const db = getDB();
   const rule = db.taxRules.find((r) => r.id === id);
-  if (!rule) return { ok: false, error: `Règle fiscale inconnue : ${id}.` };
+  if (!rule) return { ok: false, error: messageRefus("REGLE_FISCALE_INCONNUE", { id }) };
   const groupes = regrouperParCode(db.taxRules, new Date().toISOString().slice(0, 10));
   const verdict = verdictRetraitVersion(groupes, rule.code, id, motif);
   if (!verdict.ok) return { ok: false, error: verdict.error! };
@@ -994,7 +995,7 @@ export function oublierVersionRegle(id: string, motif: string): ActionIssue {
 export function enregistrerVersionRegle(id: string, changement: ChangementRegle): ActionIssue {
   const db = getDB();
   const rule = db.taxRules.find((r) => r.id === id);
-  if (!rule) return { ok: false, error: `Règle fiscale inconnue : ${id}.` };
+  if (!rule) return { ok: false, error: messageRefus("REGLE_FISCALE_INCONNUE", { id }) };
   const verdict = verdictNouvelleVersion(db.taxRules, rule, changement);
   if (!verdict.ok) return { ok: false, error: verdict.error };
 
@@ -1053,7 +1054,7 @@ export function parametrerRegle(
 ): ActionIssue {
   const db = getDB();
   const regle = db.taxRules.find((r) => r.id === id);
-  if (!regle) return { ok: false, error: `Règle fiscale inconnue : ${id}.` };
+  if (!regle) return { ok: false, error: messageRefus("REGLE_FISCALE_INCONNUE", { id }) };
   const verdict = validerParametreRegle(parametre, regle.code, valeur);
   if (!verdict.ok) return { ok: false, error: verdict.error! };
   const avant = regle[parametre] ?? null;
@@ -1180,11 +1181,11 @@ export function setCompanyTvaPeriodicite(
   periodicite: TvaPeriodicite,
 ): { ok: boolean; error?: string } {
   if (periodicite !== "mensuelle" && periodicite !== "trimestrielle") {
-    return { ok: false, error: "Périodicité inconnue : « mensuelle » ou « trimestrielle »." };
+    return { ok: false, error: messageRefus("PERIODICITE_INCONNUE") };
   }
   const db = getDB();
   const company = db.companies.find((c) => c.id === companyId);
-  if (!company) return { ok: false, error: "Dossier introuvable." };
+  if (!company) return { ok: false, error: messageRefus("DOSSIER_INTROUVABLE") };
   const avant = company.tvaPeriodicity ?? "mensuelle";
   if (avant === periodicite) return { ok: true };
   mutate((s) => {
@@ -1205,10 +1206,10 @@ export function setCompanyTvaPeriodicite(
  */
 export function setCompanyCountry(companyId: string, country: string): { ok: boolean; error?: string } {
   const next = normalizePays(country);
-  if (!next) return { ok: false, error: "Pays inconnu : choisissez un pays du catalogue." };
+  if (!next) return { ok: false, error: messageRefus("PAYS_INCONNU") };
   const db = getDB();
   const company = db.companies.find((c) => c.id === companyId);
-  if (!company) return { ok: false, error: "Dossier introuvable." };
+  if (!company) return { ok: false, error: messageRefus("DOSSIER_INTROUVABLE") };
   const before = paysDossierDe(company);
   if (before === next) return { ok: true };
   const etrangers = db.tiers.filter((t) => t.companyId === companyId && tiersEtranger(t, next)).length;
@@ -1231,7 +1232,7 @@ export function generateTvaDeclaration(
   // P21 : le régime déclaré décide. On ne dépose pas la déclaration d'un autre
   // contribuable, et on n'en dépose pas du tout si le dossier est exonéré.
   const company = db.companies.find((c) => c.id === companyId);
-  if (!company) return { ok: false, error: "Dossier introuvable." };
+  if (!company) return { ok: false, error: messageRefus("DOSSIER_INTROUVABLE") };
   // P39 — le crédit de la période précédente s'impute ici, une seule fois.
   // P47 — la déclaration porte sur SA période (jamais l'exercice entier).
   // P48 — la périodicité du dossier décide du découpage : mois ou trimestre.
@@ -1252,7 +1253,7 @@ export function generateTvaDeclaration(
   if (!scope.shouldCompute || !scope.rule) return { ok: false, error: scope.message };
   const rule = scope.rule;
   const res = computeTax("TVA", periodEntries, db.taxRules, { creditAnterieur, rule });
-  if (!res) return { ok: false, error: "TVA non calculable sur ce dossier." };
+  if (!res) return { ok: false, error: messageRefus("TVA_NON_CALCULABLE") };
 
   // P11 : la déclaration reprend la ventilation par taux de l'écran (18 / 9 /
   // exonéré), et non un décompte à un seul taux.
@@ -1341,7 +1342,7 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
   const db = getDB();
   const entries = db.entries.filter((e) => e.companyId === companyId);
   const company = db.companies.find((c) => c.id === companyId);
-  if (!company) return { ok: false, error: "Dossier introuvable." };
+  if (!company) return { ok: false, error: messageRefus("DOSSIER_INTROUVABLE") };
   // P154 — la déclaration porte la règle du régime **et** la version de
   // l'exercice déclaré : une règle versionnée pour un exercice futur ne calcule pas.
   // P172 — l'IS d'un exercice se calcule avec la règle en vigueur au 31 décembre.
@@ -1381,14 +1382,14 @@ export function generateIsDeclaration(companyId: string, exercise: string): { ok
   if (entriesExercice.length === 0) {
     return {
       ok: false,
-      error: `Aucune écriture sur l'exercice ${exercise}${fiscalYear ? ` (${fiscalYear.startDate} → ${fiscalYear.endDate})` : ""} : la déclaration IS ne peut pas être établie. Aucun montant n'est inventé.`,
+      error: messageRefus("AUCUNE_ECRITURE_EXERCICE", { exercice: exercise, detail: fiscalYear ? ` (${fiscalYear.startDate} → ${fiscalYear.endDate})` : "" }),
     };
   }
   const res = computeTax("IS", entriesExercice, db.taxRules, { adjustments, creditAnterieur, deficitsReportables, rule });
-  if (!res || !res.is) return { ok: false, error: "IS non calculable sur ce dossier." };
+  if (!res || !res.is) return { ok: false, error: messageRefus("IS_NON_CALCULABLE") };
 
   const year = Number.parseInt(exercise, 10);
-  if (!Number.isFinite(year)) return { ok: false, error: "Exercice attendu au format AAAA." };
+  if (!Number.isFinite(year)) return { ok: false, error: messageRefus("EXERCICE_FORMAT") };
   const due = computeAnnualDueDate("IMPOT_BENEFICE", year, holidayMonthMap());
   const is = res.is;
 
@@ -1462,7 +1463,7 @@ export function addTask(companyId: string | null, title: string, priority: "low"
 export function setTaskMission(taskId: string, missionId: string | null): { ok: boolean; error?: string } {
   const s = getDB();
   const tache = s.tasks.find((t) => t.id === taskId);
-  if (!tache) return { ok: false, error: `Tâche inconnue : ${taskId}.` };
+  if (!tache) return { ok: false, error: messageRefus("TACHE_INCONNUE", { id: taskId }) };
   const verdict = verifierRattachementTache(tache, s.missions, missionId);
   if (!verdict.ok) return verdict;
   if ((tache.missionId ?? null) === verdict.missionId) return { ok: true };
@@ -1488,9 +1489,9 @@ export function setTaskMission(taskId: string, missionId: string | null): { ok: 
 export function setMissionProgress(missionId: string, valeur: number): { ok: boolean; error?: string } {
   const s = getDB();
   const mission = s.missions.find((m) => m.id === missionId);
-  if (!mission) return { ok: false, error: `Mission inconnue : ${missionId}.` };
+  if (!mission) return { ok: false, error: messageRefus("MISSION_INCONNUE", { id: missionId }) };
   const bornee = bornerProgression(valeur);
-  if (bornee === null) return { ok: false, error: `Progression illisible : ${String(valeur)}.` };
+  if (bornee === null) return { ok: false, error: messageRefus("PROGRESSION_ILLISIBLE", { valeur: String(valeur) }) };
   if (mission.progress === bornee) return { ok: true };
   mutate((etat) => {
     const m = etat.missions.find((x) => x.id === missionId);
@@ -1514,8 +1515,8 @@ export function setMissionProgress(missionId: string, valeur: number): { ok: boo
 export function setTaskStatus(id: string, status: Task["status"]): ActionIssue {
   const s = getDB();
   const tache = s.tasks.find((t) => t.id === id);
-  if (!tache) return { ok: false, error: `Tâche inconnue : ${id}.` };
-  if (!estStatutTache(status)) return { ok: false, error: `Statut inconnu : ${String(status)}.` };
+  if (!tache) return { ok: false, error: messageRefus("TACHE_INCONNUE", { id }) };
+  if (!estStatutTache(status)) return { ok: false, error: messageRefus("STATUT_INCONNU", { statut: String(status) }) };
   if (tache.status === status) return { ok: true };
   mutate((etat) => {
     const t = etat.tasks.find((x) => x.id === id);
@@ -1855,7 +1856,7 @@ export function letterLines(targets: { entryId: string; lineId: string; montant?
  */
 export function unletterLines(targets: { entryId: string; lineId: string }[], motif: string): ActionIssue {
   const texteMotif = String(motif ?? "").trim();
-  if (texteMotif.length < 3) return { ok: false, error: "Délettrage refusé : il doit dire son motif (au moins 3 caractères)." };
+  if (texteMotif.length < 3) return { ok: false, error: messageRefus("DELETTRAGE_MOTIF") };
   const verrou = verrouLettrage(targets, getDB());
   if (verrou) return refus("Délettrage refusé : période clôturée pour", verrou);
   const db = getDB();
@@ -1863,7 +1864,7 @@ export function unletterLines(targets: { entryId: string; lineId: string }[], mo
     const e = db.entries.find((x) => x.id === t.entryId);
     return Boolean(e?.lines.find((x) => x.id === t.lineId)?.letter);
   });
-  if (lettrees.length === 0) return { ok: false, error: "Délettrage refusé : aucune de ces lignes n'est lettrée, il n'y a rien à délettrer." };
+  if (lettrees.length === 0) return { ok: false, error: messageRefus("DELETTRAGE_RIEN_A_FAIRE") };
   mutate((s) => {
     // P138 — un délettrage retire un EcritureLet du FEC : il laisse donc une
     // trace, par code, avec les lignes concernées.
@@ -1949,7 +1950,7 @@ export function runPayroll(companyId: string, periodLabel: string): { ok: boolea
   // P0-3 : plus aucun calcul de paie ici — tout passe par lib/paie.ts.
   const params = paieParamsFromConfig(db.payrollConfig, db.taxBrackets);
   const emps = db.employees.filter((e) => e.companyId === companyId);
-  if (!emps.length) return { ok: false, slips: 0, entryCreated: false, error: "Aucun employé pour cette entreprise." };
+  if (!emps.length) return { ok: false, slips: 0, entryCreated: false, error: messageRefus("AUCUN_EMPLOYE") };
   const wagesJournal = db.journals.find((j) => j.companyId === companyId && j.type === "wages");
 
   const bulletins = emps.map((emp) => calculerBulletin(emp.grossSalary, params));
@@ -1999,7 +2000,7 @@ export function runPayroll(companyId: string, periodLabel: string): { ok: boolea
     ok: true,
     slips: emps.length,
     entryCreated,
-    error: wagesJournal ? undefined : "Bulletins générés — aucun journal « Paie » : créez-en un pour générer l'écriture comptable.",
+    error: wagesJournal ? undefined : messageRefus("BULLETINS_SANS_JOURNAL"),
     alertes: alertes.length ? alertes : undefined,
   };
 }
@@ -2150,12 +2151,12 @@ export function addThirdParty(companyId: string, data: Partial<{ code: string; c
  */
 export function addHoliday(date: string, label: string, reference?: string): { ok: boolean; error?: string } {
   const iso = String(date || "").slice(0, 10);
-  if (!isValidIsoDate(iso)) return { ok: false, error: "Date attendue au format AAAA-MM-JJ." };
+  if (!isValidIsoDate(iso)) return { ok: false, error: messageRefus("DATE_FORMAT") };
   const name = String(label || "").trim();
-  if (!name) return { ok: false, error: "Indiquez le libellé du jour férié." };
+  if (!name) return { ok: false, error: messageRefus("JOUR_FERIE_LIBELLE") };
   const db = getDB();
   if (db.holidays.some((h) => h.date === iso && h.label.toLowerCase() === name.toLowerCase())) {
-    return { ok: false, error: "Ce jour férié est déjà déclaré." };
+    return { ok: false, error: messageRefus("JOUR_FERIE_DEJA_DECLARE") };
   }
   mutate((s) => {
     s.holidays.push({
@@ -2195,14 +2196,14 @@ export function saveManualNote(
   rows: { label: string; n: string | number | null; n1: string | number | null }[],
 ): { ok: boolean; error?: string; filled?: number } {
   const db = getDB();
-  if (!/^\d{4}$/.test(exercise)) return { ok: false, error: "Exercice attendu au format AAAA." };
-  if (!MANUAL_NOTE_CODES.has(code)) return { ok: false, error: `${code} n'est pas une note à saisie manuelle.` };
-  if (!db.companies.some((c) => c.id === companyId)) return { ok: false, error: "Société introuvable." };
+  if (!/^\d{4}$/.test(exercise)) return { ok: false, error: messageRefus("EXERCICE_FORMAT") };
+  if (!MANUAL_NOTE_CODES.has(code)) return { ok: false, error: messageRefus("NOTE_NON_MANUELLE", { code }) };
+  if (!db.companies.some((c) => c.id === companyId)) return { ok: false, error: messageRefus("SOCIETE_INTROUVABLE") };
 
   const normalized = normalizeRows(rows);
-  if (normalized.length === 0) return { ok: false, error: "Aucune ligne à enregistrer." };
+  if (normalized.length === 0) return { ok: false, error: messageRefus("AUCUNE_LIGNE") };
   const filled = filledRowCount(normalized);
-  if (filled === 0) return { ok: false, error: "Saisissez au moins une valeur : une note vide ne s'enregistre pas." };
+  if (filled === 0) return { ok: false, error: messageRefus("NOTE_VIDE") };
 
   const now = new Date().toISOString();
   mutate((s) => {
@@ -2250,11 +2251,11 @@ export function clearManualNote(companyId: string, exercise: string, code: strin
 export function bookAutoliquidation(entryId: string): { ok: boolean; montant?: number; error?: string } {
   const db = getDB();
   const entry = db.entries.find((e) => e.id === entryId);
-  if (!entry) return { ok: false, error: "Écriture introuvable." };
-  if (entry.status === "cancelled") return { ok: false, error: "Une écriture annulée ne s'autoliquide pas." };
+  if (!entry) return { ok: false, error: messageRefus("ECRITURE_INTROUVABLE") };
+  if (entry.status === "cancelled") return { ok: false, error: messageRefus("ECRITURE_ANNULEE_AUTOLIQ") };
   const status = autoliquidationStatus(entry);
-  if (!status.required) return { ok: false, error: "Aucune ligne d'achat ne porte de code d'autoliquidation (AUTOLIQ)." };
-  if (status.missing <= 0.5) return { ok: false, error: "Autoliquidation déjà comptabilisée sur cette écriture." };
+  if (!status.required) return { ok: false, error: messageRefus("AUCUNE_LIGNE_AUTOLIQ") };
+  if (status.missing <= 0.5) return { ok: false, error: messageRefus("AUTOLIQ_DEJA_COMPTABILISEE") };
 
   const montant = status.missing;
   mutate((s) => {
@@ -2282,13 +2283,13 @@ export function bookAutoliquidation(entryId: string): { ok: boolean; montant?: n
 export function assignThirdPartyToLine(entryId: string, lineIndex: number, thirdPartyId: string): { ok: boolean; error?: string } {
   const db = getDB();
   const entry = db.entries.find((e) => e.id === entryId);
-  if (!entry) return { ok: false, error: "Écriture introuvable." };
+  if (!entry) return { ok: false, error: messageRefus("ECRITURE_INTROUVABLE") };
   const line = entry.lines[lineIndex];
-  if (!line) return { ok: false, error: "Ligne d'écriture introuvable." };
-  if (!isThirdPartyAccount(line.accountId)) return { ok: false, error: `Le compte ${line.accountId} n'est pas un compte de tiers.` };
+  if (!line) return { ok: false, error: messageRefus("LIGNE_ECRITURE_INTROUVABLE") };
+  if (!isThirdPartyAccount(line.accountId)) return { ok: false, error: messageRefus("COMPTE_PAS_TIERS", { compte: line.accountId }) };
   const tier = db.tiers.find((t) => t.id === thirdPartyId);
-  if (!tier) return { ok: false, error: "Tiers introuvable." };
-  if (tier.companyId !== entry.companyId) return { ok: false, error: "Ce tiers appartient à une autre société." };
+  if (!tier) return { ok: false, error: messageRefus("TIERS_INTROUVABLE") };
+  if (tier.companyId !== entry.companyId) return { ok: false, error: messageRefus("TIERS_AUTRE_SOCIETE") };
 
   mutate((s) => {
     const target = s.entries.find((e) => e.id === entryId);
@@ -2311,7 +2312,7 @@ export function assignThirdPartyToLine(entryId: string, lineIndex: number, third
 export function setExigerTiersCabinet(orgId: string, valeur: boolean): { ok: boolean; error?: string } {
   const db = getDB();
   const organisation = db.organizations.find((o) => o.id === orgId);
-  if (!organisation) return { ok: false, error: "Organisation introuvable." };
+  if (!organisation) return { ok: false, error: messageRefus("ORGANISATION_INTROUVABLE") };
   if (valeur && !organisation.exigerTiersALaValidation) {
     const heritiers = db.companies.filter(
       (c) => c.organizationId === orgId && typeof c.exigerTiersALaValidation !== "boolean",
@@ -2326,7 +2327,7 @@ export function setExigerTiersCabinet(orgId: string, valeur: boolean): { ok: boo
       const detail = fautifs.slice(0, 3).map((f) => `${f.nom} (${f.pieces})`).join(", ");
       return {
         ok: false,
-        error: `Réglage refusé : ${fautifs.length} dossier(s) héritier(s) portent des pièces déjà validées sans auxiliaire — ${detail}${fautifs.length > 3 ? "…" : ""}. Complétez-les d'abord, ou réglez ces dossiers explicitement.`,
+        error: messageRefus("REGLAGE_REFUSE_HERITIERS", { n: fautifs.length, detail, suite: fautifs.length > 3 ? "…" : "" }),
       };
     }
   }
@@ -2352,7 +2353,7 @@ export function setExigerTiersCabinet(orgId: string, valeur: boolean): { ok: boo
 export function setExigerTiers(companyId: string, valeur: boolean | null): { ok: boolean; error?: string } {
   const db = getDB();
   const societe = db.companies.find((c) => c.id === companyId);
-  if (!societe) return { ok: false, error: "Entreprise introuvable." };
+  if (!societe) return { ok: false, error: messageRefus("ENTREPRISE_INTROUVABLE") };
   // P84 — `null` = revenir au réglage du cabinet (surcharge effacée).
   if (valeur === null) {
     mutate((s) => {
@@ -2371,7 +2372,7 @@ export function setExigerTiers(companyId: string, valeur: boolean | null): { ok:
       const exemples = fautives.slice(0, 3).map((e) => e.number).join(", ");
       return {
         ok: false,
-        error: `Réglage refusé : ${fautives.length} pièce(s) déjà validée(s) portent une ligne de tiers sans auxiliaire (${exemples}${fautives.length > 3 ? "…" : ""}). Complétez-les d'abord — sinon la règle ne vaudrait que pour les pièces suivantes.`,
+        error: messageRefus("REGLAGE_REFUSE_PIECES", { n: fautives.length, exemples, suite: fautives.length > 3 ? "…" : "" }),
       };
     }
   }
@@ -2397,18 +2398,18 @@ export function setExigerTiers(companyId: string, valeur: boolean | null): { ok:
 export function corrigerTiersLigne(entryId: string, lineIndex: number, thirdPartyId: string): { ok: boolean; error?: string } {
   const db = getDB();
   const entry = db.entries.find((e) => e.id === entryId);
-  if (!entry) return { ok: false, error: "Écriture introuvable." };
+  if (!entry) return { ok: false, error: messageRefus("ECRITURE_INTROUVABLE") };
   const line = entry.lines[lineIndex];
-  if (!line) return { ok: false, error: "Ligne d'écriture introuvable." };
+  if (!line) return { ok: false, error: messageRefus("LIGNE_ECRITURE_INTROUVABLE") };
   if (!isThirdPartyAccount(line.accountId)) {
-    return { ok: false, error: `Le compte ${line.accountId} n'est pas un compte de tiers : détachez le tiers au lieu de le remplacer.` };
+    return { ok: false, error: messageRefus("COMPTE_PAS_TIERS_DETACHER", { compte: line.accountId }) };
   }
   const tier = db.tiers.find((t) => t.id === thirdPartyId);
-  if (!tier) return { ok: false, error: "Tiers introuvable." };
-  if (tier.companyId !== entry.companyId) return { ok: false, error: "Ce tiers appartient à une autre société." };
+  if (!tier) return { ok: false, error: messageRefus("TIERS_INTROUVABLE") };
+  if (tier.companyId !== entry.companyId) return { ok: false, error: messageRefus("TIERS_AUTRE_SOCIETE") };
   const motifs = incoherencesTiers([{ accountId: line.accountId, tierId: thirdPartyId }], db.tiers);
   if (motifs.length > 0) {
-    return { ok: false, error: `Rattachement refusé : ${motifs[0].replace(/^Ligne 1 : /, "")}` };
+    return { ok: false, error: messageRefus("RATTACHEMENT_REFUSE", { motif: motifs[0].replace(/^Ligne 1 : /, "") }) };
   }
 
   mutate((s) => {
@@ -2432,10 +2433,10 @@ export function corrigerTiersLigne(entryId: string, lineIndex: number, thirdPart
 export function detacherTiersLigne(entryId: string, lineIndex: number): { ok: boolean; error?: string } {
   const db = getDB();
   const entry = db.entries.find((e) => e.id === entryId);
-  if (!entry) return { ok: false, error: "Écriture introuvable." };
+  if (!entry) return { ok: false, error: messageRefus("ECRITURE_INTROUVABLE") };
   const line = entry.lines[lineIndex];
-  if (!line) return { ok: false, error: "Ligne d'écriture introuvable." };
-  if (!line.thirdPartyId) return { ok: false, error: "Cette ligne ne porte aucun tiers." };
+  if (!line) return { ok: false, error: messageRefus("LIGNE_ECRITURE_INTROUVABLE") };
+  if (!line.thirdPartyId) return { ok: false, error: messageRefus("LIGNE_SANS_TIERS") };
 
   mutate((s) => {
     const target = s.entries.find((e) => e.id === entryId);
@@ -2468,17 +2469,17 @@ export function reparerTiersDuCompte(
 ): { ok: boolean; count: number; error?: string } {
   const db = getDB();
   const societe = db.companies.find((c) => c.id === companyId);
-  if (!societe) return { ok: false, count: 0, error: "Entreprise introuvable." };
+  if (!societe) return { ok: false, count: 0, error: messageRefus("ENTREPRISE_INTROUVABLE") };
 
   let tier = null as (typeof db.tiers)[number] | null;
   if (thirdPartyId) {
     tier = db.tiers.find((t) => t.id === thirdPartyId) ?? null;
-    if (!tier) return { ok: false, count: 0, error: "Tiers introuvable." };
-    if (tier.companyId !== companyId) return { ok: false, count: 0, error: "Ce tiers appartient à une autre société." };
+    if (!tier) return { ok: false, count: 0, error: messageRefus("TIERS_INTROUVABLE") };
+    if (tier.companyId !== companyId) return { ok: false, count: 0, error: messageRefus("TIERS_AUTRE_SOCIETE") };
     // La règle de la P76 : réparer ne peut pas créer une autre faute.
     const motifs = incoherencesTiers([{ accountId, tierId: thirdPartyId }], db.tiers);
     if (motifs.length > 0) {
-      return { ok: false, count: 0, error: `Rattachement refusé : ${motifs[0].replace(/^Ligne 1 : /, "")}` };
+      return { ok: false, count: 0, error: messageRefus("RATTACHEMENT_REFUSE", { motif: motifs[0].replace(/^Ligne 1 : /, "") }) };
     }
   }
 
@@ -2493,7 +2494,7 @@ export function reparerTiersDuCompte(
   }
   const count = targets.length;
   if (count === 0) {
-    return { ok: false, count: 0, error: `Aucune ligne incohérente sur le compte ${accountId} : rien à réparer.` };
+    return { ok: false, count: 0, error: messageRefus("AUCUNE_LIGNE_INCOHERENTE_COMPTE", { compte: accountId }) };
   }
 
   mutate((s) => {
@@ -2535,17 +2536,17 @@ export function reparerGroupeTiers(
   versTierId: string | null,
 ): { ok: boolean; count: number; error?: string } {
   const db = getDB();
-  if (!db.companies.some((c) => c.id === companyId)) return { ok: false, count: 0, error: "Entreprise introuvable." };
-  if (!depuisTierId) return { ok: false, count: 0, error: "Aucun tiers fautif indiqué : rien à réparer." };
+  if (!db.companies.some((c) => c.id === companyId)) return { ok: false, count: 0, error: messageRefus("ENTREPRISE_INTROUVABLE") };
+  if (!depuisTierId) return { ok: false, count: 0, error: messageRefus("AUCUN_TIERS_FAUTIF") };
 
   let vers = null as (typeof db.tiers)[number] | null;
   if (versTierId) {
     vers = db.tiers.find((t) => t.id === versTierId) ?? null;
-    if (!vers) return { ok: false, count: 0, error: "Tiers introuvable." };
-    if (vers.companyId !== companyId) return { ok: false, count: 0, error: "Ce tiers appartient à une autre société." };
+    if (!vers) return { ok: false, count: 0, error: messageRefus("TIERS_INTROUVABLE") };
+    if (vers.companyId !== companyId) return { ok: false, count: 0, error: messageRefus("TIERS_AUTRE_SOCIETE") };
     const motifs = incoherencesTiers([{ accountId, tierId: versTierId }], db.tiers);
     if (motifs.length > 0) {
-      return { ok: false, count: 0, error: `Rattachement refusé : ${motifs[0].replace(/^Ligne 1 : /, "")}` };
+      return { ok: false, count: 0, error: messageRefus("RATTACHEMENT_REFUSE", { motif: motifs[0].replace(/^Ligne 1 : /, "") }) };
     }
   }
 
@@ -2561,7 +2562,7 @@ export function reparerGroupeTiers(
   }
   const count = targets.length;
   if (count === 0) {
-    return { ok: false, count: 0, error: `Aucune ligne incohérente sur le compte ${accountId} portant ce tiers : rien à réparer.` };
+    return { ok: false, count: 0, error: messageRefus("AUCUNE_LIGNE_INCOHERENTE_TIERS", { compte: accountId }) };
   }
 
   mutate((s) => {
@@ -2594,9 +2595,9 @@ export function reparerGroupeTiers(
 export function assignThirdPartyToAccount(companyId: string, accountId: string, thirdPartyId: string): { ok: boolean; count: number; error?: string } {
   const db = getDB();
   const tier = db.tiers.find((t) => t.id === thirdPartyId);
-  if (!tier) return { ok: false, count: 0, error: "Tiers introuvable." };
-  if (tier.companyId !== companyId) return { ok: false, count: 0, error: "Ce tiers appartient à une autre société." };
-  if (!isThirdPartyAccount(accountId)) return { ok: false, count: 0, error: `Le compte ${accountId} n'est pas un compte de tiers.` };
+  if (!tier) return { ok: false, count: 0, error: messageRefus("TIERS_INTROUVABLE") };
+  if (tier.companyId !== companyId) return { ok: false, count: 0, error: messageRefus("TIERS_AUTRE_SOCIETE") };
+  if (!isThirdPartyAccount(accountId)) return { ok: false, count: 0, error: messageRefus("COMPTE_PAS_TIERS", { compte: accountId }) };
 
   // Le décompte est établi AVANT la mutation : `mutate` est mis en file, donc un
   // compteur incrémenté dans son callback vaudrait 0 au retour de la fonction.
@@ -2735,14 +2736,14 @@ export function deleteFSSession(id: string): void {
 export function guidedSettlement(companyId: string, data: { kind: "receipt" | "payment"; tierId: string; amount: number; date: string; journalId: string; reference: string }): { ok: boolean; error?: string } {
   const db = getDB();
   const tier = db.tiers.find((t) => t.id === data.tierId);
-  if (!tier) return { ok: false, error: "Tiers introuvable." };
+  if (!tier) return { ok: false, error: messageRefus("TIERS_INTROUVABLE") };
   const collective = tier.collective;
   const bank = "5211";
   const lines: { accountId: string; label: string; debit: number; credit: number; tierId: string | null }[] = data.kind === "receipt"
     ? [{ accountId: bank, label: "Banque", debit: data.amount, credit: 0, tierId: null }, { accountId: collective, label: `Encaissement ${tier.name}`, debit: 0, credit: data.amount, tierId: tier.id }]
     : [{ accountId: collective, label: `Règlement ${tier.name}`, debit: data.amount, credit: 0, tierId: tier.id }, { accountId: bank, label: "Banque", debit: 0, credit: data.amount, tierId: null }];
   const id = addEntry(companyId, { date: data.date, journalId: data.journalId, reference: data.reference, label: data.kind === "receipt" ? `Encaissement client ${tier.name}` : `Règlement fournisseur ${tier.name}`, status: "draft", lines });
-  if (!id) return { ok: false, error: "Période clôturée." };
+  if (!id) return { ok: false, error: messageRefus("PERIODE_CLOTUREE") };
   autoLetter(companyId, collective); // lettrage immédiat
   return { ok: true };
 }
@@ -2759,8 +2760,8 @@ export function guidedSettlement(companyId: string, data: { kind: "receipt" | "p
 export function closePeriod(periodId: string): ActionIssue {
   const db = getDB();
   const p = db.periods.find((x) => x.id === periodId);
-  if (!p) return { ok: false, error: "Période introuvable." };
-  if (p.status === "closed") return { ok: false, error: `La période ${p.label} est déjà clôturée.` };
+  if (!p) return { ok: false, error: messageRefus("PERIODE_INTROUVABLE") };
+  if (p.status === "closed") return { ok: false, error: messageRefus("PERIODE_DEJA_CLOTUREE", { periode: p.label }) };
   const brouillons = db.entries.filter(
     (e) => e.companyId === p.companyId && e.date >= p.startDate && e.date <= p.endDate && e.status !== "validated",
   );
@@ -2768,7 +2769,7 @@ export function closePeriod(periodId: string): ActionIssue {
     const numeros = brouillons.slice(0, 5).map((e) => `${e.number} (${e.status})`);
     return {
       ok: false,
-      error: `${p.label} : ${brouillons.length} écriture(s) non validée(s) — ${numeros.join(", ")}${brouillons.length > 5 ? "…" : ""}. Validez-les ou rejetez-les explicitement avant de clôturer.`,
+      error: messageRefus("CLOTURE_BROUILLONS", { periode: p.label, n: brouillons.length, numeros: numeros.join(", "), suite: brouillons.length > 5 ? "…" : "" }),
     };
   }
   mutate((s) => {
@@ -2791,8 +2792,8 @@ export function closePeriod(periodId: string): ActionIssue {
 export function closeFiscalYear(fiscalYearId: string): ActionIssue & { avertissements?: string[] } {
   const db = getDB();
   const fy = db.fiscalYears.find((x) => x.id === fiscalYearId);
-  if (!fy) return { ok: false, error: "Exercice introuvable." };
-  if (fy.status === "closed") return { ok: false, error: `L'exercice ${fy.label} est déjà clos.` };
+  if (!fy) return { ok: false, error: messageRefus("EXERCICE_INTROUVABLE") };
+  if (fy.status === "closed") return { ok: false, error: messageRefus("EXERCICE_DEJA_CLOS", { exercice: fy.label }) };
 
   const controle = controlerClotureExercice({
     exercice: fy,
@@ -2838,10 +2839,10 @@ export function sealLiasse(input: {
   const db = getDB();
   const figures = (input.figures ?? []).filter((f) => f && f.code);
   if (figures.length === 0) {
-    return { ok: false, error: "Rien à sceller : la liasse ne porte aucune figure. Importez la balance N avant de sceller." };
+    return { ok: false, error: messageRefus("RIEN_A_SCELLER") };
   }
   const exercice = String(input.exercise ?? "").trim();
-  if (!exercice) return { ok: false, error: "Exercice manquant : un scellement se rattache à un exercice." };
+  if (!exercice) return { ok: false, error: messageRefus("EXERCICE_MANQUANT_SCELLEMENT") };
 
   const existant = db.liasseSeals.find((x) => x.companyId === input.companyId && x.exercise === exercice);
   const verdict = verifierScellement(existant, figures);
@@ -2855,7 +2856,7 @@ export function sealLiasse(input: {
     if (motif.length < 5) {
       return {
         ok: false,
-        error: `La liasse a changé depuis le scellement du ${existant!.createdAt.slice(0, 10)} : ${verdict.ecarts.slice(0, 4).map(libelleEcart).join(" ; ")}${verdict.ecarts.length > 4 ? ` et ${verdict.ecarts.length - 4} autre(s)` : ""}. Un re-scellement exige un motif (5 caractères minimum).`,
+        error: messageRefus("LIASSE_MODIFIEE", { date: existant!.createdAt.slice(0, 10), ecarts: verdict.ecarts.slice(0, 4).map(libelleEcart).join(" ; "), suite: verdict.ecarts.length > 4 ? ` et ${verdict.ecarts.length - 4} autre(s)` : "" }),
       };
     }
     mutate((s) => {
@@ -2897,8 +2898,8 @@ export function sealLiasse(input: {
 export function reopenFiscalYear(fiscalYearId: string): ActionIssue {
   const db = getDB();
   const fy = db.fiscalYears.find((x) => x.id === fiscalYearId);
-  if (!fy) return { ok: false, error: "Exercice introuvable." };
-  if (fy.status !== "closed") return { ok: false, error: `L'exercice ${fy.label} n'est pas clos.` };
+  if (!fy) return { ok: false, error: messageRefus("EXERCICE_INTROUVABLE") };
+  if (fy.status !== "closed") return { ok: false, error: messageRefus("EXERCICE_NON_CLOS", { exercice: fy.label }) };
   mutate((s) => {
     const exercice = s.fiscalYears.find((x) => x.id === fiscalYearId);
     if (!exercice) return;
@@ -2936,7 +2937,7 @@ export function runAllEntryTemplates(companyId: string): number {
 export function postRegularisation(companyId: string, data: { type: "CCA" | "PCA" | "CAP" | "PAR"; account: string; amount: number; label: string; date: string }): { ok: boolean; error?: string } {
   const db = getDB();
   const journal = db.journals.find((j) => j.companyId === companyId && j.type === "misc") || db.journals.find((j) => j.companyId === companyId);
-  if (!journal) return { ok: false, error: "Journal manquant." };
+  if (!journal) return { ok: false, error: messageRefus("JOURNAL_MANQUANT") };
   let lines: { accountId: string; label: string; debit: number; credit: number }[];
   const lbl = data.label || "Régularisation";
   switch (data.type) {
@@ -2944,7 +2945,7 @@ export function postRegularisation(companyId: string, data: { type: "CCA" | "PCA
     case "PCA": lines = [{ accountId: data.account, label: lbl, debit: data.amount, credit: 0 }, { accountId: "477", label: lbl, debit: 0, credit: data.amount }]; break;
     case "CAP": lines = [{ accountId: data.account, label: lbl, debit: data.amount, credit: 0 }, { accountId: "408", label: lbl, debit: 0, credit: data.amount }]; break;
     case "PAR": lines = [{ accountId: "418", label: lbl, debit: data.amount, credit: 0 }, { accountId: data.account, label: lbl, debit: 0, credit: data.amount }]; break;
-    default: return { ok: false, error: "Type inconnu." };
+    default: return { ok: false, error: messageRefus("TYPE_INCONNU") };
   }
   const id = addEntry(companyId, { date: data.date, journalId: journal.id, reference: "REGUL", label: `Régularisation ${data.type} — ${lbl}`, status: "draft", lines });
   return { ok: !!id, error: id ? undefined : "Période clôturée." };
@@ -2966,9 +2967,9 @@ export function setCompanyTaxProfile(
 ): { ok: boolean; error?: string } {
   const db = getDB();
   const company = db.companies.find((c) => c.id === companyId);
-  if (!company) return { ok: false, error: "Dossier introuvable." };
+  if (!company) return { ok: false, error: messageRefus("DOSSIER_INTROUVABLE") };
   const regime = (input.taxRegime ?? company.taxRegime ?? "").trim();
-  if (!["ri", "rs", "rsmi", "rnc", "exempt"].includes(regime)) return { ok: false, error: "Régime inconnu." };
+  if (!["ri", "rs", "rsmi", "rnc", "exempt"].includes(regime)) return { ok: false, error: messageRefus("REGIME_INCONNU") };
   const cat = validateCategory(input.taxCategory ?? company.taxCategory ?? "");
   if (!cat.ok) return { ok: false, error: cat.error };
   if (regime === company.taxRegime && (cat.value || undefined) === (company.taxCategory || undefined)) {
@@ -2990,9 +2991,9 @@ export function addTaxAdjustment(
   data: { exercise: string; type: "reintegration" | "deduction"; label: string; amount: number; reference?: string; suggestionId?: string },
 ): { ok: boolean; error?: string; id?: string } {
   const label = (data.label || "").trim();
-  if (!label) return { ok: false, error: "Libellé obligatoire : un retraitement doit pouvoir être justifié." };
-  if (!Number.isFinite(data.amount) || data.amount <= 0) return { ok: false, error: "Montant strictement positif attendu." };
-  if (!/^\d{4}$/.test(data.exercise)) return { ok: false, error: "Exercice attendu au format AAAA." };
+  if (!label) return { ok: false, error: messageRefus("RETRAITEMENT_LIBELLE") };
+  if (!Number.isFinite(data.amount) || data.amount <= 0) return { ok: false, error: messageRefus("MONTANT_POSITIF") };
+  if (!/^\d{4}$/.test(data.exercise)) return { ok: false, error: messageRefus("EXERCICE_FORMAT") };
   const id = uid();
   mutate((s) => {
     s.taxAdjustments.push({
@@ -3097,15 +3098,15 @@ interface CompanyAccessResult {
  */
 export function addCompanyWithAccess(data: CompanyAccessInput): CompanyAccessResult {
   const orgId = currentOrgId();
-  if (!orgId) return { ok: false, error: "Session cabinet introuvable." };
+  if (!orgId) return { ok: false, error: messageRefus("SESSION_CABINET_INTROUVABLE") };
   const email = (data.email || "").trim().toLowerCase();
-  if (!EMAIL_RE.test(email)) return { ok: false, error: "Adresse e-mail invalide — elle devient l'identifiant de connexion de l'entreprise." };
+  if (!EMAIL_RE.test(email)) return { ok: false, error: messageRefus("ADRESSE_INVALIDE_IDENTIFIANT") };
   const db = getDB();
   if (db.users.some((u) => u.email.toLowerCase() === email)) {
-    return { ok: false, error: "Un compte utilise déjà cette adresse e-mail." };
+    return { ok: false, error: messageRefus("ADRESSE_DEJA_PRISE") };
   }
   const companyName = data.name?.trim();
-  if (!companyName) return { ok: false, error: "La raison sociale est obligatoire." };
+  if (!companyName) return { ok: false, error: messageRefus("RAISON_SOCIALE_OBLIGATOIRE") };
 
   const companyId = uid();
   const orgClientId = uid();
@@ -3218,8 +3219,8 @@ export function regenerateCompanyAccess(companyId: string): AccessResult {
   const db = getDB();
   const company = db.companies.find((c) => c.id === companyId);
   const target = db.users.find((u) => u.companyId === companyId && u.userType === "client");
-  if (!company) return { ok: false, error: "Entreprise introuvable." };
-  if (!target) return { ok: false, error: "Aucun accès portail n'existe pour cette entreprise." };
+  if (!company) return { ok: false, error: messageRefus("ENTREPRISE_INTROUVABLE") };
+  if (!target) return { ok: false, error: messageRefus("AUCUN_ACCES_PORTAIL") };
   const tempPassword = generateTemporaryPassword();
   const passwordHash = hashPassword(tempPassword);
   mutate((s) => {
@@ -3237,11 +3238,11 @@ export function regenerateCompanyAccess(companyId: string): AccessResult {
 export function createCompanyAccess(companyId: string, email: string): AccessResult {
   const db = getDB();
   const company = db.companies.find((c) => c.id === companyId);
-  if (!company) return { ok: false, error: "Entreprise introuvable." };
+  if (!company) return { ok: false, error: messageRefus("ENTREPRISE_INTROUVABLE") };
   const mail = email.trim().toLowerCase();
-  if (!EMAIL_RE.test(mail)) return { ok: false, error: "Adresse e-mail invalide." };
-  if (db.users.some((u) => u.email.toLowerCase() === mail)) return { ok: false, error: "Un compte utilise déjà cette adresse e-mail." };
-  if (findCompanyUser(db, companyId)) return { ok: false, error: "Cette entreprise a déjà un accès portail." };
+  if (!EMAIL_RE.test(mail)) return { ok: false, error: messageRefus("ADRESSE_INVALIDE") };
+  if (db.users.some((u) => u.email.toLowerCase() === mail)) return { ok: false, error: messageRefus("ADRESSE_DEJA_PRISE") };
+  if (findCompanyUser(db, companyId)) return { ok: false, error: messageRefus("ACCES_PORTAIL_EXISTANT") };
   const tempPassword = generateTemporaryPassword();
   const userId = uid();
   const now = new Date().toISOString();
@@ -3273,12 +3274,12 @@ export function createCompanyAccess(companyId: string, email: string): AccessRes
 export function updateCompanyEmail(companyId: string, newEmail: string): { ok: boolean; error?: string } {
   const db = getDB();
   const mail = newEmail.trim().toLowerCase();
-  if (!EMAIL_RE.test(mail)) return { ok: false, error: "Adresse e-mail invalide." };
+  if (!EMAIL_RE.test(mail)) return { ok: false, error: messageRefus("ADRESSE_INVALIDE") };
   if (db.users.some((u) => u.email.toLowerCase() === mail && u.companyId !== companyId)) {
-    return { ok: false, error: "Un autre compte utilise déjà cette adresse e-mail." };
+    return { ok: false, error: messageRefus("ADRESSE_DEJA_PRISE_AUTRE") };
   }
   const company = db.companies.find((c) => c.id === companyId);
-  if (!company) return { ok: false, error: "Entreprise introuvable." };
+  if (!company) return { ok: false, error: messageRefus("ENTREPRISE_INTROUVABLE") };
   mutate((s) => {
     const u = findCompanyUser(s, companyId);
     if (u) u.email = mail;
@@ -3293,10 +3294,10 @@ export function updateCompanyEmail(companyId: string, newEmail: string): { ok: b
 export function changeOwnPassword(oldPassword: string, newPassword: string): { ok: boolean; error?: string } {
   const db = getDB();
   const u = db.users.find((x) => x.id === db.session.userId);
-  if (!u) return { ok: false, error: "Session introuvable." };
-  if (!verifyPassword(oldPassword, u.passwordHash)) return { ok: false, error: "L'ancien mot de passe est incorrect." };
-  if (newPassword.length < 8) return { ok: false, error: "Le nouveau mot de passe doit comporter au moins 8 caractères." };
-  if (newPassword === oldPassword) return { ok: false, error: "Le nouveau mot de passe doit être différent de l'ancien." };
+  if (!u) return { ok: false, error: messageRefus("SESSION_INTROUVABLE") };
+  if (!verifyPassword(oldPassword, u.passwordHash)) return { ok: false, error: messageRefus("ANCIEN_MDP_INCORRECT") };
+  if (newPassword.length < 8) return { ok: false, error: messageRefus("NOUVEAU_MDP_TROP_COURT") };
+  if (newPassword === oldPassword) return { ok: false, error: messageRefus("NOUVEAU_MDP_IDENTIQUE") };
   mutate((s) => {
     const target = s.users.find((x) => x.id === u.id);
     if (!target) return;
@@ -3311,11 +3312,11 @@ export function changeOwnPassword(oldPassword: string, newPassword: string): { o
 export function changeOwnEmail(newEmail: string, password: string): { ok: boolean; error?: string } {
   const db = getDB();
   const u = db.users.find((x) => x.id === db.session.userId);
-  if (!u) return { ok: false, error: "Session introuvable." };
-  if (!verifyPassword(password, u.passwordHash)) return { ok: false, error: "Mot de passe incorrect." };
+  if (!u) return { ok: false, error: messageRefus("SESSION_INTROUVABLE") };
+  if (!verifyPassword(password, u.passwordHash)) return { ok: false, error: messageRefus("MDP_INCORRECT") };
   const mail = newEmail.trim().toLowerCase();
-  if (!EMAIL_RE.test(mail)) return { ok: false, error: "Adresse e-mail invalide." };
-  if (db.users.some((x) => x.email.toLowerCase() === mail && x.id !== u.id)) return { ok: false, error: "Un autre compte utilise déjà cette adresse e-mail." };
+  if (!EMAIL_RE.test(mail)) return { ok: false, error: messageRefus("ADRESSE_INVALIDE") };
+  if (db.users.some((x) => x.email.toLowerCase() === mail && x.id !== u.id)) return { ok: false, error: messageRefus("ADRESSE_DEJA_PRISE_AUTRE") };
   mutate((s) => {
     const target = s.users.find((x) => x.id === u.id);
     if (!target) return;
@@ -3339,8 +3340,8 @@ export function activateTemplate(templateId: string, companyId: string): { ok: b
   const db = getDB();
   const t = db.entryTemplates.find((x) => x.id === templateId);
   const company = db.companies.find((c) => c.id === companyId);
-  if (!t) return { ok: false, error: "Modèle introuvable." };
-  if (!company) return { ok: false, error: "Entreprise introuvable." };
+  if (!t) return { ok: false, error: messageRefus("MODELE_INTROUVABLE") };
+  if (!company) return { ok: false, error: messageRefus("ENTREPRISE_INTROUVABLE") };
   const id = uid();
   mutate((s) => {
     s.entryTemplates.push({
@@ -3363,8 +3364,8 @@ export function activateTemplate(templateId: string, companyId: string): { ok: b
 export function runTemplateWithAmount(templateId: string, baseAmount: number, date: string, reference: string): { ok: boolean; error?: string } {
   const db = getDB();
   const t = db.entryTemplates.find((x) => x.id === templateId);
-  if (!t) return { ok: false, error: "Modèle introuvable." };
-  if (!t.companyId || !t.journalId) return { ok: false, error: "Modèle non lié à une entreprise ou un journal." };
+  if (!t) return { ok: false, error: messageRefus("MODELE_INTROUVABLE") };
+  if (!t.companyId || !t.journalId) return { ok: false, error: messageRefus("MODELE_NON_LIE") };
   // Équilibre automatique : la dernière ligne reçoit l'écart.
   // Mise à l'échelle via TEMPLATE_BY_ID (qui connaît les lignes `variable`).
   const def = TEMPLATE_BY_ID.get(templateId);
@@ -3377,7 +3378,7 @@ export function runTemplateWithAmount(templateId: string, baseAmount: number, da
     else last.credit += diff;
   }
   const id = addEntry(t.companyId, { date, journalId: t.journalId, reference: reference || "MODELE-" + t.name, label: t.name, status: "draft", lines: scaled });
-  if (!id) return { ok: false, error: "Période clôturée — écriture non générée." };
+  if (!id) return { ok: false, error: messageRefus("PERIODE_CLOTUREE_NON_GENEREE") };
   mutate((s) => {
     const tt = s.entryTemplates.find((x) => x.id === templateId);
     if (tt) tt.lastRun = new Date().toISOString();
@@ -3441,7 +3442,7 @@ export function updatePlanPrice(planId: PlatformPlan["id"], monthlyPrice: number
 export function toggleCabinetSuspension(cabinetId: string): { ok: boolean; error?: string; suspended?: boolean } {
   const db = getDB();
   const org = db.organizations.find((o) => o.id === cabinetId);
-  if (!org || org.type !== "cabinet") return { ok: false, error: "Cabinet introuvable." };
+  if (!org || org.type !== "cabinet") return { ok: false, error: messageRefus("CABINET_INTROUVABLE") };
   const sub = db.subscriptions.find((x) => x.organizationId === cabinetId);
   const nowSuspended = sub?.status === "past_due";
   mutate((s) => {
@@ -3509,7 +3510,7 @@ export function decideFiscalCheck(
   decision: { status: "justifie" | "corrige"; note: string },
 ): { ok: boolean; error?: string } {
   const note = decision.note.trim();
-  if (note.length < 5) return { ok: false, error: "La note est obligatoire (5 caractères minimum)." };
+  if (note.length < 5) return { ok: false, error: messageRefus("NOTE_OBLIGATOIRE") };
   const now = new Date().toISOString();
   const authorId = currentUserId() || "";
   mutate((s) => {

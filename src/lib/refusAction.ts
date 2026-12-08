@@ -17,7 +17,7 @@
 // technique. Aucune fonction de ce module n'écrit en base.
 // ============================================================================
 
-import { langueDuDossier, type Langue } from "./i18n";
+import { langueDuDossier, remplirPlaces, type Langue } from "./i18n";
 
 const REFUS = {
   ACCES_PORTAIL_EXISTANT: { fr: "Cette entreprise a déjà un accès portail.", en: "This company already has portal access." },
@@ -162,17 +162,6 @@ const REFUS = {
 type CodeRefus = keyof typeof REFUS;
 
 /**
- * Remplit les `{places}` d'un message. Une place non fournie est laissée
- * **visible** (`{compte}`) plutôt que remplacée par du vide : un refus qui perd
- * son numéro de compte n'aide personne.
- */
-function remplir(modele: string, params?: Record<string, string | number>): string {
-  if (!params) return modele;
-  return modele.replace(/\{(\w+)\}/g, (entier, cle: string) =>
-    Object.prototype.hasOwnProperty.call(params, cle) ? String(params[cle]) : entier);
-}
-
-/**
  * La langue du dossier, ré-exportée pour les modules qui n'importent que la
  * table des refus.
  *
@@ -186,5 +175,5 @@ export { langueDuDossier };
 export function messageRefus(code: CodeRefus, params?: Record<string, string | number>, langue?: Langue): string {
   const entree = REFUS[code];
   if (!entree) return code;
-  return remplir(entree[langue ?? langueDuDossier()] ?? entree.fr, params);
+  return remplirPlaces(entree[langue ?? langueDuDossier()] ?? entree.fr, params);
 }

@@ -189,7 +189,8 @@ describe("P198 > le thermomètre ne remonte pas", () => {
      * seulement — une hausse demande un motif écrit dans le prompt du lot.
      */
     // P199 — 2 603 : les étiquettes de statut quittent `ui.tsx` pour `libellesStatut.ts`.
-    const PLAFOND = 2603;
+    // P202 — 2 476 : `Operations.tsx` (quatre modules) passe au catalogue.
+    const PLAFOND = 2476;
     const compte = (rel: string) => {
       const src = lire(rel).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
       return [...src.matchAll(/[À-ÿ]/g)].length;
@@ -202,6 +203,9 @@ describe("P198 > le thermomètre ne remonte pas", () => {
   });
 
   it("les écrans déjà traduits sont à zéro", () => {
+    // `Operations.tsx` a son propre zéro (P202) : il porte deux **valeurs par
+    // défaut** stockées (« Fournitures », « Lomé ») qu'un comptage brut verrait
+    // comme du français. Le test du lot les retire nommément.
     for (const f of ["src/pages/Portal.tsx", "src/pages/Settings.tsx"]) {
       const src = lire(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
       expect([...src.matchAll(/[À-ÿ]/g)].length, f).toBe(0);

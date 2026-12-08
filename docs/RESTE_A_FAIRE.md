@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #216.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #217.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -206,6 +206,7 @@
 | P199 | **Les libellés de données parlent la langue du dossier** : **25** statuts dans `ui.tsx`, **13** rôles dans `permissions.ts`, **6** états de demande dans `clientCatalog.ts` n'avaient qu'une langue — et un état inconnu rendait un badge **vide**. `libelleStatut`, `libelleRole`, `libelleStatutDemande` (repli sur le code), couleurs séparées des mots, deux listes de codes vérifiées égales, tables françaises dés-exportées. Plafond 2 619 → **2 603** | #214 |
 | P200 | **Un refus se dit dans la langue du dossier** : `actions.ts` portait **142** refus (98 littéraux, 30 modèles, 14 relais) et **459** accents — le dernier français du produit, invisible depuis les écrans. **85 codes** traduits dans `refusAction.ts`, places `{compte}` (non fournie = laissée visible), code inconnu rendu tel quel, langue lue au moment du refus. Traces, notifications et rapports d'import restent français **par décision**. Garde : chaque code doit être prononcé, aucun `error:` littéral ne reste | #215 |
 | P201 | **Les modules frères parlent aussi la langue du dossier** : **30** refus restaient français dans les modules de calcul (`periods` 11, `corbeilleRegles` 7, `registreParCode` 4, `versionsRegle` 4, `delettragePartiel` 3, `thirdParties` 3), plus 8 phrases d'écran et un mois français dans un écran anglais. `refusAction.ts` **85 → 137 codes**, `MONTHS_EN` + `monthLabel(iso, langue)`, `langueDuDossier` déplacée dans `i18n` et branchée par `store` (le cycle `store → periods → refusAction → store` faisait tomber `NOW`), garde « la table n'importe pas `store` ». Journal et mois restent français **par décision** | #216 |
+| P202 | **Les quatre modules d'opérations parlent la langue du dossier** : `Operations.tsx` porte Banque, Immobilisations, Stocks et Paie — **128** accents, **4** `aria-label` et **4** `toast` français. **135** clés `operations.*`, `remplirPlaces` extraite dans `i18n` (place non fournie **visible**, règle partagée avec les refus), `texteur(langue)(cle, params?)`, garde « les deux langues portent les mêmes places ». Plafond 2 603 → **2 476** ; restent français deux valeurs par défaut stockées (`Fournitures`, `Lomé`) | #217 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

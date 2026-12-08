@@ -95,12 +95,14 @@ describe("P162 — le journal d'audit parle la langue du dossier", () => {
     // Le tableau du journal s'appelait « Country packs disponibles » : copié-collé.
     expect(journal).toContain('aria-label="Journal d\'audit"');
     expect(journal).not.toContain("Country packs disponibles");
-    expect(journal).toContain("{libelleActionAudit(l.action)}");
-    expect(journal).toContain("{libelleEntiteAudit(l.entity)}");
-    // La recherche porte sur le libellé affiché, pas seulement sur le code.
-    expect(journal).toContain("libelleActionAudit(l.action), libelleEntiteAudit(l.entity)");
+    // P195 — le libellé se demande dans la langue du dossier ; le code reste
+    // lisible dans la recherche (on cherche ce que l'écran montre **et** le code).
+    expect(journal).toContain("{libelleActionAudit(l.action, langue)}");
+    expect(journal).toContain("{libelleEntiteAudit(l.entity, langue)}");
+    expect(journal).toContain("libelleActionAudit(l.action, langue), libelleActionAudit(l.action)");
+    expect(journal).toContain("libelleEntiteAudit(l.entity, langue), libelleEntiteAudit(l.entity)");
     // Le fil d'activité du tableau de bord ne recopie pas le code en minuscules.
-    expect(page).toContain("{libelleActionAudit(l.action)}");
+    expect(page).toContain("{libelleActionAudit(l.action, db.preferences.langue)}");
     expect(page).not.toContain('l.action.replace(/_/g, " ").toLowerCase()');
   });
 });

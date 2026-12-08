@@ -1,5 +1,5 @@
 // ============================================================================
-// FIMAAC — Ce que le journal d'audit écrit à l'écran
+// FIMAAC — Ce que le journal d'audit écrit à l'écran (P195 : en deux langues)
 //
 // Le journal enregistre des codes machine (`LETTER`, `VALIDATE_ENTRY`,
 // `JournalEntryLine`). C'est le bon format pour une base : il ne bouge pas quand
@@ -11,8 +11,10 @@
 // lecteur le seul mot que la base sait dire.
 // ============================================================================
 
-/** Libellés des actions d'audit, dans les mots de l'écran. */
-const ACTIONS: Record<string, string> = {
+import type { Langue } from "./i18n";
+
+/** Libellés des actions d'audit, dans les mots de l'écran (français = référence). */
+const ACTIONS = {
   ADJUST_STOCK: "Ajustement de stock",
   CREATE_FIXED_ASSET: "Création d'une immobilisation",
   CREATE_JOURNAL: "Création d'un journal",
@@ -122,10 +124,10 @@ const ACTIONS: Record<string, string> = {
   UPDATE_ENTRY: "Modification d'écriture",
   UPLOAD_DOC: "Dépôt d'une pièce",
   VALIDATE_ENTRY: "Validation d'écriture",
-};
+} as const;
 
 /** Libellés des entités touchées : « Ligne d'écriture », pas `JournalEntryLine`. */
-const ENTITES: Record<string, string> = {
+const ENTITES = {
   Access: "Accès",
   Account: "Compte comptable",
   AccountingPeriod: "Période comptable",
@@ -168,6 +170,174 @@ const ENTITES: Record<string, string> = {
   TaxRule: "Règle fiscale",
   ThirdParty: "Tiers",
   User: "Utilisateur",
+} as const;
+
+
+/** Les codes que le journal peut écrire : la parité anglaise en découle. */
+type CodeAction = keyof typeof ACTIONS;
+type CodeEntite = keyof typeof ENTITES;
+
+/**
+ * P195 — les mêmes libellés en anglais.
+ *
+ * Le type est `Record<CodeAction, string>` : une action ajoutée sans traduction
+ * ne **compile pas**. Le journal, lui, garde ses codes machine — c'est l'écran
+ * qui change de langue, jamais la base.
+ */
+const ACTIONS_EN: Record<CodeAction, string> = {
+  ADJUST_STOCK: "Stock adjustment",
+  CREATE_FIXED_ASSET: "Fixed asset created",
+  CREATE_JOURNAL: "Journal created",
+  CREATE_MISSION: "Mission created",
+  CREATE_RECON_RULE: "Reconciliation rule created",
+  CREATE_STOCK_ITEM: "Stock item created",
+  CREATE_TASK: "Task created",
+  DELETE_RECON_RULE: "Reconciliation rule deleted",
+  DELETE_STOCK_ITEM: "Stock item deleted",
+  DELETE_TEMPLATE: "Entry template deleted",
+  DOC_POST: "Document posted",
+  DOC_RECLASSIFY: "Document reclassified",
+  TAX_DEADLINE_STATUS: "Tax deadline status",
+  CLIENT_REQ_ATTACHMENT: "Attachment on a client request",
+  CLIENT_REQ_MESSAGE: "Message on a client request",
+  COMPLIANCE_RESOLVED: "Compliance check closed",
+  CREATE_PERMANENT_DOC: "Permanent document filed",
+  DELETE_FS_SESSION: "Financial statements session deleted",
+  DELETE_PERMANENT_DOC: "Permanent document deleted",
+  DOC_REQUEST_DELETE: "Document request deleted",
+  PAYROLL_CONFIG: "Payroll settings changed",
+  PLAN_PRICE_UPDATE: "Plan price changed",
+  ACTIVATE_TEMPLATE: "Entry template activated",
+  ADD_HOLIDAY: "Public holiday added",
+  AFFECT_TASK_MISSION: "Task attached to a mission",
+  AFFECT_TIER: "Third party assigned",
+  AFFECT_TIER_MASSE: "Third parties assigned in bulk",
+  ANNOUNCEMENT: "Announcement published",
+  AUTOLIQ: "Automatic tax self-assessment",
+  AUTO_RECONCILE: "Automatic bank reconciliation",
+  BANK_TX: "Bank transaction",
+  CABINET_LOGO: "Firm logo",
+  CABINET_REACTIVATE: "Firm reactivated",
+  CABINET_SUSPEND: "Firm suspended",
+  CHANGE_EMAIL: "Email address changed",
+  CHANGE_PASSWORD: "Password changed",
+  CLIENT_REQUEST: "Client request",
+  CLIENT_REQ_STATUS: "Client request status",
+  CLOSE_FISCAL_YEAR: "Fiscal year closed",
+  CLOSE_PERIOD: "Period closed",
+  COMPANY_PAYS: "Company country",
+  COMPANY_TAX_PROFILE_UPDATE: "Company tax profile",
+  COMPANY_TVA_PERIODICITE: "VAT filing frequency",
+  CORRIGE_TIER: "Third party corrected",
+  COUNTER_ENTRY: "Entry reversal",
+  CREATE_ACCESS: "Access created",
+  CREATE_COMPANY_WITH_ACCESS: "Company and its access created",
+  CREATE_ENTRY: "Entry created",
+  CREATE_PERIOD: "Period created",
+  CREATE_TEMPLATE: "Entry template created",
+  CREATE_TIER: "Third party created",
+  DELETE_THIRD_PARTY: "Third party deleted",
+  DETACHE_TIER: "Third party detached",
+  DOC_CATEGORY: "Document category",
+  DOC_REQUEST: "Document request",
+  DOC_REQUEST_STATUS: "Document request status",
+  DOC_RESPONDED: "Document supplied in response",
+  DOC_STATUS: "Document status",
+  ENTRY_STATUS: "Entry status",
+  FISCAL_CHECK_DECISION: "Decision on a tax check",
+  FISCAL_CHECK_DECISION_RESET: "Tax check decision cancelled",
+  FISCAL_YEAR_OPEN: "Fiscal year opened",
+  FS_SESSION: "Financial statements session",
+  GEN_IS: "Corporate tax return generated",
+  GEN_TVA: "VAT return generated",
+  IMPORT_ENTRIES: "Entries imported",
+  LETTER: "Lettering",
+  MISSION_PROGRESS: "Mission progress",
+  TASK_STATUS: "Task status",
+  LINK_DOC: "Document linked",
+  OCR_DOC: "Document read by OCR",
+  OCR_FIELD_MANUAL: "Read field corrected by hand",
+  PAY_INVOICE: "Invoice paid",
+  PLAN_CHANGE: "Plan changed",
+  PLATFORM_LOGO: "Platform logo",
+  PLATFORM_SEED: "Platform initialised",
+  POINT_ALL: "Bank entries marked in bulk",
+  POLITIQUE_TIERS: "Third-party policy",
+  POLITIQUE_TIERS_CABINET: "Firm third-party policy",
+  RECONCILE: "Bank reconciliation",
+  REGENERATE_ACCESS: "Access regenerated",
+  REMOVE_HOLIDAY: "Public holiday removed",
+  REOPEN_FISCAL_YEAR: "Fiscal year reopened",
+  REOPEN_PERIOD: "Period reopened",
+  REPARE_TIERS_GROUPE: "Third parties of a group repaired",
+  REPARE_TIERS_MASSE: "Third parties repaired in bulk",
+  RESEAL_LIASSE: "Tax package sealed again",
+  RUN_PAYROLL: "Payroll run",
+  SAISIE_NOTE: "Note entered",
+  SEAL_LIASSE: "Tax package sealed",
+  SUPPR_NOTE: "Note deleted",
+  TAX_ADJUSTMENT_CREATE: "Tax adjustment created",
+  TAX_ADJUSTMENT_DELETE: "Tax adjustment deleted",
+  TAX_PAID: "Tax paid",
+  TAX_PAYMENT_REQ: "Tax payment request",
+  TAX_RULE_DATE: "Effective date of a tax rule",
+  TAX_RULE_PARAM: "Threshold of a tax rule",
+  TAX_RULE_VERSION: "New version of a tax rule",
+  TAX_RULE_DELETE: "Version of a tax rule withdrawn",
+  TAX_RULE_RESTORE: "Version of a tax rule restored",
+  TAX_RULE_FORGET: "Withdrawn version forgotten (trash)",
+  TAX_RULE_EDIT: "Tax rule changed",
+  TIER_PAYS: "Third party country",
+  UNLETTER: "Unlettering",
+  UNLINK_DOC: "Document unlinked",
+  UPDATE_ACCESS_EMAIL: "Access email updated",
+  UPDATE_ENTRY: "Entry changed",
+  UPLOAD_DOC: "Document uploaded",
+  VALIDATE_ENTRY: "Entry validated",
+};
+
+const ENTITES_EN: Record<CodeEntite, string> = {
+  Access: "Access",
+  Account: "Ledger account",
+  AccountingPeriod: "Accounting period",
+  Announcement: "Announcement",
+  BankTransaction: "Bank transaction",
+  Cabinet: "Firm",
+  ClientRequest: "Client request",
+  Company: "Company",
+  Document: "Document",
+  DocumentRequest: "Document request",
+  EntryTemplate: "Entry template",
+  FSSession: "Financial statements session",
+  FiscalCheck: "Tax check",
+  FixedAsset: "Fixed asset",
+  Journal: "Journal",
+  ReconRule: "Reconciliation rule",
+  StockItem: "Stock item",
+  TaxDeadline: "Tax deadline",
+  FiscalYear: "Fiscal year",
+  Holiday: "Public holiday",
+  Invoice: "Invoice",
+  JournalEntry: "Entry",
+  JournalEntryLine: "Entry line",
+  LiasseSeal: "Tax package seal",
+  ManualNote: "Note",
+  Mission: "Mission",
+  Task: "Task",
+  Organization: "Organisation",
+  Payslip: "Payslip",
+  ComplianceIssue: "Compliance check",
+  PayrollConfig: "Payroll settings",
+  PermanentDoc: "Permanent document",
+  PlatformPlan: "Platform plan",
+  PlatformAnnouncement: "Platform announcement",
+  Subscription: "Subscription",
+  System: "System",
+  TaxAdjustment: "Tax adjustment",
+  TaxPaymentRequest: "Tax payment request",
+  TaxRule: "Tax rule",
+  ThirdParty: "Third party",
+  User: "User",
 };
 
 /**
@@ -176,11 +346,13 @@ const ENTITES: Record<string, string> = {
  * Inconnue → le code tel qu'il est enregistré : la base reste lisible, et une
  * action ajoutée sans libellé se voit à l'écran au lieu de se cacher.
  */
-export function libelleActionAudit(action: string): string {
-  return ACTIONS[action] ?? action;
+export function libelleActionAudit(action: string, langue: Langue = "fr"): string {
+  const table = langue === "en" ? ACTIONS_EN : ACTIONS;
+  return (table as Record<string, string>)[action] ?? action;
 }
 
 /** L'entité touchée par une trace, en clair (même règle de repli). */
-export function libelleEntiteAudit(entity: string): string {
-  return ENTITES[entity] ?? entity;
+export function libelleEntiteAudit(entity: string, langue: Langue = "fr"): string {
+  const table = langue === "en" ? ENTITES_EN : ENTITES;
+  return (table as Record<string, string>)[entity] ?? entity;
 }

@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #214.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #215.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -204,6 +204,7 @@
 | P197 | **Un deuxième écran entier, et la langue qui cesse d'être recopiée** : **95** phrases françaises en dur dans `Settings.tsx`, offre commerciale écrite dans la constante `PLANS`, `texteur` recopié d'écran en écran. `texteur()` remonté dans `i18n.ts`, 95 clés (`parametres.*`, `facturation.*`), plans typés en clés. Garde : aucun accent hors commentaire, aucune clé morte, aucun écran ne redéfinit `texteur` | #212 |
 | P198 | **Un troisième écran, et les phrases qui venaient d'ailleurs** : `Missions.tsx` (**26** accents, **43** phrases) appelait trois bibliothèques monolingues (`videMissions`, `rattachementTache`, `statutTache`) et affichait deux codes machine (priorité `medium`, type de mission). `langue = "fr"` par défaut partout, 43 clés `missions.*`, priorités et types étiquetés, `TASK_STATUS_LABELS` dés-exporté (la trace d'audit garde son mot). La mesure d'accents devient un **plafond qui ne baisse qu'à la baisse** (2 619) | #213 |
 | P199 | **Les libellés de données parlent la langue du dossier** : **25** statuts dans `ui.tsx`, **13** rôles dans `permissions.ts`, **6** états de demande dans `clientCatalog.ts` n'avaient qu'une langue — et un état inconnu rendait un badge **vide**. `libelleStatut`, `libelleRole`, `libelleStatutDemande` (repli sur le code), couleurs séparées des mots, deux listes de codes vérifiées égales, tables françaises dés-exportées. Plafond 2 619 → **2 603** | #214 |
+| P200 | **Un refus se dit dans la langue du dossier** : `actions.ts` portait **142** refus (98 littéraux, 30 modèles, 14 relais) et **459** accents — le dernier français du produit, invisible depuis les écrans. **85 codes** traduits dans `refusAction.ts`, places `{compte}` (non fournie = laissée visible), code inconnu rendu tel quel, langue lue au moment du refus. Traces, notifications et rapports d'import restent français **par décision**. Garde : chaque code doit être prononcé, aucun `error:` littéral ne reste | #215 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

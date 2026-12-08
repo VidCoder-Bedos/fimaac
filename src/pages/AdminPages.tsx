@@ -106,7 +106,7 @@ export function AdminOverview() {
         </Card>
         <Card className="p-5"><SectionHeading title="Activité système" />
           <div className="space-y-2">{recentLogs.map((l) => { const u = db.users.find((x) => x.id === l.userId); return (
-            <div key={l.id} className="flex items-start gap-2 text-xs"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" /><div><p className="text-slate-700"><span className="font-semibold">{u?.firstName || "Système"}</span> · {libelleActionAudit(l.action)}</p><p className="text-slate-500">{formatDateTime(l.createdAt)} · {texteSansRefs(l.after)}</p></div></div>
+            <div key={l.id} className="flex items-start gap-2 text-xs"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" /><div><p className="text-slate-700"><span className="font-semibold">{u?.firstName || "Système"}</span> · {libelleActionAudit(l.action, db.preferences.langue)}</p><p className="text-slate-500">{formatDateTime(l.createdAt)} · {texteSansRefs(l.after)}</p></div></div>
           ); })}</div>
         </Card>
       </div>
@@ -532,12 +532,14 @@ export function AdminRegulatory() {
 // ============================================================================
 export function AdminAudit() {
   const db = useDB();
+  // P195 — le journal se lit dans la langue choisie (les codes restent machine).
+  const langue = db.preferences.langue;
   const [q, setQ] = useState("");
   const [verif, setVerif] = useState<ReturnType<typeof verifyAuditChain> | null>(null);
   // P162 — on cherche ce que l'écran **montre** : taper « lettrage » doit trouver
   // les traces dont l'action s'affiche « Lettrage », pas seulement le code `LETTER`.
   const list = db.auditLogs.filter((l) => {
-    const texte = [libelleActionAudit(l.action), libelleEntiteAudit(l.entity), l.action, l.entity, l.after ?? ""].join(" ").toLowerCase();
+    const texte = [libelleActionAudit(l.action, langue), libelleActionAudit(l.action), libelleEntiteAudit(l.entity, langue), libelleEntiteAudit(l.entity), l.action, l.entity, l.after ?? ""].join(" ").toLowerCase();
     return !q || texte.includes(q.toLowerCase());
   });
   return (
@@ -564,7 +566,7 @@ export function AdminAudit() {
       </div>
       <Card className="overflow-x-auto p-5"><table className="w-full text-sm" aria-label="Journal d'audit"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Date</th><th scope="col" className="px-3 py-2">Utilisateur</th><th scope="col" className="px-3 py-2">Action</th><th scope="col" className="px-3 py-2">Entité</th><th scope="col" className="px-3 py-2">Détail</th></tr></thead>
         <tbody>{list.map((l) => { const u = db.users.find((x) => x.id === l.userId); return (
-          <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-500">{formatDateTime(l.createdAt)}</td><td className="px-3 py-2.5 font-medium text-slate-700">{u?.firstName || "Système"} {u?.lastName}</td><td className="px-3 py-2.5"><Badge tone="indigo">{libelleActionAudit(l.action)}</Badge></td><td className="px-3 py-2.5 text-slate-500">{libelleEntiteAudit(l.entity)}</td><td className="px-3 py-2.5 text-slate-500">{texteSansRefs(l.after)}</td></tr>
+          <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-500">{formatDateTime(l.createdAt)}</td><td className="px-3 py-2.5 font-medium text-slate-700">{u?.firstName || "Système"} {u?.lastName}</td><td className="px-3 py-2.5"><Badge tone="indigo">{libelleActionAudit(l.action, langue)}</Badge></td><td className="px-3 py-2.5 text-slate-500">{libelleEntiteAudit(l.entity, langue)}</td><td className="px-3 py-2.5 text-slate-500">{texteSansRefs(l.after)}</td></tr>
         ); })}</tbody>
       </table></Card>
     </Page>

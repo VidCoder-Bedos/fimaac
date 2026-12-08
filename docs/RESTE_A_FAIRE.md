@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #209.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #210.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -199,6 +199,7 @@
 | P192 | **La CI garde la preuve de son échec** : `verify` est passé rouge puis vert à la relance en P189 et P191 sans changement de code, et **aucun journal n'était lisible** (API en `EOF`) — diagnostic à l'aveugle. La sortie part dans `verify.log` (`tee` + `pipefail`), l'échec dépose un artefact, le job est borné à 15 min, et le délai d'un test passe de 5 s à 20 s (cause probable : runner partagé). Une garde tient les cinq points | #207 |
 | P193 | **Une corbeille ne grossit pas sans fin** : la corbeille de la P189 gardait les versions retirées sans sortie. `verdictOubli` exige un motif et **90 jours** de corbeille (en donnant la date d'oublisabilité), `oublierVersionRegle` retire l'entrée et trace `TAX_RULE_FORGET` avec tout ce qui disparaît ; l'écran affiche l'échéance et un bouton **Oublier**. Défaut trouvé au passage : une date de retrait illisible levait `Invalid time value` sur l'écran d'administration | #208 |
 | P194 | **Une langue se choisit, et un libellé se dit** : le produit n'était français que par accident (**≈ 1 324** littéraux en dur dans les écrans, **34** libellés de navigation en dur, aucune préférence). Catalogue typé (`FR` référence, `EN` en `Record<Cle, string>` : une clé oubliée ne compile pas), `t(cle, langue)` avec repli français, langue gardée dans le dossier (DB_VERSION 10), navigation par **clés**, sélecteur FR/EN. **Reste : les ≈ 1 300 chaînes des écrans** | #209 |
+| P195 | **Le journal se lit dans la langue choisie, la base garde ses codes** : **106** actions et **41** entités n'avaient qu'un libellé français. Deux tables anglaises typées (une action sans traduction ne compile pas), `libelleActionAudit(action, langue)` / `libelleEntiteAudit(entity, langue)`, code inconnu rendu tel quel, écran et recherche bilingues. Garde : refuse le français dans l'anglais (accents, élisions, articles) et vérifie la parité des codes | #210 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

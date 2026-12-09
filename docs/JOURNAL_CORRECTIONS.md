@@ -2274,7 +2274,7 @@
 | Gardes | Trois mutants (2 109 tests) : nom accessible figé **1 rouge**, avertissement recopié **2**, langue des lignes retirée **1** ; deux mutants moteurs (2 115 tests) : libellé de zone et détail de contrôle non traduits **1 chacun**. |
 | Vérifications | `npm run verify` vert : **2 115 tests** (199 fichiers), build 2 809,77 kB (gzip 798,45 kB) ; voir `PROMPT_P208_LIASSE_IMPRIMEE_BILINGUE.md`. |
 
-## P209 — Visionneuse et pièces jointes bilingues
+## P209 — Visionneuse et pièces jointes bilingues (PR #225)
 | Point | Détail |
 |---|---|
 | Livré | 26 clés × 2 ; catégories, libellés et diagnostics OCR connus traduits au rendu ; temps relatif, mois et unité de taille adaptés ; identifiants, actions et valeurs préservés. |

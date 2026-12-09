@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #218.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #219.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -208,6 +208,7 @@
 | P201 | **Les modules frères parlent aussi la langue du dossier** : **30** refus restaient français dans les modules de calcul (`periods` 11, `corbeilleRegles` 7, `registreParCode` 4, `versionsRegle` 4, `delettragePartiel` 3, `thirdParties` 3), plus 8 phrases d'écran et un mois français dans un écran anglais. `refusAction.ts` **85 → 137 codes**, `MONTHS_EN` + `monthLabel(iso, langue)`, `langueDuDossier` déplacée dans `i18n` et branchée par `store` (le cycle `store → periods → refusAction → store` faisait tomber `NOW`), garde « la table n'importe pas `store` ». Journal et mois restent français **par décision** | #216 |
 | P202 | **Les quatre modules d'opérations parlent la langue du dossier** : `Operations.tsx` porte Banque, Immobilisations, Stocks et Paie — **128** accents, **4** `aria-label` et **4** `toast` français. **135** clés `operations.*`, `remplirPlaces` extraite dans `i18n` (place non fournie **visible**, règle partagée avec les refus), `texteur(langue)(cle, params?)`, garde « les deux langues portent les mêmes places ». Plafond 2 603 → **2 476** ; restent français deux valeurs par défaut stockées (`Fournitures`, `Lomé`) | #217 |
 | P203 | **Les obligations parlent la langue du dossier** : `Obligations.tsx` (cinq sources, trois onglets) portait **97** accents, une catégorie-libellé qui servait d'URL (`?categorie=Fiscal`) et trois phrases de vide françaises dans `videObligations.ts`. La catégorie devient un **code** stable (la source), `STATUS_META` porte une **clé**, le tri et les mois du calendrier suivent la langue, `raisonVideObligations(…, langue)` traduit les trois vides avec leur conjonction. **84** clés, plafond 2 476 → **2 380** | #218 |
+| P204 | **La page publique parle la langue du dossier** : `Landing.tsx` (seule page vue avant connexion) portait **115** accents et trois structures à mots — huit modules, quatre plans, cinq noms de pays. Listes typées `Cle` (un module sans traduction ne compile pas), titre animé découpé selon la traduction, `fcfaShort(n, langue)` (séparateur fr/en), garde de parité **renforcée** (mots français sans accent). **111** clés, plafond 2 380 → **2 265** | #219 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

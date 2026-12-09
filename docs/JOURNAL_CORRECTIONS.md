@@ -2223,3 +2223,14 @@
 | Gardes | titre remis en dur → **2 rouges** · `videObligations` ignorant la langue → **3 rouges** · catégorie revenue au libellé `"Fiscal"` → **1 rouge** · phrase ajoutée ailleurs (plafond) → **2 rouges** · restauré → 16/16. Deux gardes de source : plus de `label:` en dur dans les statuts, plus de mois recopié dans l'écran. |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **2056/2056** (192 fichiers) · `npm run verify` vert · build 12,11 s / 2 741,45 kB (gzip 778,95) · `audit:dead` **1053 / 907 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | 27 fichiers d'écran (plafond 2 380) : `Accounting` 443, `Liasse` 375, `Tax` 349, `Financials` 206 · libellés de données restants · dates et montants monolingues · fr/en seulement. |
+
+## P204 — La page publique parle la langue du dossier (PR #219)
+| Point | Détail |
+|---|---|
+| Symptôme | `Landing.tsx` est la seule page vue **avant** connexion : **115** accents hors commentaires, et trois structures qui portaient des mots là où il fallait des clés — huit modules (titre + description), quatre plans (période, description, prestations, action) et cinq noms de pays dont un change de graphie en anglais (« Côte d'Ivoire » → « Ivory Coast »). |
+| Décision | **Un mot affiché passe par le catalogue ; une donnée garde sa forme.** |
+| Livré | **111** clés `landing.*` × 2 langues · `MODULES`, `PLANS`, `COUNTRIES`, `ATOUTS` typés `Cle` (un module sans traduction ne compile pas) · titre animé découpé selon `mots.length` au lieu de `i < 3` · `fcfaShort(n, langue)` : séparateur `fr-FR` / `en-GB` · `landingBilingue.test.ts` (12 tests) · plafond **2 380 → 2 265**. |
+| Ce qui reste en dur | le nom du produit (« FIMAAC ») et le sous-titre « Finance · Management · Accounting » : une marque, pas une phrase. |
+| Gardes | titre remis en dur → **1 rouge** · « Petits cabinets » recopié en anglais → **1 rouge** · découpage figé du titre → **1 rouge** · phrase ajoutée ailleurs (plafond) → **1 rouge** · restauré → 12/12. La garde de parité a été **renforcée** : un second filtre nomme les mots français sans accent (`petits`, `utilisateurs`, `jours`, `choisir`…). |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **2068/2068** (193 fichiers) · `npm run verify` vert · build 12,83 s / 2 753,14 kB (gzip 780,96) · `audit:dead` **1053 / 907 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
+| Reste | 26 fichiers d'écran (plafond 2 265) : `Accounting` 443, `Liasse` 375, `Tax` 349, `Financials` 206, `Documents` 119 · formats de date et de montant monolingues · fr/en seulement. |

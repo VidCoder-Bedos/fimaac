@@ -216,6 +216,7 @@
 | P209 | **Visionneuse et pièces jointes bilingues** : 26 clés ; catégories et diagnostics OCR connus traduits au rendu, textes inconnus conservés. | #225 |
 | P210 | **États financiers imprimés bilingues** : libellés, montants et tableaux accessibles localisés ; contrôles connus traduits au rendu, inconnus conservés. | #226 |
 | P211 | **Quatre onglets des états financiers bilingues** : 61 clés, ratios et prérequis connus traduits ; Éditions et Conformité restent à faire. Plafond corrigé à 1 733. | #227 |
+| P212 | **Aperçu, auxiliaire et échéancier bilingues** : 37 clés ; balance âgée et FEC à l’écran restent à traduire, exports conservés. Plafond 1 699. | En cours |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

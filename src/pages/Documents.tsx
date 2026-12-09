@@ -15,27 +15,34 @@ import type { DocFolder, DocStatus, DocumentItem } from "../lib/types";
 import type { BadgeTone } from "../components/ui";
 import { toast } from "../lib/toast";
 import { raisonSansDossierDocumente, raisonVideDocuments } from "../lib/videDocuments";
+import { texteur, type Cle, type Langue } from "../lib/i18n";
 
-const FOLDERS: { id: DocFolder; label: string; icon: string }[] = [
-  { id: "achat", label: "Factures d'achat", icon: "🧾" },
-  { id: "vente", label: "Factures de vente", icon: "💵" },
-  { id: "banque", label: "Relevés bancaires", icon: "🏦" },
-  { id: "ccp", label: "Relevés CCP", icon: "📮" },
-  { id: "caisse", label: "Caisse / petite caisse", icon: "💰" },
-  { id: "paie", label: "Bulletins de paie", icon: "👥" },
-  { id: "social", label: "Charges sociales", icon: "🤝" },
-  { id: "fiscal", label: "Déclarations fiscales", icon: "📋" },
-  { id: "juridique", label: "Documents juridiques", icon: "⚖️" },
-  { id: "douane", label: "Douane (import/export)", icon: "🚢" },
-  { id: "stocks", label: "Stocks / inventaires", icon: "📦" },
-  { id: "immobilisations", label: "Immobilisations", icon: "🏗️" },
-  { id: "autre", label: "Autres pièces", icon: "📄" },
+const FOLDERS: { id: DocFolder; cle: Cle; icon: string }[] = [
+  { id: "achat", cle: "documents.dossier.achat", icon: "🧾" },
+  { id: "vente", cle: "documents.dossier.vente", icon: "💵" },
+  { id: "banque", cle: "documents.dossier.banque", icon: "🏦" },
+  { id: "ccp", cle: "documents.dossier.ccp", icon: "📮" },
+  { id: "caisse", cle: "documents.dossier.caisse", icon: "💰" },
+  { id: "paie", cle: "documents.dossier.paie", icon: "👥" },
+  { id: "social", cle: "documents.dossier.social", icon: "🤝" },
+  { id: "fiscal", cle: "documents.dossier.fiscal", icon: "📋" },
+  { id: "juridique", cle: "documents.dossier.juridique", icon: "⚖️" },
+  { id: "douane", cle: "documents.dossier.douane", icon: "🚢" },
+  { id: "stocks", cle: "documents.dossier.stocks", icon: "📦" },
+  { id: "immobilisations", cle: "documents.dossier.immobilisations", icon: "🏗️" },
+  { id: "autre", cle: "documents.dossier.autre", icon: "📄" },
 ];
 /** Identifiants de dossiers valides : ce que l'adresse `?dossier=` a le droit d'ouvrir. */
 const DOC_FOLDER_IDS = FOLDERS.map((f) => f.id as string);
-const folderLabel = (id: string | null) => FOLDERS.find((f) => f.id === id)?.label || "—";
+const folderLabel = (id: string | null, langue: Langue) => {
+  const dossier = FOLDERS.find((f) => f.id === id);
+  return dossier ? texteur(langue)(dossier.cle) : "—";
+};
 const folderIcon = (id: string | null) => FOLDERS.find((f) => f.id === id)?.icon || "📄";
-const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+const months = (langue: Langue) => Array.from({ length: 12 }, (_, i) => {
+  const nom = new Intl.DateTimeFormat(langue === "en" ? "en-GB" : "fr-FR", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, i, 1)));
+  return nom.charAt(0).toLocaleUpperCase(langue === "en" ? "en-GB" : "fr-FR") + nom.slice(1);
+});
 const STATUS_DOC: Record<DocStatus, { tone: BadgeTone; label: string }> = {
   non_classe: { tone: "rose", label: "Non classé" },
   a_traiter: { tone: "amber", label: "À traiter" },
@@ -55,6 +62,9 @@ const READ_STYLE: Record<OcrFieldStatus, { tone: BadgeTone; label: string; icon:
 
 export default function Documents() {
   const db = useDB();
+  const langue = db.preferences.langue;
+  const tr = texteur(langue);
+  const MONTHS = months(langue);
   const { id: companyId } = useCompanyScope();
   const company = db.companies.find((c) => c.id === companyId);
   /**
@@ -96,7 +106,7 @@ export default function Documents() {
     return list.sort((a, b) => +new Date(b.uploadedAt) - +new Date(a.uploadedAt));
   }, [docs, sel, aClasser, q, nonClasse]);
   if (!company) {
-    const sans = raisonSansDossierDocumente();
+    const sans = raisonSansDossierDocumente(langue);
     return <Page><EmptyState icon={<FileText />} title={sans.titre} description={sans.description} /></Page>;
   }
   // P109 — ce que le verdict de la P106 permet enfin de faire : réclamer en une
@@ -122,16 +132,16 @@ export default function Documents() {
   const foldersFor = (ex: string, m: number) => FOLDERS.filter((f) => docs.some((d) => d.exercise === ex && d.month === m && d.folder === f.id));
   const count = (ex: string) => docs.filter((d) => d.exercise === ex).length;
   const crumb: { label: string; onClick: () => void }[] = [{ label: company.name, onClick: () => { setAClasser(false); setSel({}); } }];
-  if (aClasser) crumb.push({ label: "À classer", onClick: () => setAClasser(true) });
-  if (sel.exercise) crumb.push({ label: `Exercice ${sel.exercise}`, onClick: () => setSel({ exercise: sel.exercise }) });
+  if (aClasser) crumb.push({ label: tr("documents.aClasser"), onClick: () => setAClasser(true) });
+  if (sel.exercise) crumb.push({ label: tr("documents.exercice", { annee: sel.exercise }), onClick: () => setSel({ exercise: sel.exercise }) });
   if (sel.month != null) crumb.push({ label: MONTHS[sel.month - 1], onClick: () => setSel({ exercise: sel.exercise, month: sel.month }) });
-  if (sel.folder) crumb.push({ label: folderLabel(sel.folder), onClick: () => setSel({ exercise: sel.exercise, month: sel.month, folder: sel.folder }) });
+  if (sel.folder) crumb.push({ label: folderLabel(sel.folder, langue), onClick: () => setSel({ exercise: sel.exercise, month: sel.month, folder: sel.folder }) });
   const tauxTraite = docs.length ? Math.round((docs.filter((d) => ["traite", "comptabilise", "archive"].includes(d.docStatus)).length / docs.length) * 100) : 0;
   // P119 — le vide de la liste nomme **quel** dossier est vide et **pourquoi**.
   const libelleSelection = [
-    sel.exercise ? `Exercice ${sel.exercise}` : "",
+    sel.exercise ? tr("documents.exercice", { annee: sel.exercise }) : "",
     sel.month != null ? MONTHS[sel.month - 1] : "",
-    sel.folder ? folderLabel(sel.folder) : "",
+    sel.folder ? folderLabel(sel.folder, langue) : "",
   ].filter(Boolean).join(" › ");
   const videDocuments = raisonVideDocuments({
     total: docs.length,
@@ -140,7 +150,7 @@ export default function Documents() {
     aClasser,
     recherche: q,
     libelleSelection,
-  });
+  }, langue);
   /** Lancement de la lecture réelle d'une pièce. */
   const doExtract = async (d: DocumentItem) => {
     const res = await runOcr(d.id);
@@ -150,7 +160,7 @@ export default function Documents() {
     <Page>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-xl font-black tracking-tight text-slate-900">Documents — {company.tradeName || company.name}</h2><p className="text-sm text-slate-500">Classement par exercice › mois › catégorie — {docs.length} pièce(s), {nonClasse.length} à classer</p></div>
-        <Button onClick={() => setUploadOpen(true)}><UploadCloud size={15} /> Téléverser</Button>
+        <Button onClick={() => setUploadOpen(true)}><UploadCloud size={15} /> {tr("documents.televerser")}</Button>
       </div>
       {/* Diagnostic de la dernière extraction */}
       {ocrResult && (
@@ -197,13 +207,13 @@ export default function Documents() {
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
         {/* Tree */}
         <Card className="h-fit p-3">
-          <button onClick={() => { setAClasser(true); setSel({}); }} className={`mb-1 flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm font-semibold ${aClasser ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-slate-50"}`}><span className="flex items-center gap-2"><Inbox size={15} /> À classer</span>{nonClasse.length > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-700 px-1 text-[10px] font-bold text-white">{nonClasse.length}</span>}</button>
+          <button onClick={() => { setAClasser(true); setSel({}); }} className={`mb-1 flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm font-semibold ${aClasser ? "bg-rose-50 text-rose-700" : "text-slate-600 hover:bg-slate-50"}`}><span className="flex items-center gap-2"><Inbox size={15} /> {tr("documents.aClasser")}</span>{nonClasse.length > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-700 px-1 text-[10px] font-bold text-white">{nonClasse.length}</span>}</button>
           <div className="my-1 border-t border-slate-100" />
           {exercises.map((ex) => (
             <div key={ex}>
               <button onClick={() => { toggle(ex); setAClasser(false); setSel({ exercise: ex }); }} className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 {expanded[ex] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                <FolderOpen size={15} className="text-amber-700" /> Exercice {ex} <span className="ml-auto text-xs text-slate-500">{count(ex)}</span>
+                <FolderOpen size={15} className="text-amber-700" /> {tr("documents.exercice", { annee: ex })} <span className="ml-auto text-xs text-slate-500">{count(ex)}</span>
               </button>
               <AnimatePresence>
                 {expanded[ex] && (
@@ -219,7 +229,7 @@ export default function Documents() {
                             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden pl-4">
                               {foldersFor(ex, m).map((f) => (
                                 <button key={f.id} onClick={() => { setAClasser(false); setSel({ exercise: ex, month: m, folder: f.id }); }} className={`flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs ${sel.folder === f.id && sel.month === m ? "bg-indigo-50 font-semibold text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}>
-                                  <span>{f.icon}</span> {f.label}
+                                  <span>{f.icon}</span> {tr(f.cle)}
                                 </button>
                               ))}
                             </motion.div>
@@ -232,23 +242,23 @@ export default function Documents() {
               </AnimatePresence>
             </div>
           ))}
-          {exercises.length === 0 && <p className="px-2.5 py-3 text-xs text-slate-500">Aucun exercice. Téléversez vos premières pièces.</p>}
+          {exercises.length === 0 && <p className="px-2.5 py-3 text-xs text-slate-500">{tr("documents.aucunExercice")}</p>}
         </Card>
         {/* Content */}
         <div>
-          <div className="mb-3 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un document" className="pl-9" placeholder="Rechercher (nom ou donnée lue)…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+          <div className="mb-3 max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label={tr("documents.chercher")} className="pl-9" placeholder={tr("documents.chercherPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
           {filtered.length === 0 ? (
             <EmptyState
               icon={videDocuments?.geste === null ? <CheckCircle2 /> : <Layers />}
-              title={videDocuments?.titre ?? "Aucune pièce"}
+              title={videDocuments?.titre ?? tr("documents.aucunePiece")}
               description={videDocuments?.description}
               action={
                 videDocuments?.geste === "televerser" ? (
-                  <Button size="sm" onClick={() => setUploadOpen(true)}><UploadCloud size={15} /> Téléverser</Button>
+                  <Button size="sm" onClick={() => setUploadOpen(true)}><UploadCloud size={15} /> {tr("documents.televerser")}</Button>
                 ) : videDocuments?.geste === "effacer_recherche" ? (
-                  <Button size="sm" variant="secondary" onClick={() => setQ("")}><X size={14} /> Effacer la recherche</Button>
+                  <Button size="sm" variant="secondary" onClick={() => setQ("")}><X size={14} /> {tr("documents.effacerRecherche")}</Button>
                 ) : videDocuments?.geste === "vider_selection" ? (
-                  <Button size="sm" variant="secondary" onClick={() => { setAClasser(false); setSel({}); }}><ArrowLeft size={14} /> Revenir au dossier entier</Button>
+                  <Button size="sm" variant="secondary" onClick={() => { setAClasser(false); setSel({}); }}><ArrowLeft size={14} /> {tr("documents.dossierEntier")}</Button>
                 ) : undefined
               }
             />
@@ -264,7 +274,7 @@ export default function Documents() {
                   <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-lg">{d.folder ? folderIcon(d.folder) : "📄"}</div><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{d.name}</p><p className="text-xs text-slate-500">{relativeTime(d.uploadedAt)} · {d.uploadSource === "client" ? "Client" : "Cabinet"}</p></div></div>
                   <Badge tone={STATUS_DOC[d.docStatus ?? "non_classe"].tone}>{STATUS_DOC[d.docStatus ?? "non_classe"].label}</Badge>
                 </div>
-                {d.exercise && <p className="mt-2 text-xs text-slate-500">{d.exercise} · {d.month ? MONTHS[d.month - 1] : "—"} · {folderLabel(d.folder)}</p>}
+                {d.exercise && <p className="mt-2 text-xs text-slate-500">{d.exercise} · {d.month ? MONTHS[d.month - 1] : "—"} · {folderLabel(d.folder, langue)}</p>}
                 {/* Données extraites — lisibilité explicite */}
                 {ex && (
                   <div className="mt-2 rounded-lg border border-slate-100 p-2">
@@ -413,6 +423,9 @@ function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => 
   );
 }
 function UploadModal({ open, onClose, companyId, defaultExercise, defaultMonth }: { open: boolean; onClose: () => void; companyId: string; defaultExercise: string; defaultMonth: number }) {
+  const langue = useDB().preferences.langue;
+  const tr = texteur(langue);
+  const MONTHS = months(langue);
   const [files, setFiles] = useState<FileList | null>(null);
   const [ex, setEx] = useState(defaultExercise);
   const [m, setM] = useState(defaultMonth);
@@ -440,7 +453,7 @@ function UploadModal({ open, onClose, companyId, defaultExercise, defaultMonth }
           <Field label="Exercice"><Input value={ex} onChange={(e) => setEx(e.target.value)} placeholder="2026" /></Field>
           <Field label="Mois"><Select value={m} onChange={(e) => setM(Number(e.target.value))}>{MONTHS.map((mo, i) => <option key={i} value={i + 1}>{mo}</option>)}</Select></Field>
         </div>
-        <Field label="Catégorie"><Select value={f} onChange={(e) => setF(e.target.value as DocFolder)}>{FOLDERS.map((fo) => <option key={fo.id} value={fo.id}>{fo.icon} {fo.label}</option>)}</Select></Field>
+        <Field label="Catégorie"><Select value={f} onChange={(e) => setF(e.target.value as DocFolder)}>{FOLDERS.map((fo) => <option key={fo.id} value={fo.id}>{fo.icon} {tr(fo.cle)}</option>)}</Select></Field>
         <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={doUpload} disabled={!files || busy}><UploadCloud size={15} /> {busy ? "Lecture…" : "Téléverser & lire"}</Button></div>
       </div>
     </Modal>
@@ -458,6 +471,9 @@ const DOC_CATEGORIES: { id: DocumentItem["category"]; label: string }[] = [
 ];
 
 function ReclassifyModal({ docId, current, onClose }: { docId: string; current: { exercise: string; month: number; folder: DocFolder; category: DocumentItem["category"] }; onClose: () => void }) {
+  const langue = useDB().preferences.langue;
+  const tr = texteur(langue);
+  const MONTHS = months(langue);
   const [ex, setEx] = useState(current.exercise);
   const [m, setM] = useState(current.month);
   const [f, setF] = useState<DocFolder>(current.folder);
@@ -469,7 +485,7 @@ function ReclassifyModal({ docId, current, onClose }: { docId: string; current: 
           <Field label="Exercice"><Input value={ex} onChange={(e) => setEx(e.target.value)} /></Field>
           <Field label="Mois"><Select value={m} onChange={(e) => setM(Number(e.target.value))}>{MONTHS.map((mo, i) => <option key={i} value={i + 1}>{mo}</option>)}</Select></Field>
         </div>
-        <Field label="Catégorie"><Select value={f} onChange={(e) => setF(e.target.value as DocFolder)}>{FOLDERS.map((fo) => <option key={fo.id} value={fo.id}>{fo.icon} {fo.label}</option>)}</Select></Field>
+        <Field label="Catégorie"><Select value={f} onChange={(e) => setF(e.target.value as DocFolder)}>{FOLDERS.map((fo) => <option key={fo.id} value={fo.id}>{fo.icon} {tr(fo.cle)}</option>)}</Select></Field>
         <Field label="Nature de la pièce" hint="Facture, reçu, relevé… — décide du traitement comptable proposé.">
           <Select value={cat} onChange={(e) => setCat(e.target.value as DocumentItem["category"])}>
             {DOC_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}

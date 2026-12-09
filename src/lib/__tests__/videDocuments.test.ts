@@ -132,17 +132,17 @@ describe("P119 > l'écran passe par ces fonctions (garde de source)", () => {
     expect(source).toContain("total: docs.length,");
     expect(source).toContain("filtrees: filtered.length,");
     expect(source).toContain("nonClasse: nonClasse.length,");
-    expect(source).toContain("libelleSelection,");
+    expect(source).toContain("libelleSelection,\n  }, langue);");
   });
 
   it("le libellé de sélection nomme exercice, mois et catégorie", () => {
-    expect(source).toContain("`Exercice ${sel.exercise}`");
+    expect(source).toContain('tr("documents.exercice", { annee: sel.exercise })');
     expect(source).toContain("MONTHS[sel.month - 1]");
-    expect(source).toContain("folderLabel(sel.folder)");
+    expect(source).toContain("folderLabel(sel.folder, langue)");
   });
 
   it("le vide est piloté par la raison, et le geste suit la raison", () => {
-    expect(source).toContain("title={videDocuments?.titre ?? \"Aucune pièce\"}");
+    expect(source).toContain('title={videDocuments?.titre ?? tr("documents.aucunePiece")}');
     expect(source).toContain("description={videDocuments?.description}");
     expect(source).toContain('videDocuments?.geste === "televerser"');
     expect(source).toContain('videDocuments?.geste === "effacer_recherche"');
@@ -151,7 +151,41 @@ describe("P119 > l'écran passe par ces fonctions (garde de source)", () => {
   });
 
   it("l'écran sans dossier passe par sa raison", () => {
-    expect(source).toContain("const sans = raisonSansDossierDocumente();");
+    expect(source).toContain("const sans = raisonSansDossierDocumente(langue);");
     expect(source).not.toContain('title="Sélectionnez une entreprise"');
+  });
+});
+
+describe("P206 > les raisons de vide parlent la langue demandée", () => {
+  const contexte = { total: 7, filtrees: 0, nonClasse: 2, aClasser: false, recherche: "" };
+
+  it("traduit les deux recherches sans perdre le terme, le nombre ou le geste", () => {
+    const normale = raisonVideDocuments({ ...contexte, recherche: " facture " }, "en")!;
+    expect(normale.titre).toBe("No document matches “facture”");
+    expect(normale.description).toContain("7 document(s)");
+    expect(normale.geste).toBe("effacer_recherche");
+    const classement = raisonVideDocuments({ ...contexte, aClasser: true, recherche: "X" }, "en")!;
+    expect(classement.description).toContain("2 document(s)");
+    expect(classement.geste).toBe("effacer_recherche");
+  });
+
+  it("traduit les autres raisons et conserve les gestes", () => {
+    const aClasser = raisonVideDocuments({ ...contexte, aClasser: true }, "en")!;
+    expect(aClasser.titre).toBe("Nothing to file 🎉");
+    expect(aClasser.geste).toBeNull();
+    const selection = raisonVideDocuments({ ...contexte, libelleSelection: "2026 › March" }, "en")!;
+    expect(selection.titre).toBe("No document in “2026 › March”");
+    expect(selection.geste).toBe("vider_selection");
+    const vide = raisonVideDocuments({ ...contexte, total: 0 }, "en")!;
+    expect(vide.titre).toBe("No document in this client file");
+    expect(vide.geste).toBe("televerser");
+    expect(raisonSansDossierDocumente("en").titre).toBe("No company selected");
+    expect(raisonVideDocuments({ ...contexte, filtrees: 1 }, "en")).toBeNull();
+  });
+
+  it("garde le français par défaut et pour une langue inconnue", () => {
+    expect(raisonVideDocuments(contexte)).toEqual(raisonVideDocuments(contexte, "fr"));
+    expect(raisonVideDocuments(contexte, "de" as never)).toEqual(raisonVideDocuments(contexte, "fr"));
+    expect(raisonSansDossierDocumente("de" as never)).toEqual(raisonSansDossierDocumente());
   });
 });

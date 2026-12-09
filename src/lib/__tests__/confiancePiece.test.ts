@@ -95,8 +95,9 @@ describe("P100 > l'écran ne montre plus la moyenne seule", () => {
   const src = lire("src/pages/Documents.tsx");
 
   it("la carte d'une pièce nomme le champ le plus faible", () => {
-    expect(src).toContain("bilanConfiance(ex?.readability)");
-    expect(src).toContain("plus faible : {bilan.plusFaible?.label} ({bilan.plusFaible?.confidence} %)");
+    expect(src).toContain("bilanConfiance(ex?.readability, undefined, langue)");
+    expect(src).toContain('tr("documents.carte.faibleConfirmer", { nombre: bilan.aConfirmer, champ: bilan.plusFaible?.label');
+    expect(src).toContain('tr("documents.carte.faible", { champ: bilan.plusFaible?.label');
   });
 
   it("une pièce dont tous les champs sont à confirmer n'est plus dite « illisible »", () => {
@@ -107,7 +108,41 @@ describe("P100 > l'écran ne montre plus la moyenne seule", () => {
   });
 
   it("le diagnostic de l'extraction affiche moyenne ET plus faible, avec la phrase", () => {
-    expect(src).toContain("plus faible : ${bilanEditor.plusFaible.label}");
+    expect(src).toContain('tr("documents.editor.faible", { champ: bilanEditor.plusFaible.label');
     expect(src).toContain("{bilanEditor.phrase}");
+  });
+});
+
+describe("P206 > les bilans de confiance sont bilingues", () => {
+  it("conserve les verdicts et les calculs dans les deux langues", () => {
+    const cas: (Record<string, { status: string; confidence: number }> | undefined)[] = [
+      undefined,
+      { date: champ("unreadable", 0) },
+      { numero: champ("read", 90) },
+      { date: champ("read", 90), ht: champ("uncertain", 40) },
+      { date: champ("read", 90), ht: champ("read", 80) },
+    ];
+    expect(cas.map((c) => bilanConfiance(c, undefined, "en").verdict)).toEqual([
+      "vide", "illisible", "incomplet", "a_confirmer", "sur",
+    ]);
+    for (const lecture of cas) {
+      const fr = bilanConfiance(lecture);
+      const en = bilanConfiance(lecture, undefined, "en");
+      expect([en.verdict, en.lus, en.moyenne, en.pondere, en.plusFaible?.key]).toEqual([
+        fr.verdict, fr.lus, fr.moyenne, fr.pondere, fr.plusFaible?.key,
+      ]);
+      expect(en.phrase).not.toBe(fr.phrase);
+    }
+  });
+
+  it("nomme les manques et le champ le plus faible en anglais", () => {
+    const manque = bilanConfiance({ numero: champ("read", 90) }, undefined, "en");
+    expect(manque.manque).toEqual(["the amount", "the date"]);
+    expect(manque.phrase).toContain("Missing the amount and the date");
+    const faible = bilanConfiance({ date: champ("read", 90), ht: champ("uncertain", 40) }, undefined, "en");
+    expect(faible.plusFaible?.label).toBe("Amount before tax");
+    expect(faible.phrase).toContain("Amount before tax (40 %)");
+    expect(faible.phrase).toContain("critical field");
+    expect(bilanConfiance({ date: champ("read", 90), ht: champ("read", 80) }, { ht: "Custom" }, "en").plusFaible?.label).toBe("Custom");
   });
 });

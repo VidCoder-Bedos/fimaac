@@ -138,12 +138,12 @@ describe("P106 > l'écran dit ce qui manque", () => {
 
   it("la carte d'une pièce nomme le manque avant tout pourcentage", () => {
     expect(src).toContain("{bilan.manque.length > 0 && (");
-    expect(src).toContain("Il manque {bilan.manque.join(\" et \")} — à saisir à la main");
+    expect(src).toContain('tr("documents.carte.manque", { champs: bilan.manque.join(langue === "en" ? " and " : " et ") })');
   });
 
   it("le diagnostic montre la moyenne pondérée quand elle diffère", () => {
     expect(src).toContain("bilanEditor.pondere !== bilanEditor.moyenne");
-    expect(src).toContain("pondérée ${bilanEditor.pondere} %");
+    expect(src).toContain('tr("documents.editor.pondere", { valeur: bilanEditor.pondere })');
   });
 
   it("le verdict « incomplet » a sa couleur, distincte de « à confirmer »", () => {

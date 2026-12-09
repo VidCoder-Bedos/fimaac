@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #221.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #222.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -210,6 +210,7 @@
 | P203 | **Les obligations parlent la langue du dossier** : `Obligations.tsx` (cinq sources, trois onglets) portait **97** accents, une catégorie-libellé qui servait d'URL (`?categorie=Fiscal`) et trois phrases de vide françaises dans `videObligations.ts`. La catégorie devient un **code** stable (la source), `STATUS_META` porte une **clé**, le tri et les mois du calendrier suivent la langue, `raisonVideObligations(…, langue)` traduit les trois vides avec leur conjonction. **84** clés, plafond 2 476 → **2 380** | #218 |
 | P204 | **La page publique parle la langue du dossier** : `Landing.tsx` (seule page vue avant connexion) portait **115** accents et trois structures à mots — huit modules, quatre plans, cinq noms de pays. Listes typées `Cle` (un module sans traduction ne compile pas), titre animé découpé selon la traduction, `fcfaShort(n, langue)` (séparateur fr/en), garde de parité **renforcée** (mots français sans accent). **111** clés, plafond 2 380 → **2 265** | #219 |
 | P205 | **Les composants partagés parlent la langue du dossier** : huit composants traversant tous les écrans (en-tête triable, graphiques, coquille, panneau d'erreur, stockage, amorçage, consultation de compte) portaient **48** accents et des phrases sans accent que le thermomètre ignorait. **46** clés `commun.*`, `aria-label` et en-tête CSV traduits, heure `fr-FR`/`en-GB`, panneau d'erreur lisant la langue au rendu. Plafond 2 265 → **2 217** | #220 |
+| P206 | **Documents bilingues** : états vides, navigation, téléversement, reclassement, diagnostics et demandes de compléments ; 107 clés, codes conservés, plafond 2 217 → **2 098**. Diagnostics OCR connus traduits à l’affichage ; notes inconnues signalées et conservées. | #222 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

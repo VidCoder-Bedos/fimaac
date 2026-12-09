@@ -125,7 +125,7 @@ describe("P204 > le catalogue de la page est complet et paritaire", () => {
 
 describe("P204 > le thermomètre ne remonte pas", () => {
   it("les fichiers d'écran restent sous le plafond du lot", () => {
-    const PLAFOND = 2217;
+    const PLAFOND = 2098;
     const compte = (rel: string) => {
       const src = lire(rel).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
       return [...src.matchAll(/[À-ÿ]/g)].length;

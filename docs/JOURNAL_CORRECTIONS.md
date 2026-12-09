@@ -2246,3 +2246,12 @@
 | Vérifications | `tsc --noEmit` 0 · `vitest` **2080/2080** (194 fichiers) · `npm run verify` vert · build 13,09 s / 2 757,97 kB (gzip 782,11) · `audit:dead` **1053 / 907 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | **19** fichiers d'écran non convertis (plafond 2 217 ; corrigé en #221 : la première rédaction recopiait « 26 » de P204 sans retirer les sept composants de ce lot) : `Accounting` 443, `Liasse` 375, `Tax` 349, `Financials` 206, `Documents` 119, `Requests` 112, `LiassePrint` 93, `AdminPages` 81, puis onze fichiers de 71 à 12 · bibliothèques de vides (188 accents) · `storageMessage()` et `onboarding.ts` · formats de date et de montant monolingues · fr/en seulement. |
 
+
+## P206 — Documents bilingues (PR #222)
+| Point | Détail |
+|---|---|
+| Symptôme | `Documents.tsx` portait 119 accents hors commentaires, en plus des textes sans accent ; les diagnostics et demandes dépendaient aussi de bibliothèques françaises. |
+| Livré | 107 clés `documents.*` × 2 · vides, dossiers, mois, modales, statuts, diagnostics, éditeur et demande traduits · bilan de confiance bilingue sans changer ses calculs · identifiants et gestes conservés · plafond 2 217 → 2 098. |
+| Restes | Les diagnostics OCR connus sont traduits à l’affichage ; les notes inconnues et détails libres peuvent rester en français, conservés et signalés au lecteur anglophone. `DocumentViewer` et les autres écrans restent à traduire. |
+| Gardes | Cinq mutants sur la suite complète : libellé accessible figé, langue du bilan retirée, corps de demande figé et statut recopié : **1 rouge chacun** ; traduction OCR désactivée : **2 rouges**. Le troisième a d'abord survécu ; ses assertions ont été renforcées avant de le rejouer. |
+| Vérifications | `npm run verify` vert : TypeScript et audits · **2 096 tests** (196 fichiers) · build 2 777,69 kB (gzip 789,38 kB). Voir `PROMPT_P206_DOCUMENTS_BILINGUES.md`. |

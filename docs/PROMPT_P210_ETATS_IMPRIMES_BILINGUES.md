@@ -10,8 +10,8 @@ modifié ; les avertissements de déséquilibre et de validation professionnelle
 sont conservés. La version anglaise précise que la traduction est indicative et
 que les exigences de dépôt sont à vérifier.
 
-`StatementsPrint.tsx` passe de 40 à 0 accents hors commentaires ; ce fichier
-n'entre pas dans le plafond existant des écrans, maintenu à 1 893. Ce lot ne
+`StatementsPrint.tsx` passe de 40 à 0 accents hors commentaires. Correction
+P211 : ce fichier entre dans le thermomètre global, qui atteignait 1 808 après P210. Ce lot ne
 traduit pas l'interface des états financiers ni les autres écrans.
 
 Vérifications : `npm run verify` vert, 201 fichiers et 2 121 tests ; build

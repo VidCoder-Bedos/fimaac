@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #226.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #227.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -215,6 +215,7 @@
 | P208 | **Présentation de la liasse imprimée bilingue** : 90 clés et 69 textes connus des moteurs traduits à l’affichage ; plafond 1 986 → **1 893**. Libellés inconnus préservés ; traduction indicative, sans validation réglementaire. | #224 |
 | P209 | **Visionneuse et pièces jointes bilingues** : 26 clés ; catégories et diagnostics OCR connus traduits au rendu, textes inconnus conservés. | #225 |
 | P210 | **États financiers imprimés bilingues** : libellés, montants et tableaux accessibles localisés ; contrôles connus traduits au rendu, inconnus conservés. | #226 |
+| P211 | **Quatre onglets des états financiers bilingues** : 61 clés, ratios et prérequis connus traduits ; Éditions et Conformité restent à faire. Plafond corrigé à 1 733. | #227 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

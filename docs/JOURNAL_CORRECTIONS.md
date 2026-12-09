@@ -2281,3 +2281,11 @@
 | Restes | Diagnostics et champs inconnus ou libres conservés ; les autres écrans restent à traduire. Plafond existant inchangé à 1 893. |
 | Gardes | Deux mutants sur la suite complète : diagnostic non traduit **1 rouge**, nom accessible figé **2 rouges** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 118 tests** (200 fichiers), build 2 812,78 kB (gzip 799,80 kB). Voir `PROMPT_P209_VISIONNEUSE_BILINGUE.md`. |
+
+## P210 — Impression bilingue des états financiers (PR #226)
+| Point | Détail |
+|---|---|
+| Livré | 12 nouvelles clés × 2, libellés partagés de la liasse, montants et tableaux accessibles localisés, contrôles connus traduits à l'affichage ; données et calculs inchangés. |
+| Restes | Diagnostics inconnus conservés ; la traduction anglaise est indicative. L'interface des états financiers et les autres écrans restent à traduire. Plafond existant inchangé : 1 893. |
+| Gardes | Deux mutants sur 2 121 tests : contrôle non traduit **1 rouge**, nom de tableau figé **1 rouge** ; restaurés. |
+| Vérifications | `npm run verify` vert : **2 121 tests** (201 fichiers), build 2 815,08 kB (gzip 799,66 kB). Voir `PROMPT_P210_ETATS_IMPRIMES_BILINGUES.md`. |

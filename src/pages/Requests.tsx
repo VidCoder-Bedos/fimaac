@@ -19,25 +19,38 @@ import { toast } from "../lib/toast";
 import { useFiltreUrl, useOngletUrl } from "../lib/useOngletUrl";
 import { filtrerCatalogue, raisonListeVide } from "../lib/bibliotheque";
 import { raisonSansDossier, raisonVideDemandes } from "../lib/videDemandes";
+import { texteur, type Cle } from "../lib/i18n";
 
 type Recurring = DocumentRequest["recurring"];
 
 /** P105 — les catégories du catalogue, valeurs valides du filtre `?categorie=`. */
 const CATEGORIES_MODELE = TEMPLATE_CATEGORIES.map((c) => c.id);
 
-const CATS = [
-  { id: "ventes", label: "Ventes" }, { id: "achats", label: "Achats" }, { id: "banque", label: "Banque" },
-  { id: "caisse", label: "Caisse" }, { id: "paie", label: "Paie" }, { id: "social", label: "Social" },
-  { id: "fiscal", label: "Fiscal" }, { id: "stocks", label: "Stocks" }, { id: "immobilisations", label: "Immobilisations" },
+const CATS: { id: string; cle: Cle }[] = [
+  { id: "ventes", cle: "demandes.categorie.ventes" },
+  { id: "achats", cle: "demandes.categorie.achats" },
+  { id: "banque", cle: "demandes.categorie.banque" },
+  { id: "caisse", cle: "demandes.categorie.caisse" },
+  { id: "paie", cle: "demandes.categorie.paie" },
+  { id: "social", cle: "demandes.categorie.social" },
+  { id: "fiscal", cle: "demandes.categorie.fiscal" },
+  { id: "stocks", cle: "demandes.categorie.stocks" },
+  { id: "immobilisations", cle: "demandes.categorie.immobilisations" },
 ];
 
-/** Libellés des statuts de demande de pièce (RequestStatus). */
-const DOC_REQUEST_STATUS_LABELS: Record<"to_request" | "sent" | "partial" | "received" | "overdue", string> = {
-  to_request: "À demander",
-  sent: "Envoyée",
-  partial: "Partielle",
-  received: "Reçue",
-  overdue: "En retard",
+const DOC_REQUEST_STATUS_LABELS: Record<"to_request" | "sent" | "partial" | "received" | "overdue", Cle> = {
+  to_request: "demandes.statut.to_request",
+  sent: "demandes.statut.sent",
+  partial: "demandes.statut.partial",
+  received: "demandes.statut.received",
+  overdue: "demandes.statut.overdue",
+};
+
+const RECURRENCE_LABELS: Record<Recurring, Cle> = {
+  none: "demandes.recurrence.none",
+  monthly: "demandes.recurrence.monthly",
+  quarterly: "demandes.recurrence.quarterly",
+  yearly: "demandes.recurrence.yearly",
 };
 
 /** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
@@ -46,6 +59,8 @@ const ONGLETS_DEFAUT = "docs";
 
 export default function Requests() {
   const db = useDB();
+  const langue = db.preferences.langue;
+  const tr = texteur(langue);
   const { id: companyId } = useCompanyScope();
   const [tab, choisirOnglet] = useOngletUrl(ONGLETS, ONGLETS_DEFAUT);
   const company = db.companies.find((c) => c.id === companyId);
@@ -55,19 +70,19 @@ export default function Requests() {
   const taxPay = db.taxPaymentRequests.filter((r) => r.companyId === companyId);
   const clientReqs = db.clientRequests.filter((r) => r.companyId === companyId).sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt));
   if (!company) {
-    const sans = raisonSansDossier();
+    const sans = raisonSansDossier(langue);
     return <Page><EmptyState icon={<ClipboardList />} title={sans.titre} description={sans.description} /></Page>;
   }
   return (
     <Page>
-      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Demandes & modèles — {company.tradeName || company.name}</h2><p className="text-sm text-slate-500">Demandes documentaires, modèles d'écritures, paiements fiscaux & demandes clients</p></div>
+      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">{tr("demandes.titre", { nom: company.tradeName || company.name })}</h2><p className="text-sm text-slate-500">{tr("demandes.sousTitre")}</p></div>
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard title="Demandes doc." value={String(docReqs.length)} icon={<FileInput size={18} />} tone="indigo" />
-        <StatCard title="Modèles" value={String(templates.length)} icon={<Plus size={18} />} tone="violet" />
-        <StatCard title="Paiements fiscaux" value={String(taxPay.length)} icon={<CreditCard size={18} />} tone="amber" />
-        <StatCard title="Demandes clients" value={String(clientReqs.length)} icon={<ClipboardList size={18} />} tone="sky" />
+        <StatCard title={tr("demandes.docsCourt")} value={String(docReqs.length)} icon={<FileInput size={18} />} tone="indigo" />
+        <StatCard title={tr("demandes.modeles")} value={String(templates.length)} icon={<Plus size={18} />} tone="violet" />
+        <StatCard title={tr("demandes.paiements")} value={String(taxPay.length)} icon={<CreditCard size={18} />} tone="amber" />
+        <StatCard title={tr("demandes.clients")} value={String(clientReqs.length)} icon={<ClipboardList size={18} />} tone="sky" />
       </div>
-      <div className="mb-6"><Tabs active={tab} onChange={choisirOnglet} tabs={[{ id: "docs", label: "Demandes documentaires" }, { id: "templates", label: "Mes modèles" }, { id: "library", label: "Bibliothèque", icon: <Library size={15} /> }, { id: "tax", label: "Paiements fiscaux" }, { id: "client", label: "Demandes clients" }]} /></div>
+      <div className="mb-6"><Tabs active={tab} onChange={choisirOnglet} tabs={[{ id: "docs", label: tr("demandes.docs") }, { id: "templates", label: tr("demandes.mesModeles") }, { id: "library", label: tr("demandes.bibliotheque"), icon: <Library size={15} /> }, { id: "tax", label: tr("demandes.paiements") }, { id: "client", label: tr("demandes.clients") }]} /></div>
       {tab === "docs" && <DocRequestsTab companyId={company.id} items={docReqs} journals={db.journals.filter((j) => j.companyId === company.id)} />}
       {tab === "templates" && <TemplatesTab companyId={company.id} items={templates} accounts={db.accounts.filter((a) => a.postable)} journals={db.journals.filter((j) => j.companyId === company.id)} />}
       {tab === "library" && <LibraryTab companyId={company.id} active={templates} all={db.entryTemplates} />}
@@ -79,13 +94,15 @@ export default function Requests() {
 
 /* ---- Demandes documentaires (cabinet -> client) ---- */
 function DocRequestsTab({ companyId, items, journals }: { companyId: string; items: DocumentRequest[]; journals: Journal[] }) {
+  const langue = useDB().preferences.langue;
+  const tr = texteur(langue);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ category: "ventes", docType: "", periodLabel: "", journalId: "", accountCode: "", dueDate: new Date().toISOString().slice(0, 10), recurring: "monthly" as Recurring, message: "" });
   // P116 — le vide dit ce qu'est la liste, d'où elle vient, et le geste.
-  const vide = raisonVideDemandes("docs");
+  const vide = raisonVideDemandes("docs", langue);
   return (
     <Card className="p-5">
-      <SectionHeading title="Demandes documentaires" subtitle="Sollicitez des pièces auprès du client via le portail" action={<Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> Demander</Button>} />
+      <SectionHeading title={tr("demandes.docs")} subtitle={tr("demandes.docs.explication")} action={<Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> {tr("demandes.docs.demander")}</Button>} />
       {items.length === 0 ? (
         <EmptyState
           icon={<FileInput />}
@@ -96,33 +113,33 @@ function DocRequestsTab({ companyId, items, journals }: { companyId: string; ite
       ) : (
         <div className="space-y-2">{items.map((r) => (
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
-            <div className="flex items-center gap-2"><Badge tone="indigo">{r.category}</Badge><div><p className="font-semibold text-slate-800">{r.docType}</p><p className="text-xs text-slate-500">Période {r.periodLabel} · échéance {formatDate(r.dueDate)} · {r.recurring}</p></div></div>
+            <div className="flex items-center gap-2"><Badge tone="indigo">{CATS.find((c) => c.id === r.category) ? tr(CATS.find((c) => c.id === r.category)!.cle) : r.category}</Badge><div><p className="font-semibold text-slate-800">{r.docType}</p><p className="text-xs text-slate-500">{tr("demandes.docs.periodeEcheance", { periode: r.periodLabel, date: formatDate(r.dueDate), recurrence: RECURRENCE_LABELS[r.recurring] ? tr(RECURRENCE_LABELS[r.recurring]) : r.recurring })}</p></div></div>
             <div className="flex items-center gap-2">
               {/* P29 — le cabinet peut enfin dire qu'une pièce est reçue ou la demande clôturée. */}
               <select
                 value={r.status}
-                onChange={(e) => { setDocumentRequestStatus(r.id, e.target.value as typeof r.status); toast("Statut de la demande mis à jour.", undefined, "success"); }}
-                aria-label={`Statut de la demande ${r.docType}`}
+                onChange={(e) => { setDocumentRequestStatus(r.id, e.target.value as typeof r.status); toast(tr("demandes.docs.statutChange"), undefined, "success"); }}
+                aria-label={tr("demandes.docs.statutAria", { nom: r.docType })}
                 className="h-8 rounded-lg border border-slate-200 px-2 text-xs"
               >
-                {(["to_request", "sent", "partial", "received", "overdue"] as const).map((st) => <option key={st} value={st}>{DOC_REQUEST_STATUS_LABELS[st]}</option>)}
+                {(["to_request", "sent", "partial", "received", "overdue"] as const).map((st) => <option key={st} value={st}>{tr(DOC_REQUEST_STATUS_LABELS[st])}</option>)}
               </select>
-              <button onClick={() => deleteDocumentRequest(r.id)} aria-label={`Supprimer la demande ${r.docType}`} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button>
+              <button onClick={() => deleteDocumentRequest(r.id)} aria-label={tr("demandes.docs.supprimerAria", { nom: r.docType })} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button>
             </div>
           </div>
         ))}</div>
       )}
-      <Modal open={open} onClose={() => setOpen(false)} title="Nouvelle demande documentaire">
+      <Modal open={open} onClose={() => setOpen(false)} title={tr("demandes.docs.nouvelle")}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Catégorie"><Select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{CATS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select></Field>
-          <Field label="Type de document" required><Input value={form.docType} onChange={(e) => setForm({ ...form, docType: e.target.value })} placeholder="Factures de vente" /></Field>
-          <Field label="Période"><Input value={form.periodLabel} onChange={(e) => setForm({ ...form, periodLabel: e.target.value })} placeholder="2026-02" /></Field>
-          <Field label="Journal (option)"><Select value={form.journalId} onChange={(e) => setForm({ ...form, journalId: e.target.value })}><option value="">—</option>{journals.map((j) => <option key={j.id} value={j.id}>{j.code} · {j.name}</option>)}</Select></Field>
-          <Field label="Échéance"><Input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></Field>
-          <Field label="Récurrence"><Select value={form.recurring} onChange={(e) => setForm({ ...form, recurring: e.target.value as Recurring })}><option value="none">Ponctuelle</option><option value="monthly">Mensuelle</option><option value="quarterly">Trimestrielle</option><option value="yearly">Annuelle</option></Select></Field>
+          <Field label={tr("demandes.champ.categorie")}><Select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{CATS.map((c) => <option key={c.id} value={c.id}>{tr(c.cle)}</option>)}</Select></Field>
+          <Field label={tr("demandes.champ.type")} required><Input value={form.docType} onChange={(e) => setForm({ ...form, docType: e.target.value })} placeholder={tr("demandes.champ.typeExemple")} /></Field>
+          <Field label={tr("demandes.champ.periode")}><Input value={form.periodLabel} onChange={(e) => setForm({ ...form, periodLabel: e.target.value })} placeholder="2026-02" /></Field>
+          <Field label={tr("demandes.champ.journalOption")}><Select value={form.journalId} onChange={(e) => setForm({ ...form, journalId: e.target.value })}><option value="">—</option>{journals.map((j) => <option key={j.id} value={j.id}>{j.code} · {j.name}</option>)}</Select></Field>
+          <Field label={tr("demandes.champ.echeance")}><Input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></Field>
+          <Field label={tr("demandes.champ.recurrence")}><Select value={form.recurring} onChange={(e) => setForm({ ...form, recurring: e.target.value as Recurring })}><option value="none">{tr(RECURRENCE_LABELS.none)}</option><option value="monthly">{tr(RECURRENCE_LABELS.monthly)}</option><option value="quarterly">{tr(RECURRENCE_LABELS.quarterly)}</option><option value="yearly">{tr(RECURRENCE_LABELS.yearly)}</option></Select></Field>
         </div>
-        <Field label="Message au client"><Input value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Merci de transmettre…" /></Field>
-        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button><Button onClick={() => { if (form.docType) { createDocumentRequest({ companyId, ...form, journalId: form.journalId || null, accountCode: form.accountCode || null }); setOpen(false); } }}>Envoyer la demande</Button></div>
+        <Field label={tr("demandes.champ.message")}><Input value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder={tr("demandes.champ.messageExemple")} /></Field>
+        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>{tr("demandes.annuler")}</Button><Button onClick={() => { if (form.docType) { createDocumentRequest({ companyId, ...form, journalId: form.journalId || null, accountCode: form.accountCode || null }); setOpen(false); } }}>{tr("demandes.docs.envoyer")}</Button></div>
       </Modal>
     </Card>
   );
@@ -131,8 +148,9 @@ function DocRequestsTab({ companyId, items, journals }: { companyId: string; ite
 /* ---- Modèles d'écritures récurrentes ---- */
 interface TplLine { accountId: string; label: string; debit: string; credit: string }
 function TemplatesTab({ companyId, items, accounts, journals }: { companyId: string; items: EntryTemplate[]; accounts: Account[]; journals: Journal[] }) {
+  const langue = useDB().preferences.langue;
   const [open, setOpen] = useState(false);
-  const vide = raisonVideDemandes("templates");
+  const vide = raisonVideDemandes("templates", langue);
   const [name, setName] = useState("");
   const [journalId, setJournalId] = useState(journals[0]?.id || "");
   const [recurring, setRecurring] = useState<"none" | "monthly" | "yearly">("monthly");
@@ -196,8 +214,9 @@ function TemplatesTab({ companyId, items, accounts, journals }: { companyId: str
 
 /* ---- Demandes de paiement fiscal ---- */
 function TaxPayTab({ companyId, items }: { companyId: string; items: TaxPaymentRequest[] }) {
+  const langue = useDB().preferences.langue;
   const [open, setOpen] = useState(false);
-  const vide = raisonVideDemandes("tax");
+  const vide = raisonVideDemandes("tax", langue);
   const [form, setForm] = useState({ taxCode: "TVA", label: "", base: "", amount: "", dueDate: new Date().toISOString().slice(0, 10), method: "virement" });
   return (
     <Card className="p-5">
@@ -234,7 +253,8 @@ function TaxPayTab({ companyId, items }: { companyId: string; items: TaxPaymentR
 
 /* ---- Demandes clients reçues (gestion cabinet) ---- */
 function ClientReqsTab({ items }: { items: ClientRequest[] }) {
-  const vide = raisonVideDemandes("client");
+  const langue = useDB().preferences.langue;
+  const vide = raisonVideDemandes("client", langue);
   return (
     <Card className="p-5">
       <SectionHeading title="Demandes clients reçues" subtitle="Formalités et actes demandés par le client via le portail" />
@@ -257,6 +277,7 @@ function ClientReqsTab({ items }: { items: ClientRequest[] }) {
 
 /* ---- LOT 11 — Bibliothèque : les 49 modèles du catalogue ---- */
 function LibraryTab({ companyId, active, all }: { companyId: string; active: EntryTemplate[]; all: EntryTemplate[] }) {
+  const langue = useDB().preferences.langue;
   // P29 — `runAllEntryTemplates` existait sous le nom trompeur de
   // `runAllSubscriptions` et n'était appelée par aucun écran : générer d'un coup
   // les écritures récurrentes du mois n'était donc pas possible.
@@ -274,7 +295,7 @@ function LibraryTab({ companyId, active, all }: { companyId: string; active: Ent
   // Modèles du catalogue pas encore activés pour cette entreprise
   const catalog = all.filter((t) => t.companyId === null && !activeIds.has(t.name));
   const list = filtrerCatalogue(catalog, { categorie: cat, recherche: q });
-  const vide = list.length === 0 ? raisonListeVide(catalog, { categorie: cat, recherche: q }) : null;
+  const vide = list.length === 0 ? raisonListeVide(catalog, { categorie: cat, recherche: q }, langue) : null;
   const doActivate = (id: string) => {
     const r = activateTemplate(id, companyId);
     setMsg(r.ok ? "Modèle activé — retrouvez-le dans l'onglet « Mes modèles » pour l'exécuter." : r.error || "Erreur");

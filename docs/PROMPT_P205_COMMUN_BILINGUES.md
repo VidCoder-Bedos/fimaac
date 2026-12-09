@@ -54,22 +54,32 @@ Le décompte par accent sous-estimait le travail : les phrases **sans accent**
 ## Ce qui reste en dur
 
 - `Toaster` garde un `×` : un compteur, pas une phrase (nommé dans le test) ;
-- les messages de `storageMessage()` (« Espace saturé »…) et les étapes de
-  `onboarding.ts` viennent de bibliothèques, pas du composant : ils entrent
-  dans le lot des **bibliothèques** (reste nommé).
+- les messages de `storageMessage()` (« Stockage local presque saturé »…) et
+  les étapes de `onboarding.ts` viennent de bibliothèques, pas du composant :
+  ils entrent dans le lot des **bibliothèques** (reste nommé).
 
 ## Gardes
 
-| Mutant | Rouge |
+| Mutant | Rouges (suite complète, 2 080 tests) |
 |---|---|
-| « Trier sur cette colonne » remis en dur | **1** |
-| « Aucune donnée » remis en dur dans `charts` | **3** (accents × 2, plafond) |
+| « Trier sur cette colonne » remis en dur | **2** (phrase retirée revenue · clé devenue morte) |
+| « Aucune donnée » remis en dur dans `charts` | **6** (accent · phrase retirée · huit fichiers à zéro · trois plafonds : P198, P204, P205) |
 | `toLocaleTimeString("fr-FR")` figé | **1** |
 | `commun.compte.soldeDebiteur` en anglais recopié du français | **1** |
 
-Restauré → **12/12**.
+Restauré → **12/12**, suite **2080/2080**.
 
-Deux gardes de source nouvelles : les `aria-label` sont des clés (trois
+> **Correction (PR #221).** La première rédaction annonçait 1 · 3 · 1 · 1 : les
+> deux premiers chiffres venaient d'une sortie tronquée à quelques lignes. Les
+> quatre mutants ont été rejoués contre la **suite complète**, et ce sont ces
+> relevés qui sont écrits ici. Même correction pour le reste à faire : il
+> reste **19** fichiers d'écran non convertis (30 fichiers portaient un accent
+> avant le lot, 23 après, dont quatre restes assumés — des données ou un
+> caractère, pas des phrases : `Missions` 3 (les types stockés `révision` et
+> `clôture`), `Obligations` 1 (`Aïd el-Fitr`), `Operations` 1 (`Lomé`),
+> `Toaster` 1 (`×`)) — et non 26.
+
+Deux gardes de source nouvelles : les `aria-label` sont des clés (quatre
 assertions), et le panneau d'erreur lit la langue au rendu.
 
 ## Vérifications

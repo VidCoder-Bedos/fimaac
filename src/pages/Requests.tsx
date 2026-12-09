@@ -149,6 +149,7 @@ function DocRequestsTab({ companyId, items, journals }: { companyId: string; ite
 interface TplLine { accountId: string; label: string; debit: string; credit: string }
 function TemplatesTab({ companyId, items, accounts, journals }: { companyId: string; items: EntryTemplate[]; accounts: Account[]; journals: Journal[] }) {
   const langue = useDB().preferences.langue;
+  const tr = texteur(langue);
   const [open, setOpen] = useState(false);
   const vide = raisonVideDemandes("templates", langue);
   const [name, setName] = useState("");
@@ -158,18 +159,18 @@ function TemplatesTab({ companyId, items, accounts, journals }: { companyId: str
   return (
     <Card className="p-5">
       <SectionHeading
-        title="Modèles d'écritures"
-        subtitle="Saisies récurrentes prêtes à l'emploi (loyer, abonnements…)"
+        title={tr("demandes.modele.titre")}
+        subtitle={tr("demandes.modele.sousTitre")}
         action={
           <div className="flex gap-2">
             {/* P29 — générer d'un coup toutes les écritures récurrentes du mois. */}
             {items.length > 0 && (
               <Button size="sm" variant="outline" onClick={() => {
                 const n = runAllEntryTemplates(companyId);
-                toast(`${n} écriture(s) générée(s)`, n > 0 ? "En brouillon : à vérifier puis valider." : "Aucun modèle exécutable (journal manquant ?).", n > 0 ? "success" : "warning");
-              }}><Play size={14} /> Tout exécuter</Button>
+                toast(tr("demandes.modele.genere", { nombre: n }), n > 0 ? tr("demandes.modele.brouillon") : tr("demandes.modele.aucunExecutable"), n > 0 ? "success" : "warning");
+              }}><Play size={14} /> {tr("demandes.modele.executerTout")}</Button>
             )}
-            <Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> Modèle</Button>
+            <Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> {tr("demandes.modele.modele")}</Button>
           </div>
         }
       />
@@ -183,29 +184,29 @@ function TemplatesTab({ companyId, items, accounts, journals }: { companyId: str
       ) : (
         <div className="space-y-2">{items.map((t) => (
           <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
-            <div><p className="font-semibold text-slate-800">{t.name}</p><p className="text-xs text-slate-500">{t.recurring} · {t.lines.length} ligne(s){t.lastRun ? ` · dernière exécution ${relativeTime(t.lastRun)}` : ""}</p></div>
-            <div className="flex items-center gap-2"><Button size="sm" variant="outline" onClick={() => { runEntryTemplate(t.id); toast("Écriture générée (brouillon)."); }}><Play size={13} /> Exécuter</Button><button onClick={() => deleteEntryTemplate(t.id)} aria-label={`Supprimer le modèle ${t.name}`} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button></div>
+            <div><p className="font-semibold text-slate-800">{t.name}</p><p className="text-xs text-slate-500">{tr("demandes.modele.lignes", { recurrence: RECURRENCE_LABELS[t.recurring] ? tr(RECURRENCE_LABELS[t.recurring]) : t.recurring, nombre: t.lines.length })}{t.lastRun ? tr("demandes.modele.derniereExecution", { date: relativeTime(t.lastRun, langue) }) : ""}</p></div>
+            <div className="flex items-center gap-2"><Button size="sm" variant="outline" onClick={() => { runEntryTemplate(t.id); toast(tr("demandes.modele.genereBrouillon")); }}><Play size={13} /> {tr("demandes.modele.executer")}</Button><button onClick={() => deleteEntryTemplate(t.id)} aria-label={tr("demandes.modele.supprimer", { nom: t.name })} className="text-slate-500 hover:text-rose-700"><Trash2 size={15} /></button></div>
           </div>
         ))}</div>
       )}
-      <Modal open={open} onClose={() => setOpen(false)} title="Nouveau modèle d'écriture" size="lg">
+      <Modal open={open} onClose={() => setOpen(false)} title={tr("demandes.modele.nouveau")} size="lg">
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Nom" required><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Loyer mensuel" /></Field>
-            <Field label="Journal"><Select value={journalId} onChange={(e) => setJournalId(e.target.value)}>{journals.map((j) => <option key={j.id} value={j.id}>{j.code} · {j.name}</option>)}</Select></Field>
+            <Field label={tr("demandes.champ.nom")} required><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("demandes.champ.loyer")} /></Field>
+            <Field label={tr("demandes.champ.journal")}><Select value={journalId} onChange={(e) => setJournalId(e.target.value)}>{journals.map((j) => <option key={j.id} value={j.id}>{j.code} · {j.name}</option>)}</Select></Field>
           </div>
-          <Field label="Récurrence"><Select value={recurring} onChange={(e) => setRecurring(e.target.value as "none" | "monthly" | "yearly")}><option value="none">Ponctuelle</option><option value="monthly">Mensuelle</option><option value="yearly">Annuelle</option></Select></Field>
+          <Field label={tr("demandes.champ.recurrence")}><Select value={recurring} onChange={(e) => setRecurring(e.target.value as "none" | "monthly" | "yearly")}><option value="none">{tr(RECURRENCE_LABELS.none)}</option><option value="monthly">{tr(RECURRENCE_LABELS.monthly)}</option><option value="yearly">{tr(RECURRENCE_LABELS.yearly)}</option></Select></Field>
           <div className="space-y-2">{lines.map((l, i) => (
             <div key={i} className="grid grid-cols-[1fr_2fr_1fr_1fr_auto] gap-2">
-              <Select aria-label={`Compte de la ligne ${i + 1}`} value={l.accountId} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, accountId: e.target.value } : x))}><option value="">Compte</option>{accounts.slice(0, 40).map((a) => <option key={a.code} value={a.code}>{a.code}</option>)}</Select>
-              <Input aria-label={`Libellé de la ligne ${i + 1}`} value={l.label} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="Libellé" />
-              <Input aria-label={`Débit de la ligne ${i + 1}`} value={l.debit} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, debit: e.target.value } : x))} inputMode="numeric" placeholder="Débit" />
-              <Input aria-label={`Crédit de la ligne ${i + 1}`} value={l.credit} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, credit: e.target.value } : x))} inputMode="numeric" placeholder="Crédit" />
-              <button onClick={() => setLines((p) => p.filter((_, idx) => idx !== i))} aria-label={`Supprimer la ligne ${i + 1}`} className="text-slate-500 hover:text-rose-700"><Trash2 size={14} /></button>
+              <Select aria-label={tr("demandes.champ.ligneCompte", { numero: i + 1 })} value={l.accountId} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, accountId: e.target.value } : x))}><option value="">{tr("demandes.champ.compte")}</option>{accounts.slice(0, 40).map((a) => <option key={a.code} value={a.code}>{a.code}</option>)}</Select>
+              <Input aria-label={tr("demandes.champ.ligneLibelle", { numero: i + 1 })} value={l.label} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder={tr("demandes.champ.libelle")} />
+              <Input aria-label={tr("demandes.champ.ligneDebit", { numero: i + 1 })} value={l.debit} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, debit: e.target.value } : x))} inputMode="numeric" placeholder={tr("demandes.champ.debit")} />
+              <Input aria-label={tr("demandes.champ.ligneCredit", { numero: i + 1 })} value={l.credit} onChange={(e) => setLines((p) => p.map((x, idx) => idx === i ? { ...x, credit: e.target.value } : x))} inputMode="numeric" placeholder={tr("demandes.champ.credit")} />
+              <button onClick={() => setLines((p) => p.filter((_, idx) => idx !== i))} aria-label={tr("demandes.champ.ligneSupprimer", { numero: i + 1 })} className="text-slate-500 hover:text-rose-700"><Trash2 size={14} /></button>
             </div>
           ))}</div>
-          <button onClick={() => setLines((p) => [...p, { accountId: "", label: "", debit: "", credit: "" }])} className="text-sm font-semibold text-indigo-600"><Plus size={14} className="inline" /> Ligne</button>
-          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button><Button onClick={() => { if (name && journalId) { createEntryTemplate({ companyId, name, journalId, recurring, lines: lines.filter((l) => l.accountId).map((l) => ({ accountId: l.accountId, label: l.label, debit: parseInt(l.debit || "0", 10), credit: parseInt(l.credit || "0", 10) })) }); setOpen(false); setName(""); setLines([{ accountId: "", label: "", debit: "", credit: "" }]); } }}>Créer</Button></div>
+          <button onClick={() => setLines((p) => [...p, { accountId: "", label: "", debit: "", credit: "" }])} className="text-sm font-semibold text-indigo-600"><Plus size={14} className="inline" /> {tr("demandes.champ.ligne")}</button>
+          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>{tr("demandes.annuler")}</Button><Button onClick={() => { if (name && journalId) { createEntryTemplate({ companyId, name, journalId, recurring, lines: lines.filter((l) => l.accountId).map((l) => ({ accountId: l.accountId, label: l.label, debit: parseInt(l.debit || "0", 10), credit: parseInt(l.credit || "0", 10) })) }); setOpen(false); setName(""); setLines([{ accountId: "", label: "", debit: "", credit: "" }]); } }}>{tr("demandes.creer")}</Button></div>
         </div>
       </Modal>
     </Card>
@@ -215,12 +216,13 @@ function TemplatesTab({ companyId, items, accounts, journals }: { companyId: str
 /* ---- Demandes de paiement fiscal ---- */
 function TaxPayTab({ companyId, items }: { companyId: string; items: TaxPaymentRequest[] }) {
   const langue = useDB().preferences.langue;
+  const tr = texteur(langue);
   const [open, setOpen] = useState(false);
   const vide = raisonVideDemandes("tax", langue);
   const [form, setForm] = useState({ taxCode: "TVA", label: "", base: "", amount: "", dueDate: new Date().toISOString().slice(0, 10), method: "virement" });
   return (
     <Card className="p-5">
-      <SectionHeading title="Paiements fiscaux" subtitle="Demandez au client de procéder à un règlement fiscal" action={<Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> Paiement</Button>} />
+      <SectionHeading title={tr("demandes.paiements")} subtitle={tr("demandes.tax.sousTitre")} action={<Button size="sm" onClick={() => setOpen(true)}><Plus size={15} /> {tr("demandes.tax.paiement")}</Button>} />
       {items.length === 0 ? (
         <EmptyState
           icon={<CreditCard />}
@@ -231,21 +233,21 @@ function TaxPayTab({ companyId, items }: { companyId: string; items: TaxPaymentR
       ) : (
         <div className="space-y-2">{items.map((r) => (
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
-            <div className="flex items-center gap-2"><Receipt size={16} className="text-indigo-600" /><div><p className="font-semibold text-slate-800">{r.label}</p><p className="text-xs text-slate-500">{r.taxCode} · {fcfa(r.amount)} · échéance {formatDate(r.dueDate)}</p></div></div>
-            <div className="flex items-center gap-2">{r.status === "paid" ? <Badge tone="emerald"><CheckCircle2 size={11} /> Payé</Badge> : <Button size="sm" variant="outline" onClick={() => markTaxPaymentPaid(r.id)}>Marquer payé</Button>}</div>
+            <div className="flex items-center gap-2"><Receipt size={16} className="text-indigo-600" /><div><p className="font-semibold text-slate-800">{r.label}</p><p className="text-xs text-slate-500">{r.taxCode} · {fcfa(r.amount, langue)} · {tr("demandes.tax.echeance", { date: formatDate(r.dueDate) })}</p></div></div>
+            <div className="flex items-center gap-2">{r.status === "paid" ? <Badge tone="emerald"><CheckCircle2 size={11} /> {tr("demandes.tax.paye")}</Badge> : <Button size="sm" variant="outline" onClick={() => markTaxPaymentPaid(r.id)}>{tr("demandes.tax.marquerPaye")}</Button>}</div>
           </div>
         ))}</div>
       )}
-      <Modal open={open} onClose={() => setOpen(false)} title="Demande de paiement fiscal">
+      <Modal open={open} onClose={() => setOpen(false)} title={tr("demandes.tax.titre")}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Impôt"><Select value={form.taxCode} onChange={(e) => setForm({ ...form, taxCode: e.target.value })}><option value="TVA">TVA</option><option value="IS">IS / Acompte</option><option value="TPA">TPA</option><option value="TSPP">TSPP</option><option value="TFE">TFE</option></Select></Field>
-          <Field label="Libellé" required><Input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="TVA mensuelle" /></Field>
-          <Field label="Base (FCFA)"><Input value={form.base} onChange={(e) => setForm({ ...form, base: e.target.value })} inputMode="numeric" /></Field>
-          <Field label="Montant (FCFA)" required><Input value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} inputMode="numeric" /></Field>
-          <Field label="Échéance"><Input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></Field>
-          <Field label="Mode"><Select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}><option value="virement">Virement</option><option value="mobile_money">Mobile Money</option><option value="especes">Espèces</option></Select></Field>
+          <Field label={tr("demandes.tax.impot")}><Select value={form.taxCode} onChange={(e) => setForm({ ...form, taxCode: e.target.value })}><option value="TVA">TVA</option><option value="IS">{tr("demandes.tax.acompte")}</option><option value="TPA">TPA</option><option value="TSPP">TSPP</option><option value="TFE">TFE</option></Select></Field>
+          <Field label={tr("demandes.champ.libelle")} required><Input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder={tr("demandes.tax.exemple")} /></Field>
+          <Field label={tr("demandes.tax.base")}><Input value={form.base} onChange={(e) => setForm({ ...form, base: e.target.value })} inputMode="numeric" /></Field>
+          <Field label={tr("demandes.tax.montant")} required><Input value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} inputMode="numeric" /></Field>
+          <Field label={tr("demandes.champ.echeance")}><Input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></Field>
+          <Field label={tr("demandes.tax.mode")}><Select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}><option value="virement">{tr("demandes.tax.virement")}</option><option value="mobile_money">Mobile Money</option><option value="especes">{tr("demandes.tax.especes")}</option></Select></Field>
         </div>
-        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button><Button onClick={() => { if (form.label && form.amount) { createTaxPaymentRequest({ companyId, taxCode: form.taxCode, label: form.label, base: parseInt(form.base || "0", 10), amount: parseInt(form.amount, 10), dueDate: form.dueDate, method: form.method }); setOpen(false); } }}>Créer</Button></div>
+        <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={() => setOpen(false)}>{tr("demandes.annuler")}</Button><Button onClick={() => { if (form.label && form.amount) { createTaxPaymentRequest({ companyId, taxCode: form.taxCode, label: form.label, base: parseInt(form.base || "0", 10), amount: parseInt(form.amount, 10), dueDate: form.dueDate, method: form.method }); setOpen(false); } }}>{tr("demandes.creer")}</Button></div>
       </Modal>
     </Card>
   );
@@ -254,18 +256,19 @@ function TaxPayTab({ companyId, items }: { companyId: string; items: TaxPaymentR
 /* ---- Demandes clients reçues (gestion cabinet) ---- */
 function ClientReqsTab({ items }: { items: ClientRequest[] }) {
   const langue = useDB().preferences.langue;
+  const tr = texteur(langue);
   const vide = raisonVideDemandes("client", langue);
   return (
     <Card className="p-5">
-      <SectionHeading title="Demandes clients reçues" subtitle="Formalités et actes demandés par le client via le portail" />
+      <SectionHeading title={tr("demandes.client.titre")} subtitle={tr("demandes.client.sousTitre")} />
       {items.length === 0 ? <EmptyState icon={<ClipboardList />} title={vide.titre} description={vide.description} /> : (
         <div className="space-y-2">{items.map((r) => (
           <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3">
-            <div className="min-w-0"><div className="flex items-center gap-2"><span className="font-mono text-xs text-slate-500">{r.number}</span><p className="truncate font-semibold text-slate-800">{r.title}</p></div><p className="text-xs text-slate-500">{relativeTime(r.createdAt)} · {r.messages.length} message(s)</p></div>
+            <div className="min-w-0"><div className="flex items-center gap-2"><span className="font-mono text-xs text-slate-500">{r.number}</span><p className="truncate font-semibold text-slate-800">{r.title}</p></div><p className="text-xs text-slate-500">{tr("demandes.client.messages", { date: relativeTime(r.createdAt, langue), nombre: r.messages.length })}</p></div>
             <div className="flex items-center gap-2">
-              <Badge tone={STATUS_TONES[r.status] ?? "slate"}>{libelleStatutDemande(r.status)}</Badge>
-              <select aria-label={`Statut de la demande ${r.number}`} value={r.status} onChange={(e) => setClientRequestStatus(r.id, e.target.value as ClientRequestStatus, "cabinet")} className="h-8 rounded-lg border border-slate-200 px-2 text-xs">
-                <option value="soumise">Soumise</option><option value="prise_en_charge">Prise en charge</option><option value="en_traitement">En traitement</option><option value="livree">Livrée</option><option value="archivee">Archivée</option><option value="rejetee">Rejetée</option>
+              <Badge tone={STATUS_TONES[r.status] ?? "slate"}>{libelleStatutDemande(r.status, langue)}</Badge>
+              <select aria-label={tr("demandes.docs.statutAria", { nom: r.number })} value={r.status} onChange={(e) => setClientRequestStatus(r.id, e.target.value as ClientRequestStatus, "cabinet")} className="h-8 rounded-lg border border-slate-200 px-2 text-xs">
+                <option value="soumise">{libelleStatutDemande("soumise", langue)}</option><option value="prise_en_charge">{libelleStatutDemande("prise_en_charge", langue)}</option><option value="en_traitement">{libelleStatutDemande("en_traitement", langue)}</option><option value="livree">{libelleStatutDemande("livree", langue)}</option><option value="archivee">{libelleStatutDemande("archivee", langue)}</option><option value="rejetee">{libelleStatutDemande("rejetee", langue)}</option>
               </select>
             </div>
           </div>
@@ -276,8 +279,22 @@ function ClientReqsTab({ items }: { items: ClientRequest[] }) {
 }
 
 /* ---- LOT 11 — Bibliothèque : les 49 modèles du catalogue ---- */
+const CATEGORIES_LIB: Record<string, Cle> = {
+  ventes: "demandes.bibliotheque.cat.ventes",
+  achats: "demandes.bibliotheque.cat.achats",
+  tresorerie: "demandes.bibliotheque.cat.tresorerie",
+  paie: "demandes.bibliotheque.cat.paie",
+  immobilisations: "demandes.bibliotheque.cat.immobilisations",
+  stocks: "demandes.bibliotheque.cat.stocks",
+  fiscal: "demandes.bibliotheque.cat.fiscal",
+  cloture: "demandes.bibliotheque.cat.cloture",
+  financement: "demandes.bibliotheque.cat.financement",
+  divers: "demandes.bibliotheque.cat.divers",
+};
+
 function LibraryTab({ companyId, active, all }: { companyId: string; active: EntryTemplate[]; all: EntryTemplate[] }) {
   const langue = useDB().preferences.langue;
+  const tr = texteur(langue);
   // P29 — `runAllEntryTemplates` existait sous le nom trompeur de
   // `runAllSubscriptions` et n'était appelée par aucun écran : générer d'un coup
   // les écritures récurrentes du mois n'était donc pas possible.
@@ -298,27 +315,27 @@ function LibraryTab({ companyId, active, all }: { companyId: string; active: Ent
   const vide = list.length === 0 ? raisonListeVide(catalog, { categorie: cat, recherche: q }, langue) : null;
   const doActivate = (id: string) => {
     const r = activateTemplate(id, companyId);
-    setMsg(r.ok ? "Modèle activé — retrouvez-le dans l'onglet « Mes modèles » pour l'exécuter." : r.error || "Erreur");
+    setMsg(r.ok ? tr("demandes.bibliotheque.active") : r.error || tr("demandes.bibliotheque.erreur"));
   };
   return (
     <Card className="p-5">
-      <SectionHeading title="Bibliothèque de modèles" subtitle="49 modèles équilibrés (Σ débit = Σ crédit) couvrant les opérations courantes OHADA — activez ceux dont vous avez besoin" />
+      <SectionHeading title={tr("demandes.bibliotheque.titre")} subtitle={tr("demandes.bibliotheque.sousTitre")} />
       {msg && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700">{msg}</div>}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Input aria-label="Rechercher un modèle d'écriture" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un modèle…" className="max-w-xs" />
-        <Select aria-label="Filtrer par catégorie" value={cat} onChange={(e) => setCat(e.target.value)} className="max-w-xs">
-          <option value="all">Toutes catégories</option>
-          {TEMPLATE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+        <Input aria-label={tr("demandes.bibliotheque.rechercherAria")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("demandes.bibliotheque.rechercher")} className="max-w-xs" />
+        <Select aria-label={tr("demandes.bibliotheque.filtrer")} value={cat} onChange={(e) => setCat(e.target.value)} className="max-w-xs">
+          <option value="all">{tr("demandes.bibliotheque.toutes")}</option>
+          {TEMPLATE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.icon} {CATEGORIES_LIB[c.id] ? tr(CATEGORIES_LIB[c.id]) : c.label}</option>)}
         </Select>
-        <Badge tone="indigo">{list.length} disponible(s)</Badge>
-        <Badge tone="slate">{active.length} activé(s)</Badge>
+        <Badge tone="indigo">{tr("demandes.bibliotheque.disponibles", { nombre: list.length })}</Badge>
+        <Badge tone="slate">{tr("demandes.bibliotheque.actifs", { nombre: active.length })}</Badge>
       </div>
       {vide ? (
         <EmptyState
           icon={<Library />}
           title={vide.titre}
           description={vide.description}
-          action={vide.reinitialiser ? <Button size="sm" variant="outline" onClick={() => { setCat("all"); setQ(""); }}>Retirer les filtres</Button> : undefined}
+          action={vide.reinitialiser ? <Button size="sm" variant="outline" onClick={() => { setCat("all"); setQ(""); }}>{tr("demandes.bibliotheque.retirer")}</Button> : undefined}
         />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -327,18 +344,18 @@ function LibraryTab({ companyId, active, all }: { companyId: string; active: Ent
             return (
               <Card key={t.id} hover className="flex flex-col p-4">
                 <div className="flex items-start justify-between">
-                  <div className="min-w-0"><p className="truncate font-semibold text-slate-800">{t.name}</p><p className="text-xs text-slate-500">{t.lines.length} ligne(s) · base {new Intl.NumberFormat("fr-FR", { notation: "compact" }).format(d)} FCFA</p></div>
-                  <Badge tone="sky">{t.recurring === "none" ? "Ponctuel" : t.recurring === "monthly" ? "Mensuel" : "Annuel"}</Badge>
+                  <div className="min-w-0"><p className="truncate font-semibold text-slate-800">{t.name}</p><p className="text-xs text-slate-500">{tr("demandes.bibliotheque.resume", { nombre: t.lines.length, base: new Intl.NumberFormat(langue === "en" ? "en-GB" : "fr-FR", { notation: "compact" }).format(d) })}</p></div>
+                  <Badge tone="sky">{RECURRENCE_LABELS[t.recurring] ? tr(RECURRENCE_LABELS[t.recurring]) : t.recurring}</Badge>
                 </div>
                 <div className="mt-2 flex-1 space-y-0.5">
                   {t.lines.slice(0, 3).map((l, i) => (
                     <p key={i} className="truncate text-[11px] text-slate-500"><span className="font-mono text-slate-500">{l.accountId}</span> {l.label}</p>
                   ))}
-                  {t.lines.length > 3 && <p className="text-[10px] text-slate-500">+{t.lines.length - 3} autre(s) ligne(s)</p>}
+                  {t.lines.length > 3 && <p className="text-[10px] text-slate-500">{tr("demandes.bibliotheque.autres", { nombre: t.lines.length - 3 })}</p>}
                 </div>
                 <div className="mt-3 flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => { setRunTpl(t.id); setAmount(""); setRef(""); }}><Play size={13} /> Utiliser</Button>
-                  <Button size="sm" variant="outline" onClick={() => doActivate(t.id)}><Plus size={13} /> Activer</Button>
+                  <Button size="sm" variant="outline" onClick={() => { setRunTpl(t.id); setAmount(""); setRef(""); }}><Play size={13} /> {tr("demandes.bibliotheque.utiliser")}</Button>
+                  <Button size="sm" variant="outline" onClick={() => doActivate(t.id)}><Plus size={13} /> {tr("demandes.bibliotheque.activer")}</Button>
                 </div>
               </Card>
             );
@@ -346,24 +363,24 @@ function LibraryTab({ companyId, active, all }: { companyId: string; active: Ent
         </div>
       )}
       {/* Modale « Utiliser » : montant de base + date → écriture équilibrée */}
-      <Modal open={!!runTpl} onClose={() => setRunTpl(null)} title="Utiliser le modèle">
+      <Modal open={!!runTpl} onClose={() => setRunTpl(null)} title={tr("demandes.bibliotheque.utiliserTitre")}>
         {runTpl && all.find((x) => x.id === runTpl) && (() => {
           const t = all.find((x) => x.id === runTpl)!;
           return (
             <div className="space-y-4">
-              <div className="rounded-xl bg-indigo-50 px-3 py-2 text-xs text-indigo-700">Le modèle est mis à l&apos;échelle proportionnellement au montant saisi, puis équilibré automatiquement (Σ débit = Σ crédit). L&apos;écriture est créée en <b>brouillon</b>.</div>
+              <div className="rounded-xl bg-indigo-50 px-3 py-2 text-xs text-indigo-700">{tr("demandes.bibliotheque.aide")}</div>
               <div className="rounded-xl border border-slate-100 p-3">
                 <p className="mb-1 text-xs font-bold uppercase text-slate-500">{t.name}</p>
-                {t.lines.map((l, i) => <p key={i} className="text-xs text-slate-600"><span className="font-mono text-slate-500">{l.accountId}</span> {l.label} <span className="text-slate-500">· {l.debit ? "D" : "C"} {new Intl.NumberFormat("fr-FR").format(l.debit || l.credit)}</span></p>)}
+                {t.lines.map((l, i) => <p key={i} className="text-xs text-slate-600"><span className="font-mono text-slate-500">{l.accountId}</span> {l.label} <span className="text-slate-500">· {l.debit ? "D" : "C"} {new Intl.NumberFormat(langue === "en" ? "en-GB" : "fr-FR").format(l.debit || l.credit)}</span></p>)}
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Montant de base (FCFA)" required><Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="numeric" /></Field>
-                <Field label="Date"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+                <Field label={tr("demandes.bibliotheque.montant")} required><Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="numeric" /></Field>
+                <Field label={tr("demandes.bibliotheque.date")}><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
               </div>
-              <Field label="Référence"><Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="FAC-2026-001" /></Field>
+              <Field label={tr("demandes.bibliotheque.reference")}><Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="FAC-2026-001" /></Field>
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setRunTpl(null)}>Annuler</Button>
-                <Button onClick={() => { const r = runTemplateWithAmount(runTpl, parseInt(amount || "0", 10), date, ref); if (!r.ok) { setMsg(r.error || "Erreur"); setRunTpl(null); return; } setMsg("Écriture générée en brouillon — retrouvez-la dans Comptabilité → Écritures."); setRunTpl(null); }} disabled={!amount}>Générer l&apos;écriture</Button>
+                <Button variant="outline" onClick={() => setRunTpl(null)}>{tr("demandes.annuler")}</Button>
+                <Button onClick={() => { const r = runTemplateWithAmount(runTpl, parseInt(amount || "0", 10), date, ref); if (!r.ok) { setMsg(r.error || tr("demandes.bibliotheque.erreur")); setRunTpl(null); return; } setMsg(tr("demandes.bibliotheque.genere")); setRunTpl(null); }} disabled={!amount}>{tr("demandes.bibliotheque.generer")}</Button>
               </div>
             </div>
           );

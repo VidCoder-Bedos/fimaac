@@ -2255,3 +2255,12 @@
 | Restes | Les diagnostics OCR connus sont traduits à l’affichage ; les notes inconnues et détails libres peuvent rester en français, conservés et signalés au lecteur anglophone. `DocumentViewer` et les autres écrans restent à traduire. |
 | Gardes | Cinq mutants sur la suite complète : libellé accessible figé, langue du bilan retirée, corps de demande figé et statut recopié : **1 rouge chacun** ; traduction OCR désactivée : **2 rouges**. Le troisième a d'abord survécu ; ses assertions ont été renforcées avant de le rejouer. |
 | Vérifications | `npm run verify` vert : TypeScript et audits · **2 096 tests** (196 fichiers) · build 2 777,69 kB (gzip 789,38 kB). Voir `PROMPT_P206_DOCUMENTS_BILINGUES.md`. |
+
+## P207 — Demandes bilingues (PR #223)
+| Point | Détail |
+|---|---|
+| Symptôme | `Requests.tsx` portait 112 accents hors commentaires et des phrases sans accent ; ses cinq onglets et leurs vides ne suivaient pas la langue. |
+| Livré | 121 clés `demandes.*` × 2 · états vides et filtres bilingues · statuts clients, catégories et noms accessibles traduits sans changer les codes · montant et temps relatif selon la langue · plafond 2 098 → 1 986. |
+| Restes | Noms et lignes de modèles stockés, contenus saisis et erreurs des actions peuvent rester en français ; les autres écrans ne sont pas couverts. |
+| Gardes | Quatre mutants sur la suite complète : nom accessible français **5 rouges**, langue du statut client retirée **1**, raison de filtre recopiée **1**, langue du montant retirée **1**. |
+| Vérifications | `npm run verify` vert : TypeScript, audits, **2 104 tests** (197 fichiers), build 2 793,73 kB (gzip 792,83 kB). Voir `PROMPT_P207_DEMANDES_BILINGUES.md`. |

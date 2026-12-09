@@ -2316,3 +2316,12 @@
 | Mesure | Plafond d'accents hors commentaires 1 699 → **1 681** ; les chaînes dynamiques ne sont pas mesurées. |
 | Gardes | Trois mutants sur 2 132 tests : nom accessible figé **5 rouges**, nombre de lignes omis **1**, compte collectif omis **1** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 132 tests** (204 fichiers), build 2 827,54 kB (gzip 803,12 kB). Voir `PROMPT_P213_BALANCE_AGEE_BILINGUE.md`. |
+
+## P214 — Écran FEC bilingue
+| Point | Détail |
+|---|---|
+| Livré | 24 clés × 2 et 11 contrôles connus traduits à l'affichage ; avertissement bloquant, sélection et tableau accessibles préservés ; fichier et calculs inchangés. |
+| Restes | Détails inconnus et fragments de la liste des écritures déséquilibrées préservés ; Conformité et de nombreuses autres pages restent à traduire. |
+| Mesure | Plafond d'accents hors commentaires 1 681 → **1 653** ; les chaînes dynamiques ne sont pas mesurées. |
+| Gardes | Trois mutants sur 2 136 tests : nom accessible figé **5 rouges**, contrôles non traduits **1**, nombre sans trace omis **1** ; restaurés. |
+| Vérifications | `npm run verify` vert : **2 136 tests** (205 fichiers), build 2 834,18 kB (gzip 805,46 kB). Voir `PROMPT_P214_FEC_ECRAN_BILINGUE.md`. |

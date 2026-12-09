@@ -26,6 +26,7 @@ import { toast } from "../lib/toast";
 import { useFiltreUrl, useOngletUrl } from "../lib/useOngletUrl";
 import { texteur } from "../lib/i18n";
 import { presentationRatioEtats, presentationManqueEtats } from "../lib/texteEtats";
+import { presentationControleFec } from "../lib/texteFec";
 
 function downloadCSV(name: string, rows: (string | number)[][]) {
   const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
@@ -236,58 +237,58 @@ export function Reports() {
         <div className="space-y-6">
           <Card className="p-5">
             <SectionHeading
-              title="Export FEC (Fichier des Écritures Comptables)"
+              title={tr("fecEcran.titre")}
               subtitle={fecScope
-                ? `Exercice ${fecScope.label} · du ${formatDate(fecScope.startDate)} au ${formatDate(fecScope.endDate)} · 18 colonnes normalisées`
-                : "Aucun exercice défini : fichier sur tout l'historique · 18 colonnes normalisées"}
+                ? tr("fecEcran.perimetre", { exercice: fecScope.label, debut: formatDate(fecScope.startDate), fin: formatDate(fecScope.endDate) })
+                : tr("fecEcran.pasExercice")}
               action={
                 <div className="flex items-center gap-2">
                   {companyYears.length > 0 && (
                     <Select
                       className="w-44"
-                      aria-label="Exercice du fichier FEC"
+                      aria-label={tr("fecEcran.exerciceAria")}
                       value={activeYear?.label || ""}
                       onChange={(e) => setFecYear(e.target.value)}
                     >
-                      {companyYears.map((fy) => <option key={fy.id} value={fy.label}>{fy.label}{fy.status === "closed" ? " (clôturé)" : ""}</option>)}
+                      {companyYears.map((fy) => <option key={fy.id} value={fy.label}>{fy.label}{fy.status === "closed" ? tr("fecEcran.cloture") : ""}</option>)}
                     </Select>
                   )}
-                  <Button size="sm" onClick={() => exportFEC(entries, db.journals, db.accounts, company.name, tiers, fecScope, fecAudit)}><Download size={14} /> Générer le FEC (.txt)</Button>
+                  <Button size="sm" onClick={() => exportFEC(entries, db.journals, db.accounts, company.name, tiers, fecScope, fecAudit)}><Download size={14} /> {tr("fecEcran.generer")}</Button>
                 </div>
               }
             />
             <div className="grid gap-3 sm:grid-cols-4">
-              <Mini label="Écritures validées" value={String(fec.entryCount)} />
-              <Mini label="Lignes exportées" value={String(fec.lineCount)} />
-              <Mini label="Hors exercice (exclues)" value={String(fec.excludedCount)} />
-              <Mini label="Σ débit / Σ crédit" value={`${fcfa(fec.totals.debit)} / ${fcfa(fec.totals.credit)}`} />
+              <Mini label={tr("fecEcran.validees")} value={String(fec.entryCount)} />
+              <Mini label={tr("fecEcran.exportees")} value={String(fec.lineCount)} />
+              <Mini label={tr("fecEcran.exclues")} value={String(fec.excludedCount)} />
+              <Mini label={tr("fecEcran.sommes")} value={`${fcfa(fec.totals.debit, langue)} / ${fcfa(fec.totals.credit, langue)}`} />
             </div>
             <div className="mt-4 overflow-x-auto rounded-xl bg-slate-50 p-4 font-mono text-[11px] leading-relaxed text-slate-500">
               {fec.header.join("|")}
             </div>
             <div className="mt-4 space-y-2">
-              {fec.controls.map((c) => (
+              {fec.controls.map((c) => { const texte = presentationControleFec(c, langue); return (
                 <div key={c.id} className="flex items-start gap-3 rounded-xl border border-slate-100 px-3 py-2.5">
                   {c.level === "ok" ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-700" /> : <AlertTriangle size={16} className={`mt-0.5 shrink-0 ${c.level === "blocking" ? "text-rose-700" : "text-amber-700"}`} />}
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-800">{c.label}</p>
-                    <p className="text-xs text-slate-500">{c.detail}</p>
+                    <p className="text-sm font-semibold text-slate-800">{texte.label}</p>
+                    <p className="text-xs text-slate-500">{texte.detail}</p>
                   </div>
                 </div>
-              ))}
+              ); })}
             </div>
             {fec.blockingCount > 0 && (
               <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
-                {fec.blockingCount} contrôle(s) bloquant(s) : le fichier ne doit pas être déposé en l'état.
+                {tr("fecEcran.bloquant", { nombre: fec.blockingCount })}
               </p>
             )}
           </Card>
           <Card className="p-5">
-            <SectionHeading title="Aperçu des premières lignes" subtitle="Tronqué à 12 lignes" />
-            {fec.rows.length === 0 ? <EmptyState icon={<ListChecks />} title="Aucune écriture validée" /> : (
+            <SectionHeading title={tr("fecEcran.apercu")} subtitle={tr("fecEcran.tronque")} />
+            {fec.rows.length === 0 ? <EmptyState icon={<ListChecks />} title={tr("fecEcran.aucune")} /> : (
               <div className="overflow-x-auto">
-                <table className="w-full text-xs" aria-label="Aperçu des lignes du fichier FEC">
-                  <thead><tr className="border-b border-slate-100 text-left font-semibold uppercase text-slate-500">{["Journal", "N°", "Date", "Compte", "Tiers", "Libellé", "Débit", "Crédit", "Valid."].map((h) => <th scope="col" key={h} className="whitespace-nowrap px-2 py-2">{h}</th>)}</tr></thead>
+                <table className="w-full text-xs" aria-label={tr("fecEcran.table")}>
+                  <thead><tr className="border-b border-slate-100 text-left font-semibold uppercase text-slate-500">{[tr("fecEcran.journal"), tr("fecEcran.numero"), tr("fecEcran.date"), tr("fecEcran.compte"), tr("fecEcran.tiers"), tr("fecEcran.libelle"), tr("fecEcran.debit"), tr("fecEcran.credit"), tr("fecEcran.validation")].map((h) => <th scope="col" key={h} className="whitespace-nowrap px-2 py-2">{h}</th>)}</tr></thead>
                   <tbody>{fec.rows.slice(0, 12).map((r, i) => (
                     <tr key={i} className="border-b border-slate-50">
                       <td className="px-2 py-2 font-mono">{r[0]}</td>

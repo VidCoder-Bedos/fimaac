@@ -218,6 +218,7 @@
 | P211 | **Quatre onglets des états financiers bilingues** : 61 clés, ratios et prérequis connus traduits ; Éditions et Conformité restent à faire. Plafond corrigé à 1 733. | #227 |
 | P212 | **Aperçu, auxiliaire et échéancier bilingues** : 37 clés ; balance âgée et FEC à l’écran restent à traduire, exports conservés. Plafond 1 699. | #228 |
 | P213 | **Balance âgée bilingue** : tranches, verdicts et motifs localisés ; écran FEC et autres pages restent à traduire. Plafond 1 681. | #229 |
+| P214 | **Écran FEC bilingue** : 24 clés et contrôles connus au rendu ; fichier exporté et détails inconnus inchangés. Plafond 1 653. | En cours |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

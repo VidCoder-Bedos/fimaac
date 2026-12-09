@@ -442,32 +442,32 @@ function UploadModal({ open, onClose, companyId, defaultExercise, defaultMonth }
     setFiles(null); setBusy(false); onClose();
   };
   return (
-    <Modal open={open} onClose={onClose} title="Téléverser & lire">
+    <Modal open={open} onClose={onClose} title={tr("documents.upload.titre")}>
       <div className="space-y-4">
-        <div className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Chaque pièce est rattachée à un exercice, un mois et une catégorie. Elle est ensuite lue : <b>seules les données réellement lisibles sont extraites</b> — les zones illisibles sont signalées, jamais devinées.</div>
+        <div className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {tr("documents.upload.explication")}</div>
         <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed py-8 hover:border-indigo-300 hover:bg-slate-50">
-          <UploadCloud size={26} className="mb-2 text-indigo-600" /><p className="text-sm font-semibold text-slate-700">{files ? `${files.length} fichier(s) sélectionné(s)` : "Cliquez ou glissez vos fichiers"}</p>
+          <UploadCloud size={26} className="mb-2 text-indigo-600" /><p className="text-sm font-semibold text-slate-700">{files ? tr("documents.upload.fichiers", { nombre: files.length }) : tr("documents.upload.choisir")}</p>
           <input type="file" multiple className="hidden" onChange={(e) => setFiles(e.target.files)} />
         </label>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Exercice"><Input value={ex} onChange={(e) => setEx(e.target.value)} placeholder="2026" /></Field>
-          <Field label="Mois"><Select value={m} onChange={(e) => setM(Number(e.target.value))}>{MONTHS.map((mo, i) => <option key={i} value={i + 1}>{mo}</option>)}</Select></Field>
+          <Field label={tr("documents.champ.exercice")}><Input value={ex} onChange={(e) => setEx(e.target.value)} placeholder="2026" /></Field>
+          <Field label={tr("documents.champ.mois")}><Select value={m} onChange={(e) => setM(Number(e.target.value))}>{MONTHS.map((mo, i) => <option key={i} value={i + 1}>{mo}</option>)}</Select></Field>
         </div>
-        <Field label="Catégorie"><Select value={f} onChange={(e) => setF(e.target.value as DocFolder)}>{FOLDERS.map((fo) => <option key={fo.id} value={fo.id}>{fo.icon} {tr(fo.cle)}</option>)}</Select></Field>
-        <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={doUpload} disabled={!files || busy}><UploadCloud size={15} /> {busy ? "Lecture…" : "Téléverser & lire"}</Button></div>
+        <Field label={tr("documents.champ.categorie")}><Select value={f} onChange={(e) => setF(e.target.value as DocFolder)}>{FOLDERS.map((fo) => <option key={fo.id} value={fo.id}>{fo.icon} {tr(fo.cle)}</option>)}</Select></Field>
+        <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>{tr("documents.annuler")}</Button><Button onClick={doUpload} disabled={!files || busy}><UploadCloud size={15} /> {busy ? tr("documents.upload.lecture") : tr("documents.upload.titre")}</Button></div>
       </div>
     </Modal>
   );
 }
-const DOC_CATEGORIES: { id: DocumentItem["category"]; label: string }[] = [
-  { id: "invoice", label: "Facture" },
-  { id: "receipt", label: "Reçu / ticket" },
-  { id: "bank", label: "Relevé bancaire" },
-  { id: "contract", label: "Contrat" },
-  { id: "legal", label: "Acte juridique" },
-  { id: "tax", label: "Document fiscal" },
-  { id: "social", label: "Document social" },
-  { id: "other", label: "Autre" },
+const DOC_CATEGORIES: { id: DocumentItem["category"]; cle: Cle }[] = [
+  { id: "invoice", cle: "documents.nature.invoice" },
+  { id: "receipt", cle: "documents.nature.receipt" },
+  { id: "bank", cle: "documents.nature.bank" },
+  { id: "contract", cle: "documents.nature.contract" },
+  { id: "legal", cle: "documents.nature.legal" },
+  { id: "tax", cle: "documents.nature.tax" },
+  { id: "social", cle: "documents.nature.social" },
+  { id: "other", cle: "documents.nature.other" },
 ];
 
 function ReclassifyModal({ docId, current, onClose }: { docId: string; current: { exercise: string; month: number; folder: DocFolder; category: DocumentItem["category"] }; onClose: () => void }) {
@@ -479,19 +479,19 @@ function ReclassifyModal({ docId, current, onClose }: { docId: string; current: 
   const [f, setF] = useState<DocFolder>(current.folder);
   const [cat, setCat] = useState<DocumentItem["category"]>(current.category);
   return (
-    <Modal open onClose={onClose} title="Reclasser la pièce">
+    <Modal open onClose={onClose} title={tr("documents.reclasser")}>
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Exercice"><Input value={ex} onChange={(e) => setEx(e.target.value)} /></Field>
-          <Field label="Mois"><Select value={m} onChange={(e) => setM(Number(e.target.value))}>{MONTHS.map((mo, i) => <option key={i} value={i + 1}>{mo}</option>)}</Select></Field>
+          <Field label={tr("documents.champ.exercice")}><Input value={ex} onChange={(e) => setEx(e.target.value)} /></Field>
+          <Field label={tr("documents.champ.mois")}><Select value={m} onChange={(e) => setM(Number(e.target.value))}>{MONTHS.map((mo, i) => <option key={i} value={i + 1}>{mo}</option>)}</Select></Field>
         </div>
-        <Field label="Catégorie"><Select value={f} onChange={(e) => setF(e.target.value as DocFolder)}>{FOLDERS.map((fo) => <option key={fo.id} value={fo.id}>{fo.icon} {tr(fo.cle)}</option>)}</Select></Field>
-        <Field label="Nature de la pièce" hint="Facture, reçu, relevé… — décide du traitement comptable proposé.">
+        <Field label={tr("documents.champ.categorie")}><Select value={f} onChange={(e) => setF(e.target.value as DocFolder)}>{FOLDERS.map((fo) => <option key={fo.id} value={fo.id}>{fo.icon} {tr(fo.cle)}</option>)}</Select></Field>
+        <Field label={tr("documents.champ.nature")} hint={tr("documents.champ.natureAide")}>
           <Select value={cat} onChange={(e) => setCat(e.target.value as DocumentItem["category"])}>
-            {DOC_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            {DOC_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{tr(c.cle)}</option>)}
           </Select>
         </Field>
-        <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={() => { reclassifyDocument(docId, ex, m, f); setDocCategory(docId, cat); onClose(); }}>Enregistrer</Button></div>
+        <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>{tr("documents.annuler")}</Button><Button onClick={() => { reclassifyDocument(docId, ex, m, f); setDocCategory(docId, cat); onClose(); }}>{tr("documents.enregistrer")}</Button></div>
       </div>
     </Modal>
   );

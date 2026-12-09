@@ -8,7 +8,7 @@ const cles = Object.keys(CATALOGUE.fr).filter((cle) => cle.startsWith("documents
 
 describe("P206 > navigation et vides des documents", () => {
   it("les clés sont traduites, utilisées et ont les mêmes paramètres", () => {
-    expect(cles.length).toBe(22);
+    expect(cles.length).toBeGreaterThanOrEqual(43);
     for (const cle of cles) {
       expect(source).toContain(`"${cle}"`);
       expect(CATALOGUE.en[cle].trim()).toBeTruthy();
@@ -23,6 +23,14 @@ describe("P206 > navigation et vides des documents", () => {
     expect(source).toContain('{ id: "achat", cle: "documents.dossier.achat"');
     expect(source).toContain("const DOC_FOLDER_IDS = FOLDERS.map((f) => f.id as string);");
     expect(texteur("en")("documents.exercice", { annee: "2026" })).toBe("Financial year 2026");
+  });
+
+  it("traduit les modales sans modifier les codes de nature", () => {
+    expect(texteur("en")("documents.upload.fichiers", { nombre: 2 })).toBe("2 file(s) selected");
+    expect(texteur("en")("documents.nature.invoice")).toBe("Invoice");
+    expect(source).toContain('{ id: "invoice", cle: "documents.nature.invoice"');
+    expect(source).toContain("setDocCategory(docId, cat)");
+    expect(source).toContain('title={tr("documents.reclasser")}');
   });
 
   it("passe la langue aux deux raisons et aux libellés de sélection", () => {

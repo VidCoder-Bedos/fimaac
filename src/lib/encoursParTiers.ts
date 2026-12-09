@@ -65,7 +65,7 @@ const estCollectif = (code: string, prefixes: readonly string[]) => prefixes.som
 /** Arrondi au centime : un écart de 0,0000001 n'est pas un écart. */
 const centimes = (n: number) => Math.round(n * 100) / 100;
 
-const montant = (n: number) => new Intl.NumberFormat("fr-FR").format(Math.abs(centimes(n)));
+const montant = (n: number, langue: "fr" | "en") => new Intl.NumberFormat(langue === "en" ? "en-GB" : "fr-FR").format(Math.abs(centimes(n)));
 
 /**
  * Répartit le solde collectif entre les fiches, les lignes sans tiers et les
@@ -76,6 +76,7 @@ export function partitionnerEnCours(
   tiers: readonly ThirdParty[],
   agee: readonly TotalAgee[],
   prefixes: readonly string[] = PREFIXES_DEFAUT,
+  langue: "fr" | "en" = "fr",
 ): PartitionEnCours {
   const encoursParFiche = new Map(agee.map((a) => [a.id, a.total]));
   const connus = new Set(tiers.map((t) => t.id));
@@ -122,11 +123,15 @@ export function partitionnerEnCours(
     if (ecart === 0) continue;
     const motifs: string[] = [];
     if (centimes(cumul.lettres) !== 0) {
-      motifs.push(`${montant(cumul.lettres)} FCFA de lignes lettrées : le lettrage sort de la balance âgée, pas du grand livre.`);
+      motifs.push(langue === "en"
+        ? `${montant(cumul.lettres, langue)} FCFA of matched lines: matching removes them from the aged balance, not from the ledger.`
+        : `${montant(cumul.lettres, langue)} FCFA de lignes lettrées : le lettrage sort de la balance âgée, pas du grand livre.`);
     }
     if (centimes(cumul.malImputees) !== 0) {
       const comptes = [...cumul.comptes].sort().join(", ");
-      motifs.push(`${montant(cumul.malImputees)} FCFA imputés au compte ${comptes} au lieu de son collectif ${t.collective}.`);
+      motifs.push(langue === "en"
+        ? `${montant(cumul.malImputees, langue)} FCFA allocated to account ${comptes} instead of its collective account ${t.collective}.`
+        : `${montant(cumul.malImputees, langue)} FCFA imputés au compte ${comptes} au lieu de son collectif ${t.collective}.`);
     }
     parTiers.push({ id: t.id, code: t.code, name: t.name, collective: t.collective, encours, solde, ecart, motifs });
   }

@@ -167,7 +167,7 @@ export function Reports() {
   // trois grilles réelles, jamais un champ libre.
   const [tranchesId, choisirTranches] = useFiltreUrl("tranches", TRANCHES_AGE.map((t) => t.id), "30-60-90");
   const seuils = seuilsTranches(tranchesId);
-  const libellesTranchesAffiches = libellesTranches(seuils);
+  const libellesTranchesAffiches = libellesTranches(seuils, langue);
   const aged = agedBalance(entries, tiers, new Date(), seuils);
   const eche = echeancier(entries, tiers);
   // P135 — la balance âgée dit si elle tombe juste, et sinon pourquoi.
@@ -178,9 +178,10 @@ export function Reports() {
     aged.reduce((t, r) => t + r.total, 0),
     soldeCollectifs,
     lignesCollectivesSansTiers(entries),
+    langue,
   );
   // P140 — et si l'écart a un nom : la fiche qui le porte, avec sa cause.
-  const partition = partitionnerEnCours(entries, tiers, aged.map((r) => ({ id: r.tier.id, total: r.total })));
+  const partition = partitionnerEnCours(entries, tiers, aged.map((r) => ({ id: r.tier.id, total: r.total })), undefined, langue);
   const companyYears = db.fiscalYears.filter((fy) => fy.companyId === companyId);
   const activeYear = companyYears.find((fy) => fy.label === fecYear) || companyYears[0];
   const fecScope: FecScope | null = activeYear ? fecScopeFromFiscalYear(activeYear) : null;
@@ -198,33 +199,33 @@ export function Reports() {
       <div className="mb-6"><Tabs active={tab} onChange={choisirOnglet} tabs={[{ id: "apercu", label: tr("editions.apercu") }, { id: "aux", label: tr("editions.aux") }, { id: "aged", label: tr("editions.age") }, { id: "eche", label: tr("editions.eche") }, { id: "fec", label: tr("editions.fec") }]} /></div>
       {tab === "apercu" && (<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[{ t: tr("editions.balance"), d: tr("editions.tousComptes"), icon: <BarChart3 />, act: exportBalance }, { t: tr("editions.aux"), d: tr("editions.nombreTiers", { nombre: tiers.length }), icon: <FileText />, act: exportAux }, { t: tr("liassePrint.compteResultat"), d: tr("editions.resultatMontant", { montant: fcfaCompact(sum.resultat, langue) }), icon: <FileBarChart />, act: () => choisirOnglet("aux") }, { t: tr("editions.fec"), d: tr("editions.fichierEcritures"), icon: <ListChecks />, act: () => choisirOnglet("fec") }].map((r) => (<Card key={r.t} hover className="cursor-pointer p-5" onClick={r.act} {...touchesClavier(r.act)}><div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">{r.icon}</div><p className="font-bold text-slate-800">{r.t}</p><p className="mt-1 text-xs text-slate-500">{r.d}</p><div className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600"><Download size={13} /> {tr("editions.exporter")}</div></Card>))}</div>)}
       {tab === "aux" && (<Card className="p-5"><SectionHeading title={tr("editions.aux")} action={<Button size="sm" variant="outline" onClick={exportAux}><Download size={14} /> CSV</Button>} />{aux.length === 0 ? <EmptyState icon={<FileText />} title={tr("editions.aucunTiers")} /> : (<div className="overflow-x-auto"><table className="w-full text-sm" aria-label={tr("editions.auxAria")}><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Code</th><th scope="col" className="px-3 py-2">{tr("editions.tiers")}</th><th scope="col" className="px-3 py-2">Type</th><th scope="col" className="px-3 py-2 text-right">{tr("editions.debit")}</th><th scope="col" className="px-3 py-2 text-right">{tr("editions.credit")}</th><th scope="col" className="px-3 py-2 text-right">{tr("editions.solde")}</th></tr></thead><tbody>{aux.map((a) => (<tr key={a.tier.id} className="border-b border-slate-50"><td className="px-3 py-2.5 font-mono">{a.tier.code}</td><td className="px-3 py-2.5 font-medium text-slate-800">{a.tier.name}</td><td className="px-3 py-2.5"><Badge tone={a.tier.type === "customer" ? "indigo" : "sky"}>{a.tier.type === "customer" ? "Client" : tr("editions.fournisseur")}</Badge></td><td className="px-3 py-2.5 text-right tabular-nums">{fcfa(a.totalDebit, langue)}</td><td className="px-3 py-2.5 text-right tabular-nums">{fcfa(a.totalCredit, langue)}</td><td className="px-3 py-2.5 text-right font-semibold tabular-nums text-indigo-600">{fcfa(a.solde, langue)}</td></tr>))}</tbody></table></div>)}</Card>)}
-      {tab === "aged" && (<Card className="p-5"><SectionHeading title="Balance âgée" subtitle="Encours nets des règlements non lettrés (compensation FIFO par échéance) — l'âge se compte à partir de l'échéance" action={<div className="flex flex-wrap items-center gap-2"><Select aria-label="Tranches de vieillissement" className="w-auto" value={tranchesId} onChange={(e) => choisirTranches(e.target.value)}>{TRANCHES_AGE.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</Select><Button size="sm" variant="outline" onClick={() => exportAgedCSV(aged, `balance_agee_${company.name}_${tranchesId}.csv`, seuils)}><Download size={14} /> CSV</Button></div>} />{aged.length === 0 ? <EmptyState icon={<BarChart3 />} title="Aucun encours" /> : (<div className="overflow-x-auto"><table className="w-full text-sm" aria-label="Balance âgée par tranches"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Tiers</th>{libellesTranchesAffiches.map((l) => <th scope="col" key={l} className="px-3 py-2 text-right">{l}</th>)}<th scope="col" className="px-3 py-2 text-right">Total</th></tr></thead><tbody>{aged.map((r) => (<tr key={r.tier.id} className="border-b border-slate-50"><td className="px-3 py-2.5"><p className="font-medium text-slate-800">{r.tier.name}</p><p className="text-xs text-slate-500">{r.tier.type === "customer" ? "Client" : "Fournisseur"}</p></td>{r.tranches.map((montant, i) => <td key={i} className={`px-3 py-2.5 text-right tabular-nums ${i === 4 ? "text-rose-700" : i === 0 ? "text-slate-600" : ""}`}>{fcfa(montant)}</td>)}<td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-800">{fcfa(r.total)}</td></tr>))}</tbody></table></div>)}<p className={`mt-4 flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-medium ${verdictAge.ok ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+      {tab === "aged" && (<Card className="p-5"><SectionHeading title={tr("editions.age")} subtitle={tr("agee.sousTitre")} action={<div className="flex flex-wrap items-center gap-2"><Select aria-label={tr("agee.tranches")} className="w-auto" value={tranchesId} onChange={(e) => choisirTranches(e.target.value)}>{TRANCHES_AGE.map((t) => <option key={t.id} value={t.id}>{String(t.id) === "30-60-90" ? tr("agee.choix30") : String(t.id) === "15-30-45" ? tr("agee.choix15") : String(t.id) === "45-90-180" ? tr("agee.choix45") : t.label}</option>)}</Select><Button size="sm" variant="outline" onClick={() => exportAgedCSV(aged, `balance_agee_${company.name}_${tranchesId}.csv`, seuils)}><Download size={14} /> CSV</Button></div>} />{aged.length === 0 ? <EmptyState icon={<BarChart3 />} title={tr("agee.aucun")} /> : (<div className="overflow-x-auto"><table className="w-full text-sm" aria-label={tr("agee.table")}><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">{tr("editions.tiers")}</th>{libellesTranchesAffiches.map((l) => <th scope="col" key={l} className="px-3 py-2 text-right">{l}</th>)}<th scope="col" className="px-3 py-2 text-right">Total</th></tr></thead><tbody>{aged.map((r) => (<tr key={r.tier.id} className="border-b border-slate-50"><td className="px-3 py-2.5"><p className="font-medium text-slate-800">{r.tier.name}</p><p className="text-xs text-slate-500">{r.tier.type === "customer" ? "Client" : tr("editions.fournisseur")}</p></td>{r.tranches.map((montant, i) => <td key={i} className={`px-3 py-2.5 text-right tabular-nums ${i === 4 ? "text-rose-700" : i === 0 ? "text-slate-600" : ""}`}>{fcfa(montant, langue)}</td>)}<td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-800">{fcfa(r.total, langue)}</td></tr>))}</tbody></table></div>)}<p className={`mt-4 flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-medium ${verdictAge.ok ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
           {verdictAge.ok ? <CheckCircle2 size={14} className="mt-0.5 shrink-0" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0" />}
           <span><span className="font-semibold">{verdictAge.titre}</span> — {verdictAge.description}</span>
         </p>
         {!verdictAge.ok && (
           <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-900">
             {partition.parTiers.length === 0 ? (
-              <p>Aucune fiche n&apos;explique l&apos;écart : il vient des règles d&apos;encours elles-mêmes, pas d&apos;un tiers.</p>
+              <p>{tr("agee.aucuneFiche")}</p>
             ) : (
               <>
                 <p className="mb-1 font-semibold">
-                  L&apos;écart a un nom — {partition.parTiers.length} fiche{partition.parTiers.length > 1 ? "s" : ""} :
+                  {tr("agee.fiches", { nombre: partition.parTiers.length, pluriel: partition.parTiers.length > 1 ? "s" : "" })}
                 </p>
                 <ul className="space-y-1">
                   {partition.parTiers.slice(0, 3).map((f) => (
                     <li key={f.id}>
-                      <span className="font-mono font-semibold">{f.code}</span> {f.name} — {fcfa(f.ecart)}
-                      {f.motifs.length > 0 ? <> · {f.motifs.join(" ")}</> : <> · aucune cause nommée : la fiche porte un écart que ni le lettrage ni l&apos;imputation n&apos;expliquent.</>}
+                      <span className="font-mono font-semibold">{f.code}</span> {f.name} — {fcfa(f.ecart, langue)}
+                      {f.motifs.length > 0 ? <> · {f.motifs.join(" ")}</> : <> · {tr("agee.aucuneCause")}</>}
                     </li>
                   ))}
-                  {partition.parTiers.length > 3 ? <li>… et {partition.parTiers.length - 3} autre(s).</li> : null}
+                  {partition.parTiers.length > 3 ? <li>{tr("agee.autres", { nombre: partition.parTiers.length - 3 })}</li> : null}
                 </ul>
               </>
             )}
             {(partition.sansTiers !== 0 || partition.tiersInconnus !== 0) && (
               <p className="mt-1 text-amber-800">
-                Hors fiches : {fcfa(partition.sansTiers)} de lignes sans tiers, {fcfa(partition.tiersInconnus)} de lignes portant un tiers inconnu du dossier.
+                {tr("agee.horsFiches", { sansTiers: fcfa(partition.sansTiers, langue), inconnus: fcfa(partition.tiersInconnus, langue) })}
               </p>
             )}
           </div>

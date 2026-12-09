@@ -1,3 +1,4 @@
+import { texteur } from "../i18n";
 /**
  * P143 — Les tranches d'âge se règlent.
  *
@@ -118,6 +119,8 @@ describe("P143 — l'écran règle la grille (gardes de source)", () => {
     // P148 — les en-têtes portent leur portée ; la garde suit la nouvelle balise.
     expect(source).toContain("{libellesTranchesAffiches.map((l) => <th scope=\"col\" key={l} className=\"px-3 py-2 text-right\">{l}</th>)}");
     expect(source).toContain("exportAgedCSV(aged, `balance_agee_${company.name}_${tranchesId}.csv`, seuils)");
-    expect(source).toContain('aria-label="Tranches de vieillissement"');
+    expect(source).toContain('aria-label={tr("agee.tranches")}');
+    expect(texteur("fr")("agee.tranches")).toBe("Tranches de vieillissement");
+    expect(texteur("en")("agee.tranches")).toBe("Ageing intervals");
   });
 });

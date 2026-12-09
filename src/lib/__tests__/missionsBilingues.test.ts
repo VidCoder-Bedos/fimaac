@@ -192,7 +192,7 @@ describe("P198 > le thermomètre ne remonte pas", () => {
     // P202 — 2 476 : `Operations.tsx` (quatre modules) passe au catalogue.
     // P203 — 2 380 : `Obligations.tsx` et les trois vides de `videObligations.ts`.
     // P204 — 2 265 : la page publique `Landing.tsx`.
-    const PLAFOND = 1699;
+    const PLAFOND = 1681;
     const compte = (rel: string) => {
       const src = lire(rel).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
       return [...src.matchAll(/[À-ÿ]/g)].length;

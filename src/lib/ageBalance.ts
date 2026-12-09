@@ -41,8 +41,9 @@ export function seuilsTranches(id: string): SeuilsAge {
  * Les libellés d'une grille. Les bornes sont **incluses en haut** de tranche :
  * avec 30/60/90, un retard de 30 jours est en « 0-30 j », 31 en « 31-60 j ».
  */
-export function libellesTranches(seuils: SeuilsAge = SEUILS_AGE): string[] {
+export function libellesTranches(seuils: SeuilsAge = SEUILS_AGE, langue: "fr" | "en" = "fr"): string[] {
   const [a, b, c] = seuils;
+  if (langue === "en") return ["Not yet due", `0-${a} days`, `${a + 1}-${b} days`, `${b + 1}-${c} days`, `+${c} days`];
   return ["Non échu", `0-${a} j`, `${a + 1}-${b} j`, `${b + 1}-${c} j`, `+${c} j`];
 }
 

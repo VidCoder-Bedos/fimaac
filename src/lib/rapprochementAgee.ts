@@ -46,32 +46,34 @@ interface VerdictRapprochement {
  * Le verdict : la balance âgée couvre-t-elle le solde des comptes collectifs ?
  * `sansTiers` n'est pas décoratif — c'est l'explication de l'écart, quand il y en a.
  */
-export function rapprocherBalanceAgee(agee: number, collectifs: number, sansTiers: number): VerdictRapprochement {
+export function rapprocherBalanceAgee(agee: number, collectifs: number, sansTiers: number, langue: "fr" | "en" = "fr"): VerdictRapprochement {
   const ecart = collectifs - agee;
   if (ecart === 0) {
     return {
       ecart: 0,
       ok: true,
-      titre: "Balance âgée réconciliée",
-      description: "Son total tombe exactement sur le solde des comptes clients et fournisseurs.",
+      titre: langue === "en" ? "Aged balance reconciled" : "Balance âgée réconciliée",
+      description: langue === "en" ? "Its total exactly matches the balance of customer and supplier accounts." : "Son total tombe exactement sur le solde des comptes clients et fournisseurs.",
     };
   }
-  const montant = new Intl.NumberFormat("fr-FR").format(Math.abs(ecart));
+  const montant = new Intl.NumberFormat(langue === "en" ? "en-GB" : "fr-FR").format(Math.abs(ecart));
   if (sansTiers > 0) {
     return {
       ecart,
       ok: false,
-      titre: `Écart de ${montant} FCFA`,
-      description:
-        `${sansTiers} ligne(s) de compte collectif ne portent aucun tiers : ` +
+      titre: langue === "en" ? `Difference of ${montant} FCFA` : `Écart de ${montant} FCFA`,
+      description: langue === "en"
+        ? `${sansTiers} collective-account line(s) have no third party: they appear in the ledger but not in any outstanding balance. The “Missing third parties” screen lists them and allows them to be assigned.`
+        : `${sansTiers} ligne(s) de compte collectif ne portent aucun tiers : ` +
         "elles existent au grand livre mais dans aucun encours. L'écran « Tiers manquants » les liste et permet de les rattacher.",
     };
   }
   return {
     ecart,
     ok: false,
-    titre: `Écart de ${montant} FCFA`,
-    description:
-      "Aucune ligne collective sans tiers : l'écart vient donc des règles d'encours (écritures non validées, lettrage ou conditions de règlement).",
+    titre: langue === "en" ? `Difference of ${montant} FCFA` : `Écart de ${montant} FCFA`,
+    description: langue === "en"
+      ? "No collective-account lines lack a third party: the difference therefore comes from outstanding-balance rules (unvalidated entries, matching or payment terms)."
+      : "Aucune ligne collective sans tiers : l'écart vient donc des règles d'encours (écritures non validées, lettrage ou conditions de règlement).",
   };
 }

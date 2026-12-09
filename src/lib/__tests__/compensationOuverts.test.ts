@@ -1,3 +1,4 @@
+import { texteur } from "../i18n";
 /**
  * P133 — Un encours réglé ne vieillit plus.
  *
@@ -160,7 +161,9 @@ describe("P133 > la balance âgée passe par la compensation (garde de source)",
   const ledger = lire("src/lib/ledger.ts");
 
   it("l'écran dit que l'encours est net des règlements", () => {
-    expect(lire("src/pages/Financials.tsx")).toContain("Encours nets des règlements non lettrés (compensation FIFO par échéance)");
+    expect(lire("src/pages/Financials.tsx")).toContain('subtitle={tr("agee.sousTitre")}');
+    expect(texteur("fr")("agee.sousTitre")).toContain("Encours nets des règlements non lettrés (compensation FIFO par échéance)");
+    expect(texteur("en")("agee.sousTitre")).toContain("net of unmatched payments (FIFO offset by due date)");
   });
 
   it("les restes viennent de la fonction pure, pas d'une somme de lignes", () => {

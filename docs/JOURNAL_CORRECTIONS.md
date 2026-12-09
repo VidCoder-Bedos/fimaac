@@ -2278,7 +2278,7 @@
 | Point | Détail |
 |---|---|
 | Livré | 26 clés × 2 ; catégories, libellés et diagnostics OCR connus traduits au rendu ; temps relatif, mois et unité de taille adaptés ; identifiants, actions et valeurs préservés. |
-| Restes | Diagnostics et champs inconnus ou libres conservés ; les autres écrans restent à traduire. Plafond existant inchangé à 1 893. |
+| Restes | Diagnostics et champs inconnus ou libres conservés ; les autres écrans restent à traduire. Correction P211 : le thermomètre global incluait ce composant ; total après P209 1 848. |
 | Gardes | Deux mutants sur la suite complète : diagnostic non traduit **1 rouge**, nom accessible figé **2 rouges** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 118 tests** (200 fichiers), build 2 812,78 kB (gzip 799,80 kB). Voir `PROMPT_P209_VISIONNEUSE_BILINGUE.md`. |
 
@@ -2286,6 +2286,15 @@
 | Point | Détail |
 |---|---|
 | Livré | 12 nouvelles clés × 2, libellés partagés de la liasse, montants et tableaux accessibles localisés, contrôles connus traduits à l'affichage ; données et calculs inchangés. |
-| Restes | Diagnostics inconnus conservés ; la traduction anglaise est indicative. L'interface des états financiers et les autres écrans restent à traduire. Plafond existant inchangé : 1 893. |
+| Restes | Diagnostics inconnus conservés ; la traduction anglaise est indicative. L'interface des états financiers et les autres écrans restent à traduire. Correction P211 : le thermomètre global incluait ce composant ; total après P210 1 808. |
 | Gardes | Deux mutants sur 2 121 tests : contrôle non traduit **1 rouge**, nom de tableau figé **1 rouge** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 121 tests** (201 fichiers), build 2 815,08 kB (gzip 799,66 kB). Voir `PROMPT_P210_ETATS_IMPRIMES_BILINGUES.md`. |
+
+## P211 — Écran des états financiers bilingue
+| Point | Détail |
+|---|---|
+| Livré | Quatre onglets `Financials`, 61 clés × 2, libellés de liasse partagés, montants, six ratios et prérequis connus localisés ; calculs, codes, statuts, liens et actions inchangés. |
+| Restes | Les écrans Éditions et Conformité du même fichier et les autres pages restent à traduire. Comptes libres, erreurs des actions et prérequis inconnus restent inchangés. |
+| Mesure corrigée | P209/P210 incluaient bien les composants au thermomètre : total 1 848 puis 1 808, pas 1 893. Financials 206 → 131 ; plafond 1 893 → **1 733**. Voir `PROMPT_P211_ETATS_FINANCIERS_BILINGUES.md`. |
+| Gardes | Trois mutants sur 2 125 tests : étape de clôture figée **5 rouges**, ratio manquant **3**, nombre d'exercices omis **1** ; restaurés. |
+| Vérifications | `npm run verify` vert : **2 125 tests** (202 fichiers), build 2 821,77 kB (gzip 801,51 kB). |

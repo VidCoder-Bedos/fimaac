@@ -5,8 +5,8 @@ La visionneuse et la modale de pièces jointes suivent la langue du dossier :
 catégories connues, champs OCR et diagnostics connus traduits à l'affichage.
 Le temps relatif, le mois du formulaire et l'unité de taille suivent la langue.
 Les noms, valeurs, codes, dates, fichiers et liaisons ne sont pas modifiés.
-Le composant passe de 45 à 0 accents hors commentaires (il n'entre pas dans le
-plafond existant de 1 893, qui reste inchangé).
+Le composant passe de 45 à 0 accents hors commentaires. Correction P211 : il
+entre dans le thermomètre global, dont le total observé après P209 était 1 848.
 
 Les diagnostics, champs ou catégories inconnus sont conservés tels quels et
 peuvent rester en français ; aucun contenu libre n'est traduit. Les écrans de

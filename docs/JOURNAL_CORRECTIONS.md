@@ -2273,3 +2273,11 @@
 | Restes | Un libellé dynamique inconnu reste tel quel ; la version anglaise est indicative, sans validation réglementaire. Les autres écrans restent distincts. |
 | Gardes | Trois mutants (2 109 tests) : nom accessible figé **1 rouge**, avertissement recopié **2**, langue des lignes retirée **1** ; deux mutants moteurs (2 115 tests) : libellé de zone et détail de contrôle non traduits **1 chacun**. |
 | Vérifications | `npm run verify` vert : **2 115 tests** (199 fichiers), build 2 809,77 kB (gzip 798,45 kB) ; voir `PROMPT_P208_LIASSE_IMPRIMEE_BILINGUE.md`. |
+
+## P209 — Visionneuse et pièces jointes bilingues
+| Point | Détail |
+|---|---|
+| Livré | 26 clés × 2 ; catégories, libellés et diagnostics OCR connus traduits au rendu ; temps relatif, mois et unité de taille adaptés ; identifiants, actions et valeurs préservés. |
+| Restes | Diagnostics et champs inconnus ou libres conservés ; les autres écrans restent à traduire. Plafond existant inchangé à 1 893. |
+| Gardes | Deux mutants sur la suite complète : diagnostic non traduit **1 rouge**, nom accessible figé **2 rouges** ; restaurés. |
+| Vérifications | `npm run verify` vert : **2 118 tests** (200 fichiers), build 2 812,78 kB (gzip 799,80 kB). Voir `PROMPT_P209_VISIONNEUSE_BILINGUE.md`. |

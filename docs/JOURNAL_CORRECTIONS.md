@@ -2299,7 +2299,7 @@
 | Gardes | Trois mutants sur 2 125 tests : étape de clôture figée **5 rouges**, ratio manquant **3**, nombre d'exercices omis **1** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 125 tests** (202 fichiers), build 2 821,77 kB (gzip 801,51 kB). |
 
-## P212 — Aperçu, auxiliaire et échéancier bilingues
+## P212 — Aperçu, auxiliaire et échéancier bilingues (PR #228)
 | Point | Détail |
 |---|---|
 | Livré | Trois onglets des éditions, navigation, 37 clés × 2, montants et noms accessibles localisés ; codes, valeurs, dates, fonctions d'export et noms de fichiers inchangés. |

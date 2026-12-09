@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CATALOGUE, texteur, type Cle } from "../i18n";
+import { relativeTime } from "../format";
 
 const source = readFileSync(resolve(__dirname, "../../pages/Documents.tsx"), "utf8");
 const cles = Object.keys(CATALOGUE.fr).filter((cle) => cle.startsWith("documents.")) as Cle[];
@@ -31,6 +32,27 @@ describe("P206 > navigation et vides des documents", () => {
     expect(source).toContain('{ id: "invoice", cle: "documents.nature.invoice"');
     expect(source).toContain("setDocCategory(docId, cat)");
     expect(source).toContain('title={tr("documents.reclasser")}');
+  });
+
+  it("traduit les statuts et les diagnostics sans changer les codes", () => {
+    expect(texteur("en")("documents.statut.non_classe")).toBe("Unfiled");
+    expect(texteur("fr")("documents.statut.non_classe")).toBe("Non classé");
+    expect(texteur("en")("documents.ocr.faible", { nombre: 2 })).toContain("2 field(s)");
+    expect(source).toContain('d.docStatus === "non_classe"');
+    expect(source).toContain('setDocStatus(d.id, "archive")');
+  });
+
+  it("formate le temps relatif dans la langue demandée, français par défaut", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-01-10T12:00:00Z"));
+      const date = "2026-01-09T12:00:00Z";
+      expect(relativeTime(date)).toBe("hier");
+      expect(relativeTime(date, "en")).toBe("yesterday");
+      expect(relativeTime(null, "en")).toBe("—");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("passe la langue aux deux raisons et aux libellés de sélection", () => {

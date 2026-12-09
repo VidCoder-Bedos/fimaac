@@ -81,13 +81,13 @@ export function formatDateTime(iso: string | null | undefined): string {
   }).format(d);
 }
 
-export function relativeTime(iso: string | null | undefined): string {
+export function relativeTime(iso: string | null | undefined, langue: "fr" | "en" = "fr"): string {
   if (!iso) return "—";
   const d = new Date(iso).getTime();
   const now = Date.now();
   const diff = Math.round((d - now) / 1000);
   const abs = Math.abs(diff);
-  const rtf = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat(langue === "en" ? "en-GB" : "fr-FR", { numeric: "auto" });
   if (abs < 60) return rtf.format(Math.round(diff), "second");
   if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), "hour");

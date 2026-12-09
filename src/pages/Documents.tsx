@@ -43,12 +43,12 @@ const months = (langue: Langue) => Array.from({ length: 12 }, (_, i) => {
   const nom = new Intl.DateTimeFormat(langue === "en" ? "en-GB" : "fr-FR", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, i, 1)));
   return nom.charAt(0).toLocaleUpperCase(langue === "en" ? "en-GB" : "fr-FR") + nom.slice(1);
 });
-const STATUS_DOC: Record<DocStatus, { tone: BadgeTone; label: string }> = {
-  non_classe: { tone: "rose", label: "Non classé" },
-  a_traiter: { tone: "amber", label: "À traiter" },
-  traite: { tone: "sky", label: "Traité" },
-  comptabilise: { tone: "emerald", label: "Comptabilisé" },
-  archive: { tone: "slate", label: "Archivé" },
+const STATUS_DOC: Record<DocStatus, { tone: BadgeTone; cle: Cle }> = {
+  non_classe: { tone: "rose", cle: "documents.statut.non_classe" },
+  a_traiter: { tone: "amber", cle: "documents.statut.a_traiter" },
+  traite: { tone: "sky", cle: "documents.statut.traite" },
+  comptabilise: { tone: "emerald", cle: "documents.statut.comptabilise" },
+  archive: { tone: "slate", cle: "documents.statut.archive" },
 };
 /** Style d'un statut de lisibilité. */
 const READ_STYLE: Record<OcrFieldStatus, { tone: BadgeTone; label: string; icon: React.ReactNode }> = {
@@ -159,7 +159,7 @@ export default function Documents() {
   return (
     <Page>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-xl font-black tracking-tight text-slate-900">Documents — {company.tradeName || company.name}</h2><p className="text-sm text-slate-500">Classement par exercice › mois › catégorie — {docs.length} pièce(s), {nonClasse.length} à classer</p></div>
+        <div><h2 className="text-xl font-black tracking-tight text-slate-900">Documents — {company.tradeName || company.name}</h2><p className="text-sm text-slate-500">{tr("documents.resume", { total: docs.length, nonClasse: nonClasse.length })}</p></div>
         <Button onClick={() => setUploadOpen(true)}><UploadCloud size={15} /> {tr("documents.televerser")}</Button>
       </div>
       {/* Diagnostic de la dernière extraction */}
@@ -167,22 +167,22 @@ export default function Documents() {
         <div className={`mb-4 rounded-xl border p-4 ${ocrResult.readable ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/50"}`}>
           <div className="flex flex-wrap items-center gap-2">
             {ocrResult.readable
-              ? <><CheckCircle2 size={16} className="text-emerald-700" /><p className="text-sm font-semibold text-emerald-700">{ocrResult.docName} — {ocrResult.readCount} donnée(s) lue(s){ocrResult.uncertainCount > 0 ? ` · ${ocrResult.uncertainCount} à confirmer` : ""}</p></>
-              : <><AlertTriangle size={16} className="text-amber-700" /><p className="text-sm font-semibold text-amber-700">{ocrResult.docName} — aucune donnée lisible</p></>}
-            <button onClick={() => setOcrResult(null)} className="ml-auto text-xs text-slate-500 hover:text-slate-600">Masquer</button>
+              ? <><CheckCircle2 size={16} className="text-emerald-700" /><p className="text-sm font-semibold text-emerald-700">{ocrResult.docName} — {tr("documents.ocr.lues", { nombre: ocrResult.readCount })}{ocrResult.uncertainCount > 0 ? ` · ${tr("documents.ocr.aConfirmer", { nombre: ocrResult.uncertainCount })}` : ""}</p></>
+              : <><AlertTriangle size={16} className="text-amber-700" /><p className="text-sm font-semibold text-amber-700">{ocrResult.docName} — {tr("documents.ocr.aucune")}</p></>}
+            <button onClick={() => setOcrResult(null)} className="ml-auto text-xs text-slate-500 hover:text-slate-600">{tr("documents.ocr.masquer")}</button>
           </div>
           {!ocrResult.readable && (
             <p className="mt-1.5 text-xs text-amber-700">
-              Les zones non lisibles n'ont <b>pas été devinées</b>. Complétez les champs manuellement sur chaque pièce (bouton « Données »).
+              {tr("documents.ocr.nonDevine")}
             </p>
           )}
           {ocrResult.uncertainCount > 0 && (
             <p className="mt-1.5 text-xs text-amber-700">
-              {ocrResult.uncertainCount} champ(s) lu(s) par un motif faible : la valeur est proposée, <b>à confirmer</b> avant de comptabiliser.
+              {tr("documents.ocr.faible", { nombre: ocrResult.uncertainCount })}
             </p>
           )}
           {ocrResult.readCount > 0 && ocrResult.unreadableCount > 0 && (
-            <p className="mt-1.5 text-xs text-amber-700">{ocrResult.unreadableCount} champ(s) restent à compléter manuellement.</p>
+            <p className="mt-1.5 text-xs text-amber-700">{tr("documents.ocr.completer", { nombre: ocrResult.unreadableCount })}</p>
           )}
           {ocrResult.warnings.map((w, i) => (
             <p key={i} className="mt-1 text-[11px] text-slate-500">· {w}</p>
@@ -192,7 +192,7 @@ export default function Documents() {
       {/* Breadcrumb + stats */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1 text-sm">{crumb.map((c, i) => (<span key={i} className="flex items-center gap-1">{i > 0 && <ChevronRight size={13} className="text-slate-500" />}<button onClick={c.onClick} className={i === crumb.length - 1 ? "font-bold text-slate-800" : "text-slate-500 hover:text-indigo-600"}>{c.label}</button></span>))}</div>
-        <div className="flex gap-2 text-xs"><Badge tone="indigo">{docs.length} pièces</Badge><Badge tone={nonClasse.length ? "rose" : "emerald"}>{nonClasse.length} à classer</Badge><Badge tone="sky">{tauxTraite}% traité</Badge></div>
+        <div className="flex gap-2 text-xs"><Badge tone="indigo">{tr("documents.stat.pieces", { nombre: docs.length })}</Badge><Badge tone={nonClasse.length ? "rose" : "emerald"}>{tr("documents.stat.aClasser", { nombre: nonClasse.length })}</Badge><Badge tone="sky">{tr("documents.stat.traite", { nombre: tauxTraite })}</Badge></div>
       </div>
       {projet && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/60 px-4 py-3">
@@ -271,8 +271,8 @@ export default function Documents() {
               return (
               <Card key={d.id} hover className="p-4">
                 <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-lg">{d.folder ? folderIcon(d.folder) : "📄"}</div><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{d.name}</p><p className="text-xs text-slate-500">{relativeTime(d.uploadedAt)} · {d.uploadSource === "client" ? "Client" : "Cabinet"}</p></div></div>
-                  <Badge tone={STATUS_DOC[d.docStatus ?? "non_classe"].tone}>{STATUS_DOC[d.docStatus ?? "non_classe"].label}</Badge>
+                  <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-lg">{d.folder ? folderIcon(d.folder) : "📄"}</div><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{d.name}</p><p className="text-xs text-slate-500">{relativeTime(d.uploadedAt, langue)} · {d.uploadSource === "client" ? "Client" : tr("documents.source.cabinet")}</p></div></div>
+                  <Badge tone={STATUS_DOC[d.docStatus ?? "non_classe"].tone}>{tr(STATUS_DOC[d.docStatus ?? "non_classe"].cle)}</Badge>
                 </div>
                 {d.exercise && <p className="mt-2 text-xs text-slate-500">{d.exercise} · {d.month ? MONTHS[d.month - 1] : "—"} · {folderLabel(d.folder, langue)}</p>}
                 {/* Données extraites — lisibilité explicite */}
@@ -308,17 +308,17 @@ export default function Documents() {
                   </div>
                 )}
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <Button size="sm" variant="outline" onClick={() => setViewerDoc(d)}><Eye size={13} /> Voir</Button>
-                  {!ex && <Button size="sm" onClick={() => doExtract(d)}><Wand2 size={13} /> Lire</Button>}
-                  {ex && <Button size="sm" onClick={() => setEditDoc(d)}><Pencil size={13} /> Données</Button>}
-                  {d.docStatus === "non_classe" && <Button size="sm" variant="outline" onClick={() => setReclassify(d.id)}><RefreshCw size={13} /> Classer</Button>}
+                  <Button size="sm" variant="outline" onClick={() => setViewerDoc(d)}><Eye size={13} /> {tr("documents.action.voir")}</Button>
+                  {!ex && <Button size="sm" onClick={() => doExtract(d)}><Wand2 size={13} /> {tr("documents.action.lire")}</Button>}
+                  {ex && <Button size="sm" onClick={() => setEditDoc(d)}><Pencil size={13} /> {tr("documents.action.donnees")}</Button>}
+                  {d.docStatus === "non_classe" && <Button size="sm" variant="outline" onClick={() => setReclassify(d.id)}><RefreshCw size={13} /> {tr("documents.action.classer")}</Button>}
                   {/* P29 — fermer une pièce : jusqu'ici rien ne permettait de la sortir de la liste des travaux. */}
                   {d.docStatus !== "archive" && d.docStatus !== "non_classe" && (
-                    <Button size="sm" variant="outline" onClick={() => { setDocStatus(d.id, "archive"); toast("Pièce archivée.", "Elle sort des travaux en cours ; son historique reste consultable.", "success"); }}>
-                      <Archive size={13} /> Archiver
+                    <Button size="sm" variant="outline" onClick={() => { setDocStatus(d.id, "archive"); toast(tr("documents.toast.archive"), tr("documents.toast.archiveDetail"), "success"); }}>
+                      <Archive size={13} /> {tr("documents.action.archiver")}
                     </Button>
                   )}
-                  {d.extraction && d.docStatus !== "comptabilise" && d.folder === "achat" && <Button size="sm" variant="outline" onClick={() => { const e = postFromDocument(d.id, companyId!); if (e) toast("Écriture générée et liée."); }}><CheckCircle2 size={13} /> Comptabiliser</Button>}
+                  {d.extraction && d.docStatus !== "comptabilise" && d.folder === "achat" && <Button size="sm" variant="outline" onClick={() => { const e = postFromDocument(d.id, companyId!); if (e) toast(tr("documents.toast.ecriture")); }}><CheckCircle2 size={13} /> {tr("documents.action.comptabiliser")}</Button>}
                 </div>
               </Card>
             ); })}</div>

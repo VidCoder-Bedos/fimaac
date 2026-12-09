@@ -125,7 +125,7 @@ export default function Documents() {
       message: projet.corps,
     });
     setDemande(false);
-    toast(`Demande envoyée — ${projet.nombre} pièce(s) à compléter.`, "Elle apparaît dans Demandes › Demandes documentaires, statut « envoyée ».", "success");
+    toast(tr("documents.demande.envoyee", { nombre: projet.nombre }), tr("documents.demande.envoyeeDetail"), "success");
   };
   const toggle = (k: string) => setExpanded((p) => ({ ...p, [k]: !p[k] }));
   const monthsFor = (ex: string) => [...new Set(docs.filter((d) => d.exercise === ex && d.month != null).map((d) => d.month!))].sort((a, b) => a - b);
@@ -198,10 +198,10 @@ export default function Documents() {
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/60 px-4 py-3">
           <AlertOctagon size={16} className="shrink-0 text-rose-700" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-rose-800">Pièces incomplètes dans cette vue</p>
-            <p className="text-xs text-rose-700">{resumeManques(incompletes)} — la comptabilisation attend ces valeurs.</p>
+            <p className="text-sm font-semibold text-rose-800">{tr("documents.demande.incompletes")}</p>
+            <p className="text-xs text-rose-700">{tr("documents.demande.attend", { resume: resumeManques(incompletes, langue) ?? "" })}</p>
           </div>
-          <Button size="sm" variant="outline" onClick={() => setDemande(true)}>Demander les compléments</Button>
+          <Button size="sm" variant="outline" onClick={() => setDemande(true)}>{tr("documents.demande.titre")}</Button>
         </div>
       )}
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
@@ -326,24 +326,25 @@ export default function Documents() {
         </div>
       </div>
       {/* P109 — la demande est montrée avant de partir : objet, période, échéance, corps. */}
-      <Modal open={demande} onClose={() => setDemande(false)} title="Demander les compléments">
+      <Modal open={demande} onClose={() => setDemande(false)} title={tr("documents.demande.titre")}>
         {projet && (
           <div className="space-y-3">
             <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Une demande sera créée dans <b>Demandes › Demandes documentaires</b> (statut « envoyée ») et l&apos;audit la tracera. Aucune valeur n&apos;est inventée : le message ne cite que ce qui manque.
+              {tr("documents.demande.notice")}
             </p>
-            <Field label="Objet"><Input aria-label="Objet de la demande" value={projet.objet} readOnly /></Field>
+            {langue === "en" && <p className="text-xs text-amber-800">{tr("documents.demande.langue")}</p>}
+            <Field label={tr("documents.demande.objet")}><Input aria-label={tr("documents.demande.objetAria")} value={projet.objet} readOnly /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Période"><Input aria-label="Période de la demande" value={projet.periode} readOnly /></Field>
-              <Field label="Échéance"><Input aria-label="Échéance de la demande" value={projet.echeance} readOnly /></Field>
+              <Field label={tr("documents.demande.periode")}><Input aria-label={tr("documents.demande.periodeAria")} value={projet.periode} readOnly /></Field>
+              <Field label={tr("documents.demande.echeance")}><Input aria-label={tr("documents.demande.echeanceAria")} value={projet.echeance} readOnly /></Field>
             </div>
             <div>
-              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Message</p>
+              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">{tr("documents.demande.message")}</p>
               <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-xl border border-slate-100 bg-slate-50 p-3 text-[11px] text-slate-700">{projet.corps}</pre>
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setDemande(false)}>Annuler</Button>
-              <Button onClick={demanderComplements}>Envoyer la demande</Button>
+              <Button variant="outline" onClick={() => setDemande(false)}>{tr("documents.annuler")}</Button>
+              <Button onClick={demanderComplements}>{tr("documents.demande.envoyer")}</Button>
             </div>
           </div>
         )}

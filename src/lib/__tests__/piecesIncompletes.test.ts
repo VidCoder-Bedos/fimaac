@@ -60,6 +60,9 @@ describe("P109 > quelles pièces se demandent", () => {
   it("le résumé compte par famille de manque", () => {
     const deux = [INCOMPLETE_MONTANT, piece("FF-002.csv", { numero: champ("read", 90) }, { id: "d" })];
     expect(resumeManques(piecesIncompletes(deux))).toBe("2 pièce(s) — le montant × 2, la date × 2");
+    expect(resumeManques(piecesIncompletes(deux), "en")).toBe("2 document(s) — the amount × 2, the date × 2");
+    expect(resumeManques(piecesIncompletes(deux), "de" as never)).toBe(resumeManques(piecesIncompletes(deux)));
+    expect(resumeManques([], "en")).toBeNull();
     expect(resumeManques([])).toBeNull();
   });
 });
@@ -121,7 +124,10 @@ describe("P109 > la démonstration et l'écran", () => {
     expect(src).toContain("piecesIncompletes(filtered)");
     expect(src).toContain("projetDeDemande(incompletes)");
     expect(src).toContain("{projet && (");
-    expect(src).toContain("Demander les compléments");
+    expect(src).toContain('tr("documents.demande.titre")');
+    expect(src).toContain("resumeManques(incompletes, langue)");
+    expect(src).toContain('langue === "en" && <p className="text-xs text-amber-800">{tr("documents.demande.langue")}');
+    expect(src).toContain("projetDeDemande(incompletes)");
     // La confirmation montre l'objet et le corps avant l'envoi.
     expect(src).toContain("value={projet.objet} readOnly");
     expect(src).toContain("{projet.corps}");

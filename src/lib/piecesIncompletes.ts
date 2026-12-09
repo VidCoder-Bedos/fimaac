@@ -13,6 +13,7 @@
  */
 import { bilanConfiance } from "./confiancePiece";
 import type { DocumentItem } from "./types";
+import type { Langue } from "./i18n";
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
@@ -55,12 +56,13 @@ export function piecesIncompletes(documents: readonly DocumentItem[]): PieceInco
 }
 
 /** « 3 pièces — le montant × 2, la date × 1 » : le résumé d'un coup d'œil. */
-export function resumeManques(pieces: readonly PieceIncomplete[]): string | null {
+export function resumeManques(pieces: readonly PieceIncomplete[], langue: Langue = "fr"): string | null {
   if (pieces.length === 0) return null;
   const parFamille = new Map<string, number>();
   for (const p of pieces) for (const m of p.manque) parFamille.set(m, (parFamille.get(m) || 0) + 1);
-  const detail = [...parFamille.entries()].map(([m, n]) => `${m} × ${n}`).join(", ");
-  return `${pieces.length} pièce(s) — ${detail}`;
+  const nomsEn: Record<string, string> = { "le montant": "the amount", "la date": "the date" };
+  const detail = [...parFamille.entries()].map(([m, n]) => `${langue === "en" ? nomsEn[m] ?? m : m} × ${n}`).join(", ");
+  return langue === "en" ? `${pieces.length} document(s) — ${detail}` : `${pieces.length} pièce(s) — ${detail}`;
 }
 
 /** Date ISO à `jours` jours, sans dépendre de l'heure locale du poste. */

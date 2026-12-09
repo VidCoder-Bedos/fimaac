@@ -2235,7 +2235,7 @@
 | Vérifications | `tsc --noEmit` 0 · `vitest` **2068/2068** (193 fichiers) · `npm run verify` vert · build 12,83 s / 2 753,14 kB (gzip 780,96) · `audit:dead` **1053 / 907 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | 26 fichiers d'écran (plafond 2 265) : `Accounting` 443, `Liasse` 375, `Tax` 349, `Financials` 206, `Documents` 119 · formats de date et de montant monolingues · fr/en seulement. |
 
-## P205 — Les composants partagés parlent la langue du dossier (PR à venir)
+## P205 — Les composants partagés parlent la langue du dossier (PR #220)
 | Point | Détail |
 |---|---|
 | Symptôme | Huit composants traversent **tous** les écrans — en-tête triable, graphiques, coquille, panneau d'erreur, stockage, amorçage, consultation de compte : **48** accents hors commentaires, plus des phrases **sans accent** que le thermomètre ne voyait pas (« Tout marquer lu », « TOTAUX », « Jnl »). |

@@ -2282,7 +2282,7 @@
 | Gardes | Deux mutants sur la suite complète : diagnostic non traduit **1 rouge**, nom accessible figé **2 rouges** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 118 tests** (200 fichiers), build 2 812,78 kB (gzip 799,80 kB). Voir `PROMPT_P209_VISIONNEUSE_BILINGUE.md`. |
 
-## P210 — Impression bilingue des états financiers
+## P210 — Impression bilingue des états financiers (PR #226)
 | Point | Détail |
 |---|---|
 | Livré | 12 nouvelles clés × 2, libellés partagés de la liasse, montants et tableaux accessibles localisés, contrôles connus traduits à l'affichage ; données et calculs inchangés. |

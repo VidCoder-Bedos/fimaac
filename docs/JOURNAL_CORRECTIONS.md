@@ -2308,7 +2308,7 @@
 | Gardes | Deux mutants sur 2 127 tests : nom accessible figé **5 rouges**, retard non traduit **2 rouges**, restaurés. |
 | Vérifications | `npm run verify` vert : **2 127 tests** (203 fichiers), build 2 824,98 kB (gzip 802,14 kB). Voir `PROMPT_P212_EDITIONS_BILINGUES.md`. |
 
-## P213 — Balance âgée bilingue
+## P213 — Balance âgée bilingue (PR #229)
 | Point | Détail |
 |---|---|
 | Livré | 12 clés × 2, tranches, verdicts et motifs connus localisés ; calculs, seuils, données et export CSV inchangés, français par défaut. |

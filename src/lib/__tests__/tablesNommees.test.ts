@@ -16,6 +16,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { texteur, type Cle } from "../i18n";
 // @ts-expect-error — script Node en .mjs, sans typage : il est partagé avec la ligne de commande.
 import { analyserTables } from "../../../scripts/audit-tables.mjs";
 
@@ -73,15 +74,17 @@ describe("P148 — les tableaux de l'application", () => {
   it("les noms de la liasse disent ce que la feuille contient", () => {
     const lire = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
     const liasse = lire("src/components/LiassePrint.tsx");
-    for (const nom of [
-      "Bilan — actif",
-      "Bilan — passif",
-      "Compte de résultat",
-      "Tableau des flux de trésorerie (TAFIRE)",
-      "Notes annexes — valeurs N, N-1 et variation",
-      "Contrôles de cohérence de la liasse",
-    ]) {
-      expect(liasse, nom).toContain(`aria-label="${nom}"`);
+    for (const [cle, nom] of [
+      ["liassePrint.actif", "Bilan — actif"],
+      ["liassePrint.passif", "Bilan — passif"],
+      ["liassePrint.compteResultat", "Compte de résultat"],
+      ["liassePrint.tafire", "Tableau des flux de trésorerie (TAFIRE)"],
+      ["liassePrint.annexesAria", "Notes annexes — valeurs N, N-1 et variation"],
+      ["liassePrint.controlesAria", "Contrôles de cohérence de la liasse"],
+    ] as [Cle, string][]) {
+      expect(liasse, nom).toContain(`aria-label={tr("${cle}")}`);
+      expect(texteur("fr")(cle)).toBe(nom);
+      expect(texteur("en")(cle)).not.toBe(nom);
     }
     const ecran = lire("src/pages/Liasse.tsx");
     expect(ecran).toContain('aria-label="Notes annexes calculées depuis la balance"');

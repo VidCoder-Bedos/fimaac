@@ -15,13 +15,13 @@ interface Props {
   checks?: { ok: boolean; label: string }[];
 }
 
-export function PrintLine({ label, value, bold }: { label: string; value: number; bold?: boolean }) {
+export function PrintLine({ label, value, bold, langue = "fr" }: { label: string; value: number; bold?: boolean; langue?: "fr" | "en" }) {
   if (!value && !bold) return null;
   return (
     <tr className={bold ? "font-bold" : undefined}>
       <td className="border-b border-slate-200 py-1 pr-3">{label}</td>
       <td className="border-b border-slate-200 py-1 text-right tabular-nums">
-        {value < 0 ? `(${fcfa(Math.abs(value))})` : fcfa(value)}
+        {value < 0 ? `(${fcfa(Math.abs(value), langue)})` : fcfa(value, langue)}
       </td>
     </tr>
   );

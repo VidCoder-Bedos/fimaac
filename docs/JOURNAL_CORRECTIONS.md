@@ -2290,7 +2290,7 @@
 | Gardes | Deux mutants sur 2 121 tests : contrôle non traduit **1 rouge**, nom de tableau figé **1 rouge** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 121 tests** (201 fichiers), build 2 815,08 kB (gzip 799,66 kB). Voir `PROMPT_P210_ETATS_IMPRIMES_BILINGUES.md`. |
 
-## P211 — Écran des états financiers bilingue
+## P211 — Écran des états financiers bilingue (PR #227)
 | Point | Détail |
 |---|---|
 | Livré | Quatre onglets `Financials`, 61 clés × 2, libellés de liasse partagés, montants, six ratios et prérequis connus localisés ; calculs, codes, statuts, liens et actions inchangés. |

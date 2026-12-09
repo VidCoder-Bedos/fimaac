@@ -11,8 +11,11 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, Download, HardDrive, Info, ShieldAlert, X } from "lucide-react";
 import { storageSnapshot, exportDB, useDB } from "../lib/store";
 import { backupFileName, humanBytes, storageMessage } from "../lib/storage";
+import { langueDuDossier, texteur } from "../lib/i18n";
 
 export default function StorageNotice() {
+  const langue = langueDuDossier();
+  const tr = texteur(langue);
   const [dismissed, setDismissed] = useState(false);
   const db = useDB();
 
@@ -61,7 +64,7 @@ export default function StorageNotice() {
       </span>
       <span className="min-w-0 flex-1 basis-64 leading-snug opacity-90">{message.detail}</span>
 
-      <span className="flex items-center gap-1.5 tabular-nums opacity-90" title="Occupation du stockage du navigateur">
+      <span className="flex items-center gap-1.5 tabular-nums opacity-90" title={tr("commun.stockage.occupation")}>
         <HardDrive size={13} />
         <span className="relative inline-block h-1.5 w-20 overflow-hidden rounded-full bg-black/10">
           <span className={`absolute inset-y-0 left-0 ${barTone}`} style={{ width: `${Math.min(100, usage.percent)}%` }} />
@@ -73,17 +76,17 @@ export default function StorageNotice() {
         onClick={download}
         className="flex items-center gap-1.5 rounded-lg border border-current/20 bg-white/70 px-2.5 py-1 font-semibold hover:bg-white"
       >
-        <Download size={13} /> Exporter la sauvegarde
+        <Download size={13} /> {tr("commun.stockage.exporter")}
       </button>
 
       {lastPersistedAt && !persistError && usage.level === "ok" && (
         <span className="hidden opacity-60 sm:inline">
-          sauvegardé à {new Date(lastPersistedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+          {tr("commun.stockage.sauvegardeA", { heure: new Date(lastPersistedAt).toLocaleTimeString(langue === "en" ? "en-GB" : "fr-FR", { hour: "2-digit", minute: "2-digit" }) })}
         </span>
       )}
 
       {closable && (
-        <button onClick={() => setDismissed(true)} className="rounded p-1 opacity-60 hover:opacity-100" aria-label="Masquer le bandeau">
+        <button onClick={() => setDismissed(true)} className="rounded p-1 opacity-60 hover:opacity-100" aria-label={tr("commun.stockage.masquer")}>
           <X size={14} />
         </button>
       )}

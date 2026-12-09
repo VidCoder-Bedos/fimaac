@@ -8,6 +8,7 @@ import {
   Globe2, Database, FileBarChart, FileInput, FileSpreadsheet, CalendarClock, Coins, Megaphone, HardDrive,
 } from "lucide-react";
 import GlobalSearch from "./GlobalSearch";
+import { langueDuDossier, texteur } from "../lib/i18n";
 import StorageNotice from "./StorageNotice";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { companiesForUser } from "../lib/scope";
@@ -137,6 +138,7 @@ function Brand({ subtitle, dark, logoUrl }: { subtitle: string; dark?: boolean; 
 }
 
 function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string; toolbar?: React.ReactNode }) {
+  const tr = texteur(langueDuDossier());
   const { user } = useAuth();
   const db = useDB();
   const navigate = useNavigate();
@@ -180,17 +182,17 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
               <motion.div initial={{ opacity: 0, y: 8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
                 className="absolute right-0 z-20 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                 <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                  <p className="text-sm font-bold text-slate-900">Notifications</p>
-                  {unread > 0 && <button onClick={() => org && markAllNotificationsRead(org.id)} className="text-xs font-semibold text-indigo-600">Tout marquer lu</button>}
+                  <p className="text-sm font-bold text-slate-900">{tr("commun.notifications")}</p>
+                  {unread > 0 && <button onClick={() => org && markAllNotificationsRead(org.id)} className="text-xs font-semibold text-indigo-600">{tr("commun.notification.toutLu")}</button>}
                 </div>
                 <div className="max-h-80 overflow-y-auto">
-                  {myNotifs.length === 0 && <p className="px-4 py-8 text-center text-sm text-slate-500">Aucune notification</p>}
+                  {myNotifs.length === 0 && <p className="px-4 py-8 text-center text-sm text-slate-500">{tr("commun.aucuneNotification")}</p>}
                   {myNotifs.slice(0, 8).map((n) => (
                     <button
                       key={n.id}
                       onClick={() => { if (!n.read) markNotificationRead(n.id); }}
                       className={cn("flex w-full gap-3 border-b border-slate-50 px-4 py-3 text-left transition hover:bg-slate-50", !n.read && "bg-indigo-50/40")}
-                      aria-label={n.read ? n.title : `${n.title} — non lue, cliquer pour marquer comme lue`}
+                      aria-label={n.read ? n.title : tr("commun.notification.nonLue", { titre: n.title })}
                     >
                       <span className={cn("mt-0.5 h-2 w-2 shrink-0 rounded-full", n.type === "danger" ? "bg-rose-500" : n.type === "warning" ? "bg-amber-600" : n.type === "success" ? "bg-emerald-600" : "bg-sky-600")} />
                       <div className="min-w-0">
@@ -253,6 +255,7 @@ function TopBar({ onMenu, title, toolbar }: { onMenu: () => void; title: string;
 }
 
 function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: NavSection[] | NavItem[]; sectioned: boolean; subtitle: string; title: string; toolbar?: React.ReactNode; logoUrl?: string }) {
+  const tr = texteur(langueDuDossier());
   // P194 — la langue vient du dossier : la navigation se dit dans la langue choisie.
   const langue = useDB().preferences.langue;
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -275,7 +278,7 @@ function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: Nav
         <div className="relative z-10"><Brand subtitle={subtitle} logoUrl={logoUrl} /></div>
         <Sidebar nav={nav} sectioned={sectioned} langue={langue} />
         <div className="relative z-10 border-t border-slate-100 p-3">
-          <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-700"><AlertTriangle size={13} /> Données de démonstration — non réglementaires</div>
+          <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-700"><AlertTriangle size={13} /> {tr("commun.demo")}</div>
         </div>
       </aside>
 

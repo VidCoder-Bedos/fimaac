@@ -2234,3 +2234,15 @@
 | Gardes | titre remis en dur → **1 rouge** · « Petits cabinets » recopié en anglais → **1 rouge** · découpage figé du titre → **1 rouge** · phrase ajoutée ailleurs (plafond) → **1 rouge** · restauré → 12/12. La garde de parité a été **renforcée** : un second filtre nomme les mots français sans accent (`petits`, `utilisateurs`, `jours`, `choisir`…). |
 | Vérifications | `tsc --noEmit` 0 · `vitest` **2068/2068** (193 fichiers) · `npm run verify` vert · build 12,83 s / 2 753,14 kB (gzip 780,96) · `audit:dead` **1053 / 907 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
 | Reste | 26 fichiers d'écran (plafond 2 265) : `Accounting` 443, `Liasse` 375, `Tax` 349, `Financials` 206, `Documents` 119 · formats de date et de montant monolingues · fr/en seulement. |
+
+## P205 — Les composants partagés parlent la langue du dossier (PR à venir)
+| Point | Détail |
+|---|---|
+| Symptôme | Huit composants traversent **tous** les écrans — en-tête triable, graphiques, coquille, panneau d'erreur, stockage, amorçage, consultation de compte : **48** accents hors commentaires, plus des phrases **sans accent** que le thermomètre ne voyait pas (« Tout marquer lu », « TOTAUX », « Jnl »). |
+| Décision | **Un composant partagé ne choisit pas sa langue : il la lit au rendu.** |
+| Livré | **46** clés `commun.*` × 2 langues · `SortableTh` (trois infobulles), `charts` (deux vides), `AppLayout` (démo, notifications, « Tout marquer lu »), `ErrorBoundary` (classe : `langueDuDossier()` au rendu, sans hook), `StorageNotice` (bannière + heure `fr-FR`/`en-GB`), `OnboardingCard`, `AccountInquiry` (titre, badges, en-têtes, totaux, aide et **en-tête CSV**) · `communBilingue.test.ts` (12 tests) · plafond **2 265 → 2 217**. |
+| Ce qui reste en dur | le `×` d'un compteur de notifications (nommé dans le test) · `storageMessage()` et les étapes de `onboarding.ts` : des bibliothèques, lot suivant. |
+| Gardes | texte remis en dur → **1 rouge** · « Aucune donnée » remis en dur → **3 rouges** · heure figée en `fr-FR` → **1 rouge** · anglais recopié du français → **1 rouge** · restauré → 12/12. Gardes nouvelles : les `aria-label` sont des clés, le panneau d'erreur lit la langue au rendu. |
+| Vérifications | `tsc --noEmit` 0 · `vitest` **2080/2080** (194 fichiers) · `npm run verify` vert · build 13,09 s / 2 757,97 kB (gzip 782,11) · `audit:dead` **1053 / 907 / 107 / 0 / 0** · `audit:aria` **0** · `audit:tables` **0** · `audit:trace` **113 / 108 / 5**. |
+| Reste | 26 fichiers d'écran (plafond 2 217) : `Accounting` 443, `Liasse` 375, `Tax` 349, `Financials` 206, `Documents` 119 · bibliothèques de vides (188 accents) · formats de date et de montant monolingues · fr/en seulement. |
+

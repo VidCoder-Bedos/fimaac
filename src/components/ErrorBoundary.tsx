@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { langueDuDossier, texteur } from "../lib/i18n";
 
 interface Props {
   children: ReactNode;
@@ -42,6 +43,14 @@ export class ErrorBoundary extends Component<Props, State> {
     window.location.reload();
   };
 
+  /**
+   * P205 — un panneau d'erreur se lit dans la langue du dossier.
+   *
+   * Classe oblige, pas de hook : la langue est lue au rendu, par la même
+   * fonction que partout ailleurs (`langueDuDossier`, branchée par `store`).
+   */
+  private tr = texteur(langueDuDossier());
+
   render() {
     if (!this.state.error) return this.props.children;
     return (
@@ -50,10 +59,10 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-700">
             <AlertTriangle size={24} />
           </div>
-          <h1 className="text-lg font-black text-slate-900">Une erreur est survenue</h1>
+          <h1 className="text-lg font-black text-slate-900">{this.tr("commun.erreur.titre")}</h1>
           <p className="mt-2 text-sm text-slate-500">
-            {this.props.label ? `Périmètre : ${this.props.label}. ` : ""}
-            L'affichage n'a pas pu être complété. Vos données n'ont pas été modifiées.
+            {this.props.label ? `${this.tr("commun.erreur.perimetre", { nom: this.props.label })} ` : ""}
+            {this.tr("commun.erreur.detail")}
           </p>
           <pre className="mt-4 max-h-32 overflow-auto rounded-xl bg-slate-900 p-3 text-left font-mono text-[11px] text-slate-500">
             {this.state.error.message || String(this.state.error)}
@@ -63,17 +72,17 @@ export class ErrorBoundary extends Component<Props, State> {
               onClick={this.reset}
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
             >
-              <RotateCcw size={15} /> Réessayer
+              <RotateCcw size={15} /> {this.tr("commun.erreur.reessayer")}
             </button>
             <button
               onClick={this.resetData}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              Réinitialiser les données de démonstration
+              {this.tr("commun.erreur.reinitialiser")}
             </button>
           </div>
           <p className="mt-4 text-[11px] text-slate-500">
-            Si le problème persiste après réinitialisation, signaler l'erreur avec le message ci-dessus.
+            {this.tr("commun.erreur.persiste")}
           </p>
         </div>
       </div>

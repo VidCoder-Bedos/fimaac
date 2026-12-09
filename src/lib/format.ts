@@ -12,9 +12,9 @@ export function uid(): string {
 }
 
 /** Format an integer FCFA amount: 1250000 -> "1 250 000 FCFA" */
-export function fcfa(amount: number): string {
+export function fcfa(amount: number, langue: "fr" | "en" = "fr"): string {
   const n = Math.round(amount || 0);
-  const grouped = new Intl.NumberFormat("fr-FR", {
+  const grouped = new Intl.NumberFormat(langue === "en" ? "en-GB" : "fr-FR", {
     maximumFractionDigits: 0,
   }).format(Math.abs(n));
   // Remplace l'espace fin insécable (U+202F / U+00A0) par un espace standard plus large

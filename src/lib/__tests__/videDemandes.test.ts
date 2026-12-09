@@ -101,7 +101,7 @@ describe("P116 > l'écran passe par ces fonctions (garde de source)", () => {
   const source = lire("src/pages/Requests.tsx");
 
   it("les quatre onglets demandent leur raison", () => {
-    for (const o of ONGLETS) expect(source).toContain(`raisonVideDemandes("${o}")`);
+    for (const o of ONGLETS) expect(source).toContain(`raisonVideDemandes("${o}", langue)`);
   });
 
   it("les vides sont pilotés par la raison, pas par un titre fixe", () => {
@@ -121,8 +121,21 @@ describe("P116 > l'écran passe par ces fonctions (garde de source)", () => {
   });
 
   it("l'écran sans dossier passe par raisonSansDossier", () => {
-    expect(source).toContain("const sans = raisonSansDossier();");
+    expect(source).toContain("const sans = raisonSansDossier(langue);");
     expect(source).toContain("title={sans.titre}");
     expect(source).not.toContain('title="Sélectionnez une entreprise"');
+  });
+});
+
+
+describe("P207 > les vides des demandes suivent la langue", () => {
+  it("traduit chaque onglet sans changer les possibilités de geste", () => {
+    expect(raisonVideDemandes("docs", "en").geste).toBe("Request a document");
+    expect(raisonVideDemandes("templates", "en").geste).toBe("Create a template");
+    expect(raisonVideDemandes("tax", "en").geste).toBe("Request a payment");
+    expect(raisonVideDemandes("client", "en").geste).toBeNull();
+    expect(raisonVideDemandes("client", "en").description).toContain("client portal");
+    expect(raisonSansDossier("en").titre).toBe("No company selected");
+    for (const onglet of ONGLETS) expect(raisonVideDemandes(onglet, "de" as never)).toEqual(raisonVideDemandes(onglet));
   });
 });

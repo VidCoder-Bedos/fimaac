@@ -11,6 +11,7 @@
  */
 import { TEMPLATE_BY_ID, TEMPLATE_CATEGORIES } from "./entryTemplates";
 import type { EntryTemplate } from "./types";
+import type { Langue } from "./i18n";
 
 /** Le vocabulaire du filtre : une valeur hors de ces dix catégories ne filtre pas. */
 const CATEGORIES_CONNUES = new Set(TEMPLATE_CATEGORIES.map((c) => c.id));
@@ -58,11 +59,12 @@ interface RaisonVide {
 export function raisonListeVide(
   catalogue: readonly EntryTemplate[],
   filtre: FiltreBibliotheque,
+  langue: Langue = "fr",
 ): RaisonVide | null {
   if (catalogue.length === 0) {
     return {
-      titre: "Tous les modèles sont activés",
-      description: "Retrouvez-les dans l'onglet « Mes modèles ».",
+      titre: langue === "en" ? "All templates are active" : "Tous les modèles sont activés",
+      description: langue === "en" ? "Find them in the “My templates” tab." : "Retrouvez-les dans l'onglet « Mes modèles ».",
       reinitialiser: false,
     };
   }
@@ -72,23 +74,23 @@ export function raisonListeVide(
   const recherche = filtre.recherche.trim().length > 0;
   if (!categorie && !recherche) return null;
   const total = catalogue.length;
-  const reste = `${total} modèle(s) restent disponibles dans les autres catégories.`;
+  const reste = langue === "en" ? `${total} template(s) remain available in other categories.` : `${total} modèle(s) restent disponibles dans les autres catégories.`;
   if (categorie && recherche) {
     return {
-      titre: "Aucun modèle ne correspond à ces deux filtres",
-      description: `La recherche « ${filtre.recherche.trim()} » ne donne rien dans cette catégorie. ${reste}`,
+      titre: langue === "en" ? "No template matches both filters" : "Aucun modèle ne correspond à ces deux filtres",
+      description: langue === "en" ? `The search “${filtre.recherche.trim()}” has no results in this category. ${reste}` : `La recherche « ${filtre.recherche.trim()} » ne donne rien dans cette catégorie. ${reste}`,
       reinitialiser: true,
     };
   }
   if (categorie) {
     return {
-      titre: "Aucun modèle disponible dans cette catégorie",
-      description: `Tous les modèles de cette catégorie sont déjà activés. ${reste}`,
+      titre: langue === "en" ? "No template available in this category" : "Aucun modèle disponible dans cette catégorie",
+      description: langue === "en" ? `All templates in this category are already active. ${reste}` : `Tous les modèles de cette catégorie sont déjà activés. ${reste}`,
       reinitialiser: true,
     };
   }
   return {
-    titre: `Aucun modèle ne contient « ${filtre.recherche.trim()} »`,
+    titre: langue === "en" ? `No template contains “${filtre.recherche.trim()}”` : `Aucun modèle ne contient « ${filtre.recherche.trim()} »`,
     description: reste,
     reinitialiser: true,
   };

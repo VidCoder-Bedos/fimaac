@@ -137,8 +137,20 @@ describe("P105 > l'écran suit son adresse et applique son filtre", () => {
   });
 
   it("l'écran vide passe par `raisonListeVide` et peut retirer les filtres", () => {
-    expect(bibliotheque).toContain("raisonListeVide(catalog, { categorie: cat, recherche: q })");
+    expect(bibliotheque).toContain("raisonListeVide(catalog, { categorie: cat, recherche: q }, langue)");
     expect(bibliotheque).not.toContain('title="Tous les modèles sont activés"');
     expect(bibliotheque).toContain('setCat("all")');
+  });
+});
+
+
+describe("P207 > les vides du catalogue suivent la langue", () => {
+  it("garde le sens et le geste pour chaque filtre", () => {
+    expect(raisonListeVide([], AUCUN, "en")).toEqual({ titre: "All templates are active", description: "Find them in the “My templates” tab.", reinitialiser: false });
+    expect(raisonListeVide(catalogue, { categorie: "ventes", recherche: "absent" }, "en")?.titre).toBe("No template matches both filters");
+    expect(raisonListeVide(catalogue, { categorie: "ventes", recherche: "" }, "en")?.reinitialiser).toBe(true);
+    expect(raisonListeVide(catalogue, { categorie: "all", recherche: "absent" }, "en")?.titre).toBe("No template contains “absent”");
+    expect(raisonListeVide(catalogue, AUCUN, "en")).toBeNull();
+    expect(raisonListeVide([], AUCUN, "de" as never)).toEqual(raisonListeVide([], AUCUN));
   });
 });

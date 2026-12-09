@@ -267,7 +267,7 @@ export default function Documents() {
               const ex = d.extraction;
               // P100 — le bilan de la pièce : ce qui est lu, ce qui reste à
               // confirmer, et **le champ qui décide** (le plus faible).
-              const bilan = bilanConfiance(ex?.readability);
+              const bilan = bilanConfiance(ex?.readability, undefined, langue);
               return (
               <Card key={d.id} hover className="p-4">
                 <div className="flex items-start justify-between">
@@ -278,22 +278,22 @@ export default function Documents() {
                 {/* Données extraites — lisibilité explicite */}
                 {ex && (
                   <div className="mt-2 rounded-lg border border-slate-100 p-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Données lues</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{tr("documents.carte.donnees")}</p>
                     {bilan.lus === 0 ? (
-                      <p className="mt-1 flex items-start gap-1 text-[11px] text-rose-700"><AlertOctagon size={11} className="mt-0.5 shrink-0" /> Aucune donnée lisible — {bilan.illisibles} zone(s) non déduite(s)</p>
+                      <p className="mt-1 flex items-start gap-1 text-[11px] text-rose-700"><AlertOctagon size={11} className="mt-0.5 shrink-0" /> {tr("documents.carte.aucune", { nombre: bilan.illisibles })}</p>
                     ) : (
                       <dl className="mt-1 space-y-0.5">
                         {Object.entries(ex.fields).slice(0, 4).map(([k, v]) => (
                           <div key={k} className="flex justify-between text-[11px]"><dt className="text-slate-500">{k}</dt><dd className="truncate font-semibold text-slate-700">{v}</dd></div>
                         ))}
-                        {Object.keys(ex.fields).length > 4 && <p className="text-[10px] text-slate-500">+{Object.keys(ex.fields).length - 4} autre(s)</p>}
+                        {Object.keys(ex.fields).length > 4 && <p className="text-[10px] text-slate-500">{tr("documents.carte.autres", { nombre: Object.keys(ex.fields).length - 4 })}</p>}
                       </dl>
                     )}
                     {/* P106 — ce qui manque n'est pas ce qui est incertain : un
                         montant absent n'a pas de pourcentage, il a une saisie. */}
                     {bilan.manque.length > 0 && (
                       <p className="mt-1.5 flex items-start gap-1 text-[10px] font-semibold text-rose-700">
-                        <AlertOctagon size={10} className="mt-0.5 shrink-0" /> Il manque {bilan.manque.join(" et ")} — à saisir à la main
+                        <AlertOctagon size={10} className="mt-0.5 shrink-0" /> {tr("documents.carte.manque", { champs: bilan.manque.join(langue === "en" ? " and " : " et ") })}
                       </p>
                     )}
                     {/* P100 — la moyenne ne suffit pas à qualifier une pièce : le
@@ -301,8 +301,8 @@ export default function Documents() {
                     {bilan.lus > 0 && (
                       <p className={`mt-1.5 flex flex-wrap items-center gap-1 text-[10px] ${bilan.verdict === "a_confirmer" ? "text-amber-700" : "text-slate-500"}`}>
                         {bilan.aConfirmer > 0
-                          ? <><CircleQuestionMark size={10} /> {bilan.aConfirmer} à confirmer · plus faible : {bilan.plusFaible?.label} ({bilan.plusFaible?.confidence} %)</>
-                          : <>Plus faible : {bilan.plusFaible?.label} ({bilan.plusFaible?.confidence} %) · moyenne {bilan.moyenne} %</>}
+                          ? <><CircleQuestionMark size={10} /> {tr("documents.carte.faibleConfirmer", { nombre: bilan.aConfirmer, champ: bilan.plusFaible?.label ?? "—", confiance: bilan.plusFaible?.confidence ?? 0 })}</>
+                          : <>{tr("documents.carte.faible", { champ: bilan.plusFaible?.label ?? "—", confiance: bilan.plusFaible?.confidence ?? 0, moyenne: bilan.moyenne ?? 0 })}</>}
                       </p>
                     )}
                   </div>

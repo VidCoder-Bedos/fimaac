@@ -26,6 +26,7 @@
 // ============================================================================
 
 import { OCR_FIELD_DEFS } from "./ocr";
+import type { Langue } from "./i18n";
 
 type StatutLecture = "read" | "uncertain" | "manual" | "unreadable" | "missing";
 
@@ -110,8 +111,14 @@ const FAMILLES_DECISIVES: { id: string; label: string; cles: string[] }[] = [
 ];
 
 const LABELS = new Map(OCR_FIELD_DEFS.map((d) => [d.key, d.label]));
+const LABELS_EN: Record<string, string> = {
+  numero: "Document / invoice number", date: "Document date", fournisseur: "Supplier (issuer)",
+  client: "Client (recipient)", designation: "Item / description", ht: "Amount before tax",
+  tva: "VAT", taux_tva: "VAT rate", ttc: "Amount including tax", devise: "Currency",
+};
 
-const libelle = (key: string, labels?: Record<string, string>) => labels?.[key] || LABELS.get(key) || key;
+const libelle = (key: string, labels: Record<string, string> | undefined, langue: Langue) =>
+  labels?.[key] || (langue === "en" ? LABELS_EN[key] : LABELS.get(key)) || key;
 
 /**
  * Bilan de confiance d'une pièce.
@@ -124,6 +131,7 @@ const libelle = (key: string, labels?: Record<string, string>) => labels?.[key] 
 export function bilanConfiance(
   readability: Record<string, LectureChamp> | undefined,
   labels?: Record<string, string>,
+  langue: Langue = "fr",
 ): BilanConfiance {
   const entrees = Object.entries(readability ?? {});
   let surs = 0;
@@ -156,7 +164,7 @@ export function bilanConfiance(
     // P106 — à confiance égale, c'est le champ le plus lourd qui décide : une
     // devise à 60 % et un montant à 60 % ne sont pas le même risque.
     if (!plusFaible || confiance < plusFaible.confidence || (confiance === plusFaible.confidence && poids > poidsFaible)) {
-      plusFaible = { key, label: libelle(key, labels), confidence: confiance };
+      plusFaible = { key, label: libelle(key, labels, langue), confidence: confiance };
       poidsFaible = poids;
       porteeFaible = porteeDe(key);
     }
@@ -167,7 +175,7 @@ export function bilanConfiance(
   const pondere = poidsLus === 0 ? null : Math.round(sommePonderee / poidsLus);
 
   // P106 — ce qui n'a pas été lu du tout, famille décisive par famille décisive.
-  const manque = FAMILLES_DECISIVES.filter((f) => !f.cles.some((c) => lues.has(c))).map((f) => f.label);
+  const manque = FAMILLES_DECISIVES.filter((f) => !f.cles.some((c) => lues.has(c))).map((f) => langue === "en" ? (f.id === "montant" ? "the amount" : "the date") : f.label);
 
   const verdict: BilanConfiance["verdict"] =
     lus === 0
@@ -185,7 +193,27 @@ export function bilanConfiance(
   };
 
   let phrase: string;
-  if (verdict === "vide") {
+  if (langue === "en") {
+    const portéeEn: Record<Portee, string> = {
+      decisif: "critical field — an error here enters the accounts",
+      important: "important field — an error shows up during reconciliation",
+      accessoire: "secondary field — an error can be corrected with one click",
+    };
+    const nom = plusFaible
+      ? `${plusFaible.label} (${plusFaible.confidence} %)` + (porteeFaible ? ` — ${portéeEn[porteeFaible]}` : "")
+      : "a field";
+    if (verdict === "vide") {
+      phrase = "No fields were read: nothing is suggested or guessed.";
+    } else if (verdict === "illisible") {
+      phrase = `No readable fields (${illisibles} area(s) present): an external OCR service is required.`;
+    } else if (verdict === "incomplet") {
+      phrase = `Missing ${manque.join(" and ")}: this is not a matter of confidence; no percentage can replace a missing field. Enter it manually.`;
+    } else if (verdict === "a_confirmer") {
+      phrase = `${aConfirmer} field(s) to confirm — highest risk: ${nom}. The average (${moyenne} %) does not make up for this field.`;
+    } else {
+      phrase = `All read fields are without reservation — highest risk: ${plusFaible ? `${plusFaible.label} (${plusFaible.confidence} %)` : "none"}.`;
+    }
+  } else if (verdict === "vide") {
     phrase = "Aucun champ n'a été lu : rien n'est proposé, rien n'est deviné.";
   } else if (verdict === "illisible") {
     phrase = `Aucun champ lisible (${illisibles} zone(s) présente(s)) : un service OCR externe est nécessaire.`;

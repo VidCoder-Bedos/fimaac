@@ -404,6 +404,13 @@ const FR = {
   "documents.demande.envoyee": "Demande envoyée — {nombre} pièce(s) à compléter.",
   "documents.demande.envoyeeDetail": "Elle apparaît dans Demandes › Demandes documentaires, statut « envoyée ».",
 
+  "documents.carte.donnees": "Données lues",
+  "documents.carte.aucune": "Aucune donnée lisible — {nombre} zone(s) non déduite(s)",
+  "documents.carte.autres": "+{nombre} autre(s)",
+  "documents.carte.manque": "Il manque {champs} — à saisir à la main",
+  "documents.carte.faibleConfirmer": "{nombre} à confirmer · plus faible : {champ} ({confiance} %)",
+  "documents.carte.faible": "Plus faible : {champ} ({confiance} %) · moyenne {moyenne} %",
+
   "commun.date": "Date",
   "commun.journal": "Journal",
   "commun.piece": "Pièce",
@@ -1119,6 +1126,13 @@ const EN: Record<Cle, string> = {
   "documents.demande.envoyer": "Send request",
   "documents.demande.envoyee": "Request sent — {nombre} document(s) need completing.",
   "documents.demande.envoyeeDetail": "It appears in Requests › Document requests with status “sent”.",
+
+  "documents.carte.donnees": "Data read",
+  "documents.carte.aucune": "No readable data — {nombre} area(s) not inferred",
+  "documents.carte.autres": "+{nombre} more",
+  "documents.carte.manque": "Missing {champs} — enter manually",
+  "documents.carte.faibleConfirmer": "{nombre} to confirm · weakest: {champ} ({confiance} %)",
+  "documents.carte.faible": "Weakest: {champ} ({confiance} %) · average {moyenne} %",
 
   "commun.date": "Date",
   "commun.journal": "Journal",

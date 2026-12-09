@@ -9,6 +9,8 @@
 import { Fragment } from "react";
 import { fcfa, formatDate } from "../lib/format";
 import { PrintLine } from "./StatementsPrint";
+import { useDB } from "../lib/store";
+import { texteur, type Langue } from "../lib/i18n";
 import type { CoherenceCheck, LiasseStatements } from "../lib/liasse";
 import type { Tafire } from "../lib/tafire";
 import type { NotesAnnex } from "../lib/notesAnnex";
@@ -34,12 +36,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function CheckBadge({ status }: { status: CoherenceCheck["status"] }) {
-  const label = status === "ok" ? "Conforme" : status === "warning" ? "Avertissement" : "BLOQUANT";
+function CheckBadge({ status, langue }: { status: CoherenceCheck["status"]; langue: Langue }) {
+  const tr = texteur(langue);
+  const label = status === "ok" ? tr("liassePrint.conforme") : status === "warning" ? tr("liassePrint.avertissement") : tr("liassePrint.bloquant");
   return <span className="border border-black px-1.5 py-[1px] text-[9px] font-bold uppercase">{label}</span>;
 }
 
 export default function LiassePrint({ company, stmt, checks, exercise, tafire, annex }: Props) {
+  const langue = useDB().preferences.langue;
+  const tr = texteur(langue);
   const b = stmt.bilan;
   const blocking = checks.filter((c) => c.status === "blocking").length;
   const warnings = checks.filter((c) => c.status === "warning").length;
@@ -49,95 +54,95 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
     <div className="mx-auto max-w-[820px] bg-white p-8 text-[11.5px] leading-snug text-black">
       {/* ---------- Page de garde ---------- */}
       <div className="mb-6 border-2 border-black p-5">
-        <p className="text-[10px] uppercase tracking-widest">République togolaise · Office togolais des recettes</p>
+        <p className="text-[10px] uppercase tracking-widest">{tr("liassePrint.republique")}</p>
         <h1 className="mt-2 text-[19px] font-black uppercase leading-tight">
-          Liasse fiscale — exercice {exercise}
+          {tr("liassePrint.titre", { exercice: exercise })}
         </h1>
-        <p className="mt-1 text-[12px] font-semibold">Modèle GUDEF · référentiel SYSCOHADA révisé</p>
+        <p className="mt-1 text-[12px] font-semibold">{tr("liassePrint.referentiel")}</p>
 
-        <table className="mt-4 w-full text-[11px]" aria-label="Balance générale imprimée">
-          <thead><tr><th scope="col" className="sr-only">Information</th><th scope="col" className="sr-only">Valeur</th></tr></thead>
+        <table className="mt-4 w-full text-[11px]" aria-label={tr("liassePrint.balanceImprimee")}>
+          <thead><tr><th scope="col" className="sr-only">{tr("liassePrint.info") }</th><th scope="col" className="sr-only">{tr("liassePrint.valeur") }</th></tr></thead>
           <tbody>
-            <tr><td className="w-1/3 py-0.5 font-semibold">Raison sociale</td><td className="py-0.5">{company.name}</td></tr>
-            <tr><td className="py-0.5 font-semibold">Nom commercial</td><td className="py-0.5">{company.tradeName || "—"}</td></tr>
-            <tr><td className="py-0.5 font-semibold">Forme juridique</td><td className="py-0.5">{company.legalForm}</td></tr>
+            <tr><td className="w-1/3 py-0.5 font-semibold">{tr("liassePrint.raisonSociale") }</td><td className="py-0.5">{company.name}</td></tr>
+            <tr><td className="py-0.5 font-semibold">{tr("liassePrint.nomCommercial") }</td><td className="py-0.5">{company.tradeName || "—"}</td></tr>
+            <tr><td className="py-0.5 font-semibold">{tr("liassePrint.forme") }</td><td className="py-0.5">{company.legalForm}</td></tr>
             <tr><td className="py-0.5 font-semibold">NIF</td><td className="py-0.5">{company.nif || "—"}</td></tr>
             <tr><td className="py-0.5 font-semibold">RCCM</td><td className="py-0.5">{company.rccm || "—"}</td></tr>
-            <tr><td className="py-0.5 font-semibold">Siège</td><td className="py-0.5">{company.address || "—"}{company.city ? ` · ${company.city}` : ""}</td></tr>
-            <tr><td className="py-0.5 font-semibold">Régime fiscal</td><td className="py-0.5">{company.taxRegime} · TVA {company.vatPayer ? "assujetti" : "non assujetti"}</td></tr>
-            <tr><td className="py-0.5 font-semibold">Devise</td><td className="py-0.5">Franc CFA (XOF)</td></tr>
+            <tr><td className="py-0.5 font-semibold">{tr("liassePrint.siege") }</td><td className="py-0.5">{company.address || "—"}{company.city ? ` · ${company.city}` : ""}</td></tr>
+            <tr><td className="py-0.5 font-semibold">{tr("liassePrint.regime") }</td><td className="py-0.5">{company.taxRegime} · TVA {company.vatPayer ? tr("liassePrint.assujetti") : tr("liassePrint.nonAssujetti")}</td></tr>
+            <tr><td className="py-0.5 font-semibold">{tr("liassePrint.devise") }</td><td className="py-0.5">Franc CFA (XOF)</td></tr>
           </tbody>
         </table>
       </div>
 
       {/* ---------- Bilan ---------- */}
-      <Section title="Bilan — actif">
-        <table className="w-full" aria-label="Bilan — actif">
-          <thead><tr><th scope="col" className="sr-only">Poste</th><th scope="col" className="sr-only">Montant</th></tr></thead>
+      <Section title={tr("liassePrint.actif")}>
+        <table className="w-full" aria-label={tr("liassePrint.actif")}>
+          <thead><tr><th scope="col" className="sr-only">{tr("liassePrint.poste") }</th><th scope="col" className="sr-only">{tr("liassePrint.montant") }</th></tr></thead>
           <tbody>
-            <PrintLine label="Immobilisations brutes" value={b.immoBrut} />
-            <PrintLine label="Amortissements" value={-b.amort} />
-            <PrintLine label="Immobilisations nettes" value={b.immoNet} bold />
-            <PrintLine label="Stocks bruts" value={b.stocksBrut} />
-            <PrintLine label="Dépréciations des stocks" value={-b.deprecStocks} />
-            <PrintLine label="Créances clients" value={b.creancesClients} />
-            <PrintLine label="Créances sur l'État" value={b.creancesEtat} />
-            <PrintLine label="Créances sociales et fiscales" value={b.creancesFiscalesSociales} />
-            <PrintLine label="Dépréciations des créances" value={-b.deprecTiers} />
-            <PrintLine label="Trésorerie" value={b.tresorerie} />
-            <PrintLine label="TOTAL ACTIF" value={b.actifTotal} bold />
+            <PrintLine langue={langue} label={tr("liassePrint.immoBrut")} value={b.immoBrut} />
+            <PrintLine langue={langue} label={tr("liassePrint.amort")} value={-b.amort} />
+            <PrintLine langue={langue} label={tr("liassePrint.immoNet")} value={b.immoNet} bold />
+            <PrintLine langue={langue} label={tr("liassePrint.stocksBrut")} value={b.stocksBrut} />
+            <PrintLine langue={langue} label={tr("liassePrint.deprecStocks")} value={-b.deprecStocks} />
+            <PrintLine langue={langue} label={tr("liassePrint.creancesClients")} value={b.creancesClients} />
+            <PrintLine langue={langue} label={tr("liassePrint.creancesEtat")} value={b.creancesEtat} />
+            <PrintLine langue={langue} label={tr("liassePrint.creancesSociales")} value={b.creancesFiscalesSociales} />
+            <PrintLine langue={langue} label={tr("liassePrint.deprecTiers")} value={-b.deprecTiers} />
+            <PrintLine langue={langue} label={tr("liassePrint.tresorerie")} value={b.tresorerie} />
+            <PrintLine langue={langue} label={tr("liassePrint.totalActif")} value={b.actifTotal} bold />
           </tbody>
         </table>
       </Section>
 
-      <Section title="Bilan — passif">
-        <table className="w-full" aria-label="Bilan — passif">
-          <thead><tr><th scope="col" className="sr-only">Poste</th><th scope="col" className="sr-only">Montant</th></tr></thead>
+      <Section title={tr("liassePrint.passif")}>
+        <table className="w-full" aria-label={tr("liassePrint.passif")}>
+          <thead><tr><th scope="col" className="sr-only">{tr("liassePrint.poste") }</th><th scope="col" className="sr-only">{tr("liassePrint.montant") }</th></tr></thead>
           <tbody>
-            <PrintLine label="Capitaux propres (hors report à nouveau)" value={b.capitauxHorsReport} />
-            <PrintLine label="Report à nouveau" value={b.reportANouveau} />
-            <PrintLine label="Résultat de l'exercice" value={b.resultat} />
-            <PrintLine label="Dettes financières" value={b.dettesFin} />
-            <PrintLine label="Dettes fournisseurs" value={b.dettesFourn} />
-            <PrintLine label="Dettes fiscales et sociales" value={b.dettesFiscalesSociales} />
-            <PrintLine label="Autres dettes" value={b.autresDettes} />
-            <PrintLine label="Trésorerie passif" value={b.tresoPassif} />
-            <PrintLine label="TOTAL PASSIF" value={b.passifTotal} bold />
+            <PrintLine langue={langue} label={tr("liassePrint.capitaux")} value={b.capitauxHorsReport} />
+            <PrintLine langue={langue} label={tr("liassePrint.report")} value={b.reportANouveau} />
+            <PrintLine langue={langue} label={tr("liassePrint.resultat")} value={b.resultat} />
+            <PrintLine langue={langue} label={tr("liassePrint.dettesFin")} value={b.dettesFin} />
+            <PrintLine langue={langue} label={tr("liassePrint.dettesFourn")} value={b.dettesFourn} />
+            <PrintLine langue={langue} label={tr("liassePrint.dettesSociales")} value={b.dettesFiscalesSociales} />
+            <PrintLine langue={langue} label={tr("liassePrint.autresDettes")} value={b.autresDettes} />
+            <PrintLine langue={langue} label={tr("liassePrint.tresoPassif")} value={b.tresoPassif} />
+            <PrintLine langue={langue} label={tr("liassePrint.totalPassif")} value={b.passifTotal} bold />
           </tbody>
         </table>
       </Section>
 
       {/* ---------- Compte de résultat ---------- */}
-      <Section title="Compte de résultat">
-        <table className="w-full" aria-label="Compte de résultat">
-          <thead><tr><th scope="col" className="sr-only">Poste</th><th scope="col" className="sr-only">Montant</th></tr></thead>
+      <Section title={tr("liassePrint.compteResultat")}>
+        <table className="w-full" aria-label={tr("liassePrint.compteResultat")}>
+          <thead><tr><th scope="col" className="sr-only">{tr("liassePrint.poste") }</th><th scope="col" className="sr-only">{tr("liassePrint.montant") }</th></tr></thead>
           <tbody>
-            <PrintLine label="Produits d'exploitation" value={stmt.result.produits - stmt.result.produitsHAO} />
-            <PrintLine label="Produits hors activités ordinaires" value={stmt.result.produitsHAO} />
-            <PrintLine label="Total des produits (classe 7)" value={stmt.result.produits} bold />
-            <PrintLine label="Charges d'exploitation" value={-(stmt.result.charges - stmt.result.chargesHAO)} />
-            <PrintLine label="Charges hors activités ordinaires" value={-stmt.result.chargesHAO} />
-            <PrintLine label="Total des charges (classe 6)" value={-stmt.result.charges} bold />
-            <PrintLine label="RÉSULTAT DE L'EXERCICE" value={stmt.result.resultat} bold />
+            <PrintLine langue={langue} label={tr("liassePrint.produitsExploitation")} value={stmt.result.produits - stmt.result.produitsHAO} />
+            <PrintLine langue={langue} label={tr("liassePrint.produitsHao")} value={stmt.result.produitsHAO} />
+            <PrintLine langue={langue} label={tr("liassePrint.totalProduits")} value={stmt.result.produits} bold />
+            <PrintLine langue={langue} label={tr("liassePrint.chargesExploitation")} value={-(stmt.result.charges - stmt.result.chargesHAO)} />
+            <PrintLine langue={langue} label={tr("liassePrint.chargesHao")} value={-stmt.result.chargesHAO} />
+            <PrintLine langue={langue} label={tr("liassePrint.totalCharges")} value={-stmt.result.charges} bold />
+            <PrintLine langue={langue} label={tr("liassePrint.resultatTotal")} value={stmt.result.resultat} bold />
           </tbody>
         </table>
       </Section>
 
       {/* ---------- TAFIRE ---------- */}
       {tafire && (
-        <Section title="Tableau des flux de trésorerie (TAFIRE)">
+        <Section title={tr("liassePrint.tafire")}>
           {!tafire.available ? (
             <div className="border border-black p-3">
-              <p className="font-bold">TAFIRE non calculable</p>
+              <p className="font-bold">{tr("liassePrint.tafireIndisponible") }</p>
               <p className="mt-1 text-[10.5px]">{tafire.reason}</p>
-              <p className="mt-2">Trésorerie de clôture constatée : <strong>{fcfa(tafire.tresorerieCloture)}</strong></p>
+              <p className="mt-2">{tr("liassePrint.tresorerieConstatee")} <strong>{fcfa(tafire.tresorerieCloture, langue)}</strong></p>
             </div>
           ) : (
             <>
-              <table className="w-full text-[10.5px]" aria-label="Tableau des flux de trésorerie (TAFIRE)">
-                <thead><tr><th scope="col" className="sr-only">Flux</th><th scope="col" className="sr-only">Montant</th></tr></thead>
+              <table className="w-full text-[10.5px]" aria-label={tr("liassePrint.tafire")}>
+                <thead><tr><th scope="col" className="sr-only">{tr("liassePrint.flux") }</th><th scope="col" className="sr-only">{tr("liassePrint.montant") }</th></tr></thead>
                 <tbody>
-                  <PrintLine label="Trésorerie d'ouverture" value={tafire.tresorerieOuverture} bold />
+                  <PrintLine langue={langue} label={tr("liassePrint.ouverture")} value={tafire.tresorerieOuverture} bold />
                   {tafire.zones.map((z) => (
                     <Fragment key={z.id}>
                       <tr key={z.id} className="border-b border-black">
@@ -146,25 +151,25 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
                       {z.fluxes.map((f) => (
                         <tr key={f.label}>
                           <td className="pl-3 pr-2 py-[2px]">{f.label}</td>
-                          <td className="py-[2px] text-right tabular-nums">{fcfa(f.amount)}</td>
+                          <td className="py-[2px] text-right tabular-nums">{fcfa(f.amount, langue)}</td>
                         </tr>
                       ))}
                       <tr key={`${z.id}-total`} className="border-t border-slate-400">
-                        <td className="pl-3 pr-2 py-[2px] font-bold">Total de la zone</td>
-                        <td className="py-[2px] text-right font-bold tabular-nums">{fcfa(z.total)}</td>
+                        <td className="pl-3 pr-2 py-[2px] font-bold">{tr("liassePrint.zone") }</td>
+                        <td className="py-[2px] text-right font-bold tabular-nums">{fcfa(z.total, langue)}</td>
                       </tr>
                     </Fragment>
                   ))}
-                  <PrintLine label="Trésorerie de clôture (calculée)" value={tafire.tresorerieCalculee} bold />
-                  <PrintLine label="Trésorerie de clôture (balance)" value={tafire.tresorerieCloture} />
-                  {tafire.ecart !== 0 && <PrintLine label="Écart de bouclage" value={tafire.ecart} bold />}
+                  <PrintLine langue={langue} label={tr("liassePrint.clotureCalculee")} value={tafire.tresorerieCalculee} bold />
+                  <PrintLine langue={langue} label={tr("liassePrint.clotureBalance")} value={tafire.tresorerieCloture} />
+                  {tafire.ecart !== 0 && <PrintLine langue={langue} label={tr("liassePrint.ecartBouclage")} value={tafire.ecart} bold />}
                 </tbody>
               </table>
               <p className="mt-2 text-[9.5px] text-slate-700">
                 {tafire.ecart === 0
-                  ? "Bouclage vérifié : trésorerie d'ouverture + flux = trésorerie de clôture."
-                  : `Bouclage rompu (écart ${fcfa(tafire.ecart)}) : tableau à corriger avant dépôt.`}
-                {" "}CAFG {fcfa(tafire.cafg)} · variation du BFR {fcfa(tafire.variationBfr)}. Investissements présentés nets des cessions faute de prix de cession dans la balance.
+                  ? tr("liassePrint.bouclageOk")
+                  : tr("liassePrint.bouclageEcart", { ecart: fcfa(tafire.ecart, langue) })}
+                {" "}{tr("liassePrint.bouclageSuite", { cafg: fcfa(tafire.cafg, langue), bfr: fcfa(tafire.variationBfr, langue) })}
               </p>
             </>
           )}
@@ -173,16 +178,16 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
 
       {/* ---------- Notes annexes ---------- */}
       {annex && (
-        <Section title="Notes annexes">
-          <table className="w-full text-[10px]" aria-label="Notes annexes — valeurs N, N-1 et variation">
+        <Section title={tr("liassePrint.annexes")}>
+          <table className="w-full text-[10px]" aria-label={tr("liassePrint.annexesAria")}>
             <thead>
               <tr className="border-b border-black text-left">
-                <th scope="col" className="py-1 pr-1">Réf.</th>
-                <th scope="col" className="py-1 pr-1">Intitulé</th>
+                <th scope="col" className="py-1 pr-1">{tr("liassePrint.ref") }</th>
+                <th scope="col" className="py-1 pr-1">{tr("liassePrint.intitule") }</th>
                 <th scope="col" className="py-1 pr-1 text-right">N</th>
                 <th scope="col" className="py-1 pr-1 text-right">N-1</th>
-                <th scope="col" className="py-1 pr-1 text-right">Variation</th>
-                <th scope="col" className="py-1">Statut</th>
+                <th scope="col" className="py-1 pr-1 text-right">{tr("liassePrint.variation") }</th>
+                <th scope="col" className="py-1">{tr("liassePrint.statut") }</th>
               </tr>
             </thead>
             <tbody>
@@ -190,39 +195,37 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
                 <tr key={n.code} className="border-b border-slate-200">
                   <td className="py-[2px] pr-1 font-mono">{n.code.replace("NOTE_", "")}</td>
                   <td className="py-[2px] pr-1">{n.title}</td>
-                  <td className="py-[2px] pr-1 text-right tabular-nums">{n.totalN === null ? "—" : fcfa(n.totalN)}</td>
-                  <td className="py-[2px] pr-1 text-right tabular-nums">{n.totalN1 === null ? "—" : fcfa(n.totalN1)}</td>
-                  <td className="py-[2px] pr-1 text-right tabular-nums">{n.variation === null ? "—" : fcfa(n.variation)}</td>
-                  <td className="py-[2px]">{n.status === "calculated" ? "Calculée" : "À confirmer"}</td>
+                  <td className="py-[2px] pr-1 text-right tabular-nums">{n.totalN === null ? "—" : fcfa(n.totalN, langue)}</td>
+                  <td className="py-[2px] pr-1 text-right tabular-nums">{n.totalN1 === null ? "—" : fcfa(n.totalN1, langue)}</td>
+                  <td className="py-[2px] pr-1 text-right tabular-nums">{n.variation === null ? "—" : fcfa(n.variation, langue)}</td>
+                  <td className="py-[2px]">{n.status === "calculated" ? tr("liassePrint.calculee") : tr("liassePrint.confirmer")}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           {annex.manualNotes.length > 0 && (
             <p className="mt-2 text-[9.5px]">
-              <strong>{annex.manualNotes.length} note(s) à compléter à la main :</strong>{" "}
-              {annex.manualNotes.map((n) => n.code.replace("NOTE_", "")).join(", ")}. Aucune valeur n'est remplacée par 0 :
-              une donnée absente s'imprime « — ».
+              <strong>{tr("liassePrint.notesManuelles", { nombre: annex.manualNotes.length })}</strong>{" "}
+              {annex.manualNotes.map((n) => n.code.replace("NOTE_", "")).join(", ")}. {tr("liassePrint.notesAucune")}
             </p>
           )}
           <p className="mt-1 text-[9.5px] text-slate-700">
-            {annex.computedCount} note(s) calculée(s) sur {annex.registryCount} au référentiel · {annex.undeterminedCells} valeur(s) indéterminée(s).
-            Un total de note est la somme de ses lignes, pas un poste du bilan.
+            {tr("liassePrint.notesResume", { calcul: annex.computedCount, total: annex.registryCount, indetermine: annex.undeterminedCells })}
           </p>
         </Section>
       )}
 
       {/* ---------- Contrôles ---------- */}
-      <Section title="Contrôles de cohérence">
-        <table className="w-full text-[10.5px]" aria-label="Contrôles de cohérence de la liasse">
+      <Section title={tr("liassePrint.controles")}>
+        <table className="w-full text-[10.5px]" aria-label={tr("liassePrint.controlesAria")}>
           <thead>
             <tr className="border-b border-black text-left">
-              <th scope="col" className="py-1 pr-2">Contrôle</th>
-              <th scope="col" className="py-1 pr-2">Feuille</th>
-              <th scope="col" className="py-1 pr-2 text-right">Attendu</th>
-              <th scope="col" className="py-1 pr-2 text-right">Constaté</th>
-              <th scope="col" className="py-1 pr-2 text-right">Écart</th>
-              <th scope="col" className="py-1">Statut</th>
+              <th scope="col" className="py-1 pr-2">{tr("liassePrint.controle") }</th>
+              <th scope="col" className="py-1 pr-2">{tr("liassePrint.feuille") }</th>
+              <th scope="col" className="py-1 pr-2 text-right">{tr("liassePrint.attendu") }</th>
+              <th scope="col" className="py-1 pr-2 text-right">{tr("liassePrint.constate") }</th>
+              <th scope="col" className="py-1 pr-2 text-right">{tr("liassePrint.ecart") }</th>
+              <th scope="col" className="py-1">{tr("liassePrint.statut") }</th>
             </tr>
           </thead>
           <tbody>
@@ -233,10 +236,10 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
                   <p className="text-[9.5px] text-slate-600">{c.detail}</p>
                 </td>
                 <td className="py-1 pr-2">{c.sheet}</td>
-                <td className="py-1 pr-2 text-right tabular-nums">{fcfa(c.expected)}</td>
-                <td className="py-1 pr-2 text-right tabular-nums">{fcfa(c.actual)}</td>
-                <td className="py-1 pr-2 text-right tabular-nums">{fcfa(c.diff)}</td>
-                <td className="py-1"><CheckBadge status={c.status} /></td>
+                <td className="py-1 pr-2 text-right tabular-nums">{fcfa(c.expected, langue)}</td>
+                <td className="py-1 pr-2 text-right tabular-nums">{fcfa(c.actual, langue)}</td>
+                <td className="py-1 pr-2 text-right tabular-nums">{fcfa(c.diff, langue)}</td>
+                <td className="py-1"><CheckBadge status={c.status} langue={langue} /></td>
               </tr>
             ))}
           </tbody>
@@ -246,21 +249,20 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
       {/* ---------- Mentions ---------- */}
       <div className="mt-6 border-t border-slate-400 pt-3 text-[10px] text-slate-700">
         <p>
-          <strong>Équilibre du bilan :</strong>{" "}
+          <strong>{tr("liassePrint.equilibre")}</strong>{" "}
           {ecart === 0
-            ? `actif = passif = ${fcfa(b.actifTotal)}.`
-            : `écart de ${fcfa(ecart)} — liasse NON déposable en l'état.`}
+            ? tr("liassePrint.equilibreOk", { montant: fcfa(b.actifTotal, langue) })
+            : tr("liassePrint.equilibreNon", { montant: fcfa(ecart, langue) })}
         </p>
         <p>
-          <strong>Contrôles :</strong> {checks.length} contrôle(s) · {blocking} bloquant(s) · {warnings} avertissement(s) ·{" "}
-          {stmt.nonMappes.length === 0 ? "tous les comptes sont rattachés à un poste." : `${stmt.nonMappes.length} compte(s) non rattaché(s) : ${stmt.nonMappes.map((n) => n.code).join(", ")}.`}
+          <strong>{tr("liassePrint.controlesTitre")}</strong> {tr("liassePrint.controlesResume", { total: checks.length, bloquant: blocking, avertissement: warnings })}{" "}
+          {stmt.nonMappes.length === 0 ? tr("liassePrint.comptesOk") : tr("liassePrint.comptesNon", { nombre: stmt.nonMappes.length, codes: stmt.nonMappes.map((n) => n.code).join(", ") })}
         </p>
         <p>
-          <strong>Balance :</strong> Σ débits {fcfa(stmt.totals.debit)} · Σ crédits {fcfa(stmt.totals.credit)}.
+          <strong>{tr("liassePrint.balanceTitre")}</strong> {tr("liassePrint.balanceResume", { debit: fcfa(stmt.totals.debit, langue), credit: fcfa(stmt.totals.credit, langue) })}
         </p>
         <p className="mt-2">
-          Édité le {formatDate(new Date().toISOString())} par FIMAAC. Document de travail : à faire viser par un
-          professionnel habilité avant tout dépôt auprès de l'administration fiscale.
+          {tr("liassePrint.edite", { date: formatDate(new Date().toISOString()) })}
         </p>
       </div>
     </div>

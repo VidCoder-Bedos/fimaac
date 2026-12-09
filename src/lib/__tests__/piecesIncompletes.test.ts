@@ -77,6 +77,18 @@ describe("P109 > le projet de demande", () => {
     expect(projet.objet).toBe("Compléments de pièces — février 2026 (2)");
   });
 
+  it("prépare le même projet en anglais sans changer les codes ni les dates", () => {
+    const en = projetDeDemande(pieces, depuis, "en")!;
+    expect(en.periode).toBe("February 2026");
+    expect(en.objet).toBe("Missing document information — February 2026 (2)");
+    expect(en.corps).toContain("missing the amount and the date");
+    expect(en.corps).toContain("Hello,");
+    expect(en.corps).toContain("To post the documents for February 2026");
+    expect(en.corps).not.toContain("Bonjour,");
+    expect(en.corps).toContain("FF-001.csv");
+    expect([en.categorie, en.echeance, en.nombre]).toEqual([projet.categorie, projet.echeance, projet.nombre]);
+  });
+
   it("l'échéance est à sept jours", () => {
     expect(projet.echeance).toBe("2026-03-11");
   });
@@ -122,12 +134,11 @@ describe("P109 > la démonstration et l'écran", () => {
   it("l'écran montre le bandeau, la confirmation et passe par le geste existant", () => {
     const src = lire("src/pages/Documents.tsx");
     expect(src).toContain("piecesIncompletes(filtered)");
-    expect(src).toContain("projetDeDemande(incompletes)");
+    expect(src).toContain("projetDeDemande(incompletes, undefined, langue)");
     expect(src).toContain("{projet && (");
     expect(src).toContain('tr("documents.demande.titre")');
     expect(src).toContain("resumeManques(incompletes, langue)");
-    expect(src).toContain('langue === "en" && <p className="text-xs text-amber-800">{tr("documents.demande.langue")}');
-    expect(src).toContain("projetDeDemande(incompletes)");
+    expect(src).toContain("projetDeDemande(incompletes, undefined, langue)");
     // La confirmation montre l'objet et le corps avant l'envoi.
     expect(src).toContain("value={projet.objet} readOnly");
     expect(src).toContain("{projet.corps}");

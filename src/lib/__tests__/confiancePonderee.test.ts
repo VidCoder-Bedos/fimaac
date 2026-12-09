@@ -143,7 +143,7 @@ describe("P106 > l'écran dit ce qui manque", () => {
 
   it("le diagnostic montre la moyenne pondérée quand elle diffère", () => {
     expect(src).toContain("bilanEditor.pondere !== bilanEditor.moyenne");
-    expect(src).toContain("pondérée ${bilanEditor.pondere} %");
+    expect(src).toContain('tr("documents.editor.pondere", { valeur: bilanEditor.pondere })');
   });
 
   it("le verdict « incomplet » a sa couleur, distincte de « à confirmer »", () => {

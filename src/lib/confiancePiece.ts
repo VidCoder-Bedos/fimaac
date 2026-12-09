@@ -117,8 +117,11 @@ const LABELS_EN: Record<string, string> = {
   tva: "VAT", taux_tva: "VAT rate", ttc: "Amount including tax", devise: "Currency",
 };
 
+export const libelleChampOcr = (key: string, langue: Langue = "fr") =>
+  (langue === "en" ? LABELS_EN[key] : LABELS.get(key)) || key;
+
 const libelle = (key: string, labels: Record<string, string> | undefined, langue: Langue) =>
-  labels?.[key] || (langue === "en" ? LABELS_EN[key] : LABELS.get(key)) || key;
+  labels?.[key] || libelleChampOcr(key, langue);
 
 /**
  * Bilan de confiance d'une pièce.

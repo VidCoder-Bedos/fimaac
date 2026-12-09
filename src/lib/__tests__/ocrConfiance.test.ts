@@ -124,8 +124,8 @@ describe("P93 > l'écran le dit aussi", () => {
   const src = lire("src/pages/Documents.tsx");
 
   it("le badge « À confirmer » existe et le compteur est affiché", () => {
-    expect(src).toContain("uncertain: { tone: \"amber\", label: \"À confirmer\"");
+    expect(src).toContain('uncertain: { tone: "amber", cle: "documents.lecture.uncertain"');
     expect(src).toContain("ocrResult.uncertainCount");
-    expect(src).toContain("à confirmer");
+    expect(src).toContain('tr("documents.ocr.aConfirmer"');
   });
 });

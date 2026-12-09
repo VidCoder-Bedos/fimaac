@@ -55,6 +55,18 @@ describe("P206 > navigation et vides des documents", () => {
     }
   });
 
+  it("l'écran traduit garde ses diagnostics, ses libellés et ses avertissements d'origine", () => {
+    const sansCommentaires = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    expect(sansCommentaires.match(/[À-ÿ]/g) ?? []).toEqual([]);
+    expect(source).toContain('bilanConfiance(read, undefined, langue)');
+    expect(source).toContain('aria-label={libelleChampOcr(def.key, langue)}');
+    expect(source).toContain('tr("documents.editor.notesOrigine")');
+    expect(source).toContain('read[def.key]?.note');
+    expect(source).toContain('{bilanEditor.phrase}');
+    expect(texteur("en")("documents.lecture.uncertain")).toBe("To confirm");
+    expect(texteur("en")("documents.editor.incertain", { confiance: 40 })).toContain("40 %");
+  });
+
   it("passe la langue aux deux raisons et aux libellés de sélection", () => {
     expect(source).toContain("raisonSansDossierDocumente(langue)");
     expect(source).toContain("libelleSelection,\n  }, langue)");

@@ -8,7 +8,8 @@ import { addDocument, runOcr, postFromDocument, reclassifyDocument, setExtractio
 import { relativeTime } from "../lib/format";
 import { OCR_FIELD_DEFS, type OcrFieldStatus } from "../lib/ocr";
 import { useDossierUrl, useIntention } from "../lib/useOngletUrl";
-import { bilanConfiance } from "../lib/confiancePiece";
+import { bilanConfiance, libelleChampOcr } from "../lib/confiancePiece";
+import { texteOcr } from "../lib/texteOcr";
 import { piecesIncompletes, projetDeDemande, resumeManques } from "../lib/piecesIncompletes";
 import { DocumentViewer } from "../components/DocumentViewer";
 import type { DocFolder, DocStatus, DocumentItem } from "../lib/types";
@@ -51,13 +52,13 @@ const STATUS_DOC: Record<DocStatus, { tone: BadgeTone; cle: Cle }> = {
   archive: { tone: "slate", cle: "documents.statut.archive" },
 };
 /** Style d'un statut de lisibilité. */
-const READ_STYLE: Record<OcrFieldStatus, { tone: BadgeTone; label: string; icon: React.ReactNode }> = {
-  read: { tone: "emerald", label: "Lu", icon: <Check size={11} /> },
+const READ_STYLE: Record<OcrFieldStatus, { tone: BadgeTone; cle: Cle; icon: React.ReactNode }> = {
+  read: { tone: "emerald", cle: "documents.lecture.read", icon: <Check size={11} /> },
   // P93 — lu par un motif faible : la valeur est réelle, la réserve est dite.
-  uncertain: { tone: "amber", label: "À confirmer", icon: <CircleQuestionMark size={11} /> },
-  manual: { tone: "indigo", label: "Saisi", icon: <Pencil size={11} /> },
-  unreadable: { tone: "rose", label: "Illisible", icon: <AlertOctagon size={11} /> },
-  missing: { tone: "slate", label: "Absent", icon: <AlertTriangle size={11} /> },
+  uncertain: { tone: "amber", cle: "documents.lecture.uncertain", icon: <CircleQuestionMark size={11} /> },
+  manual: { tone: "indigo", cle: "documents.lecture.manual", icon: <Pencil size={11} /> },
+  unreadable: { tone: "rose", cle: "documents.lecture.unreadable", icon: <AlertOctagon size={11} /> },
+  missing: { tone: "slate", cle: "documents.lecture.missing", icon: <AlertTriangle size={11} /> },
 };
 
 export default function Documents() {
@@ -112,7 +113,7 @@ export default function Documents() {
   // P109 — ce que le verdict de la P106 permet enfin de faire : réclamer en une
   // fois ce qui manque aux pièces de la vue. Sans pièce incomplète, rien.
   const incompletes = piecesIncompletes(filtered);
-  const projet = projetDeDemande(incompletes);
+  const projet = projetDeDemande(incompletes, undefined, langue);
   const demanderComplements = () => {
     if (!projet) return;
     createDocumentRequest({
@@ -184,8 +185,9 @@ export default function Documents() {
           {ocrResult.readCount > 0 && ocrResult.unreadableCount > 0 && (
             <p className="mt-1.5 text-xs text-amber-700">{tr("documents.ocr.completer", { nombre: ocrResult.unreadableCount })}</p>
           )}
+          {langue === "en" && ocrResult.warnings.length > 0 && <p className="mt-1 text-[11px] text-slate-600">{tr("documents.editor.notesOrigine")}</p>}
           {ocrResult.warnings.map((w, i) => (
-            <p key={i} className="mt-1 text-[11px] text-slate-500">· {w}</p>
+            <p key={i} className="mt-1 text-[11px] text-slate-500">· {texteOcr(w, langue)}</p>
           ))}
         </div>
       )}
@@ -332,7 +334,6 @@ export default function Documents() {
             <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
               {tr("documents.demande.notice")}
             </p>
-            {langue === "en" && <p className="text-xs text-amber-800">{tr("documents.demande.langue")}</p>}
             <Field label={tr("documents.demande.objet")}><Input aria-label={tr("documents.demande.objetAria")} value={projet.objet} readOnly /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={tr("documents.demande.periode")}><Input aria-label={tr("documents.demande.periodeAria")} value={projet.periode} readOnly /></Field>
@@ -358,20 +359,21 @@ export default function Documents() {
 }
 /** Éditeur des données extraites — complétion manuelle des champs illisibles. */
 function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => void }) {
+  const langue = useDB().preferences.langue;
+  const tr = texteur(langue);
   const ex = doc.extraction;
   const read = ex?.readability || {};
-  const bilanEditor = bilanConfiance(read);
+  const bilanEditor = bilanConfiance(read, undefined, langue);
   const [values, setValues] = useState<Record<string, string>>(ex?.fields || {});
   return (
-    <Modal open onClose={onClose} title={`Données de la pièce — ${doc.name}`} size="lg">
+    <Modal open onClose={onClose} title={tr("documents.editor.titre", { nom: doc.name })} size="lg">
       <div className="mb-4 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">
         <AlertTriangle size={14} className="mt-0.5 shrink-0" />
         <span>
-          Seuls les champs réellement lus par la machine sont pré-remplis. Les champs
-          <b> illisibles</b> ou <b>absents</b> sont laissés vides — <b>aucune valeur n'a été devinée</b>.
-          Complétez-les manuellement : ils seront tracés comme « saisi » dans l'audit trail.
+          {tr("documents.editor.aide")}
         </span>
       </div>
+      {langue === "en" && <p className="mb-3 text-xs text-slate-600">{tr("documents.editor.notesOrigine")}</p>}
       <div className="space-y-2">
         {OCR_FIELD_DEFS.map((def) => {
           const st = read[def.key]?.status || "missing";
@@ -380,24 +382,24 @@ function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => 
           return (
             <div key={def.key} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 px-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-slate-700">{def.label}</p>
+                <p className="text-sm font-medium text-slate-700">{libelleChampOcr(def.key, langue)}</p>
                 <p className="text-[11px] text-slate-500">
-                  {read[def.key]?.note
-                    || (st === "read" ? "Lu automatiquement"
-                      : st === "uncertain" ? `Lu avec une confiance faible (${read[def.key]?.confidence ?? 0} %) — à confirmer`
-                      : st === "unreadable" ? "Zone présente mais non lisible"
-                      : "Aucune zone correspondante")}
+                  {(read[def.key]?.note ? texteOcr(read[def.key].note!, langue) : "")
+                    || (st === "read" ? tr("documents.editor.auto")
+                      : st === "uncertain" ? tr("documents.editor.incertain", { confiance: read[def.key]?.confidence ?? 0 })
+                      : st === "unreadable" ? tr("documents.editor.illisible")
+                      : tr("documents.editor.absent"))}
                 </p>
               </div>
-              <Badge tone={style.tone}>{style.icon} {style.label}</Badge>
-              <Input aria-label={def.label}
+              <Badge tone={style.tone}>{style.icon} {tr(style.cle)}</Badge>
+              <Input aria-label={libelleChampOcr(def.key, langue)}
                 value={value}
                 onChange={(e) => setValues((p) => ({ ...p, [def.key]: e.target.value }))}
-                placeholder={st === "read" ? "—" : "À compléter"}
+                placeholder={st === "read" ? "—" : tr("documents.editor.completer")}
                 className="h-9 w-44"
               />
               <Button size="sm" variant="outline" onClick={() => setExtractionField(doc.id, def.key, value)} disabled={!value.trim()}>
-                Enregistrer
+                {tr("documents.enregistrer")}
               </Button>
             </div>
           );
@@ -405,21 +407,21 @@ function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => 
       </div>
       {ex?.warnings && ex.warnings.length > 0 && (
         <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
-          <p className="mb-1 text-xs font-bold uppercase text-slate-500">Diagnostic de l'extraction</p>
-          {ex.warnings.map((w, i) => <p key={i} className="text-[11px] text-slate-500">· {w}</p>)}
+          <p className="mb-1 text-xs font-bold uppercase text-slate-500">{tr("documents.editor.diagnostic")}</p>
+          {ex.warnings.map((w, i) => <p key={i} className="text-[11px] text-slate-500">· {texteOcr(w, langue)}</p>)}
           {/* P100 — la moyenne seule excuse le champ faible : ici, elle est
               toujours accompagnée du champ qui décide. */}
           <p className="mt-1 text-[11px] text-slate-500">
-            Moteur : {ex.engine || "—"} · moyenne {bilanEditor.moyenne ?? ex.confidence} %
-            {bilanEditor.pondere !== null && bilanEditor.pondere !== bilanEditor.moyenne ? ` · pondérée ${bilanEditor.pondere} % (montant et date pèsent plus)` : ""}
-            {bilanEditor.plusFaible ? ` · plus faible : ${bilanEditor.plusFaible.label} (${bilanEditor.plusFaible.confidence} %)` : ""}
+            {tr("documents.editor.moteur", { moteur: ex.engine || "—", moyenne: bilanEditor.moyenne ?? ex.confidence })}
+            {bilanEditor.pondere !== null && bilanEditor.pondere !== bilanEditor.moyenne ? tr("documents.editor.pondere", { valeur: bilanEditor.pondere }) : ""}
+            {bilanEditor.plusFaible ? tr("documents.editor.faible", { champ: bilanEditor.plusFaible.label, confiance: bilanEditor.plusFaible.confidence }) : ""}
           </p>
           <p className={`mt-1 text-[11px] font-medium ${bilanEditor.verdict === "incomplet" ? "text-rose-700" : bilanEditor.verdict === "a_confirmer" ? "text-amber-700" : bilanEditor.verdict === "sur" ? "text-emerald-700" : "text-slate-600"}`}>
             {bilanEditor.phrase}
           </p>
         </div>
       )}
-      <div className="mt-4 flex justify-end"><Button onClick={onClose}>Fermer</Button></div>
+      <div className="mt-4 flex justify-end"><Button onClick={onClose}>{tr("documents.editor.fermer")}</Button></div>
     </Modal>
   );
 }

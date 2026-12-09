@@ -108,7 +108,7 @@ describe("P100 > l'écran ne montre plus la moyenne seule", () => {
   });
 
   it("le diagnostic de l'extraction affiche moyenne ET plus faible, avec la phrase", () => {
-    expect(src).toContain("plus faible : ${bilanEditor.plusFaible.label}");
+    expect(src).toContain('tr("documents.editor.faible", { champ: bilanEditor.plusFaible.label');
     expect(src).toContain("{bilanEditor.phrase}");
   });
 });

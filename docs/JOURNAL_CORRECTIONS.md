@@ -2307,3 +2307,12 @@
 | Mesure | Plafond d'accents hors commentaires 1 733 → **1 699**, sans couvrir les chaînes dynamiques. |
 | Gardes | Deux mutants sur 2 127 tests : nom accessible figé **5 rouges**, retard non traduit **2 rouges**, restaurés. |
 | Vérifications | `npm run verify` vert : **2 127 tests** (203 fichiers), build 2 824,98 kB (gzip 802,14 kB). Voir `PROMPT_P212_EDITIONS_BILINGUES.md`. |
+
+## P213 — Balance âgée bilingue (PR #229)
+| Point | Détail |
+|---|---|
+| Livré | 12 clés × 2, tranches, verdicts et motifs connus localisés ; calculs, seuils, données et export CSV inchangés, français par défaut. |
+| Restes | Écran FEC, conformité et nombreux autres écrans restent à traduire ; données libres préservées. |
+| Mesure | Plafond d'accents hors commentaires 1 699 → **1 681** ; les chaînes dynamiques ne sont pas mesurées. |
+| Gardes | Trois mutants sur 2 132 tests : nom accessible figé **5 rouges**, nombre de lignes omis **1**, compte collectif omis **1** ; restaurés. |
+| Vérifications | `npm run verify` vert : **2 132 tests** (204 fichiers), build 2 827,54 kB (gzip 803,12 kB). Voir `PROMPT_P213_BALANCE_AGEE_BILINGUE.md`. |

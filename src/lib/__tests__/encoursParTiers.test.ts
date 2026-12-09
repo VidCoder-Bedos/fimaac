@@ -1,3 +1,4 @@
+import { texteur } from "../i18n";
 /**
  * P140 — L'écart de la balance âgée a un nom : le tiers.
  *
@@ -183,13 +184,16 @@ describe("P140 — l'écran nomme les fiches (garde de source)", () => {
   const source = lire("src/pages/Financials.tsx");
 
   it("la partition est calculée avec la balance âgée de l'écran", () => {
-    expect(source).toContain("const partition = partitionnerEnCours(entries, tiers, aged.map((r) => ({ id: r.tier.id, total: r.total })));");
+    expect(source).toContain("const partition = partitionnerEnCours(entries, tiers, aged.map((r) => ({ id: r.tier.id, total: r.total })), undefined, langue);");
   });
 
   it("l'écart n'est détaillé que s'il existe, et il se tait s'il n'a pas de nom", () => {
     expect(source).toContain("{!verdictAge.ok && (");
-    expect(source).toContain("Aucune fiche n&apos;explique l&apos;écart");
-    expect(source).toContain("aucune cause nommée");
+    expect(source).toContain('tr("agee.aucuneFiche")');
+    expect(source).toContain('tr("agee.aucuneCause")');
+    expect(texteur("fr")("agee.aucuneFiche")).toContain("Aucune fiche n'explique l'écart");
+    expect(texteur("fr")("agee.aucuneCause")).toContain("aucune cause nommée");
+    expect(texteur("en")("agee.aucuneCause")).toContain("no identified cause");
     expect(source).toContain("{partition.parTiers.slice(0, 3).map((f) => (");
   });
 

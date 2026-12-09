@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #224.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #225.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -213,6 +213,7 @@
 | P206 | **Documents bilingues** : états vides, navigation, téléversement, reclassement, diagnostics et demandes de compléments ; 107 clés, codes conservés, plafond 2 217 → **2 098**. Diagnostics OCR connus traduits à l’affichage ; notes inconnues signalées et conservées. | #222 |
 | P207 | **Demandes bilingues** : cinq onglets, vides et filtres, 121 clés ; codes conservés, plafond 2 098 → **1 986**. Modèles enregistrés et erreurs d’actions restent des données ou messages distincts. | #223 |
 | P208 | **Présentation de la liasse imprimée bilingue** : 90 clés et 69 textes connus des moteurs traduits à l’affichage ; plafond 1 986 → **1 893**. Libellés inconnus préservés ; traduction indicative, sans validation réglementaire. | #224 |
+| P209 | **Visionneuse et pièces jointes bilingues** : 26 clés ; catégories et diagnostics OCR connus traduits au rendu, textes inconnus conservés. | #225 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

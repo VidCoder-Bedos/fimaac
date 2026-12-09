@@ -4,6 +4,7 @@
 // ============================================================================
 import React from "react";
 import { SERIE_INK, SEUIL_INK, seuilInk } from "../lib/palette";
+import { langueDuDossier, texteur } from "../lib/i18n";
 
 /** Formateur monnaie compact par défaut. */
 const fmt = (n: number) => {
@@ -184,7 +185,7 @@ export function HBars({
 }: { items: { label: string; value: number }[]; color?: string; formatter?: (n: number) => string; max?: number }) {
   const sorted = [...items].sort((a, b) => b.value - a.value);
   const max = maxProp ?? Math.max(...sorted.map((i) => Math.abs(i.value)), 1);
-  if (sorted.length === 0) return <p className="py-6 text-center text-sm text-slate-500">Aucune donnée</p>;
+  if (sorted.length === 0) return <p className="py-6 text-center text-sm text-slate-500">{texteur(langueDuDossier())("commun.aucuneDonnee")}</p>;
   return (
     <div className="space-y-2">
       {sorted.map((it, i) => {
@@ -275,7 +276,7 @@ export function ScatterPlot({
 }: { points: { x: number; y: number; label: string; size?: number }[]; xLabel: string; yLabel: string; height?: number; color?: string }) {
   const W = 500, H = 300, PAD = { l: 56, r: 20, t: 16, b: 36 };
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
-  if (points.length === 0) return <p className="py-8 text-center text-sm text-slate-500">Aucune donnée</p>;
+  if (points.length === 0) return <p className="py-8 text-center text-sm text-slate-500">{texteur(langueDuDossier())("commun.aucuneDonnee")}</p>;
   const maxX = Math.max(...points.map((p) => p.x), 1) * 1.15;
   const maxY = Math.max(...points.map((p) => Math.abs(p.y)), 1) * 1.15;
   const px = (v: number) => PAD.l + (v / maxX) * iw;

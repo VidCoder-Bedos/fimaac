@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Check, ArrowRight, ChevronDown, ChevronUp, Compass } from "lucide-react";
 import { Card } from "./ui";
 import type { OnboardingReport } from "../lib/onboarding";
+import { langueDuDossier, texteur } from "../lib/i18n";
 
 /**
  * P23 — Parcours d'amorçage.
@@ -12,6 +13,7 @@ import type { OnboardingReport } from "../lib/onboarding";
  */
 export function OnboardingCard({ report }: { report: OnboardingReport }) {
   const [open, setOpen] = useState(true);
+  const tr = texteur(langueDuDossier());
   if (report.complete) return null;
 
   const current = report.next;
@@ -24,7 +26,7 @@ export function OnboardingCard({ report }: { report: OnboardingReport }) {
       >
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white"><Compass size={16} /></span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold text-slate-900">Mise en route — {report.done}/{report.total} étapes</span>
+          <span className="block text-sm font-bold text-slate-900">{tr("commun.onboarding.titre", { fait: report.done, total: report.total })}</span>
           <span className="block truncate text-xs text-slate-600">{report.summary}</span>
         </span>
         {current ? (

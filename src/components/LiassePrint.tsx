@@ -11,6 +11,7 @@ import { fcfa, formatDate } from "../lib/format";
 import { PrintLine } from "./StatementsPrint";
 import { useDB } from "../lib/store";
 import { texteur, type Langue } from "../lib/i18n";
+import { texteLiasseImprimee } from "../lib/liassePrintTexte";
 import type { CoherenceCheck, LiasseStatements } from "../lib/liasse";
 import type { Tafire } from "../lib/tafire";
 import type { NotesAnnex } from "../lib/notesAnnex";
@@ -134,7 +135,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
           {!tafire.available ? (
             <div className="border border-black p-3">
               <p className="font-bold">{tr("liassePrint.tafireIndisponible") }</p>
-              <p className="mt-1 text-[10.5px]">{tafire.reason}</p>
+              <p className="mt-1 text-[10.5px]">{texteLiasseImprimee(tafire.reason || "", langue)}</p>
               <p className="mt-2">{tr("liassePrint.tresorerieConstatee")} <strong>{fcfa(tafire.tresorerieCloture, langue)}</strong></p>
             </div>
           ) : (
@@ -146,11 +147,11 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
                   {tafire.zones.map((z) => (
                     <Fragment key={z.id}>
                       <tr key={z.id} className="border-b border-black">
-                        <td colSpan={2} className="pt-2 pb-0.5 font-black uppercase tracking-wide">{z.label}</td>
+                        <td colSpan={2} className="pt-2 pb-0.5 font-black uppercase tracking-wide">{texteLiasseImprimee(z.label, langue)}</td>
                       </tr>
                       {z.fluxes.map((f) => (
                         <tr key={f.label}>
-                          <td className="pl-3 pr-2 py-[2px]">{f.label}</td>
+                          <td className="pl-3 pr-2 py-[2px]">{texteLiasseImprimee(f.label, langue)}</td>
                           <td className="py-[2px] text-right tabular-nums">{fcfa(f.amount, langue)}</td>
                         </tr>
                       ))}
@@ -194,7 +195,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
               {annex.notes.map((n) => (
                 <tr key={n.code} className="border-b border-slate-200">
                   <td className="py-[2px] pr-1 font-mono">{n.code.replace("NOTE_", "")}</td>
-                  <td className="py-[2px] pr-1">{n.title}</td>
+                  <td className="py-[2px] pr-1">{texteLiasseImprimee(n.title, langue)}</td>
                   <td className="py-[2px] pr-1 text-right tabular-nums">{n.totalN === null ? "—" : fcfa(n.totalN, langue)}</td>
                   <td className="py-[2px] pr-1 text-right tabular-nums">{n.totalN1 === null ? "—" : fcfa(n.totalN1, langue)}</td>
                   <td className="py-[2px] pr-1 text-right tabular-nums">{n.variation === null ? "—" : fcfa(n.variation, langue)}</td>
@@ -232,10 +233,10 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
             {checks.map((c) => (
               <tr key={c.id} className="border-b border-slate-200 align-top">
                 <td className="py-1 pr-2">
-                  <p className="font-semibold">{c.title}</p>
-                  <p className="text-[9.5px] text-slate-600">{c.detail}</p>
+                  <p className="font-semibold">{texteLiasseImprimee(c.title, langue)}</p>
+                  <p className="text-[9.5px] text-slate-600">{texteLiasseImprimee(c.detail, langue)}</p>
                 </td>
-                <td className="py-1 pr-2">{c.sheet}</td>
+                <td className="py-1 pr-2">{texteLiasseImprimee(c.sheet, langue)}</td>
                 <td className="py-1 pr-2 text-right tabular-nums">{fcfa(c.expected, langue)}</td>
                 <td className="py-1 pr-2 text-right tabular-nums">{fcfa(c.actual, langue)}</td>
                 <td className="py-1 pr-2 text-right tabular-nums">{fcfa(c.diff, langue)}</td>
@@ -264,6 +265,7 @@ export default function LiassePrint({ company, stmt, checks, exercise, tafire, a
         <p className="mt-2">
           {tr("liassePrint.edite", { date: formatDate(new Date().toISOString()) })}
         </p>
+        {langue === "en" && <p className="mt-1">{tr("liassePrint.traduction")}</p>}
       </div>
     </div>
   );

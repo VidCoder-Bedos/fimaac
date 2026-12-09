@@ -617,6 +617,7 @@ const FR = {
   "liassePrint.constate": "Constaté",
   "liassePrint.ecart": "Écart",
 
+  "liassePrint.traduction": "La traduction anglaise est fournie à titre indicatif ; vérifiez les exigences officielles de dépôt.",
   "liassePrint.republique": "République togolaise · Office togolais des recettes",
   "liassePrint.titre": "Liasse fiscale — exercice {exercice}",
   "liassePrint.referentiel": "Modèle GUDEF · référentiel SYSCOHADA révisé",
@@ -1574,6 +1575,7 @@ const EN: Record<Cle, string> = {
   "liassePrint.constate": "Actual",
   "liassePrint.ecart": "Difference",
 
+  "liassePrint.traduction": "English translation is for reference only; verify official filing requirements.",
   "liassePrint.republique": "Togolese Republic · Togolese Revenue Office",
   "liassePrint.titre": "Tax return — financial year {exercice}",
   "liassePrint.referentiel": "GUDEF form · revised SYSCOHADA framework",

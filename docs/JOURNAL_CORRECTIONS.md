@@ -2264,3 +2264,12 @@
 | Restes | Noms et lignes de modèles stockés, contenus saisis et erreurs des actions peuvent rester en français ; les autres écrans ne sont pas couverts. |
 | Gardes | Quatre mutants sur la suite complète : nom accessible français **5 rouges**, langue du statut client retirée **1**, raison de filtre recopiée **1**, langue du montant retirée **1**. |
 | Vérifications | `npm run verify` vert : TypeScript, audits, **2 104 tests** (197 fichiers), build 2 793,73 kB (gzip 792,83 kB). Voir `PROMPT_P207_DEMANDES_BILINGUES.md`. |
+
+## P208 — Présentation de la liasse imprimée bilingue (PR #224)
+| Point | Détail |
+|---|---|
+| Symptôme | `LiassePrint.tsx` portait 93 accents hors commentaires ; ses libellés et les textes des moteurs ne suivaient pas la langue choisie. |
+| Livré | 90 clés `liassePrint.*` × 2 · 69 textes connus des moteurs traduits à l'affichage, données inchangées · montants selon la langue · noms accessibles et avertissements traduits · plafond 1 986 → 1 893. |
+| Restes | Un libellé dynamique inconnu reste tel quel ; la version anglaise est indicative, sans validation réglementaire. Les autres écrans restent distincts. |
+| Gardes | Trois mutants (2 109 tests) : nom accessible figé **1 rouge**, avertissement recopié **2**, langue des lignes retirée **1** ; deux mutants moteurs (2 115 tests) : libellé de zone et détail de contrôle non traduits **1 chacun**. |
+| Vérifications | `npm run verify` vert : **2 115 tests** (199 fichiers), build 2 809,77 kB (gzip 798,45 kB) ; voir `PROMPT_P208_LIASSE_IMPRIMEE_BILINGUE.md`. |

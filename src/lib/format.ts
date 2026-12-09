@@ -24,9 +24,9 @@ export function fcfa(amount: number, langue: "fr" | "en" = "fr"): string {
 }
 
 /** Compact money for charts/KPIs: 1_250_000 -> "1,25 M" */
-export function fcfaCompact(amount: number): string {
+export function fcfaCompact(amount: number, langue: "fr" | "en" = "fr"): string {
   const n = Math.abs(amount || 0);
-  if (n >= 1_000_000_000) return (amount / 1_000_000_000).toFixed(2) + " Md";
+  if (n >= 1_000_000_000) return (amount / 1_000_000_000).toFixed(2) + (langue === "en" ? " B" : " Md");
   if (n >= 1_000_000) return (amount / 1_000_000).toFixed(2) + " M";
   if (n >= 1_000) return (amount / 1_000).toFixed(0) + " k";
   return String(amount);

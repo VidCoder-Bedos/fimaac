@@ -2298,3 +2298,12 @@
 | Mesure corrigée | P209/P210 incluaient bien les composants au thermomètre : total 1 848 puis 1 808, pas 1 893. Financials 206 → 131 ; plafond 1 893 → **1 733**. Voir `PROMPT_P211_ETATS_FINANCIERS_BILINGUES.md`. |
 | Gardes | Trois mutants sur 2 125 tests : étape de clôture figée **5 rouges**, ratio manquant **3**, nombre d'exercices omis **1** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 125 tests** (202 fichiers), build 2 821,77 kB (gzip 801,51 kB). |
+
+## P212 — Aperçu, auxiliaire et échéancier bilingues (PR #228)
+| Point | Détail |
+|---|---|
+| Livré | Trois onglets des éditions, navigation, 37 clés × 2, montants et noms accessibles localisés ; codes, valeurs, dates, fonctions d'export et noms de fichiers inchangés. |
+| Restes | Balance âgée et écran FEC non traduits, ainsi que Conformité et autres pages ; données libres et en-têtes des exports préservés. |
+| Mesure | Plafond d'accents hors commentaires 1 733 → **1 699**, sans couvrir les chaînes dynamiques. |
+| Gardes | Deux mutants sur 2 127 tests : nom accessible figé **5 rouges**, retard non traduit **2 rouges**, restaurés. |
+| Vérifications | `npm run verify` vert : **2 127 tests** (203 fichiers), build 2 824,98 kB (gzip 802,14 kB). Voir `PROMPT_P212_EDITIONS_BILINGUES.md`. |

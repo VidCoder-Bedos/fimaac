@@ -1,3 +1,4 @@
+import { AgentComptable } from "../components/AgentComptable";
 import { FeatureIcon } from "../components/FeatureIcon";
 import { useMemo, useRef, useState } from "react";
 import { Sparkles, Send, ShieldAlert, CheckCircle2, Bot } from "lucide-react";
@@ -27,7 +28,7 @@ export default function AIAssistant() {
   useIntention("demander", () => champ.current?.focus());
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
-  const company = useMemo(() => db.companies.find((c) => c.id === companyId) || companiesForUser(db, user)[0], [db.companies, companyId, user]);
+  const company = useMemo(() => { const accessible = companiesForUser(db, user); return accessible.find((c) => c.id === companyId) || accessible[0]; }, [db, companyId, user]);
 
   const send = (text: string) => {
     if (!text.trim() || !company) return;
@@ -55,6 +56,7 @@ export default function AIAssistant() {
   return (
     <Page>
       <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Assistant IA FIMAAC</h2><p className="text-sm text-slate-500">{company.name} · agents spécialisés</p></div>
+      {agent === "accountant" && <AgentComptable db={db} user={user} companyId={company.id} />}
       <div className="grid gap-6 lg:grid-cols-4">
         <Card className="p-4 lg:col-span-1">
           <p className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">Agents</p>

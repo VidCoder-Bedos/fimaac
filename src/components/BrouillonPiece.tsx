@@ -1,3 +1,4 @@
+import { journalUniquePourOperation } from "../lib/vision/journalAdvice";
 import { useState } from "react";
 import { useDB } from "../lib/store";
 import { creerBrouillonPiece, type BrouillonPieceInput } from "../lib/actions";
@@ -13,8 +14,7 @@ export function BrouillonPiece({ docId, companyId, successText }: { docId: strin
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
   const set = (key: keyof typeof form, value: string) => { setConfirmed(false); setForm((p) => ({ ...p, [key]: value })); };
-  const journaux = db.journals.filter((j) => j.companyId === companyId && j.type === "purchases");
-  const uniqueJournal = journaux.length === 1 ? journaux[0] : null;
+  const uniqueJournal = journalUniquePourOperation(companyId, "purchase_invoice", db.journals);
   const journalId = form.journalId || uniqueJournal?.id || "";
   const accounts = db.accounts.filter((a) => a.postable);
   const options = (prefixes: string[]) => accounts.filter((a) => prefixes.some((p) => a.code.startsWith(p))).map((a) => <option key={a.code} value={a.code}>{a.code} — {a.label}</option>);

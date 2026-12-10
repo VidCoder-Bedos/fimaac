@@ -24,3 +24,6 @@ dist-ssr/
 .DS_Store
 Thumbs.db
 *.log
+
+# Ressources de lecture locale générées à partir des dépendances
+public/lecture-locale/

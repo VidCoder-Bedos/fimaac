@@ -208,7 +208,7 @@ export function bilanConfiance(
     if (verdict === "vide") {
       phrase = "No fields were read: nothing is suggested or guessed.";
     } else if (verdict === "illisible") {
-      phrase = `No readable fields (${illisibles} area(s) present): an external OCR service is required.`;
+      phrase = `No readable fields (${illisibles} area(s) present): verify the original and enter the data manually.`;
     } else if (verdict === "incomplet") {
       phrase = `Missing ${manque.join(" and ")}: this is not a matter of confidence; no percentage can replace a missing field. Enter it manually.`;
     } else if (verdict === "a_confirmer") {
@@ -219,7 +219,7 @@ export function bilanConfiance(
   } else if (verdict === "vide") {
     phrase = "Aucun champ n'a été lu : rien n'est proposé, rien n'est deviné.";
   } else if (verdict === "illisible") {
-    phrase = `Aucun champ lisible (${illisibles} zone(s) présente(s)) : un service OCR externe est nécessaire.`;
+    phrase = `Aucun champ lisible (${illisibles} zone(s) présente(s)) : vérifiez l’original et saisissez les données manuellement.`;
   } else if (verdict === "incomplet") {
     // Le point de la P106 : un champ absent n'est pas un champ à 0 %. Le dire
     // comme une confiance basse ferait croire qu'un pourcentage le rachètera.

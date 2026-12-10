@@ -23,7 +23,7 @@ describe("Quadrillage des espaces", () => {
     expect(rule).toContain("pointer-events: none");
     expect(rule).toContain("mask-image: linear-gradient");
     expect(rule).toContain("36px 36px");
-    expect(rule).toContain("rgba(100, 116, 180, 0.075)");
+    expect(rule).toContain("rgba(100, 116, 180, 0.06)");
     expect(css).toMatch(/@media print\s*\{\s*\.workspace-grid\s*\{\s*display:\s*none/);
   });
 });

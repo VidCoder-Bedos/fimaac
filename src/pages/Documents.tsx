@@ -1,3 +1,4 @@
+import { DoublonsPiece } from "../components/DoublonsPiece";
 import { BrouillonPiece } from "../components/BrouillonPiece";
 import { useAuth } from "../lib/auth";
 import { hasPermission } from "../lib/permissions";
@@ -428,6 +429,7 @@ function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => 
           </p>
         </div>
       )}
+      <DoublonsPiece key={doc.id} doc={doc} />
       {hasPermission(user?.role, "accounting.create") && doc.folder === "achat" && !doc.linkedEntryId && doc.docStatus !== "comptabilise" && doc.docStatus !== "archive" && doc.status !== "archived" && <BrouillonPiece key={doc.id} docId={doc.id} companyId={doc.companyId} successText={tr("documents.toast.ecriture")} />}
       <div className="mt-4 flex justify-end"><Button onClick={onClose}>{tr("documents.editor.fermer")}</Button></div>
     </Modal>

@@ -26,3 +26,10 @@ export const CONSEIL_JOURNAL = {
   dateOk: "Date située dans un exercice ouvert et une période ouverte unique.",
   limites: "Comptes, TVA, numérotation et droits ne sont pas contrôlés par ce diagnostic. Une validation comptable reste nécessaire.",
 } as const;
+export const DOUBLONS = {
+  titre: "Contrôle des fichiers identiques",
+  explication: "Compare les fichiers originaux disponibles dans cette session, pour ce dossier uniquement. Aucun fichier n'est envoyé hors du navigateur. Les fichiers de plus de 20 Mio ne sont pas comparés.",
+  action: "Comparer les fichiers", attente: "Comparaison en cours…", sourceAbsente: "Le fichier original de cette pièce n'est plus disponible dans cette session.", tropGrand: "Le fichier original dépasse la limite de 20 Mio pour ce contrôle.", nonPrisEnCharge: "Le navigateur ne permet pas le calcul sécurisé d'empreintes dans ce contexte.", erreur: "Impossible de lire le fichier original pour le comparer.",
+  bilan: (compares: number, absents: number, grands: number, echecs: number) => `${compares} comparé(s) · ${absents} indisponible(s) · ${grands} trop volumineux · ${echecs} erreur(s)`,
+  vide: "Aucun fichier identique parmi les fichiers comparés.", trouves: "Fichiers identiques à vérifier :", limite: "Ce contrôle ne détecte pas les factures similaires ou rephotographiées. Les fichiers absents ne peuvent pas être vérifiés.",
+} as const;

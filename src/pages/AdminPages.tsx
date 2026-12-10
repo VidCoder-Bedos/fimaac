@@ -1,3 +1,4 @@
+import { texteMotifAudit } from "../lib/texteAuditChaine";
 import { texteTarif } from "../lib/texteTarifs";
 import { texteur } from "../lib/i18n";
 import { libelleDateEffet } from "../lib/dateEffet";
@@ -546,6 +547,7 @@ export function AdminAudit() {
   const db = useDB();
   // P195 — le journal se lit dans la langue choisie (les codes restent machine).
   const langue = db.preferences.langue;
+  const tr = texteur(langue);
   const [q, setQ] = useState("");
   const [verif, setVerif] = useState<ReturnType<typeof verifyAuditChain> | null>(null);
   // P162 — on cherche ce que l'écran **montre** : taper « lettrage » doit trouver
@@ -556,29 +558,28 @@ export function AdminAudit() {
   });
   return (
     <Page>
-      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Journal d&apos;audit</h2><p className="text-sm text-slate-500">{db.auditLogs.length} événement(s) — traçabilité complète</p></div>
+      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">{tr("adminAudit.titre")}</h2><p className="text-sm text-slate-500">{tr("adminAudit.sousTitre", { n: db.auditLogs.length })}</p></div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="w-full max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher une action" className="pl-9" placeholder="Rechercher une action…" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
+        <div className="w-full max-w-xs"><div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label={tr("adminAudit.chercher")} className="pl-9" placeholder={tr("adminAudit.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
         <Button variant="outline" size="sm" onClick={() => setVerif(verifyAuditChain(db.auditLogs))}>
-          <ShieldCheck size={14} /> Vérifier l&apos;intégrité
+          <ShieldCheck size={14} /> {tr("adminAudit.verifier")}
         </Button>
         {verif && (
           <span className={`flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium ${verif.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
             {verif.ok ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
             {verif.ok
-              ? `Chaîne intacte : ${verif.sealed} entrée(s) scellée(s) vérifiée(s)${verif.unsealed ? ` · ${verif.unsealed} antérieure(s) au scellement` : ""}.`
-              : `Rupture à l'entrée ${verif.brokenAt} : ${verif.reason}.`}
+              ? tr("adminAudit.intacte", { n: verif.sealed, anciens: verif.unsealed ? tr("adminAudit.anciens", { n: verif.unsealed }) : "" })
+              : tr("adminAudit.rupture", { n: verif.brokenAt ?? "", motif: texteMotifAudit(verif.reason, langue) ?? "" })}
           </span>
         )}
       </div>
       <div className="mb-4 flex items-start gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-700">
         <Info size={14} className="mt-0.5 shrink-0" />
-        Chaque trace est scellée par un SHA-256 enchaîné au précédent : toute modification, insertion ou suppression locale casse la chaîne à cet endroit.
-        Ce contrôle détecte l&apos;altération ; il ne l&apos;empêche pas — l&apos;inviolabilité réelle exige un ancrage serveur.
+        {tr("adminAudit.explication")}
       </div>
-      <Card className="overflow-x-auto p-5"><table className="w-full text-sm" aria-label="Journal d'audit"><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Date</th><th scope="col" className="px-3 py-2">Utilisateur</th><th scope="col" className="px-3 py-2">Action</th><th scope="col" className="px-3 py-2">Entité</th><th scope="col" className="px-3 py-2">Détail</th></tr></thead>
+      <Card className="overflow-x-auto p-5"><table className="w-full text-sm" aria-label={tr("adminAudit.table")}><thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">{tr("adminAudit.date")}</th><th scope="col" className="px-3 py-2">{tr("adminAudit.utilisateur")}</th><th scope="col" className="px-3 py-2">{tr("adminAudit.action")}</th><th scope="col" className="px-3 py-2">{tr("adminAudit.entite")}</th><th scope="col" className="px-3 py-2">{tr("adminAudit.detail")}</th></tr></thead>
         <tbody>{list.map((l) => { const u = db.users.find((x) => x.id === l.userId); return (
-          <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-500">{formatDateTime(l.createdAt)}</td><td className="px-3 py-2.5 font-medium text-slate-700">{u?.firstName || "Système"} {u?.lastName}</td><td className="px-3 py-2.5"><Badge tone="indigo">{libelleActionAudit(l.action, langue)}</Badge></td><td className="px-3 py-2.5 text-slate-500">{libelleEntiteAudit(l.entity, langue)}</td><td className="px-3 py-2.5 text-slate-500">{texteSansRefs(l.after)}</td></tr>
+          <tr key={l.id} className="border-b border-slate-50"><td className="px-3 py-2.5 text-slate-500">{formatDateTime(l.createdAt)}</td><td className="px-3 py-2.5 font-medium text-slate-700">{u?.firstName || tr("adminAudit.systeme")} {u?.lastName}</td><td className="px-3 py-2.5"><Badge tone="indigo">{libelleActionAudit(l.action, langue)}</Badge></td><td className="px-3 py-2.5 text-slate-500">{libelleEntiteAudit(l.entity, langue)}</td><td className="px-3 py-2.5 text-slate-500">{texteSansRefs(l.after)}</td></tr>
         ); })}</tbody>
       </table></Card>
     </Page>

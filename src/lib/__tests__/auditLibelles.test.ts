@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { libelleActionAudit, libelleEntiteAudit } from "../auditLibelles";
 import { seedDatabase } from "../seed";
 import { texteSansRefs } from "../lettrageTrace";
+import { CATALOGUE } from "../i18n";
 
 const lire = (p: string) => readFileSync(p, "utf8");
 
@@ -93,7 +94,9 @@ describe("P162 — le journal d'audit parle la langue du dossier", () => {
     const page = lire("src/pages/AdminPages.tsx");
     const journal = page.slice(page.indexOf("export function AdminAudit("));
     // Le tableau du journal s'appelait « Country packs disponibles » : copié-collé.
-    expect(journal).toContain('aria-label="Journal d\'audit"');
+    expect(journal).toContain('aria-label={tr("adminAudit.table")}');
+    expect(CATALOGUE.fr["adminAudit.table"]).toBe("Journal d'audit");
+    expect(CATALOGUE.en["adminAudit.table"]).toBe("Audit log");
     expect(journal).not.toContain("Country packs disponibles");
     // P195 — le libellé se demande dans la langue du dossier ; le code reste
     // lisible dans la recherche (on cherche ce que l'écran montre **et** le code).

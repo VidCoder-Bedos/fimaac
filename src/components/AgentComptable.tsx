@@ -1,3 +1,5 @@
+import { JournalAdvice } from "./JournalAdvice";
+import { hasPermission } from "../lib/permissions";
 import { Link } from "react-router-dom";
 import type { DBState, User } from "../lib/types";
 import { etapesAgentComptable, texteAgentComptable as t } from "../lib/agentComptable";
@@ -13,5 +15,6 @@ export function AgentComptable({ db, user, companyId }: { db: DBState; user: Use
       <p className="mt-1 text-xs text-slate-600">{etape.detail}</p>
       <Link to={etape.lien} className="mt-2 inline-block text-sm font-semibold text-indigo-700 underline">{etape.action}</Link>
     </li>)}</ul>}
+    {hasPermission(user?.role, "accounting.read") && etapes.some((e) => e.id === "ecritures") && <JournalAdvice key={companyId} companyId={companyId} />}
   </section>;
 }

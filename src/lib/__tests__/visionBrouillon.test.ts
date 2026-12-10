@@ -15,7 +15,7 @@ async function setup(): Promise<BrouillonPieceInput> {
   const docId = addDocument(company.id, { name: "achat.txt", size: 10, folder: "achat" });
   mutate((s) => { s.session.userId = admin.id; });
   await attendreMutations();
-  return { docId, companyId: company.id, date: period.startDate, journalId: journal.id, reference: "TEST-001", libelle: "Achat confirmé", ht: 250000, tva: 45000, ttc: 295000, compteCharge: charge.code, compteTva: tva.code, compteTiers: fournisseur.code, tierId: supplier.id };
+  return { docId, companyId: company.id, nature: "achat", date: period.startDate, journalId: journal.id, reference: "TEST-001", libelle: "Achat confirmé", ht: 250000, tva: 45000, ttc: 295000, compteCharge: charge.code, compteTva: tva.code, compteTiers: fournisseur.code, tierId: supplier.id };
 }
 
 describe("Brouillon de pièce explicite et sérialisé", () => {
@@ -78,5 +78,33 @@ describe("Contrôles complémentaires du brouillon", () => {
     const result = await creerBrouillonPiece({ ...input, tva: 0, ttc: input.ht, compteTva: "" });
     expect(result.ok).toBe(true);
     expect(getDB().entries.find((e) => e.id === result.entryId)?.lines).toHaveLength(2);
+  });
+});
+
+
+describe("Facture de vente manuelle", () => {
+  beforeEach(async () => { await attendreMutations(); resetDB(); });
+  it("crée un brouillon client équilibré sans comptabiliser un règlement", async () => {
+    const achat = await setup();
+    const db = getDB();
+    const journal = db.journals.find((j) => j.companyId === achat.companyId && j.type === "sales")!;
+    const client = db.tiers.find((t) => t.companyId === achat.companyId && t.type === "customer")!;
+    const produit = db.accounts.find((a) => a.postable && a.code.startsWith("7"))!;
+    const compteClient = db.accounts.find((a) => a.postable && a.code.startsWith("411"))!;
+    const tva = db.accounts.find((a) => a.postable && a.code.startsWith("443"))!;
+    const docId = addDocument(achat.companyId, { name: "vente.txt", size: 10, folder: "vente" });
+    await attendreMutations();
+    const input: BrouillonPieceInput = { ...achat, nature: "vente", docId, journalId: journal.id, tierId: client.id, compteCharge: produit.code, compteTva: tva.code, compteTiers: compteClient.code, reference: "VENTE-UNIQUE" };
+    expect((await creerBrouillonPiece({ ...input, journalId: achat.journalId })).ok).toBe(false);
+    expect((await creerBrouillonPiece({ ...input, tierId: achat.tierId })).ok).toBe(false);
+    expect((await creerBrouillonPiece({ ...input, nature: "achat" })).ok).toBe(false);
+    const result = await creerBrouillonPiece(input);
+    expect(result.ok).toBe(true);
+    const entry = getDB().entries.find((e) => e.id === result.entryId)!;
+    expect(entry.status).toBe("draft");
+    expect(entry.lines.find((l) => l.accountId === compteClient.code)).toMatchObject({ debit: 295000, credit: 0, thirdPartyId: client.id });
+    expect(entry.lines.find((l) => l.accountId === produit.code)).toMatchObject({ debit: 0, credit: 250000 });
+    expect(entry.lines.find((l) => l.accountId === tva.code)).toMatchObject({ debit: 0, credit: 45000 });
+    expect(entry.lines.reduce((n, l) => n + l.debit - l.credit, 0)).toBe(0);
   });
 });

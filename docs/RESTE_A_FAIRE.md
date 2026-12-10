@@ -220,6 +220,7 @@
 | P213 | **Balance âgée bilingue** : tranches, verdicts et motifs localisés ; écran FEC et autres pages restent à traduire. Plafond 1 681. | #229 |
 | P214 | **Écran FEC bilingue** : 24 clés et contrôles connus au rendu ; fichier exporté et détails inconnus inchangés. Plafond 1 653. | #230 |
 | P215 | **Centre de conformité bilingue** : présentation et contrôles croisés connus localisés ; points fiscaux calculés et textes libres conservés. Plafond 1 607. | #231 |
+| P216 | **Vue d’ensemble administration bilingue** : indicateurs, activité et sélecteur de logo ; autres pages admin à traduire. Plafond 1 606. | En cours |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

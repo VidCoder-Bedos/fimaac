@@ -224,6 +224,7 @@
 | P217 | **Utilisateurs, annonces et données administration bilingues** : filtres, notifications et export ; autres écrans à traduire. Plafond 1 598. | #233 |
 | P218 | **Cabinets administration bilingues** : liste, fiche, états vides et actions ; autres écrans à traduire. Plafond 1 598. | #234 |
 | P219 | **Tarifs et revenus administration bilingues** : prix, factures et plans connus ; autres écrans à traduire. Plafond 1 598. | #235 |
+| P220 | **Journal d’audit bilingue** : tableau, recherche et vérification de chaîne ; autres écrans à traduire. Plafond 1 566. | En cours |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

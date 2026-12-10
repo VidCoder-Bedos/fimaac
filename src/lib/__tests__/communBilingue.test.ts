@@ -161,7 +161,7 @@ describe("P205 > le catalogue commun est complet et paritaire", () => {
 
 describe("P205 > le thermomètre descend", () => {
   it("les fichiers d'écran tiennent sous le nouveau plafond", () => {
-    const PLAFOND = 1598;
+    const PLAFOND = 1566;
     const compte = (rel: string) => (sansCommentaires(lire(rel)).match(/[À-ÿ]/g) ?? []).length;
     const fichiers = [...globSync("src/pages/*.tsx", { cwd: ROOT }), ...globSync("src/components/*.tsx", { cwd: ROOT })];
     const total = fichiers.reduce((s, f) => s + compte(f), 0);

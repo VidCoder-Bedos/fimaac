@@ -2373,3 +2373,13 @@
 | Mesure | Plafond d'accents hors commentaires inchangé à **1 598**, mesure partielle. |
 | Gardes | Trois mutants sur la suite complète : nom de champ figé **2 rouges**, bouton figé **2**, traduction incomplète **1**, restaurés. |
 | Vérifications | `npm run verify` vert : **2 150 tests** (210 fichiers), build 2 855,65 kB (gzip 810,71 kB). Voir `PROMPT_P219_ADMIN_TARIFS_BILINGUES.md`. |
+
+## P220 — Journal d'audit administration bilingue
+| Point | Détail |
+|---|---|
+| Livré | 16 clés × 2, noms accessibles, limites de sécurité et trois motifs connus de vérification localisés au rendu. |
+| Préservation | Moteur, ordre, filtre, codes et données inchangés ; texte libre et motifs inconnus conservés. |
+| Restes | Autres pages d'administration et autres écrans de la plateforme. |
+| Mesure | Plafond d'accents hors commentaires 1 598 → **1 566**, mesure partielle. |
+| Gardes | Trois mutants sur la suite complète : nom figé **3 rouges**, explication erronée **2**, numéro omis **2**, restaurés. |
+| Vérifications | `npm run verify` vert : **2 153 tests** (211 fichiers), build 2 857,91 kB (gzip 811,33 kB). Voir `PROMPT_P220_ADMIN_AUDIT_BILINGUE.md`. |

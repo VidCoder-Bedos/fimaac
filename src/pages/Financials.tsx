@@ -24,9 +24,10 @@ import StatementsPrint from "../components/StatementsPrint";
 import { buildFec, fecScopeFromFiscalYear, type FecScope } from "../lib/fec";
 import { toast } from "../lib/toast";
 import { useFiltreUrl, useOngletUrl } from "../lib/useOngletUrl";
-import { texteur } from "../lib/i18n";
+import { texteur, type Cle } from "../lib/i18n";
 import { presentationRatioEtats, presentationManqueEtats } from "../lib/texteEtats";
 import { presentationControleFec } from "../lib/texteFec";
+import { presentationControleCroise } from "../lib/texteControlesCroises";
 
 function downloadCSV(name: string, rows: (string | number)[][]) {
   const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
@@ -35,7 +36,7 @@ function downloadCSV(name: string, rows: (string | number)[][]) {
   const a = document.createElement("a");
   a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
 }
-const CAT_LABELS: Record<string, string> = { accounting: "Comptabilité", tax: "Fiscalité", social: "Social", legal: "Juridique", documents: "Documents", deadlines: "Échéances" };
+const CAT_LABELS: Record<string, Cle> = { accounting: "conformiteCentre.accounting", tax: "conformiteCentre.tax", social: "conformiteCentre.social", legal: "conformiteCentre.legal", documents: "conformiteCentre.documents", deadlines: "conformiteCentre.deadlines" };
 
 /** P82 — les onglets vivent dans l'URL : `?onglet=` (liste validante). */
 const ONGLETS_ETATS: string[] = ["result", "bilan", "regul", "closing"];
@@ -314,6 +315,9 @@ export function Reports() {
 
 export function Compliance() {
   const db = useDB();
+  const langue = db.preferences.langue;
+  const tr = texteur(langue);
+  const categorie = (code: string) => Object.prototype.hasOwnProperty.call(CAT_LABELS, code) ? tr(CAT_LABELS[code]) : code;
   const { id: companyId, set: setScope } = useCompanyScope();
   const navigate = useNavigate();
   const company = db.companies.find((c) => c.id === companyId);
@@ -353,26 +357,27 @@ export function Compliance() {
       decisions: fiscalCheckDecisionsFor(db.fiscalCheckDecisions, c.id, exercice),
     };
   }));
-  if (!company) return <Page><EmptyState icon={<ShieldCheck />} title="Sélectionnez une entreprise" /></Page>;
+  if (!company) return <Page><EmptyState icon={<ShieldCheck />} title={tr("etats.select")} /></Page>;
   const score = Math.max(20, 100 - issues.reduce((s, i) => s + (i.severity === "critical" ? 15 : i.severity === "warning" ? 7 : 3), 0));
   const cats = ["accounting", "tax", "social", "legal", "documents", "deadlines"];
   return (
     <Page>
-      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Centre de conformité</h2><p className="text-sm text-slate-500">{company.tradeName || company.name}</p></div>
-      <div className="grid gap-6 lg:grid-cols-3"><Card className="flex flex-col items-center justify-center p-6"><h3 className="mb-4 self-start font-bold text-slate-700">Score global</h3><Donut value={score} size={150} color={seuilInk(score)} sublabel="conformité" /></Card><Card className="p-6 lg:col-span-2"><SectionHeading title="Scores par catégorie" /><div className="grid gap-4 sm:grid-cols-2">{cats.map((c) => { const ci = issues.filter((i) => i.category === c); const s = Math.max(20, 100 - ci.length * 15); return <div key={c}><div className="mb-1 flex justify-between text-sm"><span className="text-slate-600">{CAT_LABELS[c]}</span><span className="font-semibold text-slate-800">{s}%</span></div><ProgressBar value={s} tone={s >= 80 ? "emerald" : s >= 60 ? "amber" : "rose"} /></div>; })}</div></Card></div>
+      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">{tr("conformiteCentre.titre")}</h2><p className="text-sm text-slate-500">{company.tradeName || company.name}</p></div>
+      <div className="grid gap-6 lg:grid-cols-3"><Card className="flex flex-col items-center justify-center p-6"><h3 className="mb-4 self-start font-bold text-slate-700">{tr("conformiteCentre.score")}</h3><Donut value={score} size={150} color={seuilInk(score)} sublabel={tr("conformiteCentre.conformite")} /></Card><Card className="p-6 lg:col-span-2"><SectionHeading title={tr("conformiteCentre.categories")} /><div className="grid gap-4 sm:grid-cols-2">{cats.map((c) => { const ci = issues.filter((i) => i.category === c); const s = Math.max(20, 100 - ci.length * 15); return <div key={c}><div className="mb-1 flex justify-between text-sm"><span className="text-slate-600">{categorie(c)}</span><span className="font-semibold text-slate-800">{s}%</span></div><ProgressBar value={s} tone={s >= 80 ? "emerald" : s >= 60 ? "amber" : "rose"} /></div>; })}</div></Card></div>
+      {langue === "en" && <p className="mt-4 text-xs text-slate-500">{tr("conformiteCentre.sourceNotice")}</p>}
       <Card className="mt-6 p-5">
-        <SectionHeading title="Anomalies détectées" />
+        <SectionHeading title={tr("conformiteCentre.anomalies")} />
         {issues.length === 0 ? (
-          <EmptyState icon={<CheckCircle2 />} title="Aucune anomalie 🎉" />
+          <EmptyState icon={<CheckCircle2 />} title={tr("conformiteCentre.aucune")} />
         ) : (
           <div className="space-y-3">
             {issues.map((i) => (
               <div key={i.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-100 p-4">
                 <div className="flex items-start gap-3">
-                  <Badge tone={i.severity === "critical" ? "rose" : i.severity === "warning" ? "amber" : "sky"}>{CAT_LABELS[i.category]}</Badge>
+                  <Badge tone={i.severity === "critical" ? "rose" : i.severity === "warning" ? "amber" : "sky"}>{categorie(i.category)}</Badge>
                   <div><p className="font-semibold text-slate-800">{i.title}</p><p className="text-xs text-slate-500">{i.recommendation}</p></div>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => resolveCompliance(i.id)}><CheckCircle2 size={14} /> Résoudre</Button>
+                <Button size="sm" variant="outline" onClick={() => resolveCompliance(i.id)}><CheckCircle2 size={14} /> {tr("conformiteCentre.resoudre")}</Button>
               </div>
             ))}
           </div>
@@ -382,33 +387,33 @@ export function Compliance() {
       {cabinet.length > 0 && (
         <Card className="mt-6 p-5">
           <SectionHeading
-            title="Contrôles fiscaux — vue cabinet"
-            subtitle={`Exercice ouvert de chaque dossier · ${cabinet.filter((d) => d.summary.criticals > 0).length} dossier(s) en écart critique sur ${cabinet.length} — même contrôle que l'onglet « Contrôles fiscaux » du dossier, et un clic l'ouvre.`}
+            title={tr("conformiteCentre.cabinet")}
+            subtitle={tr("conformiteCentre.cabinetSous", { critiques: cabinet.filter((d) => d.summary.criticals > 0).length, total: cabinet.length })}
             action={<Badge tone={cabinet[0].summary.status === "critical" ? "rose" : cabinet[0].summary.status === "warning" ? "amber" : "emerald"}>
-              {cabinet[0].summary.status === "critical" ? "Écarts critiques" : cabinet[0].summary.status === "warning" ? "À examiner" : "Aucun écart"}
+              {cabinet[0].summary.status === "critical" ? tr("conformiteCentre.ecartsCritiques") : cabinet[0].summary.status === "warning" ? tr("conformiteCentre.examiner") : tr("conformiteCentre.aucunEcart")}
             </Badge>}
           />
           <p className="mb-3 text-xs text-slate-500">
-            Un dossier sans déclaration n'est pas « en écart » : il est en information. Seuls un doublon de période, une somme déclarée fausse, un crédit ou un déficit non transmis, ou un désaccord avec la liasse sont critiques.
+            {tr("conformiteCentre.cabinetNote")}
           </p>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" aria-label="Contrôles fiscaux — vue cabinet">
+            <table className="w-full text-sm" aria-label={tr("conformiteCentre.cabinet")}>
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
-                  <th scope="col" className="px-3 py-2">Dossier</th>
-                  <th scope="col" className="px-3 py-2">Exercice</th>
-                  <th scope="col" className="px-3 py-2 text-right">Critiques</th>
-                  <th scope="col" className="px-3 py-2 text-right">Avertissements</th>
-                  <th scope="col" className="px-3 py-2 text-right">Conformes</th>
-                  <th scope="col" className="px-3 py-2 text-right">Traités</th>
-                  <th scope="col" className="px-3 py-2">Statut</th>
-                  <th scope="col" className="px-3 py-2">Points à traiter</th>
+                  <th scope="col" className="px-3 py-2">{tr("conformiteCentre.dossier")}</th>
+                  <th scope="col" className="px-3 py-2">{tr("conformiteCentre.exercice")}</th>
+                  <th scope="col" className="px-3 py-2 text-right">{tr("conformiteCentre.critiques")}</th>
+                  <th scope="col" className="px-3 py-2 text-right">{tr("conformiteCentre.avertissements")}</th>
+                  <th scope="col" className="px-3 py-2 text-right">{tr("conformiteCentre.conformes")}</th>
+                  <th scope="col" className="px-3 py-2 text-right">{tr("conformiteCentre.traites")}</th>
+                  <th scope="col" className="px-3 py-2">{tr("conformiteCentre.statut")}</th>
+                  <th scope="col" className="px-3 py-2">{tr("conformiteCentre.points")}</th>
                 </tr>
               </thead>
               <tbody>
                 {cabinet.map((d) => {
                   const tone = d.summary.status === "critical" ? "rose" : d.summary.status === "warning" ? "amber" : "emerald";
-                  const label = d.summary.status === "critical" ? "Écart" : d.summary.status === "warning" ? "À vérifier" : "Conforme";
+                  const label = d.summary.status === "critical" ? tr("conformiteCentre.ecart") : d.summary.status === "warning" ? tr("conformiteCentre.verifier") : tr("conformiteCentre.conforme");
                   return (
                     <tr key={d.companyId} className="border-b border-slate-50 align-top">
                       <td className="px-3 py-2.5 font-medium text-slate-800">
@@ -419,7 +424,7 @@ export function Compliance() {
                         >
                           {d.companyName}
                         </button>
-                        {d.companyId === company.id ? <span className="ml-2 text-xs text-slate-500">(dossier ouvert)</span> : null}
+                        {d.companyId === company.id ? <span className="ml-2 text-xs text-slate-500">{tr("conformiteCentre.dossierOuvert")}</span> : null}
                       </td>
                       <td className="px-3 py-2.5 tabular-nums text-slate-600">{exerciceDuDossier(d.companyId)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{d.summary.criticals}</td>
@@ -428,7 +433,7 @@ export function Compliance() {
                       <td className="px-3 py-2.5 text-right tabular-nums">{d.summary.traites > 0 ? d.summary.traites : "—"}</td>
                       <td className="px-3 py-2.5"><Badge tone={tone as never}>{label}</Badge></td>
                       <td className="px-3 py-2.5 text-xs text-slate-600">
-                        {d.points.length === 0 ? "Aucun" : d.points.slice(0, 2).map((p) => p.label).join(" · ") + (d.points.length > 2 ? ` · +${d.points.length - 2}` : "")}
+                        {d.points.length === 0 ? tr("conformiteCentre.aucun") : d.points.slice(0, 2).map((p) => p.label).join(" · ") + (d.points.length > 2 ? ` · +${d.points.length - 2}` : "")}
                       </td>
                     </tr>
                   );
@@ -441,42 +446,42 @@ export function Compliance() {
       {cross && (
         <Card className="mt-6 p-5">
           <SectionHeading
-            title="Contrôles croisés entre modules"
-            subtitle={`Compta · TVA · Paie · CNSS · Banque · Immobilisations — ${cross.okCount} conforme(s) · ${cross.infoCount} constat(s) · ${cross.warningCount} avertissement(s) · ${cross.criticalCount} critique(s)`}
+            title={tr("conformiteCentre.croises")}
+            subtitle={tr("conformiteCentre.croisesSous", { ok: cross.okCount, info: cross.infoCount, avertissement: cross.warningCount, critique: cross.criticalCount })}
             action={<Badge tone={cross.overallStatus === "critical" ? "rose" : cross.overallStatus === "warning" ? "amber" : "emerald"}>
-              {cross.overallStatus === "critical" ? "Écarts critiques" : cross.overallStatus === "warning" ? "Écarts à examiner" : "Cohérent"}
+              {cross.overallStatus === "critical" ? tr("conformiteCentre.ecartsCritiques") : cross.overallStatus === "warning" ? tr("conformiteCentre.ecartsExaminer") : tr("conformiteCentre.coherent")}
             </Badge>}
           />
           <div className="mb-3 flex items-start gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-700">
             <FileText size={14} className="mt-0.5 shrink-0" />
-            Chaque ligne confronte deux sources indépendantes du même montant. Un écart n'est pas une erreur du logiciel : c'est un point à justifier dans le dossier.
+            {tr("conformiteCentre.croisesNote")}
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" aria-label="Contrôles croisés entre modules">
+            <table className="w-full text-sm" aria-label={tr("conformiteCentre.croises")}>
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500">
                   <th scope="col" className="px-3 py-2">Module</th>
                   <th scope="col" className="px-3 py-2 text-right">Source A</th>
                   <th scope="col" className="px-3 py-2 text-right">Source B</th>
-                  <th scope="col" className="px-3 py-2 text-right">Écart</th>
-                  <th scope="col" className="px-3 py-2">Constat</th>
+                  <th scope="col" className="px-3 py-2 text-right">{tr("conformiteCentre.ecart")}</th>
+                  <th scope="col" className="px-3 py-2">{tr("conformiteCentre.constat")}</th>
                 </tr>
               </thead>
               <tbody>
-                {cross.checks.map((c, i) => (
+                {cross.checks.map((c, i) => { const texte = presentationControleCroise(c, langue); return (
                   <tr key={i} className="border-b border-slate-50 align-top">
-                    <td className="px-3 py-2.5 font-medium text-slate-800">{c.moduleName}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(c.valueA)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(c.valueB)}</td>
-                    <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${Math.abs(c.ecart) < 1 ? "text-slate-500" : c.level === "critical" ? "text-rose-700" : "text-amber-700"}`}>{fcfa(c.ecart)}</td>
+                    <td className="px-3 py-2.5 font-medium text-slate-800">{texte.moduleName}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(c.valueA, langue)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{fcfa(c.valueB, langue)}</td>
+                    <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${Math.abs(c.ecart) < 1 ? "text-slate-500" : c.level === "critical" ? "text-rose-700" : "text-amber-700"}`}>{fcfa(c.ecart, langue)}</td>
                     <td className="max-w-[380px] px-3 py-2.5 text-xs text-slate-500">
                       <Badge tone={c.level === "critical" ? "rose" : c.level === "warning" ? "amber" : c.level === "info" ? "sky" : "emerald"}>
-                        {c.level === "critical" ? "Critique" : c.level === "warning" ? "Avertissement" : c.level === "info" ? "Info" : "Conforme"}
+                        {c.level === "critical" ? tr("conformiteCentre.critique") : c.level === "warning" ? tr("conformiteCentre.avertissement") : c.level === "info" ? "Info" : tr("conformiteCentre.conforme")}
                       </Badge>
-                      <span className="ml-2">{c.detail}</span>
+                      <span className="ml-2">{texte.detail}</span>
                     </td>
                   </tr>
-                ))}
+                ); })}
               </tbody>
             </table>
           </div>

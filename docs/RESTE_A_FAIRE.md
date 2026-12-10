@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #230.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #231.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -219,6 +219,7 @@
 | P212 | **Aperçu, auxiliaire et échéancier bilingues** : 37 clés ; balance âgée et FEC à l’écran restent à traduire, exports conservés. Plafond 1 699. | #228 |
 | P213 | **Balance âgée bilingue** : tranches, verdicts et motifs localisés ; écran FEC et autres pages restent à traduire. Plafond 1 681. | #229 |
 | P214 | **Écran FEC bilingue** : 24 clés et contrôles connus au rendu ; fichier exporté et détails inconnus inchangés. Plafond 1 653. | #230 |
+| P215 | **Centre de conformité bilingue** : présentation et contrôles croisés connus localisés ; points fiscaux calculés et textes libres conservés. Plafond 1 607. | #231 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

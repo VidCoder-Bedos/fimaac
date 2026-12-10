@@ -248,7 +248,7 @@ export function Payroll() {
             const base = r.entryCreated
               ? tr("operations.paie.toastOk", { periode: period, n: r.slips })
               : tr("operations.paie.toastSansJournal", { periode: period, n: r.slips });
-            toast(r.alertes?.length ? `${base}\n\n⚠️ ${r.alertes.join("\n⚠️ ")}` : base);
+            toast(r.alertes?.length ? `${base}\n\nAttention : ${r.alertes.join("\nAttention : ")}` : base);
           }}><Calculator size={15} /> {tr("operations.paie.calculer")}</Button>
         </div>
       </Card>

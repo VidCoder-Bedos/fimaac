@@ -19,12 +19,12 @@ interface AIContext {
 }
 
 export const AGENTS = [
-  { id: "assistant", name: "Assistant FIMAAC", icon: "🤖", desc: "Aide générale du cabinet" },
-  { id: "accountant", name: "AI Accountant", icon: "📊", desc: "Analyse les opérations comptables" },
-  { id: "tax", name: "AI Tax", icon: "🧾", desc: "Explique les règles fiscales" },
-  { id: "auditor", name: "AI Auditor", icon: "🔍", desc: "Détecte les anomalies" },
-  { id: "reporting", name: "AI Reporting", icon: "📈", desc: "Analyse les états financiers" },
-  { id: "document", name: "AI Document", icon: "📄", desc: "Analyse les pièces" },
+  { id: "assistant", name: "Assistant FIMAAC", icon: "bot", desc: "Aide générale du cabinet" },
+  { id: "accountant", name: "AI Accountant", icon: "chart", desc: "Analyse les opérations comptables" },
+  { id: "tax", name: "AI Tax", icon: "receipt", desc: "Explique les règles fiscales" },
+  { id: "auditor", name: "AI Auditor", icon: "search", desc: "Détecte les anomalies" },
+  { id: "reporting", name: "AI Reporting", icon: "trend", desc: "Analyse les états financiers" },
+  { id: "document", name: "AI Document", icon: "file", desc: "Analyse les pièces" },
 ];
 
 export function aiRespond(agent: string, message: string, ctx: AIContext): AIResponse {
@@ -41,7 +41,7 @@ export function aiRespond(agent: string, message: string, ctx: AIContext): AIRes
         sources: [matching.source, "Office Togolais des Recettes (OTR)", "Textes OHADA / AUDCIF"],
         content:
           `Règle « ${matching.name} » — taux paramétré à ${matching.rate} %.\n\n` +
-          `⚠️ Information non vérifiée. Ce taux est une valeur indicative et paramétrable. ` +
+          `Attention : Information non vérifiée. Ce taux est une valeur indicative et paramétrable. ` +
           `Avant toute utilisation officielle, il doit être validé contre le texte en vigueur (${matching.source}) ` +
           `dans le Regulatory Engine de FIMAAC (source → version → date d'effet → validation humaine).\n\n` +
           `Le moteur n'applique jamais une règle non vérifiée sans avertissement explicite.`,
@@ -105,7 +105,7 @@ export function aiRespond(agent: string, message: string, ctx: AIContext): AIRes
         `Calcul de la TVA pour ${ctx.companyName} :\n\n` +
         `TVA nette = TVA collectée (compte 443) − TVA récupérable (compte 445).\n\n` +
         `Chaque calcul répond : montant ? base ? règle ? version ? source ? période ? conditions ?\n\n` +
-        `⚠️ Les taux sont paramétrables et doivent être vérifiés dans le Regulatory Engine avant tout dépôt officiel (procédure GUDEF/OTR).`,
+        `Attention : Les taux sont paramétrables et doivent être vérifiés dans le Regulatory Engine avant tout dépôt officiel (procédure GUDEF/OTR).`,
     };
   }
 

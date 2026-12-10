@@ -26,14 +26,14 @@ export interface ActeDef {
 type BadgeToneName = "indigo" | "emerald" | "amber" | "rose" | "sky" | "slate" | "violet";
 
 export const FAMILIES: { id: string; label: string; icon: string }[] = [
-  { id: "cartes", label: "Cartes & Immatriculation", icon: "🪪" },
-  { id: "attestations", label: "Attestations fiscales", icon: "📜" },
-  { id: "quitus", label: "Quitus & Visa", icon: "✅" },
-  { id: "marches", label: "Marchés publics & Appels d'offres", icon: "🏛️" },
-  { id: "transfert", label: "Transfert de fonds", icon: "🏦" },
-  { id: "formalites", label: "Autres formalités administratives", icon: "🗂️" },
-  { id: "comptable", label: "Services comptables & fiscaux", icon: "📊" },
-  { id: "documents", label: "Documents & Rendez-vous", icon: "📅" },
+  { id: "cartes", label: "Cartes & Immatriculation", icon: "contact" },
+  { id: "attestations", label: "Attestations fiscales", icon: "scroll" },
+  { id: "quitus", label: "Quitus & Visa", icon: "verified" },
+  { id: "marches", label: "Marchés publics & Appels d'offres", icon: "landmark" },
+  { id: "transfert", label: "Transfert de fonds", icon: "landmark" },
+  { id: "formalites", label: "Autres formalités administratives", icon: "folder" },
+  { id: "comptable", label: "Services comptables & fiscaux", icon: "chart" },
+  { id: "documents", label: "Documents & Rendez-vous", icon: "calendar" },
 ];
 
 const Y = (n: number): FieldDef[] =>
@@ -59,33 +59,33 @@ const BANKS: FieldDef[] = [
 
 export const ACTES: ActeDef[] = [
   // A — Cartes & immatriculation
-  { id: "cif", family: "cartes", label: "Carte d'immatriculation fiscale (CIF)", icon: "🪪", desc: "Carte CIF — précisez les années", fields: Y(2) },
-  { id: "cfe", family: "cartes", label: "Renouvellement carte CFE", icon: "🏷️", desc: "Cotisation foncière des entreprises", fields: [{ key: "annee", label: "Année", type: "year", required: true, half: true, placeholder: "2026" }] },
+  { id: "cif", family: "cartes", label: "Carte d'immatriculation fiscale (CIF)", icon: "contact", desc: "Carte CIF — précisez les années", fields: Y(2) },
+  { id: "cfe", family: "cartes", label: "Renouvellement carte CFE", icon: "tag", desc: "Cotisation foncière des entreprises", fields: [{ key: "annee", label: "Année", type: "year", required: true, half: true, placeholder: "2026" }] },
   // B — Attestations fiscales
-  { id: "domiciliation", family: "attestations", label: "Attestation de domiciliation fiscale", icon: "🏠", desc: "Justificatif de domiciliation fiscale", fields: [{ key: "annee", label: "Année", type: "year", required: true, half: true, placeholder: "2026" }] },
-  { id: "regularite", family: "attestations", label: "Attestation de régularité fiscale", icon: "📜", desc: "Usage : appel d'offres, transfert de fonds, autres", fields: [{ key: "usage", label: "Usage", type: "select", required: true, options: ["Appel d'offres", "Transfert de fonds", "Commandes publiques", "Autres"] }, { key: "annee", label: "Année", type: "year", required: true, half: true, placeholder: "2026" }] },
-  { id: "non_imposition", family: "attestations", label: "Attestation de non-imposition", icon: "📃", desc: "Atteste l'absence d'imposition", fields: [{ key: "annee", label: "Année", type: "year", required: true, half: true, placeholder: "2026" }] },
-  { id: "certificat_imposition", family: "attestations", label: "Certificat d'imposition", icon: "🧾", desc: "Précisez jusqu'à 3 années", fields: Y(3) },
+  { id: "domiciliation", family: "attestations", label: "Attestation de domiciliation fiscale", icon: "house", desc: "Justificatif de domiciliation fiscale", fields: [{ key: "annee", label: "Année", type: "year", required: true, half: true, placeholder: "2026" }] },
+  { id: "regularite", family: "attestations", label: "Attestation de régularité fiscale", icon: "scroll", desc: "Usage : appel d'offres, transfert de fonds, autres", fields: [{ key: "usage", label: "Usage", type: "select", required: true, options: ["Appel d'offres", "Transfert de fonds", "Commandes publiques", "Autres"] }, { key: "annee", label: "Année", type: "year", required: true, half: true, placeholder: "2026" }] },
+  { id: "non_imposition", family: "attestations", label: "Attestation de non-imposition", icon: "file", desc: "Atteste l'absence d'imposition", fields: [{ key: "annee", label: "Année", type: "year", required: true, half: true, placeholder: "2026" }] },
+  { id: "certificat_imposition", family: "attestations", label: "Certificat d'imposition", icon: "receipt", desc: "Précisez jusqu'à 3 années", fields: Y(3) },
   // C — Quitus & visa
-  { id: "quitus", family: "quitus", label: "Quitus fiscal", icon: "✅", desc: "Précisez les années", fields: Y(2) },
-  { id: "visa", family: "quitus", label: "Visa (commandes publiques / appel d'offres)", icon: "🔖", desc: "Visa administratif", fields: [{ key: "usage", label: "Usage", type: "select", required: true, options: ["Commandes publiques", "Appel d'offres", "Autres"] }, { key: "reference", label: "Référence du document", type: "text", placeholder: "N° marché" }] },
+  { id: "quitus", family: "quitus", label: "Quitus fiscal", icon: "verified", desc: "Précisez les années", fields: Y(2) },
+  { id: "visa", family: "quitus", label: "Visa (commandes publiques / appel d'offres)", icon: "bookmark", desc: "Visa administratif", fields: [{ key: "usage", label: "Usage", type: "select", required: true, options: ["Commandes publiques", "Appel d'offres", "Autres"] }, { key: "reference", label: "Référence du document", type: "text", placeholder: "N° marché" }] },
   // D — Marchés publics & appels d'offres
-  { id: "appel_offres", family: "marches", label: "Appel d'offres", icon: "📣", desc: "Participation à un appel d'offres", fields: [{ key: "objet", label: "Objet du marché", type: "text", required: true }, { key: "usage", label: "Type de document requis", type: "select", options: ["Visa", "Attestation de régularité fiscale", "Quitus fiscal", "Autres"] }] },
-  { id: "commandes_publiques", family: "marches", label: "Commandes publiques", icon: "🏛️", desc: "Marché / commande publique", fields: [{ key: "objet", label: "Objet", type: "text", required: true }, { key: "visa", label: "Visa requis ?", type: "select", options: ["Oui", "Non"], half: true }] },
+  { id: "appel_offres", family: "marches", label: "Appel d'offres", icon: "megaphone", desc: "Participation à un appel d'offres", fields: [{ key: "objet", label: "Objet du marché", type: "text", required: true }, { key: "usage", label: "Type de document requis", type: "select", options: ["Visa", "Attestation de régularité fiscale", "Quitus fiscal", "Autres"] }] },
+  { id: "commandes_publiques", family: "marches", label: "Commandes publiques", icon: "landmark", desc: "Marché / commande publique", fields: [{ key: "objet", label: "Objet", type: "text", required: true }, { key: "visa", label: "Visa requis ?", type: "select", options: ["Oui", "Non"], half: true }] },
   // E — Transfert de fonds
-  { id: "transfert_fonds", family: "transfert", label: "Transfert de fonds", icon: "🏦", desc: "Transfert — banques et comptes", fields: BANKS },
+  { id: "transfert_fonds", family: "transfert", label: "Transfert de fonds", icon: "landmark", desc: "Transfert — banques et comptes", fields: BANKS },
   // F — Autres formalités
-  { id: "autres_formalites", family: "formalites", label: "Autres formalités administratives", icon: "🗂️", desc: "Décrivez la formalité souhaitée", fields: [{ key: "description", label: "Description de la formalité", type: "textarea", required: true }] },
+  { id: "autres_formalites", family: "formalites", label: "Autres formalités administratives", icon: "folder", desc: "Décrivez la formalité souhaitée", fields: [{ key: "description", label: "Description de la formalité", type: "textarea", required: true }] },
   // G — Services comptables & fiscaux
-  { id: "rapport_comptable", family: "comptable", label: "Rapport comptable", icon: "📊", desc: "Rapport comptable périodique", fields: [{ key: "type", label: "Type de rapport", type: "select", required: true, options: ["Balance", "Grand livre", "Compte de résultat", "Bilan"] }, { key: "periode", label: "Période / exercice", type: "text", required: true, placeholder: "2026" }] },
-  { id: "rapport_fiscal", family: "comptable", label: "Rapport fiscal", icon: "🧾", desc: "TVA, IS, etc.", fields: [{ key: "type", label: "Type", type: "select", required: true, options: ["TVA", "IS / Acompte", "Retenues (TPA/TSPP)", "Autres"] }, { key: "exercice", label: "Exercice", type: "year", required: true, half: true, placeholder: "2026" }] },
-  { id: "situation_fiscale", family: "comptable", label: "Situation fiscale", icon: "📈", desc: "Situation fiscale à jour", fields: [{ key: "exercice", label: "Exercice", type: "year", required: true, half: true, placeholder: "2026" }] },
-  { id: "releve_echeances", family: "comptable", label: "Relevé / état des échéances", icon: "📅", desc: "Échéances à venir", fields: [{ key: "periode", label: "Période", type: "text", placeholder: "Trimestre 1" }] },
-  { id: "diagnostic", family: "comptable", label: "Diagnostic / audit express", icon: "🔍", desc: "Revue comptable rapide", fields: [{ key: "objet", label: "Objet", type: "textarea", placeholder: "Précisez le périmètre" }] },
+  { id: "rapport_comptable", family: "comptable", label: "Rapport comptable", icon: "chart", desc: "Rapport comptable périodique", fields: [{ key: "type", label: "Type de rapport", type: "select", required: true, options: ["Balance", "Grand livre", "Compte de résultat", "Bilan"] }, { key: "periode", label: "Période / exercice", type: "text", required: true, placeholder: "2026" }] },
+  { id: "rapport_fiscal", family: "comptable", label: "Rapport fiscal", icon: "receipt", desc: "TVA, IS, etc.", fields: [{ key: "type", label: "Type", type: "select", required: true, options: ["TVA", "IS / Acompte", "Retenues (TPA/TSPP)", "Autres"] }, { key: "exercice", label: "Exercice", type: "year", required: true, half: true, placeholder: "2026" }] },
+  { id: "situation_fiscale", family: "comptable", label: "Situation fiscale", icon: "trend", desc: "Situation fiscale à jour", fields: [{ key: "exercice", label: "Exercice", type: "year", required: true, half: true, placeholder: "2026" }] },
+  { id: "releve_echeances", family: "comptable", label: "Relevé / état des échéances", icon: "calendar", desc: "Échéances à venir", fields: [{ key: "periode", label: "Période", type: "text", placeholder: "Trimestre 1" }] },
+  { id: "diagnostic", family: "comptable", label: "Diagnostic / audit express", icon: "search", desc: "Revue comptable rapide", fields: [{ key: "objet", label: "Objet", type: "textarea", placeholder: "Précisez le périmètre" }] },
   // H — Documents & rendez-vous
-  { id: "duplicata", family: "documents", label: "Duplicata de document(s)", icon: "📄", desc: "Copie de document", fields: [{ key: "type_doc", label: "Type de document", type: "select", required: true, options: ["Bulletin de paie", "Déclaration TVA", "Déclaration IS", "Facture", "Liasse fiscale", "Autres"] }, { key: "annee", label: "Année", type: "year", half: true, placeholder: "2026" }] },
-  { id: "rdv", family: "documents", label: "Consultation / Rendez-vous", icon: "📅", desc: "Demander un rendez-vous", fields: [{ key: "date", label: "Date souhaitée", type: "date", required: true, half: true }, { key: "format", label: "Format", type: "select", options: ["Présentiel", "Visioconférence", "Téléphone"], half: true }, { key: "motif", label: "Motif", type: "textarea", required: true }] },
-  { id: "conseil", family: "documents", label: "Conseil fiscal", icon: "💡", desc: "Accompagnement / conseil", fields: [{ key: "objet", label: "Objet", type: "textarea", required: true }] },
+  { id: "duplicata", family: "documents", label: "Duplicata de document(s)", icon: "file", desc: "Copie de document", fields: [{ key: "type_doc", label: "Type de document", type: "select", required: true, options: ["Bulletin de paie", "Déclaration TVA", "Déclaration IS", "Facture", "Liasse fiscale", "Autres"] }, { key: "annee", label: "Année", type: "year", half: true, placeholder: "2026" }] },
+  { id: "rdv", family: "documents", label: "Consultation / Rendez-vous", icon: "calendar", desc: "Demander un rendez-vous", fields: [{ key: "date", label: "Date souhaitée", type: "date", required: true, half: true }, { key: "format", label: "Format", type: "select", options: ["Présentiel", "Visioconférence", "Téléphone"], half: true }, { key: "motif", label: "Motif", type: "textarea", required: true }] },
+  { id: "conseil", family: "documents", label: "Conseil fiscal", icon: "idea", desc: "Accompagnement / conseil", fields: [{ key: "objet", label: "Objet", type: "textarea", required: true }] },
 ];
 
 export function acteById(id: string): ActeDef | undefined {

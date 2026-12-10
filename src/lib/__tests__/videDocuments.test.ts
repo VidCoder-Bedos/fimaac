@@ -2,7 +2,7 @@
  * P119 — Un dossier de pièces dit lequel est vide, et pourquoi.
  *
  * Défaut mesuré avant ce lot : une seule phrase pour cinq situations —
- * `aClasser ? "Rien à classer 🎉" : "Aucune pièce dans ce dossier"`. Une
+ * `aClasser ? "Rien à classer" : "Aucune pièce dans ce dossier"`. Une
  * recherche sans résultat, un mois vide ou un dossier client jamais alimenté
  * recevaient la même réponse, et « ce dossier » ne nommait rien.
  */
@@ -48,7 +48,7 @@ describe("P119 > la recherche qui ne trouve rien n'est pas un dossier vide", () 
 describe("P119 > « Rien à classer » est la seule félicitation vraie", () => {
   it("elle dit sur combien de pièces, et ce qu'une pièce non classée empêche", () => {
     const r = raisonVideDocuments({ ...base, aClasser: true, nonClasse: 0 })!;
-    expect(r.titre).toBe("Rien à classer 🎉");
+    expect(r.titre).toBe("Rien à classer");
     expect(r.description).toContain("12 pièce(s)");
     expect(r.description).toContain("ni imputée ni rapprochée");
     expect(r.geste).toBeNull();
@@ -56,7 +56,7 @@ describe("P119 > « Rien à classer » est la seule félicitation vraie", () => 
 
   it("sans aucune pièce dans le dossier, pas de félicitation", () => {
     const r = raisonVideDocuments({ ...base, aClasser: true, total: 0, nonClasse: 0 })!;
-    expect(r.titre).toBe("Rien à classer 🎉");
+    expect(r.titre).toBe("Rien à classer");
     expect(r.description).toContain("0 pièce(s)");
   });
 });
@@ -147,7 +147,7 @@ describe("P119 > l'écran passe par ces fonctions (garde de source)", () => {
     expect(source).toContain('videDocuments?.geste === "televerser"');
     expect(source).toContain('videDocuments?.geste === "effacer_recherche"');
     expect(source).toContain('videDocuments?.geste === "vider_selection"');
-    expect(source).not.toContain('title={aClasser ? "Rien à classer 🎉" : "Aucune pièce dans ce dossier"}');
+    expect(source).not.toContain('title={aClasser ? "Rien à classer" : "Aucune pièce dans ce dossier"}');
   });
 
   it("l'écran sans dossier passe par sa raison", () => {
@@ -171,7 +171,7 @@ describe("P206 > les raisons de vide parlent la langue demandée", () => {
 
   it("traduit les autres raisons et conserve les gestes", () => {
     const aClasser = raisonVideDocuments({ ...contexte, aClasser: true }, "en")!;
-    expect(aClasser.titre).toBe("Nothing to file 🎉");
+    expect(aClasser.titre).toBe("Nothing to file");
     expect(aClasser.geste).toBeNull();
     const selection = raisonVideDocuments({ ...contexte, libelleSelection: "2026 › March" }, "en")!;
     expect(selection.titre).toBe("No document in “2026 › March”");

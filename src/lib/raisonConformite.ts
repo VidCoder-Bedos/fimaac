@@ -10,7 +10,7 @@
  *      jamais comptabilisé était donc « conforme » ;
  *   2. la carte d'un tel dossier affichait son anneau de score à 100 %, sans
  *      mention du fait qu'il n'y a rien à évaluer ;
- *   3. l'onglet Anomalies affichait « Aucune anomalie 🎉 » dès que
+ *   3. l'onglet Anomalies affichait « Aucune anomalie » dès que
  *      `openIssues === 0`, alors que `openIssues` ne compte que les anomalies
  *      **déclarées** par le cabinet : les écarts de cohérence (C1…C9) et du plan
  *      normatif ne sont pas dans ce nombre. Un dossier avec 19 écarts de
@@ -80,7 +80,7 @@ export function raisonAnomalies(ctx: ContexteAnomalies): RaisonAnomalies | null 
   }
 
   return {
-    titre: "Aucune anomalie 🎉",
+    titre: "Aucune anomalie",
     description: `Aucune anomalie déclarée, aucun écart dans les contrôles C1…C9 ni dans le plan normatif — sur ${ctx.ecritures} écriture(s).`,
     ton: "ok",
   };

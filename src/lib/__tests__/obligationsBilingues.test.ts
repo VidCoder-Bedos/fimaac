@@ -98,7 +98,7 @@ describe("P203 > les trois vides se disent dans la langue du dossier", () => {
   it("le français reste le défaut", () => {
     const r = raisonVideObligations(12, 0, { categorie: "all", etat: "all" }, LIBELLES)!;
     expect(r.titre).toBe("Tout est à jour");
-    expect(r.description).toBe("Les 12 obligation(s) de ce dossier sont terminées. 🎉");
+    expect(r.description).toBe("Les 12 obligation(s) de ce dossier sont terminées.");
   });
 
   it("l'anglais dit ses mots, pas les nôtres", () => {

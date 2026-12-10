@@ -40,16 +40,16 @@ interface TemplateDef {
 // CATEGORIES
 // ============================================================================
 export const TEMPLATE_CATEGORIES: { id: string; label: string; icon: string }[] = [
-  { id: "ventes", label: "Ventes & clients", icon: "💵" },
-  { id: "achats", label: "Achats & fournisseurs", icon: "🧾" },
-  { id: "tresorerie", label: "Trésorerie & banque", icon: "🏦" },
-  { id: "paie", label: "Paie & social", icon: "👥" },
-  { id: "immobilisations", label: "Immobilisations", icon: "🏗️" },
-  { id: "stocks", label: "Stocks & inventaire", icon: "📦" },
-  { id: "fiscal", label: "Fiscalité & déclarations", icon: "📋" },
-  { id: "cloture", label: "Clôture & régularisations", icon: "🔒" },
-  { id: "financement", label: "Financement & capital", icon: "🤝" },
-  { id: "divers", label: "Divers & corrections", icon: "📄" },
+  { id: "ventes", label: "Ventes & clients", icon: "banknote" },
+  { id: "achats", label: "Achats & fournisseurs", icon: "receipt" },
+  { id: "tresorerie", label: "Trésorerie & banque", icon: "landmark" },
+  { id: "paie", label: "Paie & social", icon: "users" },
+  { id: "immobilisations", label: "Immobilisations", icon: "building" },
+  { id: "stocks", label: "Stocks & inventaire", icon: "package" },
+  { id: "fiscal", label: "Fiscalité & déclarations", icon: "clipboard" },
+  { id: "cloture", label: "Clôture & régularisations", icon: "lock" },
+  { id: "financement", label: "Financement & capital", icon: "handshake" },
+  { id: "divers", label: "Divers & corrections", icon: "file" },
 ];
 
 // ============================================================================

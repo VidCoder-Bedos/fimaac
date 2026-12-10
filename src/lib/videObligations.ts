@@ -2,7 +2,7 @@
  * P111 — Un filtre ne félicite pas.
  *
  * L'écran Obligations affichait, quel que soit le cas, « Aucune obligation —
- * Toutes les obligations sont à jour 🎉 » dès que la liste filtrée était vide.
+ * Toutes les obligations sont à jour » dès que la liste filtrée était vide.
  * Or trois situations y tombent : le dossier n'a rien, un filtre (`?etat=`,
  * `?categorie=` depuis la P104) cache tout, ou tout est réellement terminé. La
  * même phrase ne peut pas dire les trois — et féliciter pour un filtre actif
@@ -56,7 +56,7 @@ const MOTS: Record<Langue, {
     dossierTitre: "Aucune obligation pour ce dossier",
     dossierDetail: "Les obligations viennent du catalogue réglementaire et de l'exercice du dossier : vérifiez l'entreprise sélectionnée, puis l'exercice ouvert.",
     jourTitre: "Tout est à jour",
-    jourDetail: (total) => `Les ${total} obligation(s) de ce dossier sont terminées. 🎉`,
+    jourDetail: (total) => `Les ${total} obligation(s) de ce dossier sont terminées.`,
   },
   en: {
     filtreTitre: "No obligation matches these filters",
@@ -67,7 +67,7 @@ const MOTS: Record<Langue, {
     dossierTitre: "No obligation for this file",
     dossierDetail: "Obligations come from the regulatory catalogue and the file's financial year: check the selected company, then the open financial year.",
     jourTitre: "Everything is up to date",
-    jourDetail: (total) => `All ${total} obligation(s) in this file are complete. 🎉`,
+    jourDetail: (total) => `All ${total} obligation(s) in this file are complete.`,
   },
 };
 

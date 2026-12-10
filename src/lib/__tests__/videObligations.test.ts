@@ -47,7 +47,7 @@ describe("P111 > trois vides, trois phrases", () => {
     const r = raisonVideObligations(7, 0, AUCUN, LIBELLES)!;
     expect(r.titre).toBe("Tout est à jour");
     expect(r.description).toContain("7 obligation(s)");
-    expect(r.description).toContain("🎉");
+    expect(r.description).toContain("sont terminées");
     expect(r.reinitialiser).toBe(false);
   });
 

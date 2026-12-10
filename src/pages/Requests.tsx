@@ -325,7 +325,7 @@ function LibraryTab({ companyId, active, all }: { companyId: string; active: Ent
         <Input aria-label={tr("demandes.bibliotheque.rechercherAria")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("demandes.bibliotheque.rechercher")} className="max-w-xs" />
         <Select aria-label={tr("demandes.bibliotheque.filtrer")} value={cat} onChange={(e) => setCat(e.target.value)} className="max-w-xs">
           <option value="all">{tr("demandes.bibliotheque.toutes")}</option>
-          {TEMPLATE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.icon} {CATEGORIES_LIB[c.id] ? tr(CATEGORIES_LIB[c.id]) : c.label}</option>)}
+          {TEMPLATE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{CATEGORIES_LIB[c.id] ? tr(CATEGORIES_LIB[c.id]) : c.label}</option>)}
         </Select>
         <Badge tone="indigo">{tr("demandes.bibliotheque.disponibles", { nombre: list.length })}</Badge>
         <Badge tone="slate">{tr("demandes.bibliotheque.actifs", { nombre: active.length })}</Badge>

@@ -1,3 +1,4 @@
+import { FeatureIcon } from "../components/FeatureIcon";
 import { useMemo, useRef, useState } from "react";
 import { Sparkles, Send, ShieldAlert, CheckCircle2, Bot } from "lucide-react";
 import { motion } from "framer-motion";
@@ -59,7 +60,7 @@ export default function AIAssistant() {
           <p className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">Agents</p>
           <div className="space-y-1">{AGENTS.map((a) => (
             <button key={a.id} onClick={() => choisirAgent(a.id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${agent === a.id ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg" : "hover:bg-slate-100"}`}>
-              <span className="text-xl">{a.icon}</span><div><p className="text-sm font-semibold">{a.name}</p><p className={`text-[10px] ${agent === a.id ? "text-indigo-100" : "text-slate-500"}`}>{a.desc}</p></div>
+              <FeatureIcon name={a.icon} size={20} className="shrink-0" /><div><p className="text-sm font-semibold">{a.name}</p><p className={`text-[10px] ${agent === a.id ? "text-indigo-100" : "text-slate-500"}`}>{a.desc}</p></div>
             </button>
           ))}</div>
           <div className="mt-4 rounded-xl bg-rose-50 p-3 text-[11px] text-rose-700"><ShieldAlert size={13} className="mb-1" /> L'IA n'invente jamais de taux, article, obligation ou chiffre. Information non vérifiée = signalée.</div>

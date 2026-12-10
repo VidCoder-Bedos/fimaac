@@ -1,3 +1,4 @@
+import { FeatureIcon } from "../components/FeatureIcon";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { UploadCloud, FileText, ClipboardList, Receipt, Send, Building2, Clock, Plus, MessageSquare, Paperclip, History, FileBarChart } from "lucide-react";
@@ -246,14 +247,14 @@ export function PortalRequests() {
             return (
               <div key={fam.id}>
                 <div className="mb-3 flex items-center gap-2">
-                  <span className="text-lg">{fam.icon}</span>
+                  <FeatureIcon name={fam.icon} size={20} className="shrink-0 text-indigo-600" />
                   <h3 className="font-display text-sm font-bold uppercase tracking-wide text-slate-500">{fam.label}</h3>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {items.map((a) => (
                     <Card key={a.id} hover className="cursor-pointer p-4" onClick={() => setFormActe(a.id)} {...touchesClavier(() => setFormActe(a.id))}>
                       <div className="flex items-start gap-3">
-                        <span className="text-2xl">{a.icon}</span>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><FeatureIcon name={a.icon} size={20} /></span>
                         <div>
                           <p className="font-bold text-slate-800">{a.label}</p>
                           <p className="mt-0.5 text-xs text-slate-500">{a.desc}</p>
@@ -284,7 +285,7 @@ function NewRequestModal({ acteId, companyId, orgId, langue, onClose, onDone }: 
     onDone();
   };
   return (
-    <Modal open onClose={onClose} title={`${acte.icon} ${acte.label}`} size="lg">
+    <Modal open onClose={onClose} title={acte.label} size="lg">
       <p className="mb-4 text-sm text-slate-500">{acte.desc}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         {acte.fields.map((f) => (

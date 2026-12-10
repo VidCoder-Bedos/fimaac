@@ -2363,3 +2363,13 @@
 | Mesure | Plafond d'accents hors commentaires inchangé à **1 598**, mesure partielle. |
 | Gardes | Trois mutants sur la suite complète : nom du tableau figé **2 rouges**, titre figé **2**, recherche omise **3**, restaurés. |
 | Vérifications | `npm run verify` vert : **2 147 tests** (209 fichiers), build 2 852,66 kB (gzip 809,93 kB). Voir `PROMPT_P218_ADMIN_CABINETS_BILINGUES.md`. |
+
+## P219 — Tarifs et revenus administration bilingues (PR #235)
+| Point | Détail |
+|---|---|
+| Livré | 22 clés × 2, montants et statuts localisés, descriptions de plans connues traduites au rendu. |
+| Préservation | Identifiants, prix, calculs, opérations et catalogue inchangés ; libellés inconnus préservés. |
+| Restes | Autres pages d'administration et autres écrans de la plateforme. |
+| Mesure | Plafond d'accents hors commentaires inchangé à **1 598**, mesure partielle. |
+| Gardes | Trois mutants sur la suite complète : nom de champ figé **2 rouges**, bouton figé **2**, traduction incomplète **1**, restaurés. |
+| Vérifications | `npm run verify` vert : **2 150 tests** (210 fichiers), build 2 855,65 kB (gzip 810,71 kB). Voir `PROMPT_P219_ADMIN_TARIFS_BILINGUES.md`. |

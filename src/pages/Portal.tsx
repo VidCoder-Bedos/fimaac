@@ -10,7 +10,7 @@ import { addDocument, createClientRequest, addRequestMessage, addRequestAttachme
 import { ACTES, FAMILIES, acteById, STATUS_TONES, libelleStatutDemande } from "../lib/clientCatalog";
 import type { FieldDef, ClientRequest } from "../lib/clientCatalogTypes";
 import { financialSummary } from "../lib/accounting";
-import { fcfa, fcfaCompact, formatDate, formatDateTime, relativeTime } from "../lib/format";
+import { fcfa, formatDate, formatDateTime, relativeTime } from "../lib/format";
 import { toast } from "../lib/toast";
 import { useOngletUrl } from "../lib/useOngletUrl";
 import { texteur, type Cle, type Langue } from "../lib/i18n";
@@ -42,7 +42,7 @@ export function PortalHome() {
   return (
     <Page>
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
-        <p className="text-sm text-slate-500">{tr("portail.bienvenue")}, {user?.firstName} 👋</p>
+        <p className="text-sm text-slate-500">{tr("portail.bienvenue")}, {user?.firstName}</p>
         <h2 className="text-2xl font-black tracking-tight text-slate-900">{company.name}</h2>
         <p className="text-sm text-slate-500">{tr("portail.sousTitre")}</p>
       </motion.div>
@@ -419,22 +419,22 @@ export function PortalStatements() {
         <h2 className="text-xl font-black tracking-tight text-slate-900">{tr("portail.mesEtats")}</h2>
         <p className="text-sm text-slate-500">{company.name}</p>
       </div>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard title={tr("portail.produits")} value={fcfaCompact(sum.produits)} tone="emerald" />
-        <StatCard title={tr("portail.charges")} value={fcfaCompact(sum.charges)} tone="amber" />
-        <StatCard title={tr("portail.resultat")} value={fcfaCompact(sum.resultat)} tone="indigo" />
-        <StatCard title={tr("portail.tresorerie")} value={fcfaCompact(sum.tresorerie)} tone="sky" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard title={tr("portail.produits")} value={fcfa(sum.produits, db.preferences.langue)} valueClassName="break-words text-lg leading-tight 2xl:text-xl" tone="emerald" />
+        <StatCard title={tr("portail.charges")} value={fcfa(sum.charges, db.preferences.langue)} valueClassName="break-words text-lg leading-tight 2xl:text-xl" tone="amber" />
+        <StatCard title={tr("portail.resultat")} value={fcfa(sum.resultat, db.preferences.langue)} valueClassName="break-words text-lg leading-tight 2xl:text-xl" tone="indigo" />
+        <StatCard title={tr("portail.tresorerie")} value={fcfa(sum.tresorerie, db.preferences.langue)} valueClassName="break-words text-lg leading-tight 2xl:text-xl" tone="sky" />
       </div>
       <Card className="mt-6 p-6">
         <SectionHeading title={tr("portail.synthese")} />
         <div className="max-w-xl space-y-2">
           {lignes.map((l) => (
-            <div key={l.cle} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
+            <div key={l.cle} className="flex flex-wrap justify-between gap-x-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
               <span className="text-slate-600">{tr(l.cle)}</span>
               <span className={`font-semibold tabular-nums ${l.classe}`}>{fcfa(l.montant)}</span>
             </div>
           ))}
-          <div className="flex justify-between rounded-lg px-3 py-2 text-base font-black">
+          <div className="flex flex-wrap justify-between gap-x-3 rounded-lg px-3 py-2 text-base font-black">
             <span className="text-slate-900">{tr("portail.resultat")}</span>
             <span className="tabular-nums text-indigo-600">{fcfa(sum.resultat)}</span>
           </div>

@@ -29,8 +29,8 @@ body {
   pointer-events: none;
   background-image:
     radial-gradient(ellipse at 50% 0%, rgba(99, 102, 241, 0.04), transparent 70%),
-    linear-gradient(rgba(100, 116, 180, 0.075) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(100, 116, 180, 0.075) 1px, transparent 1px);
+    linear-gradient(rgba(100, 116, 180, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(100, 116, 180, 0.06) 1px, transparent 1px);
   background-size: 100% 100%, 36px 36px, 36px 36px;
   mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.48) 45%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.48) 45%, transparent 100%);
@@ -39,8 +39,8 @@ body {
 .workspace-grid-on-dark {
   background-image:
     radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.035), transparent 70%),
-    linear-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.075) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
 }
 @media print {
   .workspace-grid { display: none; }

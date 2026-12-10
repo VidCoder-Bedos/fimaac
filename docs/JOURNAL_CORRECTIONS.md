@@ -2334,3 +2334,12 @@
 | Mesure | Plafond d'accents hors commentaires 1 653 → **1 607** ; chaînes dynamiques non mesurées. |
 | Gardes | Trois mutants sur 2 140 tests : nom accessible figé **4 rouges**, contrôle non traduit **1**, nombre de transactions omis **1** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 140 tests** (206 fichiers), build 2 841,33 kB (gzip 807,34 kB). Voir `PROMPT_P215_CONFORMITE_CENTRE_BILINGUE.md`. |
+
+## P216 — Vue d'ensemble de l'administration bilingue
+| Point | Détail |
+|---|---|
+| Livré | 21 clés × 2 pour la vue d'ensemble et le sélecteur de logo partagé ; MRR formaté selon la langue, données et actions préservées. |
+| Restes | Autres pages d'administration, autres écrans, dates et contenus libres non couverts. |
+| Mesure | Plafond d'accents hors commentaires 1 607 → **1 606**, mesure partielle. |
+| Gardes | Deux mutants sur la suite complète : nom du champ de logo figé **2 rouges**, titre figé **2 rouges**, restaurés. |
+| Vérifications | `npm run verify` vert : **2 142 tests** (207 fichiers), build 2 843,23 kB (gzip 807,93 kB). Voir `PROMPT_P216_ADMIN_VUE_BILINGUE.md`. |

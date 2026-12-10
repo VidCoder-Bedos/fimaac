@@ -1,3 +1,4 @@
+import { texteur } from "../lib/i18n";
 import { libelleDateEffet } from "../lib/dateEffet";
 import { phraseDoublons, phraseGroupe, regrouperParCode } from "../lib/registreParCode";
 import { parametrePorte } from "../lib/seuilsFiscaux";
@@ -38,10 +39,11 @@ function OrgLogo({ org, size = 40 }: { org: { name: string; logoColor: string; l
 
 /** Téléverse un logo → data URL. */
 function LogoPicker({ orgId, current, onDone }: { orgId: string; current?: string; onDone?: () => void }) {
+  const tr = texteur(useDB().preferences.langue);
   const [preview, setPreview] = useState<string | null>(current || null);
   const pick = (f: File | null) => {
     if (!f) return;
-    if (f.size > 500_000) { toast("Logo trop volumineux (max 500 Ko). Utilisez un PNG ou SVG compressé."); return; }
+    if (f.size > 500_000) { toast(tr("adminVue.logoErreur")); return; }
     const reader = new FileReader();
     reader.onload = () => {
       const url = reader.result as string;
@@ -55,9 +57,9 @@ function LogoPicker({ orgId, current, onDone }: { orgId: string; current?: strin
     <div className="flex items-center gap-3">
       <label className="cursor-pointer">
         {preview ? <img src={preview} alt="Logo" className="h-12 w-12 rounded-xl object-cover ring-1 ring-slate-200" /> : <div className="flex h-12 w-12 items-center justify-center rounded-xl border-2 border-dashed border-slate-200 text-slate-500"><Image size={20} /></div>}
-        <input type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0] || null)} />
+        <input aria-label={tr("adminVue.logoFichier")} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0] || null)} />
       </label>
-      <div><p className="text-xs font-semibold text-slate-600">Logo</p><p className="text-[10px] text-slate-500">PNG/SVG · max 500 Ko</p></div>
+      <div><p className="text-xs font-semibold text-slate-600">Logo</p><p className="text-[10px] text-slate-500">{tr("adminVue.logoTaille")}</p></div>
     </div>
   );
 }
@@ -67,6 +69,8 @@ function LogoPicker({ orgId, current, onDone }: { orgId: string; current?: strin
 // ============================================================================
 export function AdminOverview() {
   const db = useDB();
+  const langue = db.preferences.langue;
+  const tr = texteur(langue);
   const cabinets = db.organizations.filter((o) => o.type === "cabinet");
   const clients = db.companies;
   const mrr = db.subscriptions.reduce((s, x) => s + x.monthlyAmount, 0);
@@ -81,32 +85,32 @@ export function AdminOverview() {
       <div className="mb-5 flex items-center gap-4">
         {platform && <OrgLogo org={platform} size={48} />}
         <div>
-          <h2 className="text-xl font-black tracking-tight text-slate-900">Administration plateforme</h2>
-          <p className="text-sm text-slate-500">FIMAAC — console d&apos;administration</p>
+          <h2 className="text-xl font-black tracking-tight text-slate-900">{tr("adminVue.titre")}</h2>
+          <p className="text-sm text-slate-500">{tr("adminVue.sousTitre")}</p>
         </div>
         {platform && <div className="ml-auto"><LogoPicker orgId="org-platform" current={platform.logoDataUrl} /></div>}
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard title="Cabinets" value={String(cabinets.length)} icon={<Building2 size={18} />} tone="indigo" sub={`${suspended} suspendu(s)`} />
-        <StatCard title="Entreprises gérées" value={String(clients.length)} icon={<Database size={18} />} tone="violet" />
-        <StatCard title="Utilisateurs" value={String(db.users.length)} icon={<Users size={18} />} tone="sky" />
-        <StatCard title="MRR" value={fcfa(mrr)} icon={<TrendingUp size={18} />} tone="emerald" />
+        <StatCard title={tr("adminVue.cabinets")} value={String(cabinets.length)} icon={<Building2 size={18} />} tone="indigo" sub={tr("adminVue.suspendus", { n: suspended })} />
+        <StatCard title={tr("adminVue.entreprises")} value={String(clients.length)} icon={<Database size={18} />} tone="violet" />
+        <StatCard title={tr("adminVue.utilisateurs")} value={String(db.users.length)} icon={<Users size={18} />} tone="sky" />
+        <StatCard title="MRR" value={fcfa(mrr, langue)} icon={<TrendingUp size={18} />} tone="emerald" />
       </div>
       <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard title="Écritures" value={String(totalEntries)} icon={<FileText size={18} />} tone="indigo" sub="toutes entreprises" />
-        <StatCard title="Documents" value={String(totalDocs)} icon={<ClipboardList size={18} />} tone="sky" sub="pièces téléversées" />
-        <StatCard title="Abonnements" value={String(db.subscriptions.length)} icon={<CreditCard size={18} />} tone="emerald" />
-        <StatCard title="Événements audit" value={String(db.auditLogs.length)} icon={<Activity size={18} />} tone="amber" />
+        <StatCard title={tr("adminVue.ecritures")} value={String(totalEntries)} icon={<FileText size={18} />} tone="indigo" sub={tr("adminVue.toutes")} />
+        <StatCard title="Documents" value={String(totalDocs)} icon={<ClipboardList size={18} />} tone="sky" sub={tr("adminVue.pieces")} />
+        <StatCard title={tr("adminVue.abonnements")} value={String(db.subscriptions.length)} icon={<CreditCard size={18} />} tone="emerald" />
+        <StatCard title={tr("adminVue.audit")} value={String(db.auditLogs.length)} icon={<Activity size={18} />} tone="amber" />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card className="p-5"><SectionHeading title="Cabinets récents" action={<Button size="sm" variant="ghost" onClick={() => window.location.hash = "#/admin/cabinets"}>Tout voir</Button>} />
+        <Card className="p-5"><SectionHeading title={tr("adminVue.recents")} action={<Button size="sm" variant="ghost" onClick={() => window.location.hash = "#/admin/cabinets"}>{tr("adminVue.voir")}</Button>} />
           <div className="space-y-2">{cabinets.slice(0, 5).map((c) => { const st = cabinetStats(db, c.id); return (
-            <div key={c.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5"><OrgLogo org={c} size={36} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{c.name}</p><p className="text-xs text-slate-500">{st.companies.length} entreprise(s) · {st.users.length} utilisateur(s)</p></div><Badge tone={st.sub?.status === "past_due" ? "rose" : "emerald"}>{st.sub?.status === "past_due" ? "Suspendu" : "Actif"}</Badge></div>
+            <div key={c.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5"><OrgLogo org={c} size={36} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{c.name}</p><p className="text-xs text-slate-500">{tr("adminVue.compteurs", { entreprises: st.companies.length, utilisateurs: st.users.length })}</p></div><Badge tone={st.sub?.status === "past_due" ? "rose" : "emerald"}>{st.sub?.status === "past_due" ? tr("adminVue.suspendu") : tr("adminVue.actif")}</Badge></div>
           ); })}</div>
         </Card>
-        <Card className="p-5"><SectionHeading title="Activité système" />
+        <Card className="p-5"><SectionHeading title={tr("adminVue.activite")} />
           <div className="space-y-2">{recentLogs.map((l) => { const u = db.users.find((x) => x.id === l.userId); return (
-            <div key={l.id} className="flex items-start gap-2 text-xs"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" /><div><p className="text-slate-700"><span className="font-semibold">{u?.firstName || "Système"}</span> · {libelleActionAudit(l.action, db.preferences.langue)}</p><p className="text-slate-500">{formatDateTime(l.createdAt)} · {texteSansRefs(l.after)}</p></div></div>
+            <div key={l.id} className="flex items-start gap-2 text-xs"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" /><div><p className="text-slate-700"><span className="font-semibold">{u?.firstName || tr("adminVue.systeme")}</span> · {libelleActionAudit(l.action, db.preferences.langue)}</p><p className="text-slate-500">{formatDateTime(l.createdAt)} · {texteSansRefs(l.after)}</p></div></div>
           ); })}</div>
         </Card>
       </div>

@@ -201,10 +201,10 @@ export default function Liasse() {
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       setStateFilled({ filled, unmatched, report });
       // Rapport de vérification
-      let msg = `✅ État rempli : ${filled} cellule(s) renseignée(s).\n`;
-      if (prev && prev.length > 0) msg += `📊 Balance N-1 : ${prev.length} comptes lus.\n`;
-      msg += `📊 Balance N : ${cur.length} comptes lus.\n`;
-      if (unmatched.length > 0) msg += `\n⚠️ Références non reconnues : ${unmatched.join(", ")}`;
+      let msg = `État rempli : ${filled} cellule(s) renseignée(s).\n`;
+      if (prev && prev.length > 0) msg += `Balance N-1 : ${prev.length} comptes lus.\n`;
+      msg += `Balance N : ${cur.length} comptes lus.\n`;
+      if (unmatched.length > 0) msg += `\nAttention : Références non reconnues : ${unmatched.join(", ")}`;
       if (report.length > 0) msg += `\n\nDétail (10 premières valeurs) :\n${report.slice(0, 10).join("\n")}`;
       toast(msg);
     } catch (e) { toast("Impossible de remplir l'état fourni :\n\n" + ((e as Error)?.message || String(e))); }
@@ -600,7 +600,7 @@ export default function Liasse() {
         <div className="space-y-6">
         {/* DIAGNOSTIC BALANCES */}
         <Card className="p-5">
-          <SectionHeading title="🔍 Diagnostic des balances lues par le moteur" subtitle="Vérifiez que vos balances N et N-1 sont correctement importées AVANT de remplir l'état" />
+          <SectionHeading title="Diagnostic des balances lues par le moteur" subtitle="Vérifiez que vos balances N et N-1 sont correctement importées AVANT de remplir l'état" />
           <div className="grid gap-4 sm:grid-cols-2">
             {/* Balance N */}
             <div className={`rounded-xl border-2 p-4 ${cur ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-slate-50"}`}>
@@ -625,7 +625,7 @@ export default function Liasse() {
                   </details>
                 </>
               ) : (
-                <p className="py-4 text-center text-sm text-slate-500">⚠️ Aucune balance N importée.<br />Utilisez l'onglet « Génération » ou « Balance 6 colonnes ».</p>
+                <p className="py-4 text-center text-sm text-slate-500">Attention : Aucune balance N importée.<br />Utilisez l'onglet « Génération » ou « Balance 6 colonnes ».</p>
               )}
             </div>
             {/* Balance N-1 */}
@@ -643,14 +643,14 @@ export default function Liasse() {
                   </div>
                 </>
               ) : (
-                <p className="py-4 text-center text-sm text-slate-500">ℹ️ Aucune balance N-1 importée.<br />Optionnelle (comparatif N/N-1).</p>
+                <p className="py-4 text-center text-sm text-slate-500">Aucune balance N-1 importée.<br />Optionnelle (comparatif N/N-1).</p>
               )}
             </div>
           </div>
           {/* Valeurs calculées clés */}
           {cur && stmt && (
             <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-indigo-600">📊 Valeurs calculées par le moteur (seront écrites dans l'état)</p>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-indigo-600">Valeurs calculées par le moteur (seront écrites dans l'état)</p>
               <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                 <div className="rounded-lg bg-white px-3 py-2"><p className="text-[10px] text-slate-500">Total Actif</p><p className="font-bold tabular-nums text-slate-800">{fcfaCompact(stmt.bilan.actifTotal)}</p></div>
                 <div className="rounded-lg bg-white px-3 py-2"><p className="text-[10px] text-slate-500">Total Passif</p><p className="font-bold tabular-nums text-slate-800">{fcfaCompact(stmt.bilan.passifTotal)}</p></div>

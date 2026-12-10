@@ -117,7 +117,7 @@ describe("P204 > le catalogue de la page est complet et paritaire", () => {
 
   it("les deux langues disent la même chose, chacune dans ses mots", () => {
     expect(texteur("en")("landing.hero.titre2")).toBe("accounting firm");
-    expect(texteur("en")("landing.pays.ci")).toBe("🇨🇮 Ivory Coast");
+    expect(texteur("en")("landing.pays.ci")).toBe("Ivory Coast");
     expect(texteur("fr")("landing.plan.pro.cta")).toBe("Choisir Pro");
     expect(texteur("en")("landing.footer.mention", { n: 2026 })).toContain("Revised SYSCOHADA");
   });

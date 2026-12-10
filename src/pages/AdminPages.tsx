@@ -535,7 +535,7 @@ export function AdminRegulatory() {
           </div>
         </Modal>
       </Card>
-      <Card className="mt-6 p-5"><SectionHeading title="Country packs" /><div className="flex flex-wrap gap-2">{["🇹🇬 Togo", "🇧🇯 Bénin", "🇨🇮 Côte d'Ivoire", "🇸🇳 Sénégal", "🇧🇫 Burkina Faso"].map((c) => <Badge key={c} tone={c.includes("Togo") ? "emerald" : "slate"}><Globe2 size={11} /> {c}</Badge>)}</div></Card>
+      <Card className="mt-6 p-5"><SectionHeading title="Country packs" /><div className="flex flex-wrap gap-2">{["Togo", "Bénin", "Côte d'Ivoire", "Sénégal", "Burkina Faso"].map((c) => <Badge key={c} tone={c.includes("Togo") ? "emerald" : "slate"}><Globe2 size={11} /> {c}</Badge>)}</div></Card>
     </Page>
   );
 }

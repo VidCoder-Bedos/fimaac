@@ -957,7 +957,7 @@ function LettrageView({ entries, companyId }: { entries: JournalEntry[]; company
         <Field label="Compte de tiers"><Select value={acc} onChange={(e) => { setAcc(e.target.value); setSel(new Set()); }} className="w-56"><option value="4111">4111 — Clients</option><option value="4011">4011 — Fournisseurs</option></Select></Field>
         <div className="rounded-xl bg-slate-50 px-4 py-2 text-sm"><span className="text-slate-500">Solde non lettré : </span><span className={`font-bold tabular-nums ${solde === 0 ? "text-emerald-700" : "text-rose-700"}`}>{fcfa(solde)}</span></div>
       </div>
-      {unlettered.length === 0 ? <EmptyState icon={<Link2 />} title="Tout est lettré sur ce compte 🎉" /> : (
+      {unlettered.length === 0 ? <EmptyState icon={<Link2 />} title="Tout est lettré sur ce compte" /> : (
         <div className="overflow-x-auto"><table className="w-full text-sm" aria-label="Lignes lettrables du compte">
           <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-2 py-2 w-8"></th><th scope="col" className="px-2 py-2">Date</th><th scope="col" className="px-2 py-2">N°</th><th scope="col" className="px-2 py-2">Libellé</th><th scope="col" className="px-2 py-2 text-right">Débit</th><th scope="col" className="px-2 py-2 text-right">Crédit</th></tr></thead>
           <tbody>{unlettered.map((r) => (

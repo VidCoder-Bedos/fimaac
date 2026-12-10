@@ -3,7 +3,7 @@
  *
  * L'écran Documents n'avait **une** phrase pour cinq situations :
  *
- *   `aClasser ? "Rien à classer 🎉" : "Aucune pièce dans ce dossier"`
+ *   `aClasser ? "Rien à classer" : "Aucune pièce dans ce dossier"`
  *
  * Or « aucune pièce » peut vouloir dire : le dossier n'a jamais rien reçu ; un
  * dossier (exercice › mois › catégorie) précis est vide alors que les autres non ;
@@ -66,7 +66,7 @@ export function raisonVideDocuments(ctx: ContexteVideDocuments, langue: Langue =
   // 2. « À classer » vide : la seule félicitation vraie (et elle dit sur quoi).
   if (ctx.aClasser) {
     return {
-      titre: en ? "Nothing to file 🎉" : "Rien à classer 🎉",
+      titre: en ? "Nothing to file" : "Rien à classer",
       description: en ? `${total} document(s) in this client file, all categorised. An unfiled document cannot be posted or reconciled.` : `${total} pièce(s) dans ce dossier, toutes catégorisées. Une pièce non classée ne peut être ni imputée ni rapprochée.`,
       geste: null,
     };

@@ -4,7 +4,7 @@
  * Défauts mesurés avant ce lot :
  *   · « Conformes » retenait `score >= 80 && issues === 0` — un dossier sans
  *     écriture passe les contrôles sur le vide et atteint 100 % ;
- *   · « Aucune anomalie 🎉 » s'affichait dès `openIssues === 0`, or ce nombre ne
+ *   · « Aucune anomalie » s'affichait dès `openIssues === 0`, or ce nombre ne
  *     compte que les anomalies **déclarées** : les écarts C1…C9 et normatifs
  *     n'y sont pas (19 écarts sur la société 1 de la démo).
  */
@@ -80,7 +80,7 @@ describe("P120 > quatre vides d'anomalies, quatre phrases", () => {
 
   it("la félicitation n'arrive que si tout est vide et qu'il y a des écritures", () => {
     const r = raisonAnomalies(base)!;
-    expect(r.titre).toBe("Aucune anomalie 🎉");
+    expect(r.titre).toBe("Aucune anomalie");
     expect(r.ton).toBe("ok");
     expect(r.description).toContain("sur 40 écriture(s)");
   });
@@ -108,7 +108,7 @@ describe("P120 > les cas réels de la démo", () => {
     return { ecritures: entries.length, koCoherence: coh.koCount, koNormatif: norm.koCount, declarees };
   };
 
-  it("société 1 : 19 écarts pour 1 anomalie déclarée — le cas du faux 🎉 avant correctif", () => {
+  it("société 1 : 19 écarts pour 1 anomalie déclarée — le cas du faux avant correctif", () => {
     const db = seedDatabase();
     const m = mesure(db.companies[0].id);
     expect(m.ecritures).toBeGreaterThan(0);
@@ -147,7 +147,7 @@ describe("P120 > l'écran passe par ces fonctions (garde de source)", () => {
     expect(source).toContain("ecritures: db.entries.filter((e) => e.companyId === companyId).length,");
     expect(source).toContain("title={raison?.titre ?? \"Aucune anomalie déclarée\"}");
     expect(source).toContain("description={raison?.description}");
-    expect(source).not.toContain('title="Aucune anomalie 🎉"');
+    expect(source).not.toContain('title="Aucune anomalie"');
   });
 
   it("le portefeuille vide est nommé", () => {

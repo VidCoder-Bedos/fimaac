@@ -28,7 +28,7 @@ function AuthShell({ title, subtitle, children, footer }: { title: string; subti
             ))}
           </div>
         </motion.div>
-        <p className="relative text-xs text-indigo-200">© {new Date().getFullYear()} FIMAAC — Togo 🇹🇬 · XOF</p>
+        <p className="relative text-xs text-indigo-200">© {new Date().getFullYear()} FIMAAC — Togo · XOF</p>
       </div>
       {/* Right form */}
       <div className="flex items-center justify-center bg-slate-50 px-4 py-10 sm:px-8">

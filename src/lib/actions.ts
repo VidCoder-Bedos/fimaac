@@ -1,4 +1,7 @@
-import { mutate, getDB } from "./store";
+import { mutate, getDB, attendreMutations, storageSnapshot } from "./store";
+import { hasPermission } from "./permissions";
+import { canAccessCompany } from "./scope";
+import { BROUILLON } from "./vision/textes";
 import { uid } from "./format";
 import { storeCompanyId } from "./companyScope";
 import type {
@@ -594,6 +597,8 @@ export function addDocument(companyId: string, file: { name: string; size: numbe
  * externe n'est branché (backend/README.md §7 — job document.ocr).
  */
 export async function runOcr(docId: string): Promise<{ readable: boolean; readCount: number; uncertainCount: number; unreadableCount: number; warnings: string[] }> {
+  // Une importation peut encore être dans la file sérialisée des mutations.
+  await attendreMutations();
   const db = getDB();
   const d = db.documents.find((x) => x.id === docId);
   if (!d) return { readable: false, readCount: 0, uncertainCount: 0, unreadableCount: 0, warnings: ["Pièce introuvable."] };
@@ -604,6 +609,11 @@ export async function runOcr(docId: string): Promise<{ readable: boolean; readCo
     mutate((s) => {
       const doc = s.documents.find((x) => x.id === docId);
       if (!doc) return;
+      // Une source absente ne doit jamais effacer une extraction ou une correction existante.
+      if (doc.extraction) {
+        audit(s, currentUserId() || "", currentOrgId() || "", "OCR_DOC", "Document", docId, "Extraction impossible — fichier indisponible ; données existantes conservées");
+        return;
+      }
       doc.status = "extracted";
       doc.extraction = {
         confidence: 0,
@@ -634,19 +644,24 @@ export async function runOcr(docId: string): Promise<{ readable: boolean; readCo
   mutate((s) => {
     const doc = s.documents.find((x) => x.id === docId);
     if (!doc) return;
+    // Conserver toute valeur déjà enregistrée ; une nouvelle lecture ne peut
+    // pas remplacer silencieusement une correction humaine ou une lecture antérieure.
+    const previous = doc.extraction;
+    const retained = previous ? Object.keys(previous.fields) : [];
+    const newFields = Object.fromEntries(porteurs.map((f) => [f.key, f.value as string]));
+    const newReadability = Object.fromEntries(result.fields.map((f) => [f.key, { status: f.status, confidence: f.confidence, note: f.note }]));
+    const retainedReadability = Object.fromEntries(retained.map((k) => [k, previous?.readability?.[k] ?? { status: "uncertain" as const, confidence: 0, note: "Valeur antérieure sans statut de lecture : à vérifier" }]));
     doc.status = "extracted";
     doc.extraction = {
       confidence,
       ocrSimulated: true,
       // Champ plat — uniquement les valeurs réellement lues (jamais de 0 par défaut)
-      fields: Object.fromEntries(porteurs.map((f) => [f.key, f.value as string])),
-      readability: Object.fromEntries(
-        result.fields.map((f) => [f.key, { status: f.status, confidence: f.confidence, note: f.note }]),
-      ),
+      fields: { ...newFields, ...(previous?.fields ?? {}) },
+      readability: { ...newReadability, ...retainedReadability },
       engine: result.engine,
-      readable: result.readable,
+      readable: result.readable || retained.length > 0,
       uncertainCount: result.uncertainCount,
-      warnings: result.warnings,
+      warnings: retained.length ? [...result.warnings, "Les données précédemment enregistrées ont été conservées ; vérifiez-les avant toute utilisation."] : result.warnings,
     };
     audit(
       s, currentUserId() || "", currentOrgId() || "", "OCR_DOC", "Document", docId,
@@ -765,42 +780,60 @@ export function setDocStatus(docId: string, status: DocStatus): void {
   });
 }
 
-export function postFromDocument(docId: string, companyId: string): string | null {
-  const db = getDB();
-  const d = db.documents.find((x) => x.id === docId);
-  if (!d?.extraction) return null;
-  const ht = parseInt(d.extraction.fields.ht || "0", 10);
-  const tva = parseInt(d.extraction.fields.tva || "0", 10);
-  const journal = db.journals.find((j) => j.companyId === companyId && j.type === "purchases");
-  const lines: { accountId: string; label: string; debit: number; credit: number }[] = [
-    { accountId: "6021", label: d.extraction.fields.fournisseur, debit: ht, credit: 0 },
-    { accountId: "4452", label: "TVA récupérable", debit: tva, credit: 0 },
-    { accountId: "4011", label: d.extraction.fields.fournisseur, debit: 0, credit: ht + tva },
-  ];
-  const entryId = addEntry(companyId, {
-    date: d.extraction.fields.date,
-    journalId: journal?.id || "",
-    reference: d.extraction.fields.numero || d.name,
-    label: "Comptabilisation document : " + d.name,
-    lines,
-    status: "draft",
-  });
+/** Brouillon explicite : tous les choix viennent du comptable, jamais d'une supposition. */
+export interface BrouillonPieceInput {
+  docId: string; companyId: string; date: string; journalId: string; reference: string;
+  libelle: string; ht: number; tva: number; ttc: number; compteCharge: string;
+  compteTva: string; compteTiers: string; tierId: string;
+}
+
+/**
+ * Mutation locale sérialisée : contrôles et création dans la même mutation.
+ * Ce garde-fou navigateur ne remplace pas une transaction ni des droits serveur.
+ */
+export async function creerBrouillonPiece(data: BrouillonPieceInput): Promise<{ ok: boolean; error?: string; entryId?: string; warning?: string }> {
+  let result: { ok: boolean; error?: string; entryId?: string; warning?: string } = { ok: false, error: BROUILLON.erreurCreation };
   mutate((s) => {
-    const doc = s.documents.find((x) => x.id === docId);
-    // B4 — synchronisation bidirectionnelle complète, comme linkDocumentToEntry :
-    // sans le push dans entry.attachmentDocIds, la pièce comptabilisée n'apparaît
-    // pas comme pièce jointe de l'écriture (visionneuse + téléchargement cassés).
-    const entry = s.entries.find((x) => x.id === entryId);
-    if (!doc) return;
-    doc.status = "validated";
-    doc.docStatus = "comptabilise";
-    doc.linkedEntryId = entryId;
-    if (entry && !entry.attachmentDocIds.includes(docId)) entry.attachmentDocIds.push(docId);
-    // P174 — l'écriture est déjà tracée par `addEntry` ; ce que ce geste ajoute,
-    // c'est le lien pièce → écriture, et c'est lui qu'on trace ici.
-    audit(s, currentUserId() || "", currentOrgId() || "", "DOC_POST", "Document", docId, `${doc.name} → écriture ${entry?.number ?? entryId}`);
+    const fail = (error: string) => { result = { ok: false, error }; };
+    const user = s.users.find((u) => u.id === s.session.userId);
+    if (!user?.active || !hasPermission(user.role, "accounting.create") || !canAccessCompany(s, user, data.companyId)) return fail("Accès ou droit de création insuffisant pour ce dossier.");
+    const company = s.companies.find((c) => c.id === data.companyId);
+    if (!company || company.currency !== "XOF") return fail("Ce parcours ne prend en charge que les montants en XOF.");
+    const doc = s.documents.find((d) => d.id === data.docId && d.companyId === data.companyId);
+    if (!doc || doc.folder !== "achat") return fail("Pièce d'achat introuvable dans ce dossier.");
+    if (doc.linkedEntryId || doc.docStatus === "comptabilise" || doc.docStatus === "archive" || doc.status === "archived" || s.entries.some((e) => e.sourceDocumentId === doc.id || e.attachmentDocIds.includes(doc.id))) return fail("Cette pièce est déjà liée à une écriture.");
+    const journal = s.journals.find((j) => j.id === data.journalId && j.companyId === data.companyId && j.type === "purchases");
+    if (!journal) return fail("Sélectionnez un journal d'achat du dossier.");
+    const years = s.fiscalYears.filter((fy) => fy.companyId === data.companyId && fy.startDate <= data.date && data.date <= fy.endDate);
+    if (years.length !== 1) return fail("La date doit appartenir à un seul exercice du dossier.");
+    const matchingPeriods = s.periods.filter((p) => p.companyId === data.companyId && p.fiscalYearId === years[0].id && p.startDate <= data.date && data.date <= p.endDate);
+    if (matchingPeriods.length !== 1 || matchingPeriods[0].status !== "open") return fail("La date doit appartenir à une seule période ouverte du dossier.");
+    const placement = resolveAccountingDate(data.date, s.fiscalYears, s.periods, { companyId: data.companyId });
+    if (!placement.ok || !placement.fiscalYear || !placement.period || placement.period.fiscalYearId !== placement.fiscalYear.id || data.date < placement.period.startDate || data.date > placement.period.endDate) return fail("Date, exercice ou période non valide ou fermé ; une période ouverte doit être configurée.");
+    const reference = data.reference.trim();
+    const label = data.libelle.trim();
+    if (!reference || !label) return fail("Indiquez la référence et le libellé de l'opération.");
+    if (s.entries.some((e) => e.companyId === data.companyId && e.reference.trim().toLocaleUpperCase() === reference.toLocaleUpperCase() && e.status !== "cancelled" && e.status !== "rejected")) return fail("Cette référence existe déjà dans le dossier : vérifiez le risque de doublon.");
+    if (![data.ht, data.tva, data.ttc].every(Number.isSafeInteger) || data.ht <= 0 || data.tva < 0 || data.ttc <= 0 || data.ht + data.tva !== data.ttc || !Number.isSafeInteger(data.ht + data.tva)) return fail("Saisissez des montants entiers valides : HT + TVA doit être égal au TTC, sans arrondi automatique.");
+    const account = (code: string) => s.accounts.find((a) => a.code === code && a.postable);
+    if (!/^[268]/.test(data.compteCharge) || !account(data.compteCharge) || !account(data.compteTiers) || (data.tva > 0 && (!data.compteTva.startsWith("4") || !account(data.compteTva)))) return fail("Choisissez des comptes imputables existants adaptés à la saisie proposée.");
+    const codes = [data.compteCharge, data.compteTiers, ...(data.tva > 0 ? [data.compteTva] : [])];
+    if (new Set(codes).size !== codes.length) return fail("Les comptes de charge, TVA et tiers doivent être distincts.");
+    const tier = s.tiers.find((t) => t.id === data.tierId && t.companyId === data.companyId && t.type === "supplier");
+    if (!tier || incoherencesTiers([{ accountId: data.compteTiers, tierId: tier.id }], s.tiers).length > 0 || !data.compteTiers.startsWith("40")) return fail("Sélectionnez un fournisseur du dossier compatible avec un compte fournisseur.");
+    const id = uid();
+    const number = nextEntryNumber(s.entries.filter((e) => e.companyId === data.companyId).map((e) => e.number), journal.code);
+    const now = new Date().toISOString();
+    const line = (accountId: string, debit: number, credit: number, thirdPartyId: string | null) => ({ id: uid(), accountId, label, debit, credit, taxCode: null, thirdPartyId, analytic: null });
+    const lines = [line(data.compteCharge, data.ht, 0, null), ...(data.tva > 0 ? [line(data.compteTva, data.tva, 0, null)] : []), line(data.compteTiers, 0, data.ttc, tier.id)];
+    s.entries.push({ id, companyId: data.companyId, fiscalYearId: placement.fiscalYear.id, periodId: placement.period.id, journalId: journal.id, number, date: data.date, reference, label, sourceDocumentId: doc.id, authorId: user.id, validatorId: null, status: "draft", lines, attachmentDocIds: [doc.id], createdAt: now, updatedAt: now });
+    doc.linkedEntryId = id;
+    audit(s, user.id, user.organizationId || "", "DOC_POST", "Document", doc.id, `${doc.name} → brouillon ${number} ; choix et montants confirmés par l'utilisateur`);
+    result = { ok: true, entryId: id };
   });
-  return entryId;
+  await attendreMutations();
+  if (result.ok && storageSnapshot().persistError) result.warning = "Le brouillon est en mémoire mais sa sauvegarde locale a échoué. Exportez vos données et corrigez le stockage.";
+  return result;
 }
 
 // ---------------- Bank ----------------

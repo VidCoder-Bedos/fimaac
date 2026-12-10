@@ -123,29 +123,31 @@ export function AdminOverview() {
 // ============================================================================
 export function AdminCabinets() {
   const db = useDB();
+  const langue = db.preferences.langue;
+  const tr = texteur(langue);
   const cabinets = db.organizations.filter((o) => o.type === "cabinet");
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState<string | null>(null);
   const list = cabinets.filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()));
   // P122 — deux vides : aucun cabinet inscrit, ou une recherche sans résultat.
-  const videCabinets = raisonListeCabinets(cabinets.length, list.length, q);
+  const videCabinets = raisonListeCabinets(cabinets.length, list.length, q, langue);
   const current = cabinets.find((c) => c.id === detail);
 
   return (
     <Page>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-xl font-black tracking-tight text-slate-900">Cabinets clients</h2><p className="text-sm text-slate-500">{cabinets.length} cabinet(s) inscrit(s) — tenants de la plateforme</p></div>
-        <div className="relative w-64"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher un cabinet" className="pl-9" placeholder="Rechercher un cabinet…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div><h2 className="text-xl font-black tracking-tight text-slate-900">{tr("adminCabinets.titre")}</h2><p className="text-sm text-slate-500">{tr("adminCabinets.inscrits", { n: cabinets.length })}</p></div>
+        <div className="relative w-64"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label={tr("adminCabinets.recherche")} className="pl-9" placeholder={tr("adminCabinets.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>
       {!current ? (
         list.length === 0 ? (
           <EmptyState
             icon={<Building2 />}
-            title={videCabinets?.titre ?? "Aucun cabinet"}
+            title={videCabinets?.titre ?? tr("adminCabinets.aucun")}
             description={videCabinets?.description}
             action={
               videCabinets?.reinitialiser ? (
-                <Button size="sm" variant="secondary" onClick={() => setQ("")}><X size={14} /> Effacer la recherche</Button>
+                <Button size="sm" variant="secondary" onClick={() => setQ("")}><X size={14} /> {tr("adminCabinets.effacer")}</Button>
               ) : undefined
             }
           />
@@ -164,19 +166,19 @@ export function AdminCabinets() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    {suspended && <Badge tone="rose"><Ban size={11} /> Suspendu</Badge>}
+                    {suspended && <Badge tone="rose"><Ban size={11} /> {tr("adminCabinets.suspendu")}</Badge>}
                     <div className="grid grid-cols-3 gap-3 text-center">
-                      <div><p className="text-xs text-slate-500">Entreprises</p><p className="font-bold text-slate-800">{st.companies.length}</p></div>
-                      <div><p className="text-xs text-slate-500">Users</p><p className="font-bold text-slate-800">{st.users.length}</p></div>
+                      <div><p className="text-xs text-slate-500">{tr("adminCabinets.entreprises")}</p><p className="font-bold text-slate-800">{st.companies.length}</p></div>
+                      <div><p className="text-xs text-slate-500">{tr("adminCabinets.users")}</p><p className="font-bold text-slate-800">{st.users.length}</p></div>
                       <div><p className="text-xs text-slate-500">Plan</p><p className="text-xs font-bold capitalize text-indigo-600">{st.sub?.plan || c.plan}</p></div>
                     </div>
                   </div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-xs sm:grid-cols-4">
-                  <div><span className="text-slate-500">Écritures :</span> <b className="text-slate-700">{st.entries}</b></div>
+                  <div><span className="text-slate-500">{tr("adminCabinets.ecritures")}</span> <b className="text-slate-700">{st.entries}</b></div>
                   <div><span className="text-slate-500">Documents :</span> <b className="text-slate-700">{st.docs}</b></div>
-                  <div><span className="text-slate-500">MRR :</span> <b className="text-emerald-700">{fcfa(st.sub?.monthlyAmount || 0)}</b></div>
-                  <div><span className="text-slate-500">Depuis :</span> <b className="text-slate-700">{formatDate(c.createdAt)}</b></div>
+                  <div><span className="text-slate-500">MRR :</span> <b className="text-emerald-700">{fcfa(st.sub?.monthlyAmount || 0, langue)}</b></div>
+                  <div><span className="text-slate-500">{tr("adminCabinets.depuis")}</span> <b className="text-slate-700">{formatDate(c.createdAt)}</b></div>
                 </div>
               </Card>
             );
@@ -191,14 +193,16 @@ export function AdminCabinets() {
 
 function CabinetDetail({ cabinetId, onBack }: { cabinetId: string; onBack: () => void }) {
   const db = useDB();
-  const videPortefeuille = raisonPortefeuilleCabinet();
+  const langue = db.preferences.langue;
+  const tr = texteur(langue);
+  const videPortefeuille = raisonPortefeuilleCabinet(langue);
   const org = db.organizations.find((o) => o.id === cabinetId);
   const st = cabinetStats(db, cabinetId);
   const suspended = st.sub?.status === "past_due";
   if (!org) return null;
   return (
     <div>
-      <button onClick={onBack} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-indigo-600"><ArrowUpDown size={14} className="rotate-90" /> Tous les cabinets</button>
+      <button onClick={onBack} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-indigo-600"><ArrowUpDown size={14} className="rotate-90" /> {tr("adminCabinets.retour")}</button>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-4">
           <OrgLogo org={org} size={56} />
@@ -207,46 +211,46 @@ function CabinetDetail({ cabinetId, onBack }: { cabinetId: string; onBack: () =>
             <p className="text-sm text-slate-500">{org.legalForm || "—"} · {org.city || "—"} · {org.email}</p>
           </div>
         </div>
-        <Button variant={suspended ? "success" : "danger"} size="sm" onClick={() => { const r = toggleCabinetSuspension(cabinetId); if (r.ok) toast(r.suspended ? "Cabinet suspendu." : "Cabinet réactivé."); }}>
-          {suspended ? <><Play size={14} /> Réactiver</> : <><Ban size={14} /> Suspendre</>}
+        <Button variant={suspended ? "success" : "danger"} size="sm" onClick={() => { const r = toggleCabinetSuspension(cabinetId); if (r.ok) toast(r.suspended ? tr("adminCabinets.suspensionFaite") : tr("adminCabinets.reactivationFaite")); }}>
+          {suspended ? <><Play size={14} /> {tr("adminCabinets.reactiver")}</> : <><Ban size={14} /> {tr("adminCabinets.suspendre")}</>}
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard title="Entreprises" value={String(st.companies.length)} icon={<Database size={18} />} tone="violet" />
-        <StatCard title="Utilisateurs" value={String(st.users.length)} icon={<Users size={18} />} tone="sky" />
-        <StatCard title="Écritures" value={String(st.entries)} icon={<FileText size={18} />} tone="indigo" />
-        <StatCard title="MRR" value={fcfa(st.sub?.monthlyAmount || 0)} icon={<TrendingUp size={18} />} tone="emerald" />
+        <StatCard title={tr("adminCabinets.entreprises")} value={String(st.companies.length)} icon={<Database size={18} />} tone="violet" />
+        <StatCard title={tr("adminCabinets.utilisateurs")} value={String(st.users.length)} icon={<Users size={18} />} tone="sky" />
+        <StatCard title={tr("adminCabinets.ecrituresTitre")} value={String(st.entries)} icon={<FileText size={18} />} tone="indigo" />
+        <StatCard title="MRR" value={fcfa(st.sub?.monthlyAmount || 0, langue)} icon={<TrendingUp size={18} />} tone="emerald" />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <SectionHeading title="Branding du cabinet" subtitle="Logo visible par ses entreprises et sur ses documents" />
-          <div className="flex items-center gap-4"><LogoPicker orgId={cabinetId} current={org.logoDataUrl} /><div className="flex-1"><p className="text-sm font-semibold text-slate-800">{org.name}</p><p className="text-xs text-slate-500">Le logo apparaît sur le portail de ses entreprises.</p></div></div>
+          <SectionHeading title={tr("adminCabinets.branding")} subtitle={tr("adminCabinets.brandingInfo")} />
+          <div className="flex items-center gap-4"><LogoPicker orgId={cabinetId} current={org.logoDataUrl} /><div className="flex-1"><p className="text-sm font-semibold text-slate-800">{org.name}</p><p className="text-xs text-slate-500">{tr("adminCabinets.logoInfo")}</p></div></div>
         </Card>
         <Card className="p-5">
-          <SectionHeading title="Abonnement" />
+          <SectionHeading title={tr("adminCabinets.abonnement")} />
           <div className="space-y-2 text-sm">
             <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2"><span className="text-slate-500">Plan</span><b className="capitalize text-indigo-600">{st.sub?.plan || org.plan}</b></div>
-            <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2"><span className="text-slate-500">Montant mensuel</span><b className="text-slate-800">{fcfa(st.sub?.monthlyAmount || 0)}</b></div>
-            <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2"><span className="text-slate-500">Statut</span><StatusBadge status={st.sub?.status || "active"} /></div>
-            <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2"><span className="text-slate-500">Renouvellement</span><b className="text-slate-800">{formatDate(st.sub?.renewsAt)}</b></div>
+            <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2"><span className="text-slate-500">{tr("adminCabinets.mensuel")}</span><b className="text-slate-800">{fcfa(st.sub?.monthlyAmount || 0, langue)}</b></div>
+            <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2"><span className="text-slate-500">{tr("adminCabinets.statut")}</span><StatusBadge status={st.sub?.status || "active"} langue={langue} /></div>
+            <div className="flex justify-between rounded-lg bg-slate-50 px-3 py-2"><span className="text-slate-500">{tr("adminCabinets.renouvellement")}</span><b className="text-slate-800">{formatDate(st.sub?.renewsAt)}</b></div>
           </div>
         </Card>
       </div>
       <Card className="mt-6 p-5">
-        <SectionHeading title={`Entreprises gérées (${st.companies.length})`} subtitle="Portefeuille du cabinet" />
+        <SectionHeading title={tr("adminCabinets.gerees", { n: st.companies.length })} subtitle={tr("adminCabinets.portefeuille")} />
         {st.companies.length === 0 ? <EmptyState icon={<Database />} title={videPortefeuille.titre} description={videPortefeuille.description} /> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm" aria-label="Portefeuille du cabinet — entreprises suivies">
-            <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Entreprise</th><th scope="col" className="px-3 py-2">NIF</th><th scope="col" className="px-3 py-2">Régime</th><th scope="col" className="px-3 py-2 text-right">Écritures</th><th scope="col" className="px-3 py-2">Accès portail</th></tr></thead>
+          <div className="overflow-x-auto"><table className="w-full text-sm" aria-label={tr("adminCabinets.table")}>
+            <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">{tr("adminCabinets.entreprise")}</th><th scope="col" className="px-3 py-2">NIF</th><th scope="col" className="px-3 py-2">{tr("adminCabinets.regime")}</th><th scope="col" className="px-3 py-2 text-right">{tr("adminCabinets.ecrituresTitre")}</th><th scope="col" className="px-3 py-2">{tr("adminCabinets.portail")}</th></tr></thead>
             <tbody>{st.companies.map((c) => { const hasAccess = db.users.some((u) => u.companyId === c.id); return (
-              <tr key={c.id} className="border-b border-slate-50"><td className="px-3 py-2.5 font-medium text-slate-800">{c.tradeName || c.name}</td><td className="px-3 py-2.5 text-slate-500">{c.nif || "—"}</td><td className="px-3 py-2.5"><Badge tone="sky">{c.taxRegime.toUpperCase()}</Badge></td><td className="px-3 py-2.5 text-right tabular-nums">{db.entries.filter((e) => e.companyId === c.id).length}</td><td className="px-3 py-2.5">{hasAccess ? <Badge tone="emerald"><Check size={11} /> Créé</Badge> : <Badge tone="amber">À créer</Badge>}</td></tr>
+              <tr key={c.id} className="border-b border-slate-50"><td className="px-3 py-2.5 font-medium text-slate-800">{c.tradeName || c.name}</td><td className="px-3 py-2.5 text-slate-500">{c.nif || "—"}</td><td className="px-3 py-2.5"><Badge tone="sky">{c.taxRegime.toUpperCase()}</Badge></td><td className="px-3 py-2.5 text-right tabular-nums">{db.entries.filter((e) => e.companyId === c.id).length}</td><td className="px-3 py-2.5">{hasAccess ? <Badge tone="emerald"><Check size={11} /> {tr("adminCabinets.cree")}</Badge> : <Badge tone="amber">{tr("adminCabinets.aCreer")}</Badge>}</td></tr>
             ); })}</tbody>
           </table></div>
         )}
       </Card>
       <Card className="mt-6 p-5">
-        <SectionHeading title={`Utilisateurs du cabinet (${st.users.length})`} />
+        <SectionHeading title={tr("adminCabinets.usersTitre", { n: st.users.length })} />
         <div className="space-y-2">{st.users.map((u) => (
-          <div key={u.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5"><Avatar name={`${u.firstName} ${u.lastName}`} color={u.avatarColor} size={32} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{u.firstName} {u.lastName}</p><p className="truncate text-xs text-slate-500">{u.email}</p></div><Badge tone="slate">{libelleRole(u.role, db.preferences.langue)}</Badge><Badge tone={u.active ? "emerald" : "rose"}>{u.active ? "Actif" : "Inactif"}</Badge></div>
+          <div key={u.id} className="flex items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5"><Avatar name={`${u.firstName} ${u.lastName}`} color={u.avatarColor} size={32} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{u.firstName} {u.lastName}</p><p className="truncate text-xs text-slate-500">{u.email}</p></div><Badge tone="slate">{libelleRole(u.role, db.preferences.langue)}</Badge><Badge tone={u.active ? "emerald" : "rose"}>{u.active ? tr("adminCabinets.actif") : tr("adminCabinets.inactif")}</Badge></div>
         ))}</div>
       </Card>
     </div>

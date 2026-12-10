@@ -2353,3 +2353,13 @@
 | Mesure | Plafond d'accents hors commentaires 1 606 → **1 598**, mesure partielle. |
 | Gardes | Trois mutants sur la suite complète : nom de tableau, publication et export figés, **2 rouges chacun**, restaurés. |
 | Vérifications | `npm run verify` vert : **2 144 tests** (208 fichiers), build 2 847,81 kB (gzip 808,95 kB). Voir `PROMPT_P217_ADMIN_PAGES_BILINGUES.md`. |
+
+## P218 — Cabinets administration bilingues (PR #234)
+| Point | Détail |
+|---|---|
+| Livré | 43 clés × 2 pour liste, recherche, fiche, portefeuille, abonnement, actions et états vides ; langue facultative avec français par défaut dans les aides. |
+| Préservation | Données, codes, filtre, calculs et actions inchangés ; dates au format existant. |
+| Restes | Autres pages d'administration et autres écrans de la plateforme. |
+| Mesure | Plafond d'accents hors commentaires inchangé à **1 598**, mesure partielle. |
+| Gardes | Trois mutants sur la suite complète : nom du tableau figé **2 rouges**, titre figé **2**, recherche omise **3**, restaurés. |
+| Vérifications | `npm run verify` vert : **2 147 tests** (209 fichiers), build 2 852,66 kB (gzip 809,93 kB). Voir `PROMPT_P218_ADMIN_CABINETS_BILINGUES.md`. |

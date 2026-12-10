@@ -2374,7 +2374,7 @@
 | Gardes | Trois mutants sur la suite complète : nom de champ figé **2 rouges**, bouton figé **2**, traduction incomplète **1**, restaurés. |
 | Vérifications | `npm run verify` vert : **2 150 tests** (210 fichiers), build 2 855,65 kB (gzip 810,71 kB). Voir `PROMPT_P219_ADMIN_TARIFS_BILINGUES.md`. |
 
-## P220 — Journal d'audit administration bilingue
+## P220 — Journal d'audit administration bilingue (PR #236)
 | Point | Détail |
 |---|---|
 | Livré | 16 clés × 2, noms accessibles, limites de sécurité et trois motifs connus de vérification localisés au rendu. |

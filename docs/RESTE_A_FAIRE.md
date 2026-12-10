@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #235.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #236.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -224,7 +224,7 @@
 | P217 | **Utilisateurs, annonces et données administration bilingues** : filtres, notifications et export ; autres écrans à traduire. Plafond 1 598. | #233 |
 | P218 | **Cabinets administration bilingues** : liste, fiche, états vides et actions ; autres écrans à traduire. Plafond 1 598. | #234 |
 | P219 | **Tarifs et revenus administration bilingues** : prix, factures et plans connus ; autres écrans à traduire. Plafond 1 598. | #235 |
-| P220 | **Journal d’audit bilingue** : tableau, recherche et vérification de chaîne ; autres écrans à traduire. Plafond 1 566. | En cours |
+| P220 | **Journal d’audit bilingue** : tableau, recherche et vérification de chaîne ; autres écrans à traduire. Plafond 1 566. | #236 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

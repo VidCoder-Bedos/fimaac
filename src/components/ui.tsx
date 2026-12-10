@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { createPortal } from "react-dom";
 import { X, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cn } from "../utils/cn";
@@ -227,10 +228,16 @@ export function Select({ className, children, ...props }: React.SelectHTMLAttrib
 }
 
 /* ---------------- Modal ---------------- */
+// Les dialogues peuvent s'empiler (ex. pièces jointes → aperçu). Seul le
+// dernier dialogue reçoit les touches, et le fond ne se débloque qu'à la fin.
+const dialoguesOuverts: symbol[] = [];
+let overflowAvantDialogue = "";
 export function Modal({ open, onClose, title, children, size = "md" }: { open: boolean; onClose: () => void; title?: string; children: React.ReactNode; size?: "sm" | "md" | "lg" | "xl" }) {
   const widths = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl", xl: "max-w-5xl" };
   const boxRef = useRef<HTMLDivElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const titleId = React.useId();
   const label = dialogLabel(title);
 
@@ -245,17 +252,26 @@ export function Modal({ open, onClose, title, children, size = "md" }: { open: b
 
     // Le défilement de la page en arrière-plan est figé, sinon la molette
     // déplace un contenu que l'on ne peut ni voir ni atteindre.
-    const previousOverflow = document.body.style.overflow;
+    const id = Symbol("dialogue");
+    if (dialoguesOuverts.length === 0) overflowAvantDialogue = document.body.style.overflow;
+    dialoguesOuverts.push(id);
     document.body.style.overflow = "hidden";
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (dialoguesOuverts[dialoguesOuverts.length - 1] !== id) return;
       if (isEscapeKey(e.key)) {
         e.stopPropagation();
-        onClose();
+        closeRef.current();
         return;
       }
-      if (!shouldTrapKey(box ? box.querySelectorAll(FOCUSABLE_SELECTOR).length : 0, e.key)) return;
-      const items = Array.from(box!.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      if (e.key !== "Tab" || !box) return;
+      const items = Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      if (items.length <= 1) {
+        e.preventDefault();
+        (items[0] || box).focus();
+        return;
+      }
+      if (!shouldTrapKey(items.length, e.key)) return;
       const current = items.indexOf(document.activeElement as HTMLElement);
       const next = nextFocusIndex(items.length, current, e.shiftKey);
       if (next >= 0) {
@@ -266,15 +282,18 @@ export function Modal({ open, onClose, title, children, size = "md" }: { open: b
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
-      document.body.style.overflow = previousOverflow;
-      restoreRef.current?.focus?.();
+      const index = dialoguesOuverts.indexOf(id);
+      const etaitDessus = index === dialoguesOuverts.length - 1;
+      if (index !== -1) dialoguesOuverts.splice(index, 1);
+      if (dialoguesOuverts.length === 0) document.body.style.overflow = overflowAvantDialogue;
+      if (etaitDessus && restoreRef.current?.isConnected) restoreRef.current.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
-  return (
+  const contenu = (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           {/* P94 — le fond est décoratif (Échap ferme déjà la modale) ; il est
               séparé du dialogue pour ne pas masquer celui-ci aux lecteurs d'écran. */}
           <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" aria-hidden="true" onClick={onClose} />
@@ -285,7 +304,7 @@ export function Modal({ open, onClose, title, children, size = "md" }: { open: b
             aria-labelledby={title ? titleId : undefined}
             aria-label={title ? undefined : label}
             tabIndex={-1}
-            className={cn("relative w-full rounded-2xl bg-white shadow-2xl outline-none", widths[size])}
+            className={cn("relative flex max-h-[calc(100vh-1.5rem)] max-h-[calc(100dvh-1.5rem)] w-full min-w-0 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl outline-none sm:max-h-[calc(100dvh-3rem)]", widths[size])}
             initial={{ opacity: 0, scale: 0.96, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 20 }}
@@ -293,19 +312,22 @@ export function Modal({ open, onClose, title, children, size = "md" }: { open: b
             onClick={(e) => e.stopPropagation()}
           >
             {title && (
-              <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                <h3 id={titleId} className="text-lg font-bold text-slate-900">{title}</h3>
-                <button type="button" onClick={onClose} aria-label="Fermer le dialogue" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700">
+              <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
+                <h3 id={titleId} className="min-w-0 break-words text-lg font-bold text-slate-900">{title}</h3>
+                <button type="button" onClick={onClose} aria-label="Fermer le dialogue" className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700">
                   <X size={18} />
                 </button>
               </div>
             )}
-            <div className="p-6">{children}</div>
+            <div className="min-h-0 min-w-0 overflow-auto overscroll-contain p-4 sm:p-6">{children}</div>
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
   );
+  // Hors des conteneurs animés et overflow de la page : positionnement relatif
+  // à la fenêtre, même après défilement ou à l'intérieur d'une carte.
+  return typeof document === "undefined" ? contenu : createPortal(contenu, document.body);
 }
 
 /* ---------------- Tabs ---------------- */

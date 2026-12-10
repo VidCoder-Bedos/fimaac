@@ -13,7 +13,7 @@ import { useDB } from "../lib/store";
 import { Page } from "../components/Layout";
 import { Card, Badge, StatusBadge, EmptyState, StatCard, SectionHeading, Avatar, Button, Field, Input, Select, Modal, ProgressBar } from "../components/ui";
 import { libelleRole } from "../lib/permissions";
-import { fcfa, fcfaCompact, formatDateTime, formatDate } from "../lib/format";
+import { fcfa, formatDateTime, formatDate } from "../lib/format";
 import { toggleCabinetSuspension, setPlatformLogo, setCabinetLogo, publishAnnouncement, updatePlanPrice, retirerVersionRegle, restaurerVersionRegle, oublierVersionRegle, DEFAULT_PLANS, type PlatformPlan } from "../lib/actions";
 import { phraseEntree, phraseOubli } from "../lib/corbeilleRegles";
 import { X, Building2, Users, Database, CreditCard, Globe2, TrendingUp, ShieldAlert, Activity, Ban, Play, Image, Megaphone, FileText, ClipboardList, Receipt, HardDrive, Download, Search, ArrowUpDown, Mail, Phone, MapPin, Check, Layers, BarChart3, ShieldCheck, CheckCircle2, AlertTriangle, Info } from "lucide-react";
@@ -92,13 +92,13 @@ export function AdminOverview() {
         </div>
         {platform && <div className="ml-auto"><LogoPicker orgId="org-platform" current={platform.logoDataUrl} /></div>}
       </div>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard title={tr("adminVue.cabinets")} value={String(cabinets.length)} icon={<Building2 size={18} />} tone="indigo" sub={tr("adminVue.suspendus", { n: suspended })} />
         <StatCard title={tr("adminVue.entreprises")} value={String(clients.length)} icon={<Database size={18} />} tone="violet" />
         <StatCard title={tr("adminVue.utilisateurs")} value={String(db.users.length)} icon={<Users size={18} />} tone="sky" />
-        <StatCard title="MRR" value={fcfa(mrr, langue)} icon={<TrendingUp size={18} />} tone="emerald" />
+        <StatCard title="MRR" value={fcfa(mrr, langue)} valueClassName="break-words text-lg leading-tight 2xl:text-xl" icon={<TrendingUp size={18} />} tone="emerald" />
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard title={tr("adminVue.ecritures")} value={String(totalEntries)} icon={<FileText size={18} />} tone="indigo" sub={tr("adminVue.toutes")} />
         <StatCard title="Documents" value={String(totalDocs)} icon={<ClipboardList size={18} />} tone="sky" sub={tr("adminVue.pieces")} />
         <StatCard title={tr("adminVue.abonnements")} value={String(db.subscriptions.length)} icon={<CreditCard size={18} />} tone="emerald" />
@@ -217,11 +217,11 @@ function CabinetDetail({ cabinetId, onBack }: { cabinetId: string; onBack: () =>
           {suspended ? <><Play size={14} /> {tr("adminCabinets.reactiver")}</> : <><Ban size={14} /> {tr("adminCabinets.suspendre")}</>}
         </Button>
       </div>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard title={tr("adminCabinets.entreprises")} value={String(st.companies.length)} icon={<Database size={18} />} tone="violet" />
         <StatCard title={tr("adminCabinets.utilisateurs")} value={String(st.users.length)} icon={<Users size={18} />} tone="sky" />
         <StatCard title={tr("adminCabinets.ecrituresTitre")} value={String(st.entries)} icon={<FileText size={18} />} tone="indigo" />
-        <StatCard title="MRR" value={fcfa(st.sub?.monthlyAmount || 0, langue)} icon={<TrendingUp size={18} />} tone="emerald" />
+        <StatCard title="MRR" value={fcfa(st.sub?.monthlyAmount || 0, langue)} valueClassName="break-words text-lg leading-tight 2xl:text-xl" icon={<TrendingUp size={18} />} tone="emerald" />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
@@ -315,9 +315,9 @@ export function AdminBilling() {
   return (
     <Page>
       <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">{tr("adminTarifs.titre")}</h2><p className="text-sm text-slate-500">{tr("adminTarifs.sousTitre")}</p></div>
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard title="MRR total" value={fcfa(mrr, langue)} icon={<TrendingUp size={18} />} tone="emerald" />
-        <StatCard title={tr("adminTarifs.arr")} value={fcfaCompact(mrr * 12, langue)} icon={<BarChart3 size={18} />} tone="indigo" sub="MRR × 12" />
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard title="MRR total" value={fcfa(mrr, langue)} valueClassName="break-words text-lg leading-tight 2xl:text-xl" icon={<TrendingUp size={18} />} tone="emerald" />
+        <StatCard title={tr("adminTarifs.arr")} value={fcfa(mrr * 12, langue)} valueClassName="break-words text-lg leading-tight 2xl:text-xl" icon={<BarChart3 size={18} />} tone="indigo" sub="MRR × 12" />
         <StatCard title={tr("adminTarifs.abonnements")} value={String(db.subscriptions.length)} icon={<CreditCard size={18} />} tone="sky" />
         <StatCard title={tr("adminTarifs.factures")} value={String(db.invoices.length)} icon={<Receipt size={18} />} tone="violet" />
       </div>

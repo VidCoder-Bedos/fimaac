@@ -473,7 +473,7 @@ export function GroupedTabs({ groups, active, onChange }: { groups: TabGroupe[];
 }
 
 /* ---------------- StatCard ---------------- */
-export function StatCard({ title, value, icon, trend, tone = "indigo", sub, countTo }: { title: string; value: string; icon?: React.ReactNode; trend?: string; tone?: BadgeTone; sub?: string; countTo?: number }) {
+export function StatCard({ title, value, icon, trend, tone = "indigo", sub, countTo, valueClassName }: { title: string; value: string; icon?: React.ReactNode; trend?: string; tone?: BadgeTone; sub?: string; countTo?: number; valueClassName?: string }) {
   const tones: Record<string, string> = {
     indigo: "from-indigo-500 to-violet-600", emerald: "from-emerald-500 to-teal-600",
     amber: "from-amber-500 to-orange-600", rose: "from-rose-500 to-red-600",
@@ -489,7 +489,7 @@ export function StatCard({ title, value, icon, trend, tone = "indigo", sub, coun
       <div className="relative flex items-start justify-between">
         <div className="min-w-0">
           <p className="truncate text-[13px] font-medium text-slate-500">{title}</p>
-          <p className="font-display mt-2 text-[26px] font-extrabold leading-none tracking-tight text-slate-900">{countTo !== undefined ? <AnimatedCounter value={countTo} /> : value}</p>
+          <p className={cn("font-display mt-2 text-[26px] font-extrabold leading-none tracking-tight text-slate-900", valueClassName)}>{countTo !== undefined ? <AnimatedCounter value={countTo} /> : value}</p>
           {sub && <p className="mt-1.5 text-xs text-slate-500">{sub}</p>}
         </div>
         {icon && <div className={cn("relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg", tones[tone])}>{icon}</div>}

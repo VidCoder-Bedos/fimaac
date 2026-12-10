@@ -2326,7 +2326,7 @@
 | Gardes | Trois mutants sur 2 136 tests : nom accessible figé **5 rouges**, contrôles non traduits **1**, nombre sans trace omis **1** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 136 tests** (205 fichiers), build 2 834,18 kB (gzip 805,46 kB). Voir `PROMPT_P214_FEC_ECRAN_BILINGUE.md`. |
 
-## P215 — Présentation du centre de conformité bilingue
+## P215 — Présentation du centre de conformité bilingue (PR #231)
 | Point | Détail |
 |---|---|
 | Livré | 41 clés × 2, scores, tableaux, actions, statuts et diagnostics croisés connus localisés au rendu ; chiffres, niveaux, liens et données inchangés. |

@@ -2325,3 +2325,12 @@
 | Mesure | Plafond d'accents hors commentaires 1 681 → **1 653** ; les chaînes dynamiques ne sont pas mesurées. |
 | Gardes | Trois mutants sur 2 136 tests : nom accessible figé **5 rouges**, contrôles non traduits **1**, nombre sans trace omis **1** ; restaurés. |
 | Vérifications | `npm run verify` vert : **2 136 tests** (205 fichiers), build 2 834,18 kB (gzip 805,46 kB). Voir `PROMPT_P214_FEC_ECRAN_BILINGUE.md`. |
+
+## P215 — Présentation du centre de conformité bilingue
+| Point | Détail |
+|---|---|
+| Livré | 41 clés × 2, scores, tableaux, actions, statuts et diagnostics croisés connus localisés au rendu ; chiffres, niveaux, liens et données inchangés. |
+| Restes | Anomalies et recommandations libres, points fiscaux calculés et diagnostics inconnus conservés ; autres écrans de conformité et pages à traduire. |
+| Mesure | Plafond d'accents hors commentaires 1 653 → **1 607** ; chaînes dynamiques non mesurées. |
+| Gardes | Trois mutants sur 2 140 tests : nom accessible figé **4 rouges**, contrôle non traduit **1**, nombre de transactions omis **1** ; restaurés. |
+| Vérifications | `npm run verify` vert : **2 140 tests** (206 fichiers), build 2 841,33 kB (gzip 807,34 kB). Voir `PROMPT_P215_CONFORMITE_CENTRE_BILINGUE.md`. |

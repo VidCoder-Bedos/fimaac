@@ -366,7 +366,7 @@ const FR = {
   "documents.dossierEntier": "Revenir au dossier entier",
 
   "documents.upload.titre": "Téléverser & lire",
-  "documents.upload.explication": "Chaque pièce est rattachée à un exercice, un mois et une catégorie. Elle est ensuite lue : seules les données réellement lisibles sont extraites — les zones illisibles sont signalées, jamais devinées.",
+  "documents.upload.explication": "Chaque pièce est classée sans lecture automatique. La lecture peut être lancée séparément. Attention : le fichier original ne reste disponible que pendant cette session ; conservez-en une copie.",
   "documents.upload.fichiers": "{nombre} fichier(s) sélectionné(s)",
   "documents.upload.choisir": "Cliquez ou glissez vos fichiers",
   "documents.upload.lecture": "Lecture…",
@@ -409,10 +409,10 @@ const FR = {
   "documents.action.donnees": "Données",
   "documents.action.classer": "Classer",
   "documents.action.archiver": "Archiver",
-  "documents.action.comptabiliser": "Comptabiliser",
+  "documents.action.comptabiliser": "Créer un brouillon",
   "documents.toast.archive": "Pièce archivée.",
   "documents.toast.archiveDetail": "Elle sort des travaux en cours ; son historique reste consultable.",
-  "documents.toast.ecriture": "Écriture générée et liée.",
+  "documents.toast.ecriture": "Brouillon créé et lié : vérifiez les comptes et les montants avant validation.",
 
   "documents.demande.incompletes": "Pièces incomplètes dans cette vue",
   "documents.demande.attend": "{resume} — la comptabilisation attend ces valeurs.",
@@ -1688,7 +1688,7 @@ const EN: Record<Cle, string> = {
   "documents.dossierEntier": "Return to the whole client file",
 
   "documents.upload.titre": "Upload & read",
-  "documents.upload.explication": "Each document is assigned to a financial year, a month and a category. It is then read: only genuinely readable data is extracted — unreadable areas are flagged, never guessed.",
+  "documents.upload.explication": "Each document is filed without automatic reading. You can start reading separately. The original file is available only during this session; keep a copy.",
   "documents.upload.fichiers": "{nombre} file(s) selected",
   "documents.upload.choisir": "Click or drag your files",
   "documents.upload.lecture": "Reading…",
@@ -1731,10 +1731,10 @@ const EN: Record<Cle, string> = {
   "documents.action.donnees": "Data",
   "documents.action.classer": "File",
   "documents.action.archiver": "Archive",
-  "documents.action.comptabiliser": "Post",
+  "documents.action.comptabiliser": "Create draft",
   "documents.toast.archive": "Document archived.",
   "documents.toast.archiveDetail": "It is removed from work in progress; its history remains available.",
-  "documents.toast.ecriture": "Entry generated and linked.",
+  "documents.toast.ecriture": "Draft created and linked: check accounts and amounts before validation.",
 
   "documents.demande.incompletes": "Incomplete documents in this view",
   "documents.demande.attend": "{resume} — posting requires these values.",

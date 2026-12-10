@@ -24,3 +24,6 @@ dist-ssr/
 .DS_Store
 Thumbs.db
 *.log
+
+# Ressources OCR copiées depuis les dépendances au build
+public/vision-ocr/

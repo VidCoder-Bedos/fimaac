@@ -1,3 +1,8 @@
+import { DoublonsPiece } from "../components/DoublonsPiece";
+import { BrouillonPiece } from "../components/BrouillonPiece";
+import { JournalAdvice } from "../components/JournalAdvice";
+import { useAuth } from "../lib/auth";
+import { hasPermission } from "../lib/permissions";
 import { FeatureIcon } from "../components/FeatureIcon";
 import { useMemo, useState } from "react";
 import { UploadCloud, FileText, Search, Folder, FolderOpen, ChevronRight, ChevronDown, AlertTriangle, Wand2, CheckCircle2, RefreshCw, Inbox, Layers, Eye, Pencil, Check, AlertOctagon, Archive, CircleQuestionMark, X, ArrowLeft } from "lucide-react";
@@ -5,7 +10,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useDB } from "../lib/store";
 import { useCompanyScope, Page } from "../components/Layout";
 import { Card, Button, Badge, EmptyState, Modal, Field, Input, Select } from "../components/ui";
-import { addDocument, runOcr, postFromDocument, reclassifyDocument, setExtractionField, setDocCategory, setDocStatus, createDocumentRequest } from "../lib/actions";
+import { addDocument, runOcr, reclassifyDocument, setExtractionField, setDocCategory, setDocStatus, createDocumentRequest } from "../lib/actions";
 import { relativeTime } from "../lib/format";
 import { OCR_FIELD_DEFS, type OcrFieldStatus } from "../lib/ocr";
 import { useDossierUrl, useIntention } from "../lib/useOngletUrl";
@@ -313,7 +318,8 @@ export default function Documents() {
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   <Button size="sm" variant="outline" onClick={() => setViewerDoc(d)}><Eye size={13} /> {tr("documents.action.voir")}</Button>
                   {!ex && <Button size="sm" onClick={() => doExtract(d)}><Wand2 size={13} /> {tr("documents.action.lire")}</Button>}
-                  {ex && <Button size="sm" onClick={() => setEditDoc(d)}><Pencil size={13} /> {tr("documents.action.donnees")}</Button>}
+                  <Button size="sm" onClick={() => setEditDoc(d)}><Pencil size={13} /> {tr("documents.action.donnees")}</Button>
+                  {!d.linkedEntryId && d.docStatus !== "comptabilise" && d.docStatus !== "archive" && d.folder === "achat" && <Button size="sm" variant="outline" onClick={() => setEditDoc(d)}><CheckCircle2 size={13} /> {tr("documents.action.comptabiliser")}</Button>}
                   {d.docStatus === "non_classe" && <Button size="sm" variant="outline" onClick={() => setReclassify(d.id)}><RefreshCw size={13} /> {tr("documents.action.classer")}</Button>}
                   {/* P29 — fermer une pièce : jusqu'ici rien ne permettait de la sortir de la liste des travaux. */}
                   {d.docStatus !== "archive" && d.docStatus !== "non_classe" && (
@@ -321,7 +327,6 @@ export default function Documents() {
                       <Archive size={13} /> {tr("documents.action.archiver")}
                     </Button>
                   )}
-                  {d.extraction && d.docStatus !== "comptabilise" && d.folder === "achat" && <Button size="sm" variant="outline" onClick={() => { const e = postFromDocument(d.id, companyId!); if (e) toast(tr("documents.toast.ecriture")); }}><CheckCircle2 size={13} /> {tr("documents.action.comptabiliser")}</Button>}
                 </div>
               </Card>
             ); })}</div>
@@ -361,6 +366,7 @@ export default function Documents() {
 /** Éditeur des données extraites — complétion manuelle des champs illisibles. */
 function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => void }) {
   const langue = useDB().preferences.langue;
+  const { user } = useAuth();
   const tr = texteur(langue);
   const ex = doc.extraction;
   const read = ex?.readability || {};
@@ -422,6 +428,9 @@ function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => 
           </p>
         </div>
       )}
+      <DoublonsPiece key={doc.id} doc={doc} />
+      {hasPermission(user?.role, "accounting.read") && <JournalAdvice key={doc.id} companyId={doc.companyId} />}
+      {hasPermission(user?.role, "accounting.create") && doc.folder === "achat" && !doc.linkedEntryId && doc.docStatus !== "comptabilise" && doc.docStatus !== "archive" && <BrouillonPiece key={doc.id} docId={doc.id} companyId={doc.companyId} successText={tr("documents.toast.ecriture")} />}
       <div className="mt-4 flex justify-end"><Button onClick={onClose}>{tr("documents.editor.fermer")}</Button></div>
     </Modal>
   );
@@ -439,9 +448,7 @@ function UploadModal({ open, onClose, companyId, defaultExercise, defaultMonth }
     if (!files) return;
     setBusy(true);
     for (const file of Array.from(files)) {
-      const id = addDocument(companyId, { name: file.name, size: file.size, file, exercise: ex, month: m, folder: f });
-      // Lecture réelle du contenu — aucune valeur inventée
-      await runOcr(id);
+      addDocument(companyId, { name: file.name, size: file.size, file, exercise: ex, month: m, folder: f });
     }
     setFiles(null); setBusy(false); onClose();
   };

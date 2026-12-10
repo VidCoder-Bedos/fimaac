@@ -1,3 +1,4 @@
+import { texteTarif } from "../lib/texteTarifs";
 import { texteur } from "../lib/i18n";
 import { libelleDateEffet } from "../lib/dateEffet";
 import { phraseDoublons, phraseGroupe, regrouperParCode } from "../lib/registreParCode";
@@ -301,6 +302,8 @@ export function AdminUsers() {
 // ============================================================================
 export function AdminBilling() {
   const db = useDB();
+  const langue = db.preferences.langue;
+  const tr = texteur(langue);
   const mrr = db.subscriptions.reduce((s, x) => s + x.monthlyAmount, 0);
   const [editing, setEditing] = useState<string | null>(null);
   const [prices, setPrices] = useState<Record<string, string>>(Object.fromEntries(DEFAULT_PLANS.map((p) => [p.id, String(p.monthlyPrice)])));
@@ -310,55 +313,55 @@ export function AdminBilling() {
   const mrrByPlan = DEFAULT_PLANS.map((p) => ({ ...p, count: db.subscriptions.filter((s) => s.plan === p.id).length }));
   return (
     <Page>
-      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Tarifs & revenus</h2><p className="text-sm text-slate-500">Définissez les tarifs, suivez les revenus, publiez des annonces</p></div>
+      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">{tr("adminTarifs.titre")}</h2><p className="text-sm text-slate-500">{tr("adminTarifs.sousTitre")}</p></div>
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard title="MRR total" value={fcfa(mrr)} icon={<TrendingUp size={18} />} tone="emerald" />
-        <StatCard title="ARR projeté" value={fcfaCompact(mrr * 12)} icon={<BarChart3 size={18} />} tone="indigo" sub="MRR × 12" />
-        <StatCard title="Abonnements" value={String(db.subscriptions.length)} icon={<CreditCard size={18} />} tone="sky" />
-        <StatCard title="Factures" value={String(db.invoices.length)} icon={<Receipt size={18} />} tone="violet" />
+        <StatCard title="MRR total" value={fcfa(mrr, langue)} icon={<TrendingUp size={18} />} tone="emerald" />
+        <StatCard title={tr("adminTarifs.arr")} value={fcfaCompact(mrr * 12, langue)} icon={<BarChart3 size={18} />} tone="indigo" sub="MRR × 12" />
+        <StatCard title={tr("adminTarifs.abonnements")} value={String(db.subscriptions.length)} icon={<CreditCard size={18} />} tone="sky" />
+        <StatCard title={tr("adminTarifs.factures")} value={String(db.invoices.length)} icon={<Receipt size={18} />} tone="violet" />
       </div>
       <Card className="mb-6 p-5">
-        <SectionHeading title="Définition des tarifs" subtitle="Modifiez le prix mensuel de chaque plan — impacte les prochains renouvellements" />
+        <SectionHeading title={tr("adminTarifs.definition")} subtitle={tr("adminTarifs.definitionInfo")} />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {DEFAULT_PLANS.map((p) => (
             <Card key={p.id} hover className={`p-4 ${p.id === "pro" ? "ring-2 ring-indigo-400" : ""}`}>
-              <div className="flex items-center justify-between"><p className="text-sm font-bold uppercase text-indigo-600">{p.name}</p>{editing === p.id ? null : <Badge tone={p.active ? "emerald" : "slate"}>{p.active ? "Vendable" : "Désactivé"}</Badge>}</div>
+              <div className="flex items-center justify-between"><p className="text-sm font-bold uppercase text-indigo-600">{texteTarif(p.name, langue)}</p>{editing === p.id ? null : <Badge tone={p.active ? "emerald" : "slate"}>{p.active ? tr("adminTarifs.vendable") : tr("adminTarifs.desactive")}</Badge>}</div>
               {editing === p.id ? (
                 <div className="mt-3 space-y-2">
-                  <Input aria-label={`Prix mensuel du plan ${p.name}`} value={prices[p.id]} onChange={(e) => setPrices({ ...prices, [p.id]: e.target.value })} inputMode="numeric" className="h-9" />
-                  <div className="flex gap-1"><Button size="sm" onClick={() => savePrice(p.id)}><Check size={13} /> OK</Button><Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Annuler</Button></div>
+                  <Input aria-label={tr("adminTarifs.prixLabel", { plan: texteTarif(p.name, langue) })} value={prices[p.id]} onChange={(e) => setPrices({ ...prices, [p.id]: e.target.value })} inputMode="numeric" className="h-9" />
+                  <div className="flex gap-1"><Button size="sm" onClick={() => savePrice(p.id)}><Check size={13} /> OK</Button><Button size="sm" variant="ghost" onClick={() => setEditing(null)}>{tr("adminTarifs.annuler")}</Button></div>
                 </div>
               ) : (
-                <div className="mt-2"><p className="text-2xl font-black text-slate-900">{fcfa(p.monthlyPrice)}<span className="text-xs font-normal text-slate-500">/mois</span></p><p className="mt-1 text-xs text-slate-500">{mrrByPlan.find((x) => x.id === p.id)?.count || 0} abonné(s)</p><button onClick={() => setEditing(p.id)} className="mt-2 text-xs font-semibold text-indigo-600">Modifier le tarif</button></div>
+                <div className="mt-2"><p className="text-2xl font-black text-slate-900">{fcfa(p.monthlyPrice, langue)}<span className="text-xs font-normal text-slate-500">{tr("adminTarifs.mois")}</span></p><p className="mt-1 text-xs text-slate-500">{tr("adminTarifs.abonnes", { n: mrrByPlan.find((x) => x.id === p.id)?.count || 0 })}</p><button onClick={() => setEditing(p.id)} className="mt-2 text-xs font-semibold text-indigo-600">{tr("adminTarifs.modifier")}</button></div>
               )}
-              <ul className="mt-3 space-y-1">{p.features.map((f) => <li key={f} className="flex items-center gap-1.5 text-[11px] text-slate-500"><Check size={11} className="text-emerald-700" /> {f}</li>)}</ul>
-              <div className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500"><span>Entreprises : {p.maxCompanies ?? "∞"}</span> · <span>Users : {p.maxUsers ?? "∞"}</span></div>
+              <ul className="mt-3 space-y-1">{p.features.map((f) => <li key={f} className="flex items-center gap-1.5 text-[11px] text-slate-500"><Check size={11} className="text-emerald-700" /> {texteTarif(f, langue)}</li>)}</ul>
+              <div className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500"><span>{tr("adminTarifs.entreprises", { n: p.maxCompanies ?? "∞" })}</span> · <span>{tr("adminTarifs.users", { n: p.maxUsers ?? "∞" })}</span></div>
             </Card>
           ))}
         </div>
       </Card>
       <Card className="mb-6 p-5">
-        <SectionHeading title="Répartition des revenus par plan" />
+        <SectionHeading title={tr("adminTarifs.repartition")} />
         <div className="space-y-3">
           {mrrByPlan.map((p) => { const rev = p.count * p.monthlyPrice; const pct = mrr > 0 ? Math.round((rev / mrr) * 100) : 0; return (
-            <div key={p.id}><div className="mb-1 flex justify-between text-sm"><span className="font-semibold text-slate-700">{p.name} <span className="text-xs text-slate-500">({p.count} abonné(s))</span></span><span className="font-bold tabular-nums text-slate-800">{fcfa(rev)} <span className="text-xs text-slate-500">({pct}%)</span></span></div><ProgressBar value={pct} tone={p.id === "pro" ? "indigo" : p.id === "enterprise" ? "violet" : "emerald"} /></div>
+            <div key={p.id}><div className="mb-1 flex justify-between text-sm"><span className="font-semibold text-slate-700">{texteTarif(p.name, langue)} <span className="text-xs text-slate-500">({tr("adminTarifs.abonnes", { n: p.count })})</span></span><span className="font-bold tabular-nums text-slate-800">{fcfa(rev, langue)} <span className="text-xs text-slate-500">({pct}%)</span></span></div><ProgressBar value={pct} tone={p.id === "pro" ? "indigo" : p.id === "enterprise" ? "violet" : "emerald"} /></div>
           ); })}
         </div>
       </Card>
       <Card className="p-5">
-        <SectionHeading title="Factures émises" />
-        {db.invoices.length === 0 ? <p className="text-sm text-slate-500">Aucune facture.</p> : (
+        <SectionHeading title={tr("adminTarifs.facturesEmises")} />
+        {db.invoices.length === 0 ? <p className="text-sm text-slate-500">{tr("adminTarifs.aucuneFacture")}</p> : (
           <div className="space-y-2">{db.invoices.map((inv) => { const org = db.organizations.find((o) => o.id === inv.organizationId); return (
-            <div key={inv.id} className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3"><div><p className="font-semibold text-slate-800">{inv.number}</p><p className="text-xs text-slate-500">{org?.name} · {inv.plan}</p></div><div className="flex items-center gap-3"><span className="font-bold tabular-nums text-slate-800">{fcfa(inv.amount)}</span><StatusBadge status={inv.status} /></div></div>
+            <div key={inv.id} className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3"><div><p className="font-semibold text-slate-800">{inv.number}</p><p className="text-xs text-slate-500">{org?.name} · {inv.plan}</p></div><div className="flex items-center gap-3"><span className="font-bold tabular-nums text-slate-800">{fcfa(inv.amount, langue)}</span><StatusBadge status={inv.status} langue={langue} /></div></div>
           ); })}</div>
         )}
       </Card>
-      <Modal open={announceOpen} onClose={() => setAnnounceOpen(false)} title="Publier une annonce">
+      <Modal open={announceOpen} onClose={() => setAnnounceOpen(false)} title={tr("adminTarifs.annonce")}>
         <div className="space-y-4">
-          <Field label="Titre" required><Input value={announce.title} onChange={(e) => setAnnounce({ ...announce, title: e.target.value })} /></Field>
-          <Field label="Message" required><Input value={announce.body} onChange={(e) => setAnnounce({ ...announce, body: e.target.value })} /></Field>
-          <Field label="Audience"><Select value={announce.audience} onChange={(e) => setAnnounce({ ...announce, audience: e.target.value as "all" | "cabinets" | "clients" })}><option value="all">Tous</option><option value="cabinets">Cabinets uniquement</option><option value="clients">Entreprises uniquement</option></Select></Field>
-          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setAnnounceOpen(false)}>Annuler</Button><Button onClick={() => { if (announce.title && announce.body) { publishAnnouncement(announce.title, announce.body, announce.audience); setAnnounceOpen(false); setAnnounce({ title: "", body: "", audience: "cabinets" }); } }}>Publier</Button></div>
+          <Field label={tr("adminPages.titre")} required><Input value={announce.title} onChange={(e) => setAnnounce({ ...announce, title: e.target.value })} /></Field>
+          <Field label={tr("adminPages.message")} required><Input value={announce.body} onChange={(e) => setAnnounce({ ...announce, body: e.target.value })} /></Field>
+          <Field label={tr("adminPages.audience")}><Select value={announce.audience} onChange={(e) => setAnnounce({ ...announce, audience: e.target.value as "all" | "cabinets" | "clients" })}><option value="all">{tr("adminTarifs.tous")}</option><option value="cabinets">{tr("adminPages.cabinetsSeuls")}</option><option value="clients">{tr("adminPages.clientsSeuls")}</option></Select></Field>
+          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setAnnounceOpen(false)}>{tr("adminTarifs.annuler")}</Button><Button onClick={() => { if (announce.title && announce.body) { publishAnnouncement(announce.title, announce.body, announce.audience); setAnnounceOpen(false); setAnnounce({ title: "", body: "", audience: "cabinets" }); } }}>{tr("adminTarifs.publier")}</Button></div>
         </div>
       </Modal>
     </Page>

@@ -165,7 +165,6 @@ export default function Documents() {
   };
   return (
     <Page>
-      <div className="documents-grid">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-xl font-black tracking-tight text-slate-900">Documents — {company.tradeName || company.name}</h2><p className="text-sm text-slate-500">{tr("documents.resume", { total: docs.length, nonClasse: nonClasse.length })}</p></div>
         <Button onClick={() => setUploadOpen(true)}><UploadCloud size={15} /> {tr("documents.televerser")}</Button>
@@ -362,7 +361,6 @@ export default function Documents() {
       {reclassify && <ReclassifyModal docId={reclassify} current={{ exercise: db.documents.find((d) => d.id === reclassify)?.exercise || String(new Date().getFullYear()), month: db.documents.find((d) => d.id === reclassify)?.month || new Date().getMonth() + 1, folder: db.documents.find((d) => d.id === reclassify)?.folder || "achat", category: db.documents.find((d) => d.id === reclassify)?.category || "other" }} onClose={() => setReclassify(null)} />}
       <AnimatePresence>{editDoc && <ExtractionEditor doc={db.documents.find((d) => d.id === editDoc.id) || editDoc} onClose={() => setEditDoc(null)} />}</AnimatePresence>
       <AnimatePresence>{viewerDoc && <DocumentViewer doc={db.documents.find((d) => d.id === viewerDoc.id) || viewerDoc} onClose={() => setViewerDoc(null)} />}</AnimatePresence>
-      </div>
     </Page>
   );
 }

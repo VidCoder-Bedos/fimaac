@@ -310,7 +310,8 @@ function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: Nav
             dernière écriture a échoué. Jamais silencieux. */}
         <StorageNotice />
         <main className="relative z-10 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
-          <motion.div key={location.pathname} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+          <div aria-hidden="true" className="workspace-grid" />
+          <motion.div className="relative z-10" key={location.pathname} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
             {/* M3 — tout échec de rendu affiche un panneau de récupération au lieu d'un écran blanc */}
             <ErrorBoundary>
               <Outlet />

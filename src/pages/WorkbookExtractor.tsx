@@ -176,9 +176,10 @@ export default function WorkbookExtractor() {
   const totalInputs = summaries?.reduce((s, x) => s + x.inputCount, 0) || 0;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="relative min-h-screen bg-slate-50">
+      <div aria-hidden="true" className="workspace-grid" />
       {/* Header */}
-      <header className="border-b border-slate-200 bg-white px-6 py-4">
+      <header className="relative border-b border-slate-200 bg-white px-6 py-4">
         <div className="mx-auto flex max-w-6xl items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white">
             <Database size={20} />
@@ -189,7 +190,7 @@ export default function WorkbookExtractor() {
           </div>
         </div>
       </header>
-      <div className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+      <div className="relative mx-auto max-w-6xl space-y-6 px-6 py-8">
         {/* Zone d'upload */}
         <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-8 text-center">
           <input

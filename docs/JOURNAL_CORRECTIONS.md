@@ -2344,7 +2344,7 @@
 | Gardes | Deux mutants sur la suite complète : nom du champ de logo figé **2 rouges**, titre figé **2 rouges**, restaurés. |
 | Vérifications | `npm run verify` vert : **2 142 tests** (207 fichiers), build 2 843,23 kB (gzip 807,93 kB). Voir `PROMPT_P216_ADMIN_VUE_BILINGUE.md`. |
 
-## P217 — Utilisateurs, annonces et données administration bilingues
+## P217 — Utilisateurs, annonces et données administration bilingues (PR #233)
 | Point | Détail |
 |---|---|
 | Livré | 49 clés × 2, trois écrans administrateur et noms accessibles des filtres et du tableau. |

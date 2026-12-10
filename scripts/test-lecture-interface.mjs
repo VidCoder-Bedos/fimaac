@@ -33,6 +33,9 @@ try {
   let reading = false;
   await context.route("**/*", (route) => {
     const url = route.request().url();
+    // Le visualiseur PDF intégré de Chrome charge ses ressources internes :
+    // ce ne sont pas des requêtes réseau vers un service externe.
+    if (url.startsWith("chrome://") || url.startsWith("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/")) return route.continue();
     if (url.startsWith(`${origin}/`) || url.startsWith("blob:") || url.startsWith("data:")) return route.continue();
     if (reading) externalDuringReading.push(url);
     return route.abort();

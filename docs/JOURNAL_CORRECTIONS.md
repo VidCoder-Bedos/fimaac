@@ -2354,7 +2354,7 @@
 | Gardes | Trois mutants sur la suite complète : nom de tableau, publication et export figés, **2 rouges chacun**, restaurés. |
 | Vérifications | `npm run verify` vert : **2 144 tests** (208 fichiers), build 2 847,81 kB (gzip 808,95 kB). Voir `PROMPT_P217_ADMIN_PAGES_BILINGUES.md`. |
 
-## P218 — Cabinets administration bilingues
+## P218 — Cabinets administration bilingues (PR #234)
 | Point | Détail |
 |---|---|
 | Livré | 43 clés × 2 pour liste, recherche, fiche, portefeuille, abonnement, actions et états vides ; langue facultative avec français par défaut dans les aides. |

@@ -1,3 +1,5 @@
+import { texteur, type Langue } from "./i18n";
+
 /**
  * P122 — Les trois derniers vides de l'item 14, et la clôture de cet item.
  *
@@ -24,30 +26,32 @@ interface RaisonListe {
  * (l'inscription se fait côté plateforme) ou une recherche sans résultat (le
  * geste est de l'effacer). La recherche est citée telle quelle.
  */
-export function raisonListeCabinets(total: number, filtres: number, recherche: string): RaisonListe | null {
+export function raisonListeCabinets(total: number, filtres: number, recherche: string, langue: Langue = "fr"): RaisonListe | null {
   if (filtres > 0) return null;
+  const tr = texteur(langue);
   const q = (recherche || "").trim();
   if (total === 0) {
     return {
-      titre: "Aucun cabinet inscrit",
+      titre: tr("adminCabinets.aucunInscrit"),
       description:
-        "La plateforme ne montre que les cabinets déjà inscrits. Un cabinet apparaît ici dès qu'il crée son espace — avec son abonnement, son portefeuille et ses utilisateurs.",
+        tr("adminCabinets.aucunInscritInfo"),
       reinitialiser: false,
     };
   }
   return {
-    titre: q ? `Aucun cabinet ne correspond à « ${q} »` : "Aucun cabinet affiché",
-    description: `${total} cabinet(s) sont inscrits — la recherche porte sur le nom du cabinet.`,
+    titre: q ? tr("adminCabinets.pasCorrespondance", { q }) : tr("adminCabinets.aucunAffiche"),
+    description: tr("adminCabinets.rechercheInfo", { n: total }),
     reinitialiser: true,
   };
 }
 
 /** Le portefeuille d'un cabinet est vide : c'est le cabinet qui le remplit. */
-export function raisonPortefeuilleCabinet(): { titre: string; description: string } {
+export function raisonPortefeuilleCabinet(langue: Langue = "fr"): { titre: string; description: string } {
+  const tr = texteur(langue);
   return {
-    titre: "Aucune entreprise dans ce cabinet",
+    titre: tr("adminCabinets.portefeuilleVide"),
     description:
-      "Un dossier client se crée depuis l'espace du cabinet, pas depuis la plateforme. Ce tableau se remplira de lui-même ; l'accès portail de chaque entreprise y est alors indiqué.",
+      tr("adminCabinets.portefeuilleVideInfo"),
   };
 }
 

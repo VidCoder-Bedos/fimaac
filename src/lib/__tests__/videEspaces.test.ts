@@ -86,7 +86,7 @@ describe("P122 > les écrans passent par ces fonctions (garde de source)", () =>
   const assistant = lire("src/pages/AIAssistant.tsx");
 
   it("la liste des cabinets est pilotée par la raison, avec le geste", () => {
-    expect(admin).toContain("const videCabinets = raisonListeCabinets(cabinets.length, list.length, q);");
+    expect(admin).toContain("const videCabinets = raisonListeCabinets(cabinets.length, list.length, q, langue);");
     expect(admin).toContain("title={videCabinets?.titre");
     expect(admin).toContain("description={videCabinets?.description}");
     expect(admin).toContain('onClick={() => setQ("")}');
@@ -94,7 +94,7 @@ describe("P122 > les écrans passent par ces fonctions (garde de source)", () =>
   });
 
   it("le portefeuille du cabinet dit qui le remplit", () => {
-    expect(admin).toContain("const videPortefeuille = raisonPortefeuilleCabinet();");
+    expect(admin).toContain("const videPortefeuille = raisonPortefeuilleCabinet(langue);");
     expect(admin).toContain("title={videPortefeuille.titre}");
     expect(admin).not.toContain('title="Aucune entreprise"');
   });

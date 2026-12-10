@@ -222,6 +222,7 @@
 | P215 | **Centre de conformité bilingue** : présentation et contrôles croisés connus localisés ; points fiscaux calculés et textes libres conservés. Plafond 1 607. | #231 |
 | P216 | **Vue d’ensemble administration bilingue** : indicateurs, activité et sélecteur de logo ; autres pages admin à traduire. Plafond 1 606. | #232 |
 | P217 | **Utilisateurs, annonces et données administration bilingues** : filtres, notifications et export ; autres écrans à traduire. Plafond 1 598. | #233 |
+| P218 | **Cabinets administration bilingues** : liste, fiche, états vides et actions ; autres écrans à traduire. Plafond 1 598. | En cours |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

@@ -2364,7 +2364,7 @@
 | Gardes | Trois mutants sur la suite complète : nom du tableau figé **2 rouges**, titre figé **2**, recherche omise **3**, restaurés. |
 | Vérifications | `npm run verify` vert : **2 147 tests** (209 fichiers), build 2 852,66 kB (gzip 809,93 kB). Voir `PROMPT_P218_ADMIN_CABINETS_BILINGUES.md`. |
 
-## P219 — Tarifs et revenus administration bilingues
+## P219 — Tarifs et revenus administration bilingues (PR #235)
 | Point | Détail |
 |---|---|
 | Livré | 22 clés × 2, montants et statuts localisés, descriptions de plans connues traduites au rendu. |

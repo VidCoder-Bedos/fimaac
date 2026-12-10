@@ -8,6 +8,7 @@ begin
  insert into public.fimaac_organizations(id,name,country_code) values(o,'Test','TG');
  insert into public.fimaac_memberships(organization_id,user_id,role) values(o,u,'accountant'),(o,viewer,'viewer');
  insert into public.fimaac_companies(id,organization_id,name,country_code,currency_code) values(c,o,'Test','TG','XOF');
+ insert into public.fimaac_company_access(organization_id,company_id,user_id) values(o,c,u);
  insert into public.fimaac_journals(id,organization_id,company_id,code,name) values(j,o,c,'AC','Test');
  perform set_config('request.jwt.claim.sub',u::text,true); execute 'set local role authenticated';
  e := public.fimaac_create_entry_draft(j,current_date,' Test ', '[{"account_code":" 401 ","direction":"credit","amount_minor":"9007199254740993"},{"account_code":"601","direction":"debit","amount_minor":"9007199254740993"}]'::jsonb);

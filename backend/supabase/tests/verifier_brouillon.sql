@@ -7,6 +7,7 @@ begin
  insert into public.fimaac_organizations(id,name,country_code) values(o,'Test','TG');
  insert into public.fimaac_memberships(organization_id,user_id,role) values(o,u,'accountant'),(o,v,'viewer');
  insert into public.fimaac_companies(id,organization_id,name,country_code,currency_code) values(c,o,'Test','TG','XOF');
+ insert into public.fimaac_company_access(organization_id,company_id,user_id) values(o,c,u);
  insert into public.fimaac_journals(id,organization_id,company_id,code,name) values(j,o,c,'AC','Test');
  insert into public.fimaac_entry_drafts(id,organization_id,company_id,journal_id,entry_date,label,created_by) values(e,o,c,j,current_date,'Test',u);
  perform set_config('request.jwt.claim.sub',u::text,true); execute 'set local role authenticated';

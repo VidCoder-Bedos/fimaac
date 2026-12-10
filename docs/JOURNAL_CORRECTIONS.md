@@ -2343,3 +2343,13 @@
 | Mesure | Plafond d'accents hors commentaires 1 607 → **1 606**, mesure partielle. |
 | Gardes | Deux mutants sur la suite complète : nom du champ de logo figé **2 rouges**, titre figé **2 rouges**, restaurés. |
 | Vérifications | `npm run verify` vert : **2 142 tests** (207 fichiers), build 2 843,23 kB (gzip 807,93 kB). Voir `PROMPT_P216_ADMIN_VUE_BILINGUE.md`. |
+
+## P217 — Utilisateurs, annonces et données administration bilingues (PR #233)
+| Point | Détail |
+|---|---|
+| Livré | 49 clés × 2, trois écrans administrateur et noms accessibles des filtres et du tableau. |
+| Préservation | Valeurs de filtres et audience, publication, calculs et export JSON inchangés ; données libres et dates non traduites. |
+| Restes | Autres pages d'administration et autres écrans de la plateforme. |
+| Mesure | Plafond d'accents hors commentaires 1 606 → **1 598**, mesure partielle. |
+| Gardes | Trois mutants sur la suite complète : nom de tableau, publication et export figés, **2 rouges chacun**, restaurés. |
+| Vérifications | `npm run verify` vert : **2 144 tests** (208 fichiers), build 2 847,81 kB (gzip 808,95 kB). Voir `PROMPT_P217_ADMIN_PAGES_BILINGUES.md`. |

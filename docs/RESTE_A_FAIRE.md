@@ -2,7 +2,7 @@
 
 > Registre tenu à jour à chaque lot livré. Il sert de point de reprise : tout ce
 > qui est ici est **non fait**, avec sa raison et son blocage éventuel.
-> Dernière mise à jour : 28/11/2026, après les PR #5 à #232.
+> Dernière mise à jour : 28/11/2026, après les PR #5 à #233.
 
 ## Déjà réglé (ne plus y revenir)
 
@@ -221,6 +221,7 @@
 | P214 | **Écran FEC bilingue** : 24 clés et contrôles connus au rendu ; fichier exporté et détails inconnus inchangés. Plafond 1 653. | #230 |
 | P215 | **Centre de conformité bilingue** : présentation et contrôles croisés connus localisés ; points fiscaux calculés et textes libres conservés. Plafond 1 607. | #231 |
 | P216 | **Vue d’ensemble administration bilingue** : indicateurs, activité et sélecteur de logo ; autres pages admin à traduire. Plafond 1 606. | #232 |
+| P217 | **Utilisateurs, annonces et données administration bilingues** : filtres, notifications et export ; autres écrans à traduire. Plafond 1 598. | #233 |
 
 ## 1. Bloqué par une décision d'infrastructure (à arbitrer par le porteur)
 

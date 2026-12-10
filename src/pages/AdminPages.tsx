@@ -258,6 +258,7 @@ function CabinetDetail({ cabinetId, onBack }: { cabinetId: string; onBack: () =>
 // ============================================================================
 export function AdminUsers() {
   const db = useDB();
+  const tr = texteur(db.preferences.langue);
   const [q, setQ] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const list = db.users.filter((u) => {
@@ -268,23 +269,23 @@ export function AdminUsers() {
   const counts = { admin: db.users.filter((u) => u.userType === "admin").length, cabinet: db.users.filter((u) => u.userType === "cabinet").length, client: db.users.filter((u) => u.userType === "client").length };
   return (
     <Page>
-      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Utilisateurs</h2><p className="text-sm text-slate-500">{db.users.length} compte(s) — tous types confondus</p></div>
+      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">{tr("adminPages.usersTitre")}</h2><p className="text-sm text-slate-500">{tr("adminPages.usersSousTitre", { n: db.users.length })}</p></div>
       <div className="mb-4 grid grid-cols-3 gap-3">
-        <StatCard title="Admins plateforme" value={String(counts.admin)} icon={<ShieldAlert size={18} />} tone="rose" />
-        <StatCard title="Cabinets" value={String(counts.cabinet)} icon={<Building2 size={18} />} tone="indigo" />
-        <StatCard title="Entreprises clientes" value={String(counts.client)} icon={<Users size={18} />} tone="amber" />
+        <StatCard title={tr("adminPages.admins")} value={String(counts.admin)} icon={<ShieldAlert size={18} />} tone="rose" />
+        <StatCard title={tr("adminPages.cabinets")} value={String(counts.cabinet)} icon={<Building2 size={18} />} tone="indigo" />
+        <StatCard title={tr("adminPages.clients")} value={String(counts.client)} icon={<Users size={18} />} tone="amber" />
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 max-w-xs"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label="Rechercher une organisation" className="pl-9" placeholder="Rechercher (nom, e-mail)…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <Select aria-label="Filtrer par type d'organisation" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-48">
-          <option value="all">Tous types</option><option value="admin">Admins</option><option value="cabinet">Cabinets</option><option value="client">Entreprises</option>
+        <div className="relative flex-1 max-w-xs"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><Input aria-label={tr("adminPages.chercher")} className="pl-9" placeholder={tr("adminPages.chercherPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <Select aria-label={tr("adminPages.filtre")} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-48">
+          <option value="all">{tr("adminPages.tousTypes")}</option><option value="admin">{tr("adminPages.adminsOption")}</option><option value="cabinet">{tr("adminPages.cabinets")}</option><option value="client">{tr("adminPages.entreprises")}</option>
         </Select>
         <Badge tone="slate">{list.length}</Badge>
       </div>
-      <Card className="overflow-x-auto p-5"><table className="w-full text-sm" aria-label="Entreprises clientes du cabinet">
-        <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">Utilisateur</th><th scope="col" className="px-3 py-2">E-mail</th><th scope="col" className="px-3 py-2">Rôle</th><th scope="col" className="px-3 py-2">Organisation</th><th scope="col" className="px-3 py-2">Entreprise</th><th scope="col" className="px-3 py-2">Dernière connexion</th><th scope="col" className="px-3 py-2">Statut</th></tr></thead>
+      <Card className="overflow-x-auto p-5"><table className="w-full text-sm" aria-label={tr("adminPages.tableUsers")}>
+        <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase text-slate-500"><th scope="col" className="px-3 py-2">{tr("adminPages.utilisateur")}</th><th scope="col" className="px-3 py-2">{tr("adminPages.email")}</th><th scope="col" className="px-3 py-2">{tr("adminPages.role")}</th><th scope="col" className="px-3 py-2">{tr("adminPages.organisation")}</th><th scope="col" className="px-3 py-2">{tr("adminPages.entreprise")}</th><th scope="col" className="px-3 py-2">{tr("adminPages.connexion")}</th><th scope="col" className="px-3 py-2">{tr("adminPages.statut")}</th></tr></thead>
         <tbody>{list.map((u) => { const org = db.organizations.find((o) => o.id === u.organizationId); const co = db.companies.find((c) => c.id === u.companyId); return (
-          <tr key={u.id} className="border-b border-slate-50"><td className="px-3 py-2.5"><div className="flex items-center gap-2"><Avatar name={`${u.firstName} ${u.lastName}`} color={u.avatarColor} size={28} /><span className="font-medium text-slate-800">{u.firstName} {u.lastName}</span></div></td><td className="px-3 py-2.5 text-slate-500">{u.email}</td><td className="px-3 py-2.5"><Badge tone="indigo">{libelleRole(u.role, db.preferences.langue)}</Badge></td><td className="px-3 py-2.5 text-slate-500">{org?.name}</td><td className="px-3 py-2.5 text-slate-500">{co?.tradeName || co?.name || "—"}</td><td className="px-3 py-2.5 text-slate-500">{u.lastLoginAt ? formatDate(u.lastLoginAt) : "Jamais"}</td><td className="px-3 py-2.5">{u.active ? <Badge tone="emerald">Actif</Badge> : <Badge tone="rose">Inactif</Badge>}</td></tr>
+          <tr key={u.id} className="border-b border-slate-50"><td className="px-3 py-2.5"><div className="flex items-center gap-2"><Avatar name={`${u.firstName} ${u.lastName}`} color={u.avatarColor} size={28} /><span className="font-medium text-slate-800">{u.firstName} {u.lastName}</span></div></td><td className="px-3 py-2.5 text-slate-500">{u.email}</td><td className="px-3 py-2.5"><Badge tone="indigo">{libelleRole(u.role, db.preferences.langue)}</Badge></td><td className="px-3 py-2.5 text-slate-500">{org?.name}</td><td className="px-3 py-2.5 text-slate-500">{co?.tradeName || co?.name || "—"}</td><td className="px-3 py-2.5 text-slate-500">{u.lastLoginAt ? formatDate(u.lastLoginAt) : tr("adminPages.jamais")}</td><td className="px-3 py-2.5">{u.active ? <Badge tone="emerald">{tr("adminPages.actif")}</Badge> : <Badge tone="rose">{tr("adminPages.inactif")}</Badge>}</td></tr>
         ); })}</tbody>
       </table></Card>
     </Page>
@@ -582,26 +583,27 @@ export function AdminAudit() {
 // ============================================================================
 export function AdminAnnouncements() {
   const db = useDB();
+  const tr = texteur(db.preferences.langue);
   const [announce, setAnnounce] = useState({ title: "", body: "", audience: "cabinets" as "all" | "cabinets" | "clients" });
   const [sent, setSent] = useState<string | null>(null);
   return (
     <Page>
-      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Annonces & communication</h2><p className="text-sm text-slate-500">Publiez des messages aux cabinets et entreprises</p></div>
+      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">{tr("adminPages.annoncesTitre")}</h2><p className="text-sm text-slate-500">{tr("adminPages.annoncesSousTitre")}</p></div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <SectionHeading title="Nouvelle annonce" subtitle="Elle apparaîtra dans les notifications des destinataires" />
-          {sent && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700">{sent}</div>}
+          <SectionHeading title={tr("adminPages.nouvelle")} subtitle={tr("adminPages.nouvelleInfo")} />
+          {sent && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700">{tr("adminPages.publiee", { titre: sent })}</div>}
           <div className="space-y-4">
-            <Field label="Titre" required><Input value={announce.title} onChange={(e) => setAnnounce({ ...announce, title: e.target.value })} /></Field>
-            <Field label="Message" required><Input value={announce.body} onChange={(e) => setAnnounce({ ...announce, body: e.target.value })} /></Field>
-            <Field label="Audience"><Select value={announce.audience} onChange={(e) => setAnnounce({ ...announce, audience: e.target.value as "all" | "cabinets" | "clients" })}><option value="all">Tous (cabinets + entreprises)</option><option value="cabinets">Cabinets uniquement</option><option value="clients">Entreprises uniquement</option></Select></Field>
-            <Button onClick={() => { if (announce.title && announce.body) { publishAnnouncement(announce.title, announce.body, announce.audience); setSent(`Annonce publiée : « ${announce.title} »`); setAnnounce({ title: "", body: "", audience: "cabinets" }); } }}><Megaphone size={15} /> Publier l&apos;annonce</Button>
+            <Field label={tr("adminPages.titre")} required><Input value={announce.title} onChange={(e) => setAnnounce({ ...announce, title: e.target.value })} /></Field>
+            <Field label={tr("adminPages.message")} required><Input value={announce.body} onChange={(e) => setAnnounce({ ...announce, body: e.target.value })} /></Field>
+            <Field label={tr("adminPages.audience")}><Select value={announce.audience} onChange={(e) => setAnnounce({ ...announce, audience: e.target.value as "all" | "cabinets" | "clients" })}><option value="all">{tr("adminPages.tous")}</option><option value="cabinets">{tr("adminPages.cabinetsSeuls")}</option><option value="clients">{tr("adminPages.clientsSeuls")}</option></Select></Field>
+            <Button onClick={() => { if (announce.title && announce.body) { publishAnnouncement(announce.title, announce.body, announce.audience); setSent(announce.title); setAnnounce({ title: "", body: "", audience: "cabinets" }); } }}><Megaphone size={15} /> {tr("adminPages.publier")}</Button>
           </div>
         </Card>
         <Card className="p-5">
-          <SectionHeading title="Notifications récentes envoyées" />
+          <SectionHeading title={tr("adminPages.notifications")} />
           <div className="space-y-2">{db.notifications.slice(0, 12).map((n) => { const org = db.organizations.find((o) => o.id === n.organizationId); return (
-            <div key={n.id} className="flex items-start gap-2 rounded-lg border border-slate-100 px-3 py-2"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-700">{n.title}</p><p className="truncate text-xs text-slate-500">{org?.name} · {formatDate(n.createdAt)}</p></div><Badge tone={n.read ? "slate" : "indigo"}>{n.read ? "Lu" : "Non lu"}</Badge></div>
+            <div key={n.id} className="flex items-start gap-2 rounded-lg border border-slate-100 px-3 py-2"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-700">{n.title}</p><p className="truncate text-xs text-slate-500">{org?.name} · {formatDate(n.createdAt)}</p></div><Badge tone={n.read ? "slate" : "indigo"}>{n.read ? tr("adminPages.lu") : tr("adminPages.nonLu")}</Badge></div>
           ); })}</div>
         </Card>
       </div>
@@ -614,29 +616,30 @@ export function AdminAnnouncements() {
 // ============================================================================
 export function AdminData() {
   const db = useDB();
+  const tr = texteur(db.preferences.langue);
   const json = JSON.stringify(db);
   const sizeKb = Math.round(json.length / 1024);
   const collections = Object.entries(db).filter(([, v]) => Array.isArray(v)) as [string, unknown[]][];
   const biggest = collections.sort((a, b) => b[1].length - a[1].length).slice(0, 10);
   return (
     <Page>
-      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">Données plateforme</h2><p className="text-sm text-slate-500">Statistiques de stockage · sauvegarde · réinitialisation</p></div>
+      <div className="mb-5"><h2 className="text-xl font-black tracking-tight text-slate-900">{tr("adminPages.donneesTitre")}</h2><p className="text-sm text-slate-500">{tr("adminPages.donneesSousTitre")}</p></div>
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard title="Taille du stockage" value={`${sizeKb} Ko`} icon={<HardDrive size={18} />} tone="indigo" sub="localStorage" />
-        <StatCard title="Collections" value={String(collections.length)} icon={<Layers size={18} />} tone="violet" />
-        <StatCard title="Total enregistrements" value={String(collections.reduce((s, [, v]) => s + v.length, 0))} icon={<Database size={18} />} tone="sky" />
-        <StatCard title="Événements audit" value={String(db.auditLogs.length)} icon={<Activity size={18} />} tone="amber" />
+        <StatCard title={tr("adminPages.taille")} value={tr("adminPages.tailleValeur", { taille: sizeKb })} icon={<HardDrive size={18} />} tone="indigo" sub="localStorage" />
+        <StatCard title={tr("adminPages.collections")} value={String(collections.length)} icon={<Layers size={18} />} tone="violet" />
+        <StatCard title={tr("adminPages.total")} value={String(collections.reduce((s, [, v]) => s + v.length, 0))} icon={<Database size={18} />} tone="sky" />
+        <StatCard title={tr("adminPages.audit")} value={String(db.auditLogs.length)} icon={<Activity size={18} />} tone="amber" />
       </div>
       <Card className="mb-6 p-5">
-        <SectionHeading title="Collections les plus volumineuses" />
+        <SectionHeading title={tr("adminPages.volumineuses")} />
         <div className="space-y-2">{biggest.map(([name, arr]) => { const pct = Math.round((arr.length / Math.max(1, collections.reduce((s, [, v]) => s + v.length, 0))) * 100); return (
-          <div key={name}><div className="mb-0.5 flex justify-between text-xs"><span className="font-medium text-slate-600">{name}</span><span className="tabular-nums text-slate-500">{arr.length} enregistrement(s)</span></div><ProgressBar value={pct} tone="indigo" /></div>
+          <div key={name}><div className="mb-0.5 flex justify-between text-xs"><span className="font-medium text-slate-600">{name}</span><span className="tabular-nums text-slate-500">{tr("adminPages.enregistrements", { n: arr.length })}</span></div><ProgressBar value={pct} tone="indigo" /></div>
         ); })}</div>
       </Card>
       <Card className="p-5">
-        <SectionHeading title="Sauvegarde & restauration" subtitle="Export complet de la base plateforme (JSON)" />
+        <SectionHeading title={tr("adminPages.sauvegarde")} subtitle={tr("adminPages.sauvegardeInfo")} />
         <div className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={() => { const blob = new Blob([json], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `fimaac-platform-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(url); }}><Download size={15} /> Exporter la base</Button>
+          <Button variant="outline" onClick={() => { const blob = new Blob([json], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `fimaac-platform-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(url); }}><Download size={15} /> {tr("adminPages.exporter")}</Button>
         </div>
       </Card>
     </Page>

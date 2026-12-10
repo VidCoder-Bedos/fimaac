@@ -1,3 +1,5 @@
+import { LectureLocale } from "./LectureLocale";
+import { lectureLocalePossible } from "../lib/lectureLocale";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Download, FileText, Eye, AlertTriangle, Image as ImageIcon, Paperclip, Link2, Trash2, UploadCloud } from "lucide-react";
@@ -94,6 +96,7 @@ export function DocumentViewer({ doc, onClose }: { doc: DocumentItem | null; onC
           action={url ? <Button variant="outline" onClick={download}><Download size={15} /> {tr("viewer.telecharger")}</Button> : undefined}
         />
       )}
+      {url && lectureLocalePossible(doc.name) && <LectureLocale key={doc.id} docId={doc.id} />}
       {doc.extraction && (
         <div className="mt-4 rounded-xl border border-slate-100 p-4">
           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{tr("viewer.donneesExtraites")}</p>

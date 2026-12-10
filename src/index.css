@@ -22,6 +22,29 @@ body {
 }
 * { box-sizing: border-box; }
 
+/* Fond discret et purement décoratif de l'espace Documents. */
+.documents-grid {
+  position: relative;
+  isolation: isolate;
+}
+.documents-grid::before {
+  content: "";
+  position: absolute;
+  inset: -1.5rem;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(99, 102, 241, 0.045), transparent 65%),
+    linear-gradient(rgba(100, 116, 180, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(100, 116, 180, 0.065) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 88%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 88%);
+}
+@media print {
+  .documents-grid::before { display: none; }
+}
+
 /* ---------------- Police display ---------------- */
 .font-display {
   font-family: var(--font-display);

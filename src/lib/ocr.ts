@@ -3,7 +3,8 @@
 // RÈGLE ABSOLUE : ne rien inventer.
 //   • On lit ce qui est techniquement lisible dans le navigateur
 //     (CSV/TXT, XLSX via ExcelJS, PDF texte non compressé).
-//   • Les images scannées ne sont PAS lisibles sans service OCR externe :
+//   • L’extracteur structuré ne lit pas les images : la lecture locale du
+//     visualiseur reste séparée, consultative et sans transfert de champs :
 //     tous les champs passent en "unreadable" — jamais de valeur déduite.
 //   • Un champ non déterminé vaut null (jamais 0) — cf. §24 du moteur.
 // ============================================================================
@@ -283,12 +284,12 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
   const name = file.name.toLowerCase();
   const warnings: string[] = [];
 
-  // ---- Image scannée : aucune lecture possible sans OCR externe ----
+  // ---- Images : extraction structurée indisponible ; lecture locale séparée ----
   if (IMG_RE.test(name) || file.type.startsWith("image/")) {
     return {
       fields: allFields(
         "unreadable",
-        "Image scannée — lecture automatique indisponible dans le navigateur. Complétez manuellement ou connectez un service OCR.",
+        "Image non traitée par l’extracteur de champs. Ouvrez la pièce pour essayer la lecture locale, puis vérifiez et saisissez les valeurs.",
       ),
       engine: "image",
       readable: false,
@@ -296,7 +297,7 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
       readCount: 0,
       uncertainCount: 0,
       warnings: [
-        "Les images scannées nécessitent un service OCR externe (backend/README.md §7 — job document.ocr).",
+        "Extraction de champs indisponible pour cette image. La lecture locale peut être lancée depuis l’aperçu.",
         "Aucune valeur n'a été déduite : complétez les champs manuellement.",
       ],
       textLength: 0,
@@ -335,7 +336,7 @@ export async function extractFromDocument(file: File): Promise<ExtractionResult>
         ),
         engine: "binary", readable: false,
         unreadableCount: KEYS.length, readCount: 0, uncertainCount: 0,
-        warnings: ["PDF compressé ou scanné — l'extraction de texte a échoué. Complétez manuellement."],
+        warnings: ["Extraction de champs indisponible pour ce PDF. La lecture locale peut être lancée depuis l’aperçu."],
         textLength: text.length,
       };
     }

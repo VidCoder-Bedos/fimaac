@@ -15,18 +15,30 @@
     "verify": "npm run check:conflicts && tsc --noEmit && npm run audit:dead && npm run audit:aria && npm run audit:tables && npm run audit:trace && vitest run && vite build",
     "prepare": "bash scripts/install-hooks.sh || true",
     "audit:tables": "node scripts/audit-tables.mjs",
-    "audit:trace": "node scripts/audit-trace.mjs"
+    "audit:trace": "node scripts/audit-trace.mjs",
+    "prepare:lecture": "node scripts/preparer-lecture.mjs",
+    "predev": "npm run prepare:lecture",
+    "prebuild": "npm run prepare:lecture",
+    "preverify": "npm run prepare:lecture",
+    "pretest": "npm run prepare:lecture",
+    "pretest:watch": "npm run prepare:lecture",
+    "test:lecture-navigateur": "node scripts/test-lecture-navigateur.mjs",
+    "test:lecture-interface": "node scripts/test-lecture-interface.mjs"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/fra": "^1.0.0",
     "clsx": "2.1.1",
     "exceljs": "^4.4.0",
     "framer-motion": "^14.14.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.80.0",
+    "pdfjs-dist": "^4.10.38",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "react-router-dom": "^7.18.7",
-    "tailwind-merge": "3.4.0"
+    "tailwind-merge": "3.4.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.1.17",
@@ -35,6 +47,8 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
     "jsdom": "^26.1.0",
+    "pdf-lib": "^1.17.1",
+    "playwright-core": "^1.56.1",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
     "vite": "7.3.7",

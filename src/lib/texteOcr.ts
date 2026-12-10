@@ -29,6 +29,10 @@ const NOTES_EN: Record<string, string> = {
 };
 
 export function texteOcr(texte: string, langue: Langue = "fr"): string {
+  // Anciens diagnostics conservés dans les données : mise à jour d'affichage seulement.
+  if (texte === "Les images scannées nécessitent un service OCR externe." || texte === "Les images scannées nécessitent un service OCR externe (backend/README.md §7 — job document.ocr)." || texte === "Image scannée — lecture automatique indisponible dans le navigateur. Complétez manuellement ou connectez un service OCR.") {
+    return langue === "en" ? "Structured extraction is unavailable for this image. Try local reading in the document preview and verify the result." : "Extraction de champs indisponible pour cette image. Essayez la lecture locale depuis l’aperçu et vérifiez le résultat.";
+  }
   if (langue !== "en") return texte;
   if (Object.prototype.hasOwnProperty.call(NOTES_EN, texte)) return NOTES_EN[texte];
   let m: RegExpMatchArray | null;

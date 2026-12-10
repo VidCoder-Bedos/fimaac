@@ -71,7 +71,7 @@ describe("P100 > le bilan d'une pièce", () => {
     const b = bilanConfiance({ numero: champ("unreadable", 0), date: champ("unreadable", 0) });
     expect(b.verdict).toBe("illisible");
     expect(b.moyenne).toBeNull();
-    expect(b.phrase).toContain("OCR externe");
+    expect(b.phrase).toContain("vérifiez l’original");
     expect(bilanConfiance(undefined).verdict).toBe("vide");
   });
 

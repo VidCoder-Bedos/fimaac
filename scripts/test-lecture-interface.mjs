@@ -1,0 +1,76 @@
+// Parcours complet du build sur des pièces synthétiques ; aucune donnée utilisateur.
+import { preview } from "vite";
+import { chromium } from "playwright-core";
+import { PDFDocument } from "pdf-lib";
+import JSZip from "jszip";
+import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const executablePath = process.env.CHROME_PATH || ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(existsSync);
+if (!executablePath) throw new Error("Navigateur Chromium introuvable. Définir CHROME_PATH.");
+const png = await readFile("src/lib/__tests__/fixtures/lecture-facture-synthetique.png");
+const pdf = await PDFDocument.create();
+const image = await pdf.embedPng(png);
+pdf.addPage([image.width, image.height]).drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
+const word = new JSZip();
+word.file("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>FACTURE TEST 295000</w:t></w:r></w:p></w:body></w:document>');
+const fixtures = [
+  { name: "facture-synthetique-ui.txt", mimeType: "text/plain", buffer: Buffer.from("FACTURE TEST 295000", "utf8") },
+  { name: "facture-synthetique-ui.png", mimeType: "image/png", buffer: png },
+  { name: "facture-synthetique-ui.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) },
+  { name: "facture-synthetique-ui.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: await word.generateAsync({ type: "nodebuffer" }) },
+];
+const server = await preview({ preview: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
+let browser;
+try {
+  const address = server.httpServer.address();
+  if (!address || typeof address === "string") throw new Error("Port de test indisponible");
+  const origin = `http://127.0.0.1:${address.port}`;
+  browser = await chromium.launch({ executablePath, args: ["--no-sandbox"], headless: true });
+  const context = await browser.newContext();
+  const externalDuringReading = [];
+  let reading = false;
+  await context.route("**/*", (route) => {
+    const url = route.request().url();
+    // Le visualiseur PDF intégré de Chrome charge ses ressources internes :
+    // ce ne sont pas des requêtes réseau vers un service externe.
+    if (url.startsWith("chrome://") || url.startsWith("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/")) return route.continue();
+    if (url.startsWith(`${origin}/`) || url.startsWith("blob:") || url.startsWith("data:")) return route.continue();
+    if (reading) externalDuringReading.push(url);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${origin}/#/login`);
+  await page.locator('input[type="email"]').fill("compta@cabinet.demo");
+  await page.locator('input[type="password"]').fill("Cabinet@2026");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.goto(`${origin}/#/app/documents`);
+  for (const fixture of fixtures) {
+    await page.getByRole("button", { name: "Téléverser", exact: true }).click();
+    await page.locator('input[type="file"]').setInputFiles(fixture);
+    await page.getByRole("button", { name: "Téléverser & lire" }).click();
+    const name = page.getByText(fixture.name, { exact: true });
+    await name.waitFor();
+    const card = page.locator("div").filter({ has: name }).filter({ has: page.getByRole("button", { name: "Voir", exact: true }) }).last();
+    await card.getByRole("button", { name: "Voir", exact: true }).click();
+    reading = true;
+    await page.getByRole("button", { name: "Lancer la lecture locale" }).click();
+    const section = page.getByRole("region", { name: "Lire le document localement" });
+    await section.getByText(/FACTURE TEST/i).waitFor({ timeout: 120_000 });
+    const text = await section.innerText();
+    assert.match(text, /295\s*000/, `${fixture.name} : montant synthétique absent`);
+    assert.doesNotMatch(text, /Page non lue|Lecture impossible/);
+    reading = false;
+    await page.keyboard.press("Escape");
+    await section.waitFor({ state: "detached" });
+    console.log(`${fixture.name} : téléversement, aperçu et lecture réussis.`);
+  }
+  assert.deepEqual(externalDuringReading, [], "La lecture ne doit appeler aucun service externe");
+  assert.deepEqual(errors, [], "Aucune erreur JavaScript n'est attendue");
+} finally {
+  await browser?.close();
+  await new Promise((resolve, reject) => server.httpServer.close((error) => error ? reject(error) : resolve()));
+}

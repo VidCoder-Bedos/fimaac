@@ -87,7 +87,7 @@ export function useCompanyScope() { return useContext(CompanyCtx); }
 
 function Sidebar({ nav, sectioned, dark, langue }: { nav: NavSection[] | NavItem[]; sectioned: boolean; dark?: boolean; langue: Langue }) {
   return (
-    <nav className="relative z-10 flex-1 space-y-1 overflow-y-auto px-3 py-4">
+    <nav className="relative z-10 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-4">
       {sectioned
         ? (nav as NavSection[]).map((g) => (
             <div key={g.cle} className="mb-4">
@@ -271,13 +271,15 @@ function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: Nav
 
   return (
     <div className="relative flex min-h-screen overflow-hidden">
-      {/* Desktop sidebar — light glass matching the platform */}
-      <aside className="relative hidden w-64 shrink-0 flex-col overflow-hidden border-r border-white/60 bg-white/65 backdrop-blur-2xl lg:flex">
+      {/* The spacer keeps the content in flow while the sidebar stays in the viewport. */}
+      <div aria-hidden="true" className="no-print hidden w-64 shrink-0 lg:block" />
+      {/* Desktop sidebar — its list scrolls independently of the page. */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-hidden border-r border-white/60 bg-white/65 backdrop-blur-2xl lg:flex">
         <div className="pointer-events-none absolute -left-16 -top-12 h-56 w-56 rounded-full bg-indigo-300/35 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-16 right-0 h-48 w-48 rounded-full bg-fuchsia-300/25 blur-3xl" />
-        <div className="relative z-10"><Brand subtitle={subtitle} logoUrl={logoUrl} /></div>
+        <div className="relative z-10 shrink-0"><Brand subtitle={subtitle} logoUrl={logoUrl} /></div>
         <Sidebar nav={nav} sectioned={sectioned} langue={langue} />
-        <div className="relative z-10 border-t border-slate-100 p-3">
+        <div className="relative z-10 shrink-0 border-t border-slate-100 p-3">
           <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-700"><AlertTriangle size={13} /> {tr("commun.demo")}</div>
         </div>
       </aside>
@@ -287,10 +289,10 @@ function Shell({ nav, sectioned, subtitle, title, toolbar, logoUrl }: { nav: Nav
         {mobileOpen && (
           <>
             <motion.div className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm lg:hidden" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobileOpen(false)} />
-            <motion.aside className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-hidden bg-white/90 backdrop-blur-2xl lg:hidden"
+            <motion.aside className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-full flex-col overflow-hidden bg-white/90 backdrop-blur-2xl lg:hidden"
               initial={{ x: -300 }} animate={{ x: 0 }} exit={{ x: -300 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
               <div className="pointer-events-none absolute -left-16 top-0 h-48 w-48 rounded-full bg-indigo-300/35 blur-3xl" />
-              <div className="relative z-10 flex items-center justify-between"><Brand subtitle={subtitle} logoUrl={logoUrl} /><button onClick={() => setMobileOpen(false)} aria-label="Fermer le menu" className="mr-3 p-2 text-slate-500 hover:text-slate-700"><X size={20} /></button></div>
+              <div className="relative z-10 flex shrink-0 items-center justify-between"><Brand subtitle={subtitle} logoUrl={logoUrl} /><button onClick={() => setMobileOpen(false)} aria-label="Fermer le menu" className="mr-3 p-2 text-slate-500 hover:text-slate-700"><X size={20} /></button></div>
               <Sidebar nav={nav} sectioned={sectioned} langue={langue} />
             </motion.aside>
           </>

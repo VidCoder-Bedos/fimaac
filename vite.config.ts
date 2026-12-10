@@ -11,6 +11,8 @@ const __dirname = path.dirname(__filename);
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile()],
+  // Arena previews use a proxied host rather than localhost.
+  server: { allowedHosts: [".e2b.app"] },
   /**
    * P192 — un test qui échoue au hasard n'apprend rien.
    *

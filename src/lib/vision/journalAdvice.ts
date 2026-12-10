@@ -46,3 +46,10 @@ export function adviseJournal(input: { companyId: string; operation: Operation; 
   }
   return { candidates, explanation: rule.explanation, warnings, dateOk };
 }
+
+/** Un journal n'est présélectionné que s'il est l'unique candidat du dossier. */
+export function journalUniquePourOperation(companyId: string, operation: Operation, journals: Journal[]): Journal | null {
+  const types = (mapping[operation] ?? mapping.unknown).types;
+  const candidates = journals.filter((j) => j.companyId === companyId && types.includes(j.type));
+  return candidates.length === 1 ? candidates[0] : null;
+}

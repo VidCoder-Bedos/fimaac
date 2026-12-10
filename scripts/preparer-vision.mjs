@@ -11,3 +11,8 @@ const files = [
 ];
 for (const [source, dest] of files) copyFileSync(source, join(target, dest));
 console.log("Ressources OCR locales préparées (français et anglais).");
+
+// Runtime ONNX local : le navigateur ne télécharge que les poids du modèle à distance.
+const iaTarget = "public/vision-ia";
+mkdirSync(iaTarget, { recursive: true });
+for (const file of ["ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm"]) copyFileSync(join("node_modules/onnxruntime-web/dist", file), join(iaTarget, file));

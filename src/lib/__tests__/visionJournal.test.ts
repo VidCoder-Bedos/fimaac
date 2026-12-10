@@ -45,3 +45,17 @@ describe("Conseil de journal consultatif", () => {
     expect(adviseJournal(input).warnings.join(" ")).toContain("statut actif");
   });
 });
+
+describe("Présélection prudente du journal", () => {
+  it("choisit le seul journal adapté du dossier et distingue facture et règlement", async () => {
+    const { journalUniquePourOperation } = await import("../vision/journalAdvice");
+    expect(journalUniquePourOperation("one", "purchase_invoice", journals)?.id).toBe("a");
+    expect(journalUniquePourOperation("one", "bank_settlement", journals)?.id).toBe("b");
+    expect(journalUniquePourOperation("one", "unknown", journals)).toBeNull();
+  });
+  it("ne choisit rien si aucun ou plusieurs journaux sont compatibles", async () => {
+    const { journalUniquePourOperation } = await import("../vision/journalAdvice");
+    expect(journalUniquePourOperation("missing", "purchase_invoice", journals)).toBeNull();
+    expect(journalUniquePourOperation("one", "purchase_invoice", [...journals, { ...journals[0], id: "a2" }])).toBeNull();
+  });
+});

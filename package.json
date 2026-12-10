@@ -26,6 +26,7 @@
     "pretest:watch": "npm run prepare:vision"
   },
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/fra": "^1.0.0",
     "clsx": "2.1.1",

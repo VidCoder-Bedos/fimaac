@@ -13,6 +13,7 @@ import { Bank, FixedAssets, Inventory, Payroll } from "./pages/Operations";
 import { Financials, Reports, Compliance } from "./pages/Reporting";
 import Missions from "./pages/Missions";
 import AIAssistant from "./pages/AIAssistant";
+import VisionFactures from "./pages/VisionFactures";
 import { Settings, Billing } from "./pages/Account";
 import Requests from "./pages/Requests";
 import Liasse from "./pages/Liasse";
@@ -124,6 +125,7 @@ export default function App() {
             <Route path="conformite" element={<Compliance />} />
             <Route path="rapports" element={<Reports />} />
             <Route path="ia" element={<AIAssistant />} />
+            <Route path="vision" element={<VisionFactures />} />
             <Route path="facturation" element={<Billing />} />
             <Route path="parametres" element={<Settings />} />
           </Route>

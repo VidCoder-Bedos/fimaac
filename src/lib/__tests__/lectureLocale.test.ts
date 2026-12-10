@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+import JSZip from "jszip";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ recognize: vi.fn(), terminate: vi.fn(), createWorker: vi.fn(), getDocument: vi.fn() }));
@@ -28,6 +30,21 @@ describe("lecture locale des pièces", () => {
     expect(result.pages[0].texte).toHaveLength(200000);
     expect(result.texteTronque).toBe(true);
     expect(mocks.createWorker).not.toHaveBeenCalled();
+  });
+  it("lit le corps Word sans suivre les liens ni lire les images embarquées", async () => {
+    const zip = new JSZip();
+    zip.file("word/document.xml", '<w:document xmlns:w="urn:word"><w:body><w:p><w:r><w:t>Facture 123</w:t></w:r></w:p><w:p><w:r><w:t>Montant 250000</w:t></w:r></w:p></w:body></w:document>');
+    zip.file("word/header1.xml", "NE DOIT PAS APPARAITRE");
+    const bytes = await zip.generateAsync({ type: "uint8array" });
+    const result = await lireDocumentLocal({ name: "facture.docx", size: bytes.byteLength, arrayBuffer: async () => bytes.buffer } as File, () => {});
+    expect(result.pages[0]).toMatchObject({ methode: "word", texte: "Facture 123\nMontant 250000" });
+    expect(result.pages[0].texte).not.toContain("NE DOIT PAS APPARAITRE");
+  });
+  it("refuse une archive Word dont le texte décompressé dépasse la limite", async () => {
+    const zip = new JSZip();
+    zip.file("word/document.xml", "x".repeat(5 * 1024 * 1024 + 1));
+    const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+    await expect(lireDocumentLocal({ name: "trop-grand.docx", size: bytes.byteLength, arrayBuffer: async () => bytes.buffer } as File, () => {})).rejects.toThrow("volumineux");
   });
   it("lit une image dans le navigateur avec des ressources locales et ferme le moteur", async () => {
     const result = await lireDocumentLocal(fichier("scan.png"), () => {});

@@ -40,7 +40,9 @@ jobs:
           set -o pipefail
           npm run verify 2>&1 | tee verify.log
       - name: Lecture locale sur images et PDF synthétiques dans Chromium
-        run: npm run test:lecture-navigateur
+        run: |
+          npm run test:lecture-navigateur
+          npm run test:lecture-interface
       - name: Conserver la trace de l'échec
         if: failure()
         uses: actions/upload-artifact@v4

@@ -2,6 +2,7 @@
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
 import { PDFDocument } from "pdf-lib";
+import JSZip from "jszip";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -13,9 +14,12 @@ const pdf = await PDFDocument.create();
 const image = await pdf.embedPng(png);
 const pagePdf = pdf.addPage([image.width, image.height]);
 pagePdf.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
+const word = new JSZip();
+word.file("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>FACTURE TEST 295000</w:t></w:r></w:p></w:body></w:document>');
 const fixtures = [
-  { name: "facture-synthetique.png", type: "image/png", data: png.toString("base64") },
-  { name: "facture-synthetique.pdf", type: "application/pdf", data: Buffer.from(await pdf.save()).toString("base64") },
+  { name: "facture-synthetique.png", type: "image/png", methode: "ocr", data: png.toString("base64") },
+  { name: "facture-synthetique.pdf", type: "application/pdf", methode: "ocr", data: Buffer.from(await pdf.save()).toString("base64") },
+  { name: "facture-synthetique.docx", type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", methode: "word", data: (await word.generateAsync({ type: "nodebuffer" })).toString("base64") },
 ];
 const server = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
 let browser;
@@ -29,6 +33,8 @@ try {
   const external = [];
   await context.route("**/*", (route) => {
     const url = route.request().url();
+    // Une page vide isole le test de lecture de la police externe de l'interface.
+    if (url === `${origin}/`) return route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Lecture locale</title>" });
     if (url.startsWith(`${origin}/`) || url.startsWith("blob:") || url.startsWith("data:")) return route.continue();
     external.push(url);
     return route.abort();
@@ -43,10 +49,10 @@ try {
       return module.lireDocumentLocal(new File([bytes], name, { type }), () => {});
     }, fixture);
     assert.equal(result.pages.length, 1, `${fixture.name}: une page attendue`);
-    assert.equal(result.pages[0].methode, "ocr", `${fixture.name}: OCR attendu`);
+    assert.equal(result.pages[0].methode, fixture.methode, `${fixture.name}: méthode inattendue`);
     assert.match(result.pages[0].texte.toUpperCase(), /FACTURE/, `${fixture.name}: texte attendu absent`);
     assert.match(result.pages[0].texte, /295\s*000/, `${fixture.name}: montant synthétique attendu absent`);
-    console.log(`${fixture.name} : lecture OCR synthétique réussie.`);
+    console.log(`${fixture.name} : lecture synthétique réussie.`);
   }
   assert.deepEqual(external, [], "Le test ne doit appeler aucun service externe");
 } finally {

@@ -22,7 +22,8 @@
     "preverify": "npm run prepare:lecture",
     "pretest": "npm run prepare:lecture",
     "pretest:watch": "npm run prepare:lecture",
-    "test:lecture-navigateur": "node scripts/test-lecture-navigateur.mjs"
+    "test:lecture-navigateur": "node scripts/test-lecture-navigateur.mjs",
+    "test:lecture-interface": "node scripts/test-lecture-interface.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",

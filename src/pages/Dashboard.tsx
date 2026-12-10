@@ -11,11 +11,11 @@ import { useAuth } from "../lib/auth";
 import { Page } from "../components/Layout";
 import { Card, Badge, ProgressBar, SectionHeading, Button } from "../components/ui";
 import { OnboardingCard } from "../components/OnboardingCard";
-import { AreaTrend, GroupedBars, HBars, Gauge, RadialRings, ScatterPlot, Waterfall, StackedComposition, Sparkline, TrendDelta, fmtMoney } from "../components/charts";
+import { AreaTrend, GroupedBars, HBars, Gauge, RadialRings, ScatterPlot, Waterfall, StackedComposition, Sparkline, TrendDelta } from "../components/charts";
 import { computeDashboard } from "../lib/analytics";
 import { SERIE_INK, SEUIL_INK, rampColor } from "../lib/palette";
 import { computeOnboarding } from "../lib/onboarding";
-import { fcfa, fcfaCompact, formatDate } from "../lib/format";
+import { fcfa, formatDate } from "../lib/format";
 import { calendrierReglementaire, joursAvant } from "../lib/calendrierReglementaire";
 
 export default function Dashboard() {
@@ -64,7 +64,7 @@ export default function Dashboard() {
       {/* ---------- Greeting + scope ---------- */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-slate-500">Bonjour, {user?.firstName} 👋</p>
+          <p className="text-sm text-slate-500">Bonjour, {user?.firstName}</p>
           <h2 className="text-2xl font-black tracking-tight text-slate-900">
             {activeId ? companyName(activeId) : "Vue d'ensemble du portefeuille"}
           </h2>
@@ -85,12 +85,12 @@ export default function Dashboard() {
       <OnboardingCard report={computeOnboarding(db, activeId)} />
 
       {/* ---------- KPI ROW avec sparklines ---------- */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* M4 — la tuile CA affiche le CA strict (70x), cohérent avec le SIG ci-dessous */}
-        <KpiTile title="Chiffre d'affaires" value={fcfaCompact(summary.ca)} icon={<TrendingUp size={20} />} tone="indigo" delta={<TrendDelta current={caNow} previous={caPrev} />} spark={data.caSeries} color={SERIE_INK.ca} />
-        <KpiTile title="Résultat" value={fcfaCompact(summary.resultat)} icon={<Target size={20} />} tone={summary.resultat >= 0 ? "emerald" : "rose"} delta={<TrendDelta current={resNow} previous={prevIdx >= 0 ? data.resultatSeries[prevIdx] : 0} />} spark={data.resultatSeries} color={summary.resultat >= 0 ? SERIE_INK.resultatPos : SERIE_INK.resultatNeg} />
-        <KpiTile title="Trésorerie" value={fcfaCompact(tresoNow)} icon={<Wallet size={20} />} tone={tresoNow >= 0 ? "sky" : "rose"} spark={data.tresoSeries} color={SERIE_INK.treso} />
-        <KpiTile title="Charges" value={fcfaCompact(summary.charges)} icon={<TrendingDown size={20} />} tone="amber" delta={<TrendDelta current={data.chargesSeries[lastIdx] ?? 0} previous={prevIdx >= 0 ? data.chargesSeries[prevIdx] : 0} invert />} spark={data.chargesSeries} color={SERIE_INK.charges} />
+        <KpiTile title="Chiffre d'affaires" value={fcfa(summary.ca)} icon={<TrendingUp size={20} />} tone="indigo" delta={<TrendDelta current={caNow} previous={caPrev} />} spark={data.caSeries} color={SERIE_INK.ca} />
+        <KpiTile title="Résultat" value={fcfa(summary.resultat)} icon={<Target size={20} />} tone={summary.resultat >= 0 ? "emerald" : "rose"} delta={<TrendDelta current={resNow} previous={prevIdx >= 0 ? data.resultatSeries[prevIdx] : 0} />} spark={data.resultatSeries} color={summary.resultat >= 0 ? SERIE_INK.resultatPos : SERIE_INK.resultatNeg} />
+        <KpiTile title="Trésorerie" value={fcfa(tresoNow)} icon={<Wallet size={20} />} tone={tresoNow >= 0 ? "sky" : "rose"} spark={data.tresoSeries} color={SERIE_INK.treso} />
+        <KpiTile title="Charges" value={fcfa(summary.charges)} icon={<TrendingDown size={20} />} tone="amber" delta={<TrendDelta current={data.chargesSeries[lastIdx] ?? 0} previous={prevIdx >= 0 ? data.chargesSeries[prevIdx] : 0} invert />} spark={data.chargesSeries} color={SERIE_INK.charges} />
       </div>
 
       {/* ---------- SANTÉ DE L'ENTREPRISE ---------- */}
@@ -177,7 +177,8 @@ export default function Dashboard() {
               { name: "Résultat", data: data.resultatSeries, color: SERIE_INK.produits },
             ]}
             height={210}
-            showValues={data.months.length <= 6}
+            yFormat={fcfa}
+            axisPadding={150}
           />
           <div className="mt-2 flex flex-wrap gap-4 text-xs">
             <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-indigo-500" /> Chiffre d'affaires</span>
@@ -193,6 +194,8 @@ export default function Dashboard() {
               { name: "Charges", data: data.chargesSeries, color: SERIE_INK.charges },
             ]}
             height={210}
+            yFormat={fcfa}
+            axisPadding={150}
           />
         </Card>
       </div>
@@ -201,7 +204,7 @@ export default function Dashboard() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
           <SectionHeading title="Pont CA → Résultat" subtitle="Décomposition des charges principales (waterfall)" />
-          <Waterfall steps={data.waterfall} height={210} />
+          <Waterfall steps={data.waterfall} height={210} formatter={fcfa} axisPadding={150} detailValues />
         </Card>
         <Card className="p-5">
           <SectionHeading title="Soldes intermédiaires de gestion" subtitle="Cascade SYSCOHADA : de la marge au résultat net" />
@@ -219,7 +222,7 @@ export default function Dashboard() {
               { label: "CAF", value: aggregate.caf },
             ]}
             color={SERIE_INK.ca}
-            formatter={fmtMoney}
+            formatter={fcfa}
           />
         </Card>
       </div>
@@ -230,18 +233,18 @@ export default function Dashboard() {
           <SectionHeading title="Composition des charges" subtitle="Répartition par nature (classe 6)" />
           {data.chargesByCat.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Aucune charge</p> : (
             <>
-              <StackedComposition
+              <StackedComposition formatter={fcfa}
                 segments={data.chargesByCat.slice(0, 6).map((c, i) => ({ label: c.label, value: c.amount, color: rampColor("charges", i) }))}
               />
               <div className="mt-4">
-                <HBars items={data.chargesByCat.slice(0, 6).map((c) => ({ label: c.label, value: c.amount }))} color={SERIE_INK.charges} formatter={fmtMoney} />
+                <HBars items={data.chargesByCat.slice(0, 6).map((c) => ({ label: c.label, value: c.amount }))} color={SERIE_INK.charges} formatter={fcfa} />
               </div>
             </>
           )}
         </Card>
         <Card className="p-5">
           <SectionHeading title="Trésorerie" subtitle="Évolution du solde liquidités (classe 5)" />
-          <AreaTrend labels={data.labels} series={[{ name: "Trésorerie", data: data.tresoSeries, color: SERIE_INK.treso }]} height={180} />
+          <AreaTrend labels={data.labels} series={[{ name: "Trésorerie", data: data.tresoSeries, color: SERIE_INK.treso }]} height={180} yFormat={fcfa} axisPadding={150} />
           <div className="mt-3 flex items-center justify-between rounded-xl bg-sky-50 px-3 py-2">
             <span className="text-xs text-slate-500">Solde actuel</span>
             <span className="font-bold tabular-nums text-sky-700">{fcfa(tresoNow)}</span>
@@ -251,11 +254,11 @@ export default function Dashboard() {
           <SectionHeading title="Composition des produits" subtitle="Répartition par nature (classe 7)" />
           {data.produitsByCat.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Aucun produit</p> : (
             <>
-              <StackedComposition
+              <StackedComposition formatter={fcfa}
                 segments={data.produitsByCat.map((c, i) => ({ label: c.label, value: c.amount, color: rampColor("produits", i) }))}
               />
               <div className="mt-4">
-                <HBars items={data.produitsByCat.map((c) => ({ label: c.label, value: c.amount }))} color={SERIE_INK.produits} formatter={fmtMoney} />
+                <HBars items={data.produitsByCat.map((c) => ({ label: c.label, value: c.amount }))} color={SERIE_INK.produits} formatter={fcfa} />
               </div>
             </>
           )}
@@ -266,15 +269,15 @@ export default function Dashboard() {
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="p-5">
           <SectionHeading title="Top clients" subtitle="Encours par tiers (compte 411)" />
-          <HBars items={data.topClients} color={SERIE_INK.ca} formatter={fmtMoney} />
+          <HBars items={data.topClients} color={SERIE_INK.ca} formatter={fcfa} />
         </Card>
         <Card className="p-5">
           <SectionHeading title="Top fournisseurs" subtitle="Dettes par tiers (compte 401)" />
-          <HBars items={data.topFournisseurs} color={SERIE_INK.charges} formatter={fmtMoney} />
+          <HBars items={data.topFournisseurs} color={SERIE_INK.charges} formatter={fcfa} />
         </Card>
         <Card className="p-5">
           <SectionHeading title="Rentabilité vs CA" subtitle="Positionnement par entreprise (nuage de points)" />
-          <ScatterPlot points={data.companiesScatter} xLabel="Chiffre d'affaires" yLabel="Résultat" height={180} />
+          <ScatterPlot points={data.companiesScatter} xLabel="Chiffre d'affaires" yLabel="Résultat" height={180} formatter={fcfa} axisPadding={150} />
         </Card>
       </div>
 
@@ -368,7 +371,7 @@ function KpiTile({ title, value, icon, tone, delta, spark, color }: {
       <div className="flex items-start justify-between">
         <div className="min-w-0">
           <p className="truncate text-[12px] font-medium text-slate-500">{title}</p>
-          <p className="font-display mt-1 text-2xl font-extrabold leading-none tracking-tight text-slate-900">{value}</p>
+          <p className="font-display mt-1 break-words text-lg font-extrabold leading-tight tracking-tight text-slate-900 2xl:text-xl">{value}</p>
         </div>
         <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md ${tones[tone]}`}>{icon}</div>
       </div>

@@ -68,9 +68,9 @@ export function TrendDelta({ current, previous, invert = false }: { current: num
 /* AreaTrend — courbe + aire avec grille, points et valeurs            */
 /* ------------------------------------------------------------------ */
 export function AreaTrend({
-  series, labels, color = SERIE_INK.ca, height = 220, yFormat = fmt, showValues = false,
-}: { series: { name: string; data: number[]; color?: string }[]; labels: string[]; color?: string; height?: number; yFormat?: (n: number) => string; showValues?: boolean }) {
-  const W = 700, H = 300, PAD = { l: 60, r: 16, t: 18, b: 32 };
+  series, labels, color = SERIE_INK.ca, height = 220, yFormat = fmt, showValues = false, axisPadding = 60,
+}: { series: { name: string; data: number[]; color?: string }[]; labels: string[]; color?: string; height?: number; yFormat?: (n: number) => string; showValues?: boolean; axisPadding?: number }) {
+  const W = 700, H = 300, PAD = { l: axisPadding, r: 16, t: 18, b: 32 };
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   const all = series.flatMap((s) => s.data);
   const max = Math.max(...all, 1) * 1.1;
@@ -107,7 +107,7 @@ export function AreaTrend({
             <path d={`${line} L${x(s.data.length - 1)},${y(min)} L${x(0)},${y(min)} Z`} fill={`url(#${gid}-${si})`} />
             <path d={line} fill="none" stroke={s.color || color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
             {s.data.map((v, i) => (
-              <circle key={i} cx={x(i)} cy={y(v)} r={showValues ? 4 : 3} fill="#fff" stroke={s.color || color} strokeWidth="2" />
+              <circle key={i} cx={x(i)} cy={y(v)} r={showValues ? 4 : 3} fill="#fff" stroke={s.color || color} strokeWidth="2"><title>{`${s.name} · ${labels[i]} : ${yFormat(v)}`}</title></circle>
             ))}
             {showValues && s.data.map((v, i) => (
               <text key={i} x={x(i)} y={y(v) - 10} textAnchor="middle" fontSize="9" fontWeight="600" fill="#334155">{yFormat(v)}</text>
@@ -127,9 +127,9 @@ export function AreaTrend({
 /* GroupedBars — barres verticales multi-séries                        */
 /* ------------------------------------------------------------------ */
 export function GroupedBars({
-  labels, series, height = 220, yFormat = fmt,
-}: { labels: string[]; series: { name: string; data: number[]; color: string }[]; height?: number; yFormat?: (n: number) => string }) {
-  const W = 700, H = 300, PAD = { l: 60, r: 16, t: 18, b: 42 };
+  labels, series, height = 220, yFormat = fmt, axisPadding = 60,
+}: { labels: string[]; series: { name: string; data: number[]; color: string }[]; height?: number; yFormat?: (n: number) => string; axisPadding?: number }) {
+  const W = 700, H = 300, PAD = { l: axisPadding, r: 16, t: 18, b: 42 };
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   const all = series.flatMap((s) => s.data);
   const max = Math.max(...all, 1) * 1.08;
@@ -158,7 +158,7 @@ export function GroupedBars({
               const bx = gx + (groupW - series.length * barW) / 2 + si * barW;
               return (
                 <g key={si}>
-                  <rect x={bx} y={PAD.t + ih - bh} width={barW - 2} height={Math.max(0, bh)} rx="3" fill={s.color} />
+                  <rect x={bx} y={PAD.t + ih - bh} width={barW - 2} height={Math.max(0, bh)} rx="3" fill={s.color}><title>{`${s.name} · ${l} : ${yFormat(v)}`}</title></rect>
                 </g>
               );
             })}
@@ -193,8 +193,8 @@ export function HBars({
         const negative = it.value < 0;
         return (
           <div key={i}>
-            <div className="mb-0.5 flex items-baseline justify-between text-xs">
-              <span className="truncate font-medium text-slate-600">{it.label}</span>
+            <div className="mb-0.5 flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
+              <span className="min-w-0 truncate font-medium text-slate-600">{it.label}</span>
               <span className={`shrink-0 font-bold tabular-nums ${negative ? "text-rose-700" : "text-slate-800"}`}>{formatter(it.value)}</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
@@ -272,9 +272,9 @@ export function RadialRings({ rings, size = 160 }: { rings: { label: string; val
 /* ScatterPlot — nuage de points avec axes et quadrants                */
 /* ------------------------------------------------------------------ */
 export function ScatterPlot({
-  points, xLabel, yLabel, height = 220, color = SERIE_INK.ca,
-}: { points: { x: number; y: number; label: string; size?: number }[]; xLabel: string; yLabel: string; height?: number; color?: string }) {
-  const W = 500, H = 300, PAD = { l: 56, r: 20, t: 16, b: 36 };
+  points, xLabel, yLabel, height = 220, color = SERIE_INK.ca, formatter = fmt, axisPadding = 56,
+}: { points: { x: number; y: number; label: string; size?: number }[]; xLabel: string; yLabel: string; height?: number; color?: string; formatter?: (n: number) => string; axisPadding?: number }) {
+  const W = 500, H = 300, PAD = { l: axisPadding, r: 20, t: 16, b: 36 };
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   if (points.length === 0) return <p className="py-8 text-center text-sm text-slate-500">{texteur(langueDuDossier())("commun.aucuneDonnee")}</p>;
   const maxX = Math.max(...points.map((p) => p.x), 1) * 1.15;
@@ -287,12 +287,12 @@ export function ScatterPlot({
       <line x1={PAD.l} x2={W - PAD.r} y1={zeroY} y2={zeroY} stroke="#cbd5e1" strokeWidth="1.5" />
       <line x1={PAD.l} x2={PAD.l} y1={PAD.t} y2={PAD.t + ih} stroke="#e2e8f0" strokeWidth="1" />
       <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih} y2={PAD.t + ih} stroke="#e2e8f0" strokeWidth="1" />
-      <text x={PAD.l - 6} y={PAD.t + 8} textAnchor="end" fontSize="9" fill="#64748b">{fmt(maxY)}</text>
+      <text x={PAD.l - 6} y={PAD.t + 8} textAnchor="end" fontSize="9" fill="#64748b">{formatter(maxY)}</text>
       <text x={PAD.l - 6} y={zeroY - 4} textAnchor="end" fontSize="9" fill="#64748b">0</text>
-      <text x={PAD.l - 6} y={PAD.t + ih} textAnchor="end" fontSize="9" fill="#64748b">{fmt(-maxY)}</text>
+      <text x={PAD.l - 6} y={PAD.t + ih} textAnchor="end" fontSize="9" fill="#64748b">{formatter(-maxY)}</text>
       {points.map((p, i) => (
         <g key={i}>
-          <circle cx={px(p.x)} cy={py(p.y)} r={p.size ?? 10} fill={p.y >= 0 ? color : SEUIL_INK.bad} fillOpacity="0.75" stroke="#fff" strokeWidth="2" />
+          <circle cx={px(p.x)} cy={py(p.y)} r={p.size ?? 10} fill={p.y >= 0 ? color : SEUIL_INK.bad} fillOpacity="0.75" stroke="#fff" strokeWidth="2"><title>{`${p.label} · ${xLabel} : ${formatter(p.x)} · ${yLabel} : ${formatter(p.y)}`}</title></circle>
           <text x={px(p.x)} y={py(p.y) - (p.size ?? 10) - 6} textAnchor="middle" fontSize="9" fontWeight="600" fill="#334155">{p.label}</text>
         </g>
       ))}
@@ -305,8 +305,8 @@ export function ScatterPlot({
 /* ------------------------------------------------------------------ */
 /* Waterfall — pont CA → charges → résultat                            */
 /* ------------------------------------------------------------------ */
-export function Waterfall({ steps, height = 220, formatter = fmt }: { steps: { label: string; value: number; type: "start" | "minus" | "total" }[]; height?: number; formatter?: (n: number) => string }) {
-  const W = 700, H = 300, PAD = { l: 60, r: 16, t: 18, b: 46 };
+export function Waterfall({ steps, height = 220, formatter = fmt, axisPadding = 60, detailValues = false }: { steps: { label: string; value: number; type: "start" | "minus" | "total" }[]; height?: number; formatter?: (n: number) => string; axisPadding?: number; detailValues?: boolean }) {
+  const W = 700, H = 300, PAD = { l: axisPadding, r: 16, t: 18, b: 46 };
   const iw = W - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   let running = 0;
   const bars = steps.map((s) => {
@@ -325,6 +325,7 @@ export function Waterfall({ steps, height = 220, formatter = fmt }: { steps: { l
   const y = (v: number) => PAD.t + ih - ((v - min) / range) * ih;
   const ticks = 4;
   return (
+    <>
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ maxHeight: height * 1.4 }}>
       {Array.from({ length: ticks + 1 }, (_, i) => {
         const v = min + (range / ticks) * i;
@@ -347,26 +348,30 @@ export function Waterfall({ steps, height = 220, formatter = fmt }: { steps: { l
               <line x1={x - (iw / bars.length) + bw} x2={x} y1={y(bars[i - 1].to)} y2={y(bars[i - 1].to)} stroke="#cbd5e1" strokeWidth="1" strokeDasharray="3 3" />
             )}
             <rect x={x} y={top} width={bw} height={h} rx="4" fill={c} fillOpacity={b.type === "minus" ? 0.85 : 1} />
-            <text x={x + bw / 2} y={top - 6} textAnchor="middle" fontSize="10" fontWeight="700" fill="#334155">{formatter(b.type === "total" ? b.to : b.value)}</text>
+            {!detailValues && <text x={x + bw / 2} y={top - 6} textAnchor="middle" fontSize="10" fontWeight="700" fill="#334155">{formatter(b.type === "total" ? b.to : b.value)}</text>}
             <text x={x + bw / 2} y={H - 24} textAnchor="middle" fontSize="10" fill="#64748b">{b.label}</text>
           </g>
         );
       })}
     </svg>
+    {detailValues && <dl className="mt-3 space-y-1 text-xs">{bars.map((b, i) => (
+      <div key={i} className="flex flex-wrap justify-between gap-x-3"><dt className="text-slate-600">{b.label}</dt><dd className="font-semibold tabular-nums text-slate-800">{formatter(b.type === "total" ? b.to : b.value)}</dd></div>
+    ))}</dl>}
+    </>
   );
 }
 
 /* ------------------------------------------------------------------ */
 /* StackedComposition — barre horizontale de composition               */
 /* ------------------------------------------------------------------ */
-export function StackedComposition({ segments, height = 28 }: { segments: { label: string; value: number; color: string }[]; height?: number }) {
+export function StackedComposition({ segments, height = 28, formatter = fmt }: { segments: { label: string; value: number; color: string }[]; height?: number; formatter?: (n: number) => string }) {
   const total = segments.reduce((s, x) => s + Math.abs(x.value), 0);
   if (total === 0) return <div className="rounded-lg bg-slate-100" style={{ height }} />;
   return (
     <div>
       <div className="flex overflow-hidden rounded-full" style={{ height }}>
         {segments.map((s, i) => (
-          <div key={i} className="flex items-center justify-center transition-all" style={{ width: `${(Math.abs(s.value) / total) * 100}%`, background: s.color }} title={`${s.label} : ${fmt(s.value)}`}>
+          <div key={i} className="flex items-center justify-center transition-all" style={{ width: `${(Math.abs(s.value) / total) * 100}%`, background: s.color }} title={`${s.label} : ${formatter(s.value)}`}>
             {(Math.abs(s.value) / total) > 0.1 && <span className="rounded bg-white/95 px-1 text-[10px] font-bold text-slate-900 shadow-sm">{((Math.abs(s.value) / total) * 100).toFixed(0)}%</span>}
           </div>
         ))}

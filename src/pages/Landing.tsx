@@ -72,6 +72,7 @@ export default function Landing() {
   const tr = texteur(langue);
   return (
     <div className="relative min-h-screen overflow-hidden">
+      <div aria-hidden="true" className="workspace-grid" />
       {/* Nav */}
       <header className="sticky top-0 z-40">
         <div className="glass border-b border-white/40">

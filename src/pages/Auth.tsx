@@ -15,6 +15,7 @@ function AuthShell({ title, subtitle, children, footer }: { title: string; subti
           <div className="absolute -left-20 top-20 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
           <div className="absolute bottom-10 right-0 h-72 w-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
         </div>
+        <div aria-hidden="true" className="workspace-grid workspace-grid-on-dark" />
         <Link to="/" className="relative flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 font-black text-white backdrop-blur">F</div>
           <span className="text-xl font-black text-white">FIMAAC</span>
@@ -31,8 +32,9 @@ function AuthShell({ title, subtitle, children, footer }: { title: string; subti
         <p className="relative text-xs text-indigo-200">© {new Date().getFullYear()} FIMAAC — Togo · XOF</p>
       </div>
       {/* Right form */}
-      <div className="flex items-center justify-center bg-slate-50 px-4 py-10 sm:px-8">
-        <motion.div className="w-full max-w-md" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+      <div className="relative flex items-center justify-center bg-slate-50 px-4 py-10 sm:px-8">
+        <div aria-hidden="true" className="workspace-grid" />
+        <motion.div className="relative w-full max-w-md" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
           <Link to="/" className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-indigo-600"><ArrowLeft size={15} /> Accueil</Link>
           <h1 className="text-2xl font-black tracking-tight text-slate-900">{title}</h1>
           <p className="mt-1 text-sm text-slate-500">{subtitle}</p>

@@ -44,7 +44,7 @@ const FR = {
   "nav.missions": "Missions & tâches",
   "nav.obligations": "Centre des obligations",
   "nav.comptabilite": "Comptabilité",
-  "nav.documents": "Documents & OCR",
+  "nav.documents": "Documents",
   "nav.demandes": "Demandes & modèles",
   "nav.fiscalite": "Fiscalité",
   "nav.banque": "Banque & rapprochement",
@@ -58,6 +58,7 @@ const FR = {
   "nav.conformite": "Centre de conformité",
   "nav.rapports": "Rapports",
   "nav.assistant": "Assistant IA",
+  "nav.vision": "FIMAAC AI Vision",
   "nav.facturation": "Facturation & plans",
   "nav.parametres": "Paramètres",
 
@@ -1366,7 +1367,7 @@ const EN: Record<Cle, string> = {
   "nav.missions": "Missions & tasks",
   "nav.obligations": "Obligation centre",
   "nav.comptabilite": "Bookkeeping",
-  "nav.documents": "Documents & OCR",
+  "nav.documents": "Documents",
   "nav.demandes": "Requests & templates",
   "nav.fiscalite": "Tax",
   "nav.banque": "Bank & reconciliation",
@@ -1380,6 +1381,7 @@ const EN: Record<Cle, string> = {
   "nav.conformite": "Compliance centre",
   "nav.rapports": "Reports",
   "nav.assistant": "AI assistant",
+  "nav.vision": "FIMAAC AI Vision",
   "nav.facturation": "Billing & plans",
   "nav.parametres": "Settings",
 

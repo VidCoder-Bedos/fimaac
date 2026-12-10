@@ -27,3 +27,4 @@ Thumbs.db
 
 # Ressources OCR copiées depuis les dépendances au build
 public/vision-ocr/
+public/vision-ia/

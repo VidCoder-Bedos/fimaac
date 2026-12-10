@@ -54,6 +54,7 @@ const WORKSPACE_NAV: NavSection[] = [
     { to: "/app/rapports", cle: "nav.rapports", icon: <BarChart3 size={18} /> },
   ] },
   { cle: "section.intelligence", items: [
+    { to: "/app/vision", cle: "nav.vision", icon: <Sparkles size={18} /> },
     { to: "/app/ia", cle: "nav.assistant", icon: <Sparkles size={18} /> },
   ] },
   { cle: "section.administration", items: [

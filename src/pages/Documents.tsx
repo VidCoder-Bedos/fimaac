@@ -1,3 +1,5 @@
+import { useNavigate } from "react-router-dom";
+import { IA_FACTURE } from "../lib/vision/textes";
 import { DoublonsPiece } from "../components/DoublonsPiece";
 import { BrouillonPiece } from "../components/BrouillonPiece";
 import { JournalAdvice } from "../components/JournalAdvice";
@@ -69,6 +71,7 @@ const READ_STYLE: Record<OcrFieldStatus, { tone: BadgeTone; cle: Cle; icon: Reac
 
 export default function Documents() {
   const db = useDB();
+  const navigate = useNavigate();
   const langue = db.preferences.langue;
   const tr = texteur(langue);
   const MONTHS = months(langue);
@@ -317,7 +320,7 @@ export default function Documents() {
                 )}
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   <Button size="sm" variant="outline" onClick={() => setViewerDoc(d)}><Eye size={13} /> {tr("documents.action.voir")}</Button>
-                  {!ex && <Button size="sm" onClick={() => doExtract(d)}><Wand2 size={13} /> {tr("documents.action.lire")}</Button>}
+                  {/\.(png|jpe?g|webp|bmp)$/i.test(d.name) ? <Button size="sm" onClick={() => navigate(`/app/vision?document=${encodeURIComponent(d.id)}`)}><Wand2 size={13} /> {IA_FACTURE.raccourci}</Button> : !ex && <Button size="sm" onClick={() => doExtract(d)}><Wand2 size={13} /> {tr("documents.action.lire")}</Button>}
                   <Button size="sm" onClick={() => setEditDoc(d)}><Pencil size={13} /> {tr("documents.action.donnees")}</Button>
                   {!d.linkedEntryId && d.docStatus !== "comptabilise" && d.docStatus !== "archive" && d.folder === "achat" && <Button size="sm" variant="outline" onClick={() => setEditDoc(d)}><CheckCircle2 size={13} /> {tr("documents.action.comptabiliser")}</Button>}
                   {d.docStatus === "non_classe" && <Button size="sm" variant="outline" onClick={() => setReclassify(d.id)}><RefreshCw size={13} /> {tr("documents.action.classer")}</Button>}

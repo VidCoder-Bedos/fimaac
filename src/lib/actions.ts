@@ -782,7 +782,7 @@ export function setDocStatus(docId: string, status: DocStatus): void {
 
 /** Brouillon explicite : tous les choix viennent du comptable, jamais d'une supposition. */
 export interface BrouillonPieceInput {
-  docId: string; companyId: string; date: string; journalId: string; reference: string;
+  docId: string; companyId: string; nature: "achat" | "vente"; date: string; journalId: string; reference: string;
   libelle: string; ht: number; tva: number; ttc: number; compteCharge: string;
   compteTva: string; compteTiers: string; tierId: string;
 }
@@ -800,10 +800,11 @@ export async function creerBrouillonPiece(data: BrouillonPieceInput): Promise<{ 
     const company = s.companies.find((c) => c.id === data.companyId);
     if (!company || company.currency !== "XOF") return fail("Ce parcours ne prend en charge que les montants en XOF.");
     const doc = s.documents.find((d) => d.id === data.docId && d.companyId === data.companyId);
-    if (!doc || doc.folder !== "achat") return fail("Pièce d'achat introuvable dans ce dossier.");
+    if ((data.nature !== "achat" && data.nature !== "vente") || !doc || doc.folder !== data.nature) return fail("Pièce introuvable ou classement différent de la nature confirmée.");
+    const vente = data.nature === "vente";
     if (doc.linkedEntryId || doc.docStatus === "comptabilise" || doc.docStatus === "archive" || doc.status === "archived" || s.entries.some((e) => e.sourceDocumentId === doc.id || e.attachmentDocIds.includes(doc.id))) return fail("Cette pièce est déjà liée à une écriture.");
-    const journal = s.journals.find((j) => j.id === data.journalId && j.companyId === data.companyId && j.type === "purchases");
-    if (!journal) return fail("Sélectionnez un journal d'achat du dossier.");
+    const journal = s.journals.find((j) => j.id === data.journalId && j.companyId === data.companyId && j.type === (vente ? "sales" : "purchases"));
+    if (!journal) return fail("Sélectionnez un journal compatible avec la nature de la facture dans ce dossier.");
     const years = s.fiscalYears.filter((fy) => fy.companyId === data.companyId && fy.startDate <= data.date && data.date <= fy.endDate);
     if (years.length !== 1) return fail("La date doit appartenir à un seul exercice du dossier.");
     const matchingPeriods = s.periods.filter((p) => p.companyId === data.companyId && p.fiscalYearId === years[0].id && p.startDate <= data.date && data.date <= p.endDate);
@@ -816,16 +817,18 @@ export async function creerBrouillonPiece(data: BrouillonPieceInput): Promise<{ 
     if (s.entries.some((e) => e.companyId === data.companyId && e.reference.trim().toLocaleUpperCase() === reference.toLocaleUpperCase() && e.status !== "cancelled" && e.status !== "rejected")) return fail("Cette référence existe déjà dans le dossier : vérifiez le risque de doublon.");
     if (![data.ht, data.tva, data.ttc].every(Number.isSafeInteger) || data.ht <= 0 || data.tva < 0 || data.ttc <= 0 || data.ht + data.tva !== data.ttc || !Number.isSafeInteger(data.ht + data.tva)) return fail("Saisissez des montants entiers valides : HT + TVA doit être égal au TTC, sans arrondi automatique.");
     const account = (code: string) => s.accounts.find((a) => a.code === code && a.postable);
-    if (!/^[268]/.test(data.compteCharge) || !account(data.compteCharge) || !account(data.compteTiers) || (data.tva > 0 && (!data.compteTva.startsWith("4") || !account(data.compteTva)))) return fail("Choisissez des comptes imputables existants adaptés à la saisie proposée.");
+    if (!(vente ? /^7/ : /^[268]/).test(data.compteCharge) || !account(data.compteCharge) || !account(data.compteTiers) || (data.tva > 0 && (!data.compteTva.startsWith("4") || !account(data.compteTva)))) return fail("Choisissez des comptes imputables existants adaptés à la saisie proposée.");
     const codes = [data.compteCharge, data.compteTiers, ...(data.tva > 0 ? [data.compteTva] : [])];
     if (new Set(codes).size !== codes.length) return fail("Les comptes de charge, TVA et tiers doivent être distincts.");
-    const tier = s.tiers.find((t) => t.id === data.tierId && t.companyId === data.companyId && t.type === "supplier");
-    if (!tier || incoherencesTiers([{ accountId: data.compteTiers, tierId: tier.id }], s.tiers).length > 0 || !data.compteTiers.startsWith("40")) return fail("Sélectionnez un fournisseur du dossier compatible avec un compte fournisseur.");
+    const tier = s.tiers.find((t) => t.id === data.tierId && t.companyId === data.companyId && t.type === (vente ? "customer" : "supplier"));
+    if (!tier || incoherencesTiers([{ accountId: data.compteTiers, tierId: tier.id }], s.tiers).length > 0 || !data.compteTiers.startsWith(vente ? "41" : "40")) return fail("Sélectionnez un tiers du dossier compatible avec son compte collectif.");
     const id = uid();
     const number = nextEntryNumber(s.entries.filter((e) => e.companyId === data.companyId).map((e) => e.number), journal.code);
     const now = new Date().toISOString();
     const line = (accountId: string, debit: number, credit: number, thirdPartyId: string | null) => ({ id: uid(), accountId, label, debit, credit, taxCode: null, thirdPartyId, analytic: null });
-    const lines = [line(data.compteCharge, data.ht, 0, null), ...(data.tva > 0 ? [line(data.compteTva, data.tva, 0, null)] : []), line(data.compteTiers, 0, data.ttc, tier.id)];
+    const lines = vente
+      ? [line(data.compteTiers, data.ttc, 0, tier.id), line(data.compteCharge, 0, data.ht, null), ...(data.tva > 0 ? [line(data.compteTva, 0, data.tva, null)] : [])]
+      : [line(data.compteCharge, data.ht, 0, null), ...(data.tva > 0 ? [line(data.compteTva, data.tva, 0, null)] : []), line(data.compteTiers, 0, data.ttc, tier.id)];
     s.entries.push({ id, companyId: data.companyId, fiscalYearId: placement.fiscalYear.id, periodId: placement.period.id, journalId: journal.id, number, date: data.date, reference, label, sourceDocumentId: doc.id, authorId: user.id, validatorId: null, status: "draft", lines, attachmentDocIds: [doc.id], createdAt: now, updatedAt: now });
     doc.linkedEntryId = id;
     audit(s, user.id, user.organizationId || "", "DOC_POST", "Document", doc.id, `${doc.name} → brouillon ${number} ; choix et montants confirmés par l'utilisateur`);

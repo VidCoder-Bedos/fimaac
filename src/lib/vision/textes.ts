@@ -33,3 +33,10 @@ export const DOUBLONS = {
   bilan: (compares: number, absents: number, grands: number, echecs: number) => `${compares} comparé(s) · ${absents} indisponible(s) · ${grands} trop volumineux · ${echecs} erreur(s)`,
   vide: "Aucun fichier identique parmi les fichiers comparés.", trouves: "Fichiers identiques à vérifier :", limite: "Ce contrôle ne détecte pas les factures similaires ou rephotographiées. Les fichiers absents ne peuvent pas être vérifiés.",
 } as const;
+
+export const BROUILLON_VENTE = {
+  titre: "Préparer un brouillon de vente",
+  avertissement: "Saisie manuelle d'une facture de vente simple en XOF, sans analyse IA ni validation fiscale. Vérifiez la pièce, les comptes et les montants. Le règlement reste une opération distincte.",
+  journal: "Journal de vente", tiers: "Client", compte: "Compte de produit", tiersCompte: "Compte client",
+  journalUnique: "Journal présélectionné : seul journal de vente du dossier. Vérifiez son usage ; le règlement est distinct.",
+} as const;

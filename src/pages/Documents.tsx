@@ -319,7 +319,7 @@ export default function Documents() {
                   <Button size="sm" variant="outline" onClick={() => setViewerDoc(d)}><Eye size={13} /> {tr("documents.action.voir")}</Button>
                   {!ex && <Button size="sm" onClick={() => doExtract(d)}><Wand2 size={13} /> {tr("documents.action.lire")}</Button>}
                   {ex && <Button size="sm" onClick={() => setEditDoc(d)}><Pencil size={13} /> {tr("documents.action.donnees")}</Button>}
-                  {hasPermission(user?.role, "accounting.create") && d.folder === "achat" && !d.linkedEntryId && d.docStatus !== "comptabilise" && d.docStatus !== "archive" && d.status !== "archived" && <Button size="sm" variant="outline" onClick={() => setEditDoc(d)}>{tr("documents.action.comptabiliser")}</Button>}
+                  {hasPermission(user?.role, "accounting.create") && (d.folder === "achat" || d.folder === "vente") && !d.linkedEntryId && d.docStatus !== "comptabilise" && d.docStatus !== "archive" && d.status !== "archived" && <Button size="sm" variant="outline" onClick={() => setEditDoc(d)}>{tr("documents.action.comptabiliser")}</Button>}
                   {d.docStatus === "non_classe" && <Button size="sm" variant="outline" onClick={() => setReclassify(d.id)}><RefreshCw size={13} /> {tr("documents.action.classer")}</Button>}
                   {/* P29 — fermer une pièce : jusqu'ici rien ne permettait de la sortir de la liste des travaux. */}
                   {d.docStatus !== "archive" && d.docStatus !== "non_classe" && (
@@ -430,7 +430,7 @@ function ExtractionEditor({ doc, onClose }: { doc: DocumentItem; onClose: () => 
         </div>
       )}
       <DoublonsPiece key={doc.id} doc={doc} />
-      {hasPermission(user?.role, "accounting.create") && doc.folder === "achat" && !doc.linkedEntryId && doc.docStatus !== "comptabilise" && doc.docStatus !== "archive" && doc.status !== "archived" && <BrouillonPiece key={doc.id} docId={doc.id} companyId={doc.companyId} successText={tr("documents.toast.ecriture")} />}
+      {hasPermission(user?.role, "accounting.create") && (doc.folder === "achat" || doc.folder === "vente") && !doc.linkedEntryId && doc.docStatus !== "comptabilise" && doc.docStatus !== "archive" && doc.status !== "archived" && <BrouillonPiece key={doc.id} docId={doc.id} companyId={doc.companyId} nature={doc.folder} successText={tr("documents.toast.ecriture")} />}
       <div className="mt-4 flex justify-end"><Button onClick={onClose}>{tr("documents.editor.fermer")}</Button></div>
     </Modal>
   );

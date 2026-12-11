@@ -105,12 +105,12 @@ jobs:
           done
       - name: Tester une révocation concurrente
         run: |
-          timeout 60s python3 backend/supabase/tests/concurrence_acces.py
-          timeout 60s python3 backend/supabase/tests/concurrence_creation.py
-          timeout 60s python3 backend/supabase/tests/concurrence_quotas.py
-          timeout 60s python3 backend/supabase/tests/concurrence_brouillon.py
-          timeout 60s python3 backend/supabase/tests/concurrence_dossiers.py
-          timeout 60s python3 backend/supabase/tests/concurrence_journal.py
-          timeout 60s python3 backend/supabase/tests/concurrence_original.py
-          timeout 60s python3 backend/supabase/tests/concurrence_finalisation_original.py
-          timeout 60s python3 backend/supabase/tests/concurrence_comptabilisation.py
+          set -euo pipefail
+          for test in acces creation quotas brouillon dossiers journal original finalisation_original comptabilisation; do
+            if ! output=$(timeout 60s python3 "backend/supabase/tests/concurrence_${test}.py" 2>&1); then
+              printf '%s\n' "$output" >&2
+              echo "::error::Concurrence $test — $(printf '%s' "$output" | tail -c 3000 | tr '\n' ' ')"
+              exit 1
+            fi
+            printf '%s\n' "$output"
+          done

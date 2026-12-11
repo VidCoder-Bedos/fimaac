@@ -709,6 +709,19 @@ describe("Historique personnel des journaux", () => {
 });
 
 describe("Réservation préparatoire d'un original", () => {
+  it("réconcilie une référence connue sans interpréter une absence comme un échec", async () => {
+    const id="11111111-1111-4111-8111-111111111111";
+    const row={request_id:id,company_id:id,original_name:"test.pdf",size_bytes:3,state:"completed",document_id:id,expires_at:"2026-12-11T15:00:00Z",created_at:"2026-12-11T14:00:00Z"};
+    const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{"content-type":"application/json"}});
+    let response:unknown=[row];let release!:(r:Response)=>void;let signal!:()=>void;let late=false;const started=new Promise<void>(r=>{signal=r;});
+    const transport:typeof fetch=async input=>{if(String(input).includes("/token"))return json({access_token:jwt(),token_type:"bearer",expires_in:3600,refresh_token:"refresh-test",user});if(String(input).includes("/rpc/fimaac_original_request_status")){if(late){signal();return new Promise(r=>{release=r;});}return json(response);}return new Response(null,{status:204});};
+    const auth=creerAuthSupabase(endpoint,cle,transport);
+    expect(await auth.etatDemandeOriginal(id)).toEqual({ok:false});await auth.connecter("test@example.invalid","test");
+    expect(await auth.etatDemandeOriginal(id)).toEqual({ok:true,demande:row});response=[];expect(await auth.etatDemandeOriginal(id)).toEqual({ok:true,demande:null});
+    for(const value of [[{...row,state:"pending"}],[{...row,request_id:"22222222-2222-4222-8222-222222222222"}],[row,row],[{...row,size_bytes:0}]]) {response=value;expect(await auth.etatDemandeOriginal(id)).toEqual({ok:false});}
+    late=true;const pending=auth.etatDemandeOriginal(id);await started;await auth.deconnecter();release(json([row]));expect(await pending).toEqual({ok:false});
+  });
+
   it("rejoue la même demande après erreur, valide la réponse et interdit la reprise après demande d'annulation", async () => {
     const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
     const id = "11111111-1111-4111-8111-111111111111"; const calls: unknown[] = []; let cancel = 0;

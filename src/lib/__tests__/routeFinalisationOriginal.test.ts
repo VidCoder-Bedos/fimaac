@@ -19,5 +19,25 @@ describe('Route préparatoire finalisation original',()=>{
   expect((await route(req('{}',{'content-length':'1025'}))).status).toBe(413);expect(d.verifierJeton).not.toHaveBeenCalled();
  });
  it('ne confond pas une erreur du service avec une absence de document',async()=>{const {route,d}=setup();d.finaliser.mockRejectedValueOnce(new Error('réponse perdue'));const r=await route(req(JSON.stringify({request_id:request})));expect(r.status).toBe(202);expect(await r.json()).toEqual({etat:'non_confirmee'});});
+ it('borne aussi les requêtes dont le corps reste ouvert',async()=>{
+  const {d}=setup(),route=creerRouteFinalisationOriginal(d,origin,40,1);let annulations=0;
+  const flux=new ReadableStream<Uint8Array>({pull(){return new Promise(()=>{});},cancel(){annulations++;}});
+  const lente=new Request(`${origin}/api/finaliser`,{method:'POST',headers:{authorization:'Bearer jeton','content-type':'application/json'},body:flux,duplex:'half'} as RequestInit);
+  const attente=route(lente);await Promise.resolve();expect((await route(req(JSON.stringify({request_id:request})))).status).toBe(503);
+  expect((await attente).status).toBe(408);expect(annulations).toBe(1);
+  expect((await route(req(JSON.stringify({request_id:request})))).status).toBe(200);
+ });
+ it('ne libère pas une place tant que le fournisseur ignore l’annulation',async()=>{
+  const {d}=setup(),route=creerRouteFinalisationOriginal(d,origin,30,1);let finir!:(v:{actorId:string;aal:'aal2'})=>void;
+  d.verifierJeton.mockImplementationOnce(()=>new Promise(resolve=>{finir=resolve;}));
+  const reponse=await route(req(JSON.stringify({request_id:request})));expect(reponse.status).toBe(202);
+  expect((await route(req(JSON.stringify({request_id:request})))).status).toBe(503);
+  finir({actorId:actor,aal:'aal2'});await Promise.resolve();await Promise.resolve();await Promise.resolve();
+  expect((await route(req(JSON.stringify({request_id:request})))).status).toBe(200);
+ });
+ it('libère le créneau après une erreur de corps',async()=>{
+  const {d}=setup(),route=creerRouteFinalisationOriginal(d,origin,1000,1);
+  expect((await route(req('{'))).status).toBe(400);expect((await route(req(JSON.stringify({request_id:request})))).status).toBe(200);
+ });
  it('valide la configuration et refuse toute origine publique générique',()=>{const {d}=setup();for(const o of ['*','http://fimaac.example.invalid','https://fimaac.example.invalid/chemin'])expect(()=>creerRouteFinalisationOriginal(d,o)).toThrow();});
 });

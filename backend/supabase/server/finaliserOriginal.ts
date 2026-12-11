@@ -21,9 +21,10 @@ const cleObjet=(x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a
 export type ResultatFinalisation={etat:'confirmee';documentId:string}|{etat:'non_confirmee'};
 
 /** Résultat non confirmé couvre refus, erreurs, interruption ET succès sans réponse. */
-export async function finaliserOriginal(jeton:string,requestId:string,deps:DependancesFinalisation,options:{signal?:AbortSignal;delaiMs?:number}={}):Promise<ResultatFinalisation> {
+export async function finaliserOriginal(jeton:string,requestId:string,deps:DependancesFinalisation,options:{signal?:AbortSignal;delaiMs?:number;admettre?:()=> (()=>void)|null}={}):Promise<ResultatFinalisation> {
  const delai=options.delaiMs??30_000;
  if(typeof jeton!=='string'||jeton.length<1||jeton.length>8192||!uuid(requestId)||!Number.isSafeInteger(delai)||delai<1||delai>120_000||options.signal?.aborted)return {etat:'non_confirmee'};
+ const liberation=options.admettre?options.admettre():()=>{};if(!liberation)return {etat:'non_confirmee'};
  const controle=new AbortController();const annuler=()=>controle.abort();options.signal?.addEventListener('abort',annuler,{once:true});if(options.signal?.aborted)annuler();
  const timer=setTimeout(annuler,delai);let listener:(()=>void)|undefined;
  const interruption=new Promise<ResultatFinalisation>(resolve=>{listener=()=>resolve({etat:'non_confirmee'});controle.signal.addEventListener('abort',listener,{once:true});if(controle.signal.aborted)listener();});
@@ -48,6 +49,8 @@ export async function finaliserOriginal(jeton:string,requestId:string,deps:Depen
   if(controle.signal.aborted||!uuid(documentId))return {etat:'non_confirmee'};
   return {etat:'confirmee',documentId};
  }catch{return {etat:'non_confirmee'};}})();
+ // La place reste occupée tant que le travail réel tourne, même après délai.
+ void travail.then(()=>liberation(),()=>liberation());
  try{return await Promise.race([travail,interruption]);}
  finally{clearTimeout(timer);if(listener)controle.signal.removeEventListener('abort',listener);options.signal?.removeEventListener('abort',annuler);}
 }

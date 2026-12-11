@@ -110,7 +110,10 @@ jobs:
           # commande de déploiement et il ne touche que le service CI jetable.
           psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE fimaac_ordre_tardif'
           export PGDATABASE=fimaac_ordre_tardif
-          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/tests/bootstrap_ci.sql
+          # Les rôles PostgreSQL sont partagés par toutes les bases du service
+          # et ont déjà été créés par le bootstrap de la première base.
+          [[ $(sed -n '2,4p' backend/supabase/tests/bootstrap_ci.sql) == $'create role anon nologin;\ncreate role authenticated nologin;\ncreate role service_role nologin;' ]]
+          tail -n +5 backend/supabase/tests/bootstrap_ci.sql | psql -X -v ON_ERROR_STOP=1
           tardives=(
             20261211193000 20261211193500 20261211194000
             20261211195000 20261211195500 20261211195700

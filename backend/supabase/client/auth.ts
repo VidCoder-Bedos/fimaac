@@ -1,3 +1,4 @@
+import { validerRevue, validerPeriodes, type Revue } from "./revueValidation";
 import { dateValide, validerBalance, type LigneBalance } from "./balanceConsultative";
 import { validerExportConsultatif } from "./exportConsultatif";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -349,6 +350,72 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         if (r.balanced !== (r.line_count >= 2 && r.debit_minor !== "0" && r.debit_minor === r.credit_minor)) return { ok: false };
         return { ok: true, line_count: r.line_count, debit_minor: r.debit_minor, credit_minor: r.credit_minor, balanced: r.balanced };
       } catch { return { ok: false }; }
+    },
+    async periodes(companyId:string, curseur: { date:string; id:string } | null = null): Promise<{ok:true;items:Array<{id:string;starts_on:string;ends_on:string;state:"open"|"closed"}>;suivante:boolean;curseur:{date:string;id:string}|null}|{ok:false}> {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!autorise || !uuid.test(companyId) || (curseur && (!dateValide(curseur.date)||!uuid.test(curseur.id))))return {ok:false};
+      const courant=generation;
+      try {
+        const {data,error}=await client.rpc("fimaac_list_periods",{p_company:companyId,p_after_date:curseur?.date??null,p_after_id:curseur?.id??null,p_limit:26});
+        if(error || !autorise || courant!==generation || !Array.isArray(data) || data.length>26)return {ok:false};
+        const ids=new Set<string>();
+        for(const p of data) { if(!p || !uuid.test(p.id) || ids.has(p.id) || !dateValide(p.starts_on) || !dateValide(p.ends_on) || p.starts_on>p.ends_on || (p.state!=="open" && p.state!=="closed"))return {ok:false};ids.add(p.id); }
+        const items=data.slice(0,25).map(p=>({id:p.id,starts_on:p.starts_on,ends_on:p.ends_on,state:p.state as "open"|"closed"}));
+        const dernier=items.length?items[items.length-1]:null;
+        return {ok:true,items,suivante:data.length>25,curseur:dernier?{date:dernier.starts_on,id:dernier.id}:curseur};
+      }catch{return {ok:false};}
+    },
+    preparerPeriode(requestId:string,companyId:string,debut:string,fin:string) {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!autorise || !uuid.test(requestId)||!uuid.test(companyId)||!dateValide(debut)||!dateValide(fin)||debut>fin)return null;
+      return preparerCreation("fimaac_create_period_once",{p_company:companyId,p_request:requestId,p_start:debut,p_end:fin});
+    },
+    async fermerPeriode(companyId:string,periodId:string):Promise<"confirmee"|"inconnue"|"session_terminee"> {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!autorise||!uuid.test(companyId)||!uuid.test(periodId))return "inconnue";
+      const courant=generation; try { const {data,error}=await client.rpc("fimaac_close_period_for_company",{p_company:companyId,p_period:periodId}); if(!autorise||courant!==generation)return "session_terminee"; return !error&&data===true?"confirmee":"inconnue"; }
+      catch{return autorise&&courant===generation?"inconnue":"session_terminee";}
+    },
+    async demandesPeriodesRecentes():Promise<{ok:true;items:Array<{request_id:string;period_id:string;company_id:string;starts_on:string;ends_on:string;state:"open"|"closed";created_at:string}>}|{ok:false}> {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!autorise)return {ok:false};const courant=generation;
+      try { const {data,error}=await client.rpc("fimaac_recent_period_requests"); if(error||!autorise||courant!==generation||!Array.isArray(data)||data.length>25)return {ok:false};
+        if(!data.every(r=>r&&uuid.test(r.request_id)&&uuid.test(r.period_id)&&uuid.test(r.company_id)&&dateValide(r.starts_on)&&dateValide(r.ends_on)&&r.starts_on<=r.ends_on&&(r.state==="open"||r.state==="closed")&&typeof r.created_at==="string"&&r.created_at.length<=40&&Number.isFinite(Date.parse(r.created_at))))return {ok:false};
+        return {ok:true,items:data.map(r=>({request_id:r.request_id,period_id:r.period_id,company_id:r.company_id,starts_on:r.starts_on,ends_on:r.ends_on,state:r.state,created_at:r.created_at}))};
+      }catch{return {ok:false};}
+    },
+    /** Revue complète obtenue en un seul instantané, sans validation comptable. */
+    async revueComptable(companyId: string, draftId: string): Promise<{ ok: true; revue: Revue; periode: {id:string; starts_on:string; ends_on:string} | null } | { ok: false }> {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!autorise || !uuid.test(companyId) || !uuid.test(draftId)) return { ok: false };
+      const courant = generation;
+      try {
+        const [a,b] = await Promise.all([client.rpc("fimaac_preview_posting", { p_company:companyId, p_draft:draftId }),client.rpc("fimaac_open_periods_for_draft", { p_company:companyId, p_draft:draftId })]);
+        if (!autorise || courant!==generation || a.error || b.error) return { ok:false };
+        const revue=validerRevue(a.data,companyId,draftId); if (!revue) return { ok:false };
+        const periodes=validerPeriodes(b.data,revue.entry_date); if (!periodes) return { ok:false };
+        return { ok:true, revue, periode:periodes[0] ?? null };
+      } catch { return { ok:false }; }
+    },
+    /** Consentement explicite requis ; même clé et même contenu en cas d'incertitude. */
+    preparerValidation(demande: { requestId:string; draftId:string; periodId:string; digest:string; consentement:boolean }) {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!autorise || demande.consentement!==true || !uuid.test(demande.requestId) || !uuid.test(demande.draftId) || !uuid.test(demande.periodId) || !/^[a-f0-9]{64}$/.test(demande.digest)) return null;
+      const courant=generation; const params={ p_draft:demande.draftId,p_period:demande.periodId,p_request:demande.requestId,p_digest:demande.digest,p_consent:true };
+      type Resultat = {etat:"validee";id:string} | {etat:"inconnu"} | {etat:"session_terminee"};
+      let attente:Promise<Resultat>|null=null; let confirmation:Resultat|null=null;
+      return { envoyer():Promise<Resultat> {
+        if (!autorise || courant!==generation) return Promise.resolve({etat:"session_terminee"});
+        if (confirmation) return Promise.resolve(confirmation);
+        if (attente) return attente;
+        attente=(async ():Promise<Resultat> => { try {
+          const {data,error}=await client.rpc("fimaac_post_draft",params);
+          if (!autorise || courant!==generation) return {etat:"session_terminee"};
+          if (error || typeof data!=="string" || !uuid.test(data)) return {etat:"inconnu"};
+          confirmation={etat:"validee",id:data}; return confirmation;
+        } catch { return {etat:"inconnu"}; } })().finally(() => {attente=null;});
+        return attente;
+      } };
     },
     /** Comptes d'un dossier : liste paginée, modifications concurrentes possibles. */
     async comptes(companyId: string, apres = ""): Promise<{ ok: true; items: Array<{ id: string; code: string; label: string; active: boolean }>; suivante: boolean; curseur: string } | { ok: false }> {

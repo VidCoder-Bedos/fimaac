@@ -106,7 +106,7 @@ jobs:
       - name: Tester une révocation concurrente
         run: |
           set -euo pipefail
-          for test in acces creation quotas brouillon dossiers journal original finalisation_original comptabilisation contrepassation comptes; do
+          for test in acces creation quotas brouillon dossiers journal original finalisation_original comptabilisation contrepassation comptes periodes; do
             if ! output=$(timeout 60s python3 "backend/supabase/tests/concurrence_${test}.py" 2>&1); then
               printf '%s\n' "$output" >&2
               echo "::error::Concurrence $test — $(printf '%s' "$output" | tail -c 3000 | tr '\n' ' ')"

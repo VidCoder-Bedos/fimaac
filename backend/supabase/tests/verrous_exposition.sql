@@ -31,7 +31,8 @@ begin
     if has_table_privilege(role_name,'public.fimaac_original_verifications','SELECT')
       or has_table_privilege(role_name,'public.fimaac_original_reservations','SELECT')
       or has_table_privilege(role_name,'public.fimaac_chart_accounts','SELECT')
-      or has_table_privilege(role_name,'public.fimaac_chart_account_requests','SELECT') then
+      or has_table_privilege(role_name,'public.fimaac_chart_account_requests','SELECT')
+      or has_table_privilege(role_name,'public.fimaac_period_requests','SELECT') then
       raise exception 'Lecture privée inattendue pour %',role_name;
     end if;
     if has_function_privilege(role_name,'public.fimaac_finish_verified_original(uuid,uuid,text,uuid,text,bigint,bytea)','EXECUTE')

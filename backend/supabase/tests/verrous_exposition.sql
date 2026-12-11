@@ -36,12 +36,14 @@ begin
       raise exception 'Lecture privée inattendue pour %',role_name;
     end if;
     if has_function_privilege(role_name,'public.fimaac_finish_verified_original(uuid,uuid,text,uuid,text,bigint,bytea)','EXECUTE')
-      or has_function_privilege(role_name,'public.fimaac_inventory_originals(text,integer)','EXECUTE') then
+      or has_function_privilege(role_name,'public.fimaac_inventory_originals(text,integer)','EXECUTE')
+      or has_function_privilege(role_name,'public.fimaac_prepare_original_verification(uuid,uuid,text)','EXECUTE') then
       raise exception 'Fonction serveur privilégiée exposée pour %',role_name;
     end if;
   end loop;
   if not has_function_privilege('service_role','public.fimaac_finish_verified_original(uuid,uuid,text,uuid,text,bigint,bytea)','EXECUTE')
-    or not has_function_privilege('service_role','public.fimaac_inventory_originals(text,integer)','EXECUTE') then
+    or not has_function_privilege('service_role','public.fimaac_inventory_originals(text,integer)','EXECUTE')
+    or not has_function_privilege('service_role','public.fimaac_prepare_original_verification(uuid,uuid,text)','EXECUTE') then
     raise exception 'Droits serveur attendus absents';
   end if;
   if not exists(select 1 from storage.buckets where id='fimaac-originals' and not public and file_size_limit=52428800) then raise exception 'Bucket absent, public ou limite modifiée'; end if;

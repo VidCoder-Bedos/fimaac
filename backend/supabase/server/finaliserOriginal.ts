@@ -11,7 +11,7 @@ type Reservation={actorId:string;requestId:string;objectKey:string;size:number;e
 type Objet={objectId:string;version:string;size:number;stream:ReadableStream<Uint8Array>};
 export type DependancesFinalisation={
  verifierJeton:(jeton:string,signal:AbortSignal)=>Promise<Identite|null>;
- lireReservation:(actorId:string,requestId:string,signal:AbortSignal)=>Promise<Reservation|null>;
+ lireReservation:(actorId:string,requestId:string,aal:'aal1'|'aal2',signal:AbortSignal)=>Promise<Reservation|null>;
  lireVersionExacte:(objectKey:string,signal:AbortSignal)=>Promise<Objet>;
  finaliser:(args:{actorId:string;requestId:string;aal:'aal1'|'aal2';objectId:string;version:string;size:number;sha256:Uint8Array},signal:AbortSignal)=>Promise<unknown>;
  maintenant?:()=>number;
@@ -30,7 +30,7 @@ export async function finaliserOriginal(jeton:string,requestId:string,deps:Depen
  const travail=(async():Promise<ResultatFinalisation>=>{try{
   const identite=await deps.verifierJeton(jeton,controle.signal);
   if(controle.signal.aborted||!identite||!uuid(identite.actorId)||(identite.aal!=='aal1'&&identite.aal!=='aal2'))return {etat:'non_confirmee'};
-  const reservation=await deps.lireReservation(identite.actorId,requestId,controle.signal);
+  const reservation=await deps.lireReservation(identite.actorId,requestId,identite.aal,controle.signal);
   if(controle.signal.aborted||!reservation||reservation.actorId.toLowerCase()!==identite.actorId.toLowerCase()||reservation.requestId.toLowerCase()!==requestId.toLowerCase()||!cleObjet(reservation.objectKey)||!Number.isSafeInteger(reservation.size)||reservation.size<1||reservation.size>50*1024*1024||(reservation.state!=='pending'&&reservation.state!=='completed'))return {etat:'non_confirmee'};
   const expiration=Date.parse(reservation.expiresAt);const maintenant=(deps.maintenant??Date.now)();
   if(!Number.isFinite(expiration)||!Number.isFinite(maintenant)||(reservation.state==='pending'&&expiration<=maintenant))return {etat:'non_confirmee'};

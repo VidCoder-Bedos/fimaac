@@ -5,7 +5,10 @@ import uuid
 
 
 def run(sql):
-    return subprocess.run(['psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', sql], text=True, capture_output=True, check=True, timeout=20)
+    result = subprocess.run(['psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', sql], text=True, capture_output=True, timeout=20)
+    if result.returncode:
+        raise RuntimeError('PostgreSQL : ' + result.stderr)
+    return result
 
 
 u, org, company, journal, draft, period, request = (str(uuid.uuid4()) for _ in range(7))

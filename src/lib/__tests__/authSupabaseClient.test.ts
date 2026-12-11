@@ -579,3 +579,30 @@ describe("Modification des facteurs pendant une récupération", () => {
     expect(writes).toBe(0); expect(await auth.dossiers()).toEqual({ ok: false });
   });
 });
+
+describe("Créations de dossiers cloud", () => {
+  it("réessaie avec la même clé et les mêmes données, sans accès après déconnexion", async () => {
+    const key = "11111111-1111-4111-8111-111111111111"; const org = "22222222-2222-4222-8222-222222222222";
+    const calls: Array<{ path: string; body: Record<string, unknown> }> = []; let attempt = 0;
+    const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
+    const transport: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (url.pathname.includes("/rpc/")) { calls.push({ path: url.pathname, body: JSON.parse(String(init?.body)) }); attempt++; return attempt === 1 ? json({ message: "indisponible" }, 503) : json(org); }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(auth.preparerOrganisation(key, "Organisation", "TG")).toBeNull(); await auth.connecter("test@example.invalid", "test");
+    expect(auth.preparerEntreprise(key, "invalide", "Entreprise", "TG", "XOF")).toBeNull();
+    const creation = auth.preparerOrganisation(key, "Organisation", "TG")!;
+    expect(await creation.envoyer()).toEqual({ etat: "inconnu" });
+    expect(await creation.envoyer()).toEqual({ etat: "cree", id: org });
+    expect(await creation.envoyer()).toEqual({ etat: "cree", id: org });
+    expect(calls).toHaveLength(2); expect(calls[0]).toEqual(calls[1]);
+    expect(calls[0].body).toEqual({ p_request_id: key, p_name: "Organisation", p_country_code: "TG" });
+    const entreprise = auth.preparerEntreprise(key, org, "Entreprise", "TG", "XOF")!;
+    expect(await entreprise.envoyer()).toEqual({ etat: "cree", id: org });
+    expect(calls[2].body).toMatchObject({ p_request_id: key, p_organization_id: org, p_currency_code: "XOF" });
+    await auth.deconnecter(); expect(await creation.envoyer()).toEqual({ etat: "session_terminee" });
+  });
+});

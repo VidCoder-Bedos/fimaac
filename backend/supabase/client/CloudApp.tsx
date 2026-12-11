@@ -8,6 +8,7 @@ type Documents = Awaited<ReturnType<Auth["documents"]>>;
 type Brouillons = Awaited<ReturnType<Auth["brouillons"]>>;
 type Lignes = Awaited<ReturnType<Auth["lignesBrouillon"]>>;
 type Controle = Awaited<ReturnType<Auth["verifierBrouillon"]>>;
+type Creation = NonNullable<ReturnType<Auth["preparerOrganisation"]>>;
 type Vue = "dossiers" | "documents" | "comptabilite" | "journaux";
 
 /** Mode d'essai isolé : aucun composant ni store du prototype n'est chargé. */
@@ -36,6 +37,15 @@ export default function CloudApp() {
   const [vue, setVue] = useState<Vue>("dossiers");
   const [pageOrganisations, setPageOrganisations] = useState(0);
   const [pageEntreprises, setPageEntreprises] = useState(0);
+  const creationActivee = import.meta.env.VITE_SUPABASE_DOSSIERS_WRITE === "enabled";
+  const [nomOrganisation, setNomOrganisation] = useState("");
+  const [paysOrganisation, setPaysOrganisation] = useState("TG");
+  const [nomEntreprise, setNomEntreprise] = useState("");
+  const [organisationEntreprise, setOrganisationEntreprise] = useState("");
+  const [paysEntreprise, setPaysEntreprise] = useState("TG");
+  const [deviseEntreprise, setDeviseEntreprise] = useState("XOF");
+  const [creationEnAttente, setCreationEnAttente] = useState<{ operation: Creation; genre: "organisation" | "entreprise" } | null>(null);
+  const [avisCreation, setAvisCreation] = useState("");
   const [companyId, setCompanyId] = useState("");
   const [journaux, setJournaux] = useState<Journaux | null>(null);
   const [documents, setDocuments] = useState<Documents | null>(null);
@@ -154,7 +164,7 @@ export default function CloudApp() {
 
   async function deconnexion() {
     if (!auth || busy) return;
-    setBusy(true); setUser(null); setDossiers(null); setPageOrganisations(0); setPageEntreprises(0); setMotDePasse(""); setFacteurs([]); setFacteur(""); setCodeMfa(""); setSecretTotp(""); setCodeInscription(""); setAvisSecurite(""); setCompanyId(""); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
+    setBusy(true); setCreationEnAttente(null); setAvisCreation(""); setUser(null); setDossiers(null); setPageOrganisations(0); setPageEntreprises(0); setMotDePasse(""); setFacteurs([]); setFacteur(""); setCodeMfa(""); setSecretTotp(""); setCodeInscription(""); setAvisSecurite(""); setCompanyId(""); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
     const ok = await auth.deconnecter();
     setMessage(ok ? "" : "Déconnexion distante non confirmée. L'accès sur cette page est fermé.");
     setBusy(false);
@@ -191,6 +201,40 @@ export default function CloudApp() {
     finally { setBusy(false); }
   }
 
+  async function envoyerCreation(creation: { operation: Creation; genre: "organisation" | "entreprise" }) {
+    if (!auth || !user || busy) return;
+    setBusy(true); setAvisCreation(""); setMessage("");
+    try {
+      const result = await creation.operation.envoyer();
+      if (result.etat !== "cree") {
+        setAvisCreation("Résultat non confirmé : la création peut avoir réussi. Ne recréez pas le dossier ; réessayez cette même demande ou vérifiez les listes. Une déconnexion ou un rechargement perd la clé de reprise."); return;
+      }
+      setCreationEnAttente(null);
+      if (creation.genre === "organisation") setNomOrganisation(""); else setNomEntreprise("");
+      const listes = await auth.dossiers(pageOrganisations, pageEntreprises);
+      setDossiers(listes);
+      if (!listes.ok || !listes.organisations.some((o) => o.id === organisationEntreprise)) setOrganisationEntreprise("");
+      setAvisCreation(listes.ok ? "Création confirmée. Consultez les pages pour retrouver le dossier." : "Création confirmée, mais le rechargement des listes a échoué. Réessayez les dossiers.");
+      if (!listes.ok || !listes.entreprises.some((c) => c.id === companyId)) setCompanyId("");
+    } finally { setBusy(false); }
+  }
+  function creerOrganisation(event: React.FormEvent) {
+    event.preventDefault(); if (!auth || busy || creationEnAttente) return;
+    try {
+      const operation = auth.preparerOrganisation(crypto.randomUUID(), nomOrganisation, paysOrganisation);
+      if (!operation) { setAvisCreation("Vérifiez le nom et le code pays."); return; }
+      const creation = { operation, genre: "organisation" as const }; setCreationEnAttente(creation); void envoyerCreation(creation);
+    } catch { setAvisCreation("Création indisponible : identifiant sécurisé non disponible."); }
+  }
+  function creerEntreprise(event: React.FormEvent) {
+    event.preventDefault(); if (!auth || busy || creationEnAttente) return;
+    try {
+      const operation = auth.preparerEntreprise(crypto.randomUUID(), organisationEntreprise, nomEntreprise, paysEntreprise, deviseEntreprise);
+      if (!operation) { setAvisCreation("Vérifiez l'organisation, le nom, le pays et la devise."); return; }
+      const creation = { operation, genre: "entreprise" as const }; setCreationEnAttente(creation); void envoyerCreation(creation);
+    } catch { setAvisCreation("Création indisponible : identifiant sécurisé non disponible."); }
+  }
+
   async function chargerDossiers(orgPage: number, companyPage: number) {
     if (!auth || !user || busy) return;
     setBusy(true); setMessage("");
@@ -199,6 +243,7 @@ export default function CloudApp() {
       setDossiers(result);
       if (result.ok) {
         setPageOrganisations(orgPage); setPageEntreprises(companyPage);
+        if (!result.organisations.some((o) => o.id === organisationEntreprise)) setOrganisationEntreprise("");
         if (!result.entreprises.some((c) => c.id === companyId)) {
           setCompanyId(""); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null);
         }
@@ -304,6 +349,12 @@ export default function CloudApp() {
           {entrepriseActive && <p className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900">Entreprise active : <strong>{entrepriseActive.name}</strong> — {entrepriseActive.country_code} · {entrepriseActive.currency_code}</p>}
           {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
           {vue === "dossiers" && <>{!dossiers && <p>Chargement des dossiers…</p>}{dossiers && !dossiers.ok && <button type="button" disabled={busy} onClick={() => chargerDossiers(pageOrganisations, pageEntreprises)} className="rounded border px-3 py-2">Réessayer les dossiers</button>}<p className="text-sm text-slate-500">Listes par page de 25 ; des modifications peuvent entraîner des répétitions ou omissions entre les pages.</p>
+          {creationActivee && dossiers?.ok && <section className="space-y-4 rounded-lg border border-slate-200 p-4"><h2 className="text-lg font-semibold">Créer un dossier</h2><p className="text-sm text-slate-500">Les créations nécessitent un compte autorisé. Une erreur réseau peut masquer une création réussie.</p>
+            {avisCreation && <p role="status" className="text-sm">{avisCreation}</p>}
+            {creationEnAttente ? <button type="button" disabled={busy} onClick={() => envoyerCreation(creationEnAttente)} className="rounded border border-indigo-700 px-3 py-2 font-semibold text-indigo-700 disabled:opacity-50">Réessayer la même demande</button> : <>
+            <form onSubmit={creerOrganisation} className="space-y-2"><h3 className="font-semibold">Organisation</h3><label className="block text-sm">Nom de l'organisation<input className="mt-1 block w-full rounded border px-3 py-2" required maxLength={200} value={nomOrganisation} onChange={(e) => setNomOrganisation(e.target.value)} /></label><label className="block text-sm">Code pays de l'organisation<input className="mt-1 block w-full rounded border px-3 py-2" required pattern="[A-Z]{2}" maxLength={2} value={paysOrganisation} onChange={(e) => setPaysOrganisation(e.target.value.toUpperCase())} /></label><button type="submit" disabled={busy} className="rounded bg-indigo-700 px-3 py-2 font-semibold text-white disabled:opacity-50">Créer l'organisation</button></form>
+            <form onSubmit={creerEntreprise} className="space-y-2"><h3 className="font-semibold">Entreprise</h3><label className="block text-sm">Organisation de l'entreprise<select className="mt-1 block w-full rounded border px-3 py-2" required value={organisationEntreprise} onChange={(e) => setOrganisationEntreprise(e.target.value)}><option value="">Choisir une organisation de cette page</option>{dossiers.organisations.map((o) => <option key={o.id} value={o.id}>{o.name} — {o.country_code}</option>)}</select></label><label className="block text-sm">Nom de l'entreprise<input className="mt-1 block w-full rounded border px-3 py-2" required maxLength={200} value={nomEntreprise} onChange={(e) => setNomEntreprise(e.target.value)} /></label><label className="block text-sm">Code pays de l'entreprise<input className="mt-1 block w-full rounded border px-3 py-2" required pattern="[A-Z]{2}" maxLength={2} value={paysEntreprise} onChange={(e) => setPaysEntreprise(e.target.value.toUpperCase())} /></label><label className="block text-sm">Code devise<input className="mt-1 block w-full rounded border px-3 py-2" required pattern="[A-Z]{3}" maxLength={3} value={deviseEntreprise} onChange={(e) => setDeviseEntreprise(e.target.value.toUpperCase())} /></label><button type="submit" disabled={busy} className="rounded bg-indigo-700 px-3 py-2 font-semibold text-white disabled:opacity-50">Créer l'entreprise</button></form></>}
+          </section>}
           {dossiers?.ok && <><h2 className="text-xl font-semibold">Organisations</h2>{dossiers.organisations.length === 0 ? <p>Aucune organisation sur cette page.</p> : <ul className="list-disc pl-5">{dossiers.organisations.map((o) => <li key={o.id}>{o.name} — {o.country_code}</li>)}</ul>}
           <nav aria-label="Pages des organisations" className="flex items-center gap-3"><button type="button" disabled={busy || pageOrganisations === 0} onClick={() => chargerDossiers(pageOrganisations - 1, pageEntreprises)} className="rounded border px-3 py-2 disabled:opacity-40">Précédent</button><span>Page {pageOrganisations + 1}</span><button type="button" disabled={busy || !dossiers.organisationsSuivante || pageOrganisations >= 1000000} onClick={() => chargerDossiers(pageOrganisations + 1, pageEntreprises)} className="rounded border px-3 py-2 disabled:opacity-40">Suivant</button></nav>
           <h2 className="text-xl font-semibold">Entreprises</h2>{dossiers.entreprises.length === 0 ? <p>Aucune entreprise sur cette page.</p> : <label className="block text-sm font-semibold">Sélectionner une entreprise<select disabled={busy} value={companyId} onChange={(e) => { setCompanyId(e.target.value); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); }} className="mt-2 block w-full rounded-lg border border-slate-300 p-2"><option value="">Choisir une entreprise</option>{dossiers.entreprises.map((c) => <option key={c.id} value={c.id}>{c.name} — {c.country_code} · {c.currency_code}</option>)}</select></label>}<nav aria-label="Pages des entreprises" className="flex items-center gap-3"><button type="button" disabled={busy || pageEntreprises === 0} onClick={() => chargerDossiers(pageOrganisations, pageEntreprises - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Précédent</button><span>Page {pageEntreprises + 1}</span><button type="button" disabled={busy || !dossiers.entreprisesSuivante || pageEntreprises >= 1000000} onClick={() => chargerDossiers(pageOrganisations, pageEntreprises + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Suivant</button></nav></>}</>}

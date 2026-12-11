@@ -50,7 +50,7 @@ jobs:
           done
       - name: Mode Supabase isolé sur réponses synthétiques
         run: |
-          VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL=https://testprojet.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_key VITE_SUPABASE_EMAIL_REDIRECT_URL=https://app-fimaac.example.invalid/ npm run build
+          VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL=https://testprojet.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_key VITE_SUPABASE_EMAIL_REDIRECT_URL=https://app-fimaac.example.invalid/ VITE_SUPABASE_DOSSIERS_WRITE=enabled npm run build
           npm run test:supabase-interface
           VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npm run build
           npm run test:supabase-config
@@ -109,3 +109,4 @@ jobs:
           timeout 60s python3 backend/supabase/tests/concurrence_creation.py
           timeout 60s python3 backend/supabase/tests/concurrence_quotas.py
           timeout 60s python3 backend/supabase/tests/concurrence_brouillon.py
+          timeout 60s python3 backend/supabase/tests/concurrence_dossiers.py

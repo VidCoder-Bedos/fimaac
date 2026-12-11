@@ -36,6 +36,25 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
   let inscriptionFacteur: string | null = null;
   let recuperation: "aucune" | "mfa" | "prete" = "aucune";
   let facteursRecuperation: string[] = [];
+  function preparerCreation(rpc: string, params: Record<string, string>) {
+    const courant = generation;
+    type Resultat = { etat: "cree"; id: string } | { etat: "inconnu" } | { etat: "session_terminee" };
+    let enCours: Promise<Resultat> | null = null; let confirmation: Resultat | null = null;
+    return { envoyer(): Promise<Resultat> {
+      if (!autorise || courant !== generation) return Promise.resolve({ etat: "session_terminee" });
+      if (confirmation) return Promise.resolve(confirmation);
+      if (enCours) return enCours;
+      enCours = (async (): Promise<Resultat> => {
+        try {
+          const { data, error } = await client.rpc(rpc, params);
+          if (!autorise || courant !== generation) return { etat: "session_terminee" };
+          if (error || typeof data !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data)) return { etat: "inconnu" };
+          confirmation = { etat: "cree", id: data }; return confirmation;
+        } catch { return { etat: "inconnu" }; }
+      })().finally(() => { enCours = null; });
+      return enCours;
+    } };
+  }
   return {
     async inscrire(email: string, motDePasse: string, redirect: string, origine: string): Promise<boolean> {
       const cible = urlConfirmationPermise(redirect, origine);
@@ -219,6 +238,15 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return courant === generation && !error;
       } catch { return false; }
       finally { verificationEnCours = false; }
+    },
+    preparerOrganisation(requestId: string, nom: string, pays: string) {
+      if (!autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) || !nom.trim() || nom.trim().length > 200 || !/^[A-Z]{2}$/.test(pays)) return null;
+      return preparerCreation("fimaac_create_organization_once", { p_request_id: requestId, p_name: nom, p_country_code: pays });
+    },
+    preparerEntreprise(requestId: string, organizationId: string, nom: string, pays: string, devise: string) {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!autorise || !uuid.test(requestId) || !uuid.test(organizationId) || !nom.trim() || nom.trim().length > 200 || !/^[A-Z]{2}$/.test(pays) || !/^[A-Z]{3}$/.test(devise)) return null;
+      return preparerCreation("fimaac_create_company_once", { p_request_id: requestId, p_organization_id: organizationId, p_name: nom, p_country_code: pays, p_currency_code: devise });
     },
     async dossiers(pageOrganisations = 0, pageEntreprises = 0): Promise<{ ok: true; organisations: Array<{ id: string; name: string; country_code: string }>; entreprises: Array<{ id: string; name: string; organization_id: string; country_code: string; currency_code: string }>; organisationsSuivante: boolean; entreprisesSuivante: boolean } | { ok: false }> {
       if (![pageOrganisations, pageEntreprises].every((page) => Number.isSafeInteger(page) && page >= 0 && page <= 1000000) || !autorise) return { ok: false };

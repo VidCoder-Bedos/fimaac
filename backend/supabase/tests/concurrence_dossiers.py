@@ -1,0 +1,42 @@
+"""Rejouer simultanément une création : uniquement PostgreSQL jetable."""
+import subprocess
+import time
+import uuid
+
+
+def run(sql):
+    return subprocess.run(['psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', sql],
+                          text=True, capture_output=True, check=True, timeout=20)
+
+
+user, key = (str(uuid.uuid4()) for _ in range(2))
+run(f"insert into auth.users(id,email,email_confirmed_at) values ('{user}','{user}@example.invalid',now()); grant execute on function public.fimaac_create_organization_once(uuid,text,text) to authenticated;")
+call = f"select public.fimaac_create_organization_once('{key}','Concurrence','TG');"
+proc = subprocess.Popen(['stdbuf', '-oL', 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+try:
+    proc.stdin.write(f"begin; set local role authenticated; select set_config('request.jwt.claim.sub','{user}',true);\n{call}\nselect 'READY';\n")
+    proc.stdin.flush(); lines = []
+    while True:
+        line = proc.stdout.readline()
+        if not line: raise RuntimeError('Transaction interrompue : ' + proc.stderr.read())
+        if line.strip() == 'READY': break
+        lines.append(line.strip())
+    first_id = lines[-1]; application = 'org_test_' + user.replace('-', '')
+    waiter = subprocess.Popen(['psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', f"set application_name='{application}'; begin; set local role authenticated; select set_config('request.jwt.claim.sub','{user}',true); {call} commit;"], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if run(f"select count(*) from pg_stat_activity where application_name='{application}' and wait_event_type='Lock' and wait_event='advisory';").stdout.strip() == '1': break
+            if waiter.poll() is not None: raise AssertionError('Le rejeu doit attendre.')
+            time.sleep(0.05)
+        else: raise AssertionError('Verrou concurrent absent.')
+        proc.stdin.write('commit;\n'); proc.stdin.flush()
+        out, err = waiter.communicate(timeout=10)
+        if waiter.returncode or first_id not in out.splitlines(): raise AssertionError(out + err)
+    finally:
+        if waiter.poll() is None: waiter.kill(); waiter.communicate(timeout=5)
+    if run(f"select count(*) from public.fimaac_security_events where actor_id='{user}' and event_type='organization_created';").stdout.strip() != '1': raise AssertionError('Création dupliquée')
+    print('Organisation idempotente : deux demandes concurrentes, une seule création.')
+finally:
+    if proc.poll() is None:
+        proc.stdin.write('\\q\n'); proc.stdin.flush(); proc.wait(timeout=10)

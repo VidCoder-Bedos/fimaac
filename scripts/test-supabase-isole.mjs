@@ -27,6 +27,7 @@ try {
   const mfaUser = {...user, factors:[{id:factorId,factor_type:'totp',status:'verified',friendly_name:'Application test',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z'}]};
   const tokenNiveau = (aal) => [{alg:'none',typ:'JWT'}, {sub:'user-test',exp:Math.floor(Date.now()/1000)+3600,session_id:'fake',aal}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).concat('test').join('.');
   const unexpected = [];
+  const creations = [];
   await page.route('**/*', async (route) => {
     const url = route.request().url();
     if (url.startsWith('https://app-fimaac.example.invalid/')) return route.fulfill({status:200,contentType:'text/html',body:build});
@@ -48,7 +49,13 @@ try {
       body = {access_token:tokenNiveau('aal2'),refresh_token:'fake-2',expires_in:3600,token_type:'bearer',user:mfaUser};
     }
     else if (url.includes('/logout')) return route.fulfill({status:204});
-    else if (url.includes('/rest/v1/fimaac_organizations')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'onext',name:'Cabinet page deux',country_code:'TG'}] : Array.from({length:26}, (_,i) => ({id:`o${i}`,name:i===0?'Cabinet fictif':`Cabinet ${i}`,country_code:'TG'}));
+    else if (url.includes('/rest/v1/rpc/fimaac_create_organization_once')) {
+      creations.push(route.request().postDataJSON());
+      if (creations.length === 1) return route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Résultat inconnu'})});
+      body = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    }
+    else if (url.includes('/rest/v1/rpc/fimaac_create_company_once')) { creations.push(route.request().postDataJSON()); body = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'; }
+    else if (url.includes('/rest/v1/fimaac_organizations')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'onext',name:'Cabinet page deux',country_code:'TG'}] : Array.from({length:26}, (_,i) => ({id:i===0?'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa':`o${i}`,name:i===0?'Cabinet fictif':`Cabinet ${i}`,country_code:'TG'}));
     else if (url.includes('/rest/v1/fimaac_companies')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'22222222-2222-4222-8222-222222222223',name:'Entreprise page deux',organization_id:'o',country_code:'TG',currency_code:'XOF'}] : Array.from({length:26}, (_,i) => ({id:i===0?'11111111-1111-4111-8111-111111111111':`company${i}`,name:i===0?'Entreprise fictive':`Entreprise ${i}`,organization_id:'o',country_code:'TG',currency_code:'XOF'}));
     else if (url.includes('/rest/v1/fimaac_journals')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'j-next',code:'VT',name:'Ventes fictives'}] : Array.from({length:26}, (_,i) => ({id:String(i),code:`AC${i}`,name:i===0?'Achats fictifs':`Journal fictif ${i}`}));
     else if (url.includes('/rest/v1/fimaac_documents')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'next',original_name:'Facture page deux.pdf',size_bytes:1234,created_at:'2026-01-01T00:00:00Z'}] : Array.from({length:26}, (_,i) => ({id:String(i),original_name:i===0?'Facture fictive.pdf':`Document fictif ${i}.pdf`,size_bytes:1234,created_at:'2026-01-01T00:00:00Z'}));
@@ -71,9 +78,21 @@ try {
   refuserConnexion = false;
   await page.getByRole('button', { name:'Se connecter' }).click();
   await page.getByRole('option', {name:/Entreprise fictive/}).waitFor({timeout:15000,state:'attached'});
+  await page.getByLabel("Nom de l'organisation").fill('Cabinet test');
+  await page.getByRole('button', {name:"Créer l'organisation"}).click();
+  await page.getByRole('status').getByText(/Résultat non confirmé/).waitFor();
+  await page.getByRole('button', {name:'Réessayer la même demande'}).click();
+  await page.getByRole('status').getByText(/Création confirmée/).waitFor();
+  assert.deepEqual(creations[0], creations[1], 'Une reprise utilise la même clé et les mêmes données.');
+  await page.getByLabel("Organisation de l'entreprise").selectOption('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  await page.getByLabel("Nom de l'entreprise").fill('Entreprise test');
+  await page.getByRole('button', {name:"Créer l'entreprise"}).click();
+  await page.getByRole('status').getByText(/Création confirmée/).waitFor();
+  assert.equal(creations[2].p_organization_id, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  assert.notEqual(creations[2].p_request_id, creations[1].p_request_id);
   await page.getByLabel('Sélectionner une entreprise').selectOption('11111111-1111-4111-8111-111111111111');
   await page.getByRole('navigation', {name:'Pages des organisations'}).getByRole('button', {name:'Suivant'}).click();
-  await page.getByText('Cabinet page deux').waitFor();
+  await page.getByRole('listitem').filter({hasText:'Cabinet page deux'}).waitFor();
   assert.equal(await page.getByLabel('Sélectionner une entreprise').inputValue(), '11111111-1111-4111-8111-111111111111');
   await page.getByRole('navigation', {name:'Pages des entreprises'}).getByRole('button', {name:'Suivant'}).click();
   await page.getByRole('option', {name:'Entreprise page deux — TG · XOF'}).waitFor({state:'attached'});

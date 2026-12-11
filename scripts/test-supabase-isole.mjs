@@ -29,6 +29,7 @@ try {
   const unexpected = [];
   const creations = [];
   const creationsBrouillons = [];
+  const creationsJournaux = [];
   await page.route('**/*', async (route) => {
     const url = route.request().url();
     if (url.startsWith('https://app-fimaac.example.invalid/')) return route.fulfill({status:200,contentType:'text/html',body:build});
@@ -50,6 +51,11 @@ try {
       body = {access_token:tokenNiveau('aal2'),refresh_token:'fake-2',expires_in:3600,token_type:'bearer',user:mfaUser};
     }
     else if (url.includes('/logout')) return route.fulfill({status:204});
+    else if (url.includes('/rest/v1/rpc/fimaac_create_journal_once')) {
+      creationsJournaux.push(route.request().postDataJSON());
+      if (creationsJournaux.length === 1) return route.fulfill({status:503,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Résultat inconnu'})});
+      body = '33333333-3333-4333-8333-333333333333';
+    }
     else if (url.includes('/rest/v1/rpc/fimaac_recent_draft_requests')) body = [];
     else if (url.includes('/rest/v1/rpc/fimaac_create_entry_draft_once')) {
       creationsBrouillons.push(route.request().postDataJSON());
@@ -115,6 +121,17 @@ try {
   await page.getByLabel('Sélectionner une entreprise').selectOption('11111111-1111-4111-8111-111111111111');
   await menu.getByRole('button', {name:'Journaux'}).click();
   await page.getByRole('listitem').filter({hasText:'Achats fictifs'}).waitFor();
+  const creationJournal = page.getByRole('region', {name:'Création expérimentale de journal'});
+  await creationJournal.getByLabel('Code du journal').fill('VE');
+  await creationJournal.getByLabel('Nom du journal').fill('Ventes fictives');
+  await creationJournal.getByRole('button', {name:'Créer le journal'}).click();
+  await creationJournal.getByRole('status').getByText(/Résultat non confirmé/).waitFor();
+  await menu.getByRole('button', {name:'Documents'}).click();
+  await menu.getByRole('button', {name:'Journaux'}).click();
+  await creationJournal.getByRole('button', {name:'Réessayer le même journal'}).click();
+  await creationJournal.getByRole('status').getByText(/Journal créé/).waitFor();
+  assert.deepEqual(creationsJournaux[0], creationsJournaux[1]);
+  assert.equal(creationsJournaux[0].p_company_id, '11111111-1111-4111-8111-111111111111');
   await page.getByRole('navigation', {name:'Pages des journaux'}).getByRole('button', {name:'Suivant'}).click();
   await page.getByText(/Ventes fictives/).waitFor();
   await page.getByRole('navigation', {name:'Pages des journaux'}).getByRole('button', {name:'Précédent'}).click();

@@ -19,6 +19,8 @@ describe("Configuration de l'aperçu cloud", () => {
     expect(env.VITE_SUPABASE_PUBLISHABLE_KEY).toMatch(/^sb_publishable_/);
     expect(env.VITE_SUPABASE_EMAIL_REDIRECT_URL).toBeUndefined();
     expect(env.VITE_SUPABASE_DOSSIERS_WRITE).toBeUndefined();
+    expect(env.VITE_SUPABASE_BROUILLONS_WRITE).toBeUndefined();
+    expect(env.VITE_SUPABASE_JOURNAUX_WRITE).toBeUndefined();
     expect(JSON.stringify(env)).not.toMatch(/sb_secret_|service_role/);
   });
   it("respecte une configuration explicite", () => {

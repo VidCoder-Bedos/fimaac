@@ -18,6 +18,7 @@ export default function CreationBrouillon({ auth, companyId, visible, bloque }: 
   const [historique, setHistorique] = useState<Historique | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const envoiEnCours = useRef(false);
   const generationDossier = useRef(0);
 
   useEffect(() => {
@@ -34,16 +35,16 @@ export default function CreationBrouillon({ auth, companyId, visible, bloque }: 
     finally { setBusy(false); }
   }
   async function envoyer(creation: NonNullable<typeof attente>) {
-    if (busy || bloque) return;
-    setBusy(true); setMessage("");
+    if (envoiEnCours.current || busy || bloque) return;
+    envoiEnCours.current = true; setBusy(true); setMessage("");
     try {
       const result = await creation.operation.envoyer();
       if (result.etat === "cree") { setAttente(null); setHistorique(null); setJournal(""); setDate(""); setLibelle(""); setLignes([{ account_code: "", direction: "debit", amount_minor: "" }, { account_code: "", direction: "credit", amount_minor: "" }]); setMessage("Brouillon créé. Il n'est ni validé ni comptabilisé. Rouvrez la liste pour l'actualiser."); }
       else setMessage("Résultat non confirmé : le brouillon peut exister. Réessayez uniquement cette même demande. Un rechargement ou une déconnexion fait perdre sa clé.");
-    } finally { setBusy(false); }
+    } finally { envoiEnCours.current = false; setBusy(false); }
   }
   function creer(event: React.FormEvent) {
-    event.preventDefault(); if (busy || bloque || attente || !companyId) return;
+    event.preventDefault(); if (envoiEnCours.current || busy || bloque || attente || !companyId) return;
     try {
       const requestId = crypto.randomUUID();
       const operation = auth.preparerBrouillon({ requestId, journalId: journal, date, libelle, lignes });

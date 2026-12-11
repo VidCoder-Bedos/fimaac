@@ -25,6 +25,22 @@ begin
       raise exception 'Fonction client inattendue : %(%)',f.proname,f.args;
     end if;
   end loop;
+  -- Les résultats privilégiés et les traces de vérification ne doivent jamais
+  -- devenir consultables par un rôle client à cause d'un futur GRANT implicite.
+  foreach role_name in array array['anon','authenticated'] loop
+    if has_table_privilege(role_name,'public.fimaac_original_verifications','SELECT')
+      or has_table_privilege(role_name,'public.fimaac_original_reservations','SELECT') then
+      raise exception 'Lecture privée inattendue pour %',role_name;
+    end if;
+    if has_function_privilege(role_name,'public.fimaac_finish_verified_original(uuid,uuid,text,uuid,text,bigint,bytea)','EXECUTE')
+      or has_function_privilege(role_name,'public.fimaac_inventory_originals(text,integer)','EXECUTE') then
+      raise exception 'Fonction serveur privilégiée exposée pour %',role_name;
+    end if;
+  end loop;
+  if not has_function_privilege('service_role','public.fimaac_finish_verified_original(uuid,uuid,text,uuid,text,bigint,bytea)','EXECUTE')
+    or not has_function_privilege('service_role','public.fimaac_inventory_originals(text,integer)','EXECUTE') then
+    raise exception 'Droits serveur attendus absents';
+  end if;
   if not exists(select 1 from storage.buckets where id='fimaac-originals' and not public and file_size_limit=52428800) then raise exception 'Bucket absent, public ou limite modifiée'; end if;
   if not exists(select 1 from pg_class where oid='storage.objects'::regclass and relrowsecurity) then raise exception 'RLS Storage absente'; end if;
   if exists(select 1 from pg_policies where schemaname='storage' and tablename='objects') then raise exception 'Politique Storage à examiner avant ouverture'; end if;

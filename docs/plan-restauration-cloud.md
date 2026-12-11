@@ -1,6 +1,6 @@
 # Préparation d'une restauration cloud des originaux
 
-Ce document est une procédure de conception et de contrôle, pas une sauvegarde en place. La production FIMAAC n'utilise pas encore le stockage cloud ; aucun outil automatique de sauvegarde ou de restauration Supabase n'est livré ici. Les migrations de finalisation et d'inventaire sont préparatoires et ne sont pas appliquées au projet réel.
+Ce document est une procédure de conception et de contrôle, pas une sauvegarde en place. La production FIMAAC n'utilise pas encore le stockage cloud ; aucun outil automatique de sauvegarde ou de restauration Supabase n'est livré ici. Les migrations de finalisation et d'inventaire sont préparatoires et appliquées au projet d'essai, sans accès client ni service connecté.
 
 ## Avant d'utiliser des données réelles
 

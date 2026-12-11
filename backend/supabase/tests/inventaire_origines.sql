@@ -42,6 +42,8 @@ begin
  if has_function_privilege('anon','public.fimaac_inventory_originals(text,integer)','execute') or has_function_privilege('authenticated','public.fimaac_inventory_originals(text,integer)','execute') then raise exception 'Inventaire exposé aux clients'; end if;
  begin perform public.fimaac_inventory_originals('',101); raise exception 'Limite non contrôlée'; exception when invalid_parameter_value then null; end;
  begin perform public.fimaac_inventory_originals('curseur incorrect',1); raise exception 'Curseur non contrôlé'; exception when invalid_parameter_value then null; end;
+ begin perform public.fimaac_inventory_originals(null,1); raise exception 'Curseur nul accepté'; exception when invalid_parameter_value then null; end;
+ begin perform public.fimaac_inventory_originals('',null); raise exception 'Limite nulle acceptée'; exception when invalid_parameter_value then null; end;
  if (select count(*) from storage.objects where name in(k,'orphelin'))<>2 then raise exception 'Inventaire destructif'; end if;
 end $$;
 rollback;

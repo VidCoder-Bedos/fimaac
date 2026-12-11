@@ -105,7 +105,9 @@ jobs:
           done
       - name: Tester le rattrapage comptable hors ordre sur une deuxième base jetable
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          psql() { command psql "$@" 2>&1 | tee /tmp/fimaac-ordre-sql.log; }
+          trap 'echo "::error::Rattrapage synthétique ligne $LINENO, commande $BASH_COMMAND : $(tail -c 2500 /tmp/fimaac-ordre-sql.log 2>/dev/null | tr "\n" " ")"' ERR
           # Scénario figé d'après l'historique examiné : ce n'est pas une
           # commande de déploiement et il ne touche que le service CI jetable.
           psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE fimaac_ordre_tardif'

@@ -793,4 +793,28 @@ describe("Réservation préparatoire d'un original", () => {
     expect(await pending).toEqual({ ok: false });
   });
 
+  it("garde une demande de compte identique et refuse une liste incohérente", async () => {
+    const id = "11111111-1111-4111-8111-111111111111"; const account = "44444444-4444-4444-8444-444444444444";
+    const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json" } });
+    let duplicate = false; let calls = 0; const sent: unknown[] = [];
+    const transport: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (url.includes("/logout")) return new Response(null, { status: 204 });
+      if (url.includes("fimaac_list_chart_accounts")) { const row = { id: account, code: "401", label: "Fournisseurs", active: true }; return json(duplicate ? [row, row] : [row]); }
+      if (url.includes("fimaac_create_chart_account_once")) { sent.push(JSON.parse(String(init?.body))); return ++calls === 1 ? json({ message: "incertain" }, 400) : json(account); }
+      if (url.includes("fimaac_deactivate_chart_account")) return json(true);
+      return json(user);
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport); await auth.connecter("test@example.invalid", "test");
+    expect(await auth.comptes(id)).toEqual({ ok: true, items: [{ id: account, code: "401", label: "Fournisseurs", active: true }], suivante: false, curseur: "401" });
+    duplicate = true; expect(await auth.comptes(id)).toEqual({ ok: false });
+    expect(auth.preparerCompte(id,id,"601\n","Achats")).toBeNull();
+    const operation = auth.preparerCompte(id,id," 601 "," Achats ")!;
+    expect(await operation.envoyer()).toEqual({ etat: "inconnu" }); expect(await operation.envoyer()).toEqual({ etat: "cree", id: account });
+    expect(sent[0]).toEqual(sent[1]); expect(sent[0]).toEqual({ p_company:id, p_request:id, p_code:"601", p_label:"Achats" });
+    expect(await auth.desactiverCompte(id,"401")).toBe("confirmee"); await auth.deconnecter();
+    expect(await operation.envoyer()).toEqual({ etat: "session_terminee" }); expect(await auth.comptes(id)).toEqual({ ok: false });
+  });
+
 });

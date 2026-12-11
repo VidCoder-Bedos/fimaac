@@ -8,6 +8,7 @@ begin
  insert into public.fimaac_organizations(id,name,country_code) values(org,'Test','TG');
  insert into public.fimaac_memberships(organization_id,user_id,role) values(org,u,'owner'),(org,v,'accountant');
  insert into public.fimaac_companies(id,organization_id,name,country_code,currency_code) values(c,org,'Test','TG','XOF');
+ insert into public.fimaac_chart_accounts(organization_id,company_id,code,label,created_by) values(org,c,'401','Fournisseurs',u),(org,c,'601','Achats',u),(org,c,'602','Autres achats',u);
  insert into public.fimaac_journals(id,organization_id,company_id,code,name) values(j,org,c,'AC','Achats');
  insert into public.fimaac_entry_drafts(id,organization_id,company_id,journal_id,entry_date,label,created_by) values(d,org,c,j,'2026-05-01','Facture',u),(d2,org,c,j,'2026-05-02','Autre',u);
  insert into public.fimaac_entry_draft_lines(organization_id,company_id,entry_id,line_number,account_code,direction,amount_minor) values(org,c,d,1,'401','credit',9223372036854775807),(org,c,d,2,'601','debit',9223372036854775807),(org,c,d2,1,'401','credit',10),(org,c,d2,2,'601','debit',9);
@@ -30,7 +31,7 @@ begin
  refused:=false; begin update public.fimaac_entry_draft_lines set amount_minor=10 where entry_id=d; exception when insufficient_privilege then refused:=true; end; if not refused then raise exception 'Ligne comptabilisée modifiée'; end if;
  refused:=false; begin update public.fimaac_entry_drafts set label='altéré' where id=d; exception when insufficient_privilege then refused:=true; end; if not refused then raise exception 'Brouillon comptabilisé modifié'; end if;
  refused:=false; begin delete from public.fimaac_posted_lines where entry_id=posted; exception when insufficient_privilege then refused:=true; end; if not refused then raise exception 'Écriture modifiée'; end if;
- refused:=false; begin insert into public.fimaac_posted_lines(organization_id,company_id,entry_id,line_number,account_code,direction,amount_minor) values(org,c,posted,3,'999','debit',1); exception when insufficient_privilege then refused:=true; end; if not refused then raise exception 'Ajout à une écriture scellée accepté'; end if;
+ refused:=false; begin insert into public.fimaac_posted_lines(organization_id,company_id,entry_id,line_number,account_code,account_label,direction,amount_minor) values(org,c,posted,3,'999','Test','debit',1); exception when insufficient_privilege then refused:=true; end; if not refused then raise exception 'Ajout à une écriture scellée accepté'; end if;
  -- Une transaction ne peut pas conserver un en-tête non scellé sans lignes.
  refused:=false; begin
    insert into public.fimaac_posted_entries(organization_id,company_id,period_id,journal_id,draft_id,request_id,approved_by,draft_digest,entry_number,entry_date,label) values(org,c,p,j,d2,gen_random_uuid(),u,repeat('a',64),99,'2026-05-02','Incomplet');

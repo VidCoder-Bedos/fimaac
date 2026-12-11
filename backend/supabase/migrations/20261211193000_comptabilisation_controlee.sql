@@ -29,7 +29,7 @@ create table public.fimaac_posted_entries (
 );
 create table public.fimaac_posted_lines (
  id uuid primary key default gen_random_uuid(), organization_id uuid not null, company_id uuid not null, entry_id uuid not null,
- line_number integer not null check(line_number>0), account_code text not null, direction text not null check(direction in ('debit','credit')),
+ line_number integer not null check(line_number>0), account_code text not null, account_label text not null check(length(trim(account_label)) between 1 and 200), direction text not null check(direction in ('debit','credit')),
  amount_minor bigint not null check(amount_minor>0), unique(entry_id,line_number),
  foreign key(organization_id,company_id,entry_id) references public.fimaac_posted_entries(organization_id,company_id,id) on delete restrict
 );
@@ -177,12 +177,22 @@ begin
  if public.fimaac_draft_digest(p_draft)<>p_digest then raise exception 'Brouillon modifié depuis le contrôle' using errcode='22023'; end if;
  select count(*),coalesce(sum(l.amount_minor) filter(where l.direction='debit'),0),coalesce(sum(l.amount_minor) filter(where l.direction='credit'),0) into n,deb,cred from public.fimaac_entry_draft_lines l where l.entry_id=p_draft;
  if n<2 or n>100 or deb<=0 or deb<>cred then raise exception 'Écriture déséquilibrée' using errcode='22023'; end if;
+ -- Verrouille les comptes actifs dans un ordre stable : leur désactivation
+ -- attend la fin de la validation, puis empêche les écritures ultérieures.
+ perform a.code from public.fimaac_chart_accounts a where a.organization_id=org and a.company_id=d.company_id and a.active
+   and a.code in (select l.account_code from public.fimaac_entry_draft_lines l where l.entry_id=d.id)
+   order by a.code collate "C" for share;
+ if exists(select 1 from public.fimaac_entry_draft_lines l left join public.fimaac_chart_accounts a
+    on a.organization_id=org and a.company_id=d.company_id and a.code=l.account_code and a.active
+    where l.entry_id=d.id and a.id is null) then raise exception 'Compte absent ou désactivé' using errcode='22023'; end if;
  insert into public.fimaac_posting_counters(organization_id,company_id,period_id,journal_id,last_number) values(org,d.company_id,p_period,d.journal_id,1)
  on conflict(period_id,journal_id) do update set last_number=public.fimaac_posting_counters.last_number+1 returning last_number into num;
  insert into public.fimaac_posted_entries(organization_id,company_id,period_id,journal_id,draft_id,request_id,approved_by,draft_digest,entry_number,entry_date,label)
  values(org,d.company_id,p_period,d.journal_id,d.id,p_request,auth.uid(),p_digest,num,d.entry_date,d.label) returning id into posted;
- insert into public.fimaac_posted_lines(organization_id,company_id,entry_id,line_number,account_code,direction,amount_minor)
- select org,d.company_id,posted,l.line_number,l.account_code,l.direction,l.amount_minor from public.fimaac_entry_draft_lines l where l.entry_id=d.id order by l.line_number;
+ insert into public.fimaac_posted_lines(organization_id,company_id,entry_id,line_number,account_code,account_label,direction,amount_minor)
+ select org,d.company_id,posted,l.line_number,l.account_code,a.label,l.direction,l.amount_minor from public.fimaac_entry_draft_lines l
+ join public.fimaac_chart_accounts a on a.organization_id=org and a.company_id=d.company_id and a.code=l.account_code and a.active
+ where l.entry_id=d.id order by l.line_number;
  update public.fimaac_posted_entries set sealed=true where id=posted;
  return posted;
 end $$;

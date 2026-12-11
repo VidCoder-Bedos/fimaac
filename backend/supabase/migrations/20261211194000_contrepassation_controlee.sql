@@ -51,8 +51,8 @@ begin
  on conflict(period_id,journal_id) do update set last_number=public.fimaac_posting_counters.last_number+1 returning last_number into num;
  insert into public.fimaac_posted_entries(organization_id,company_id,period_id,journal_id,draft_id,request_id,approved_by,draft_digest,entry_number,entry_date,label,reversal_of,reversal_reason)
  values(org,source.company_id,p_period,source.journal_id,null,p_request,auth.uid(),source.draft_digest,num,p_date,'Contrepassation : '||trim(p_reason),p_entry,trim(p_reason)) returning id into result;
- insert into public.fimaac_posted_lines(organization_id,company_id,entry_id,line_number,account_code,direction,amount_minor)
- select org,source.company_id,result,l.line_number,l.account_code,case l.direction when 'debit' then 'credit' else 'debit' end,l.amount_minor
+ insert into public.fimaac_posted_lines(organization_id,company_id,entry_id,line_number,account_code,account_label,direction,amount_minor)
+ select org,source.company_id,result,l.line_number,l.account_code,l.account_label,case l.direction when 'debit' then 'credit' else 'debit' end,l.amount_minor
  from public.fimaac_posted_lines l where l.entry_id=p_entry order by l.line_number;
  update public.fimaac_posted_entries set sealed=true where id=result;
  return result;

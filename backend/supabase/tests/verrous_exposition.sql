@@ -29,7 +29,9 @@ begin
   -- devenir consultables par un rôle client à cause d'un futur GRANT implicite.
   foreach role_name in array array['anon','authenticated'] loop
     if has_table_privilege(role_name,'public.fimaac_original_verifications','SELECT')
-      or has_table_privilege(role_name,'public.fimaac_original_reservations','SELECT') then
+      or has_table_privilege(role_name,'public.fimaac_original_reservations','SELECT')
+      or has_table_privilege(role_name,'public.fimaac_chart_accounts','SELECT')
+      or has_table_privilege(role_name,'public.fimaac_chart_account_requests','SELECT') then
       raise exception 'Lecture privée inattendue pour %',role_name;
     end if;
     if has_function_privilege(role_name,'public.fimaac_finish_verified_original(uuid,uuid,text,uuid,text,bigint,bytea)','EXECUTE')

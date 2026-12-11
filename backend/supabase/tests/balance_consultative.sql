@@ -7,6 +7,7 @@ begin
  insert into public.fimaac_organizations(id,name,country_code) values(org,'Test','TG');
  insert into public.fimaac_memberships(organization_id,user_id,role) values(org,u,'owner'),(org,v,'accountant');
  insert into public.fimaac_companies(id,organization_id,name,country_code,currency_code) values(c,org,'Test','TG','XOF'),(c2,org,'Autre','TG','XOF');
+ insert into public.fimaac_chart_accounts(organization_id,company_id,code,label,created_by) values(org,c,'401','Fournisseurs',u),(org,c,'601','Achats',u),(org,c,'602','Autres achats',u);
  insert into public.fimaac_journals(id,organization_id,company_id,code,name) values(j,org,c,'AC','Achats');
  insert into public.fimaac_entry_drafts(id,organization_id,company_id,journal_id,entry_date,label,created_by) values(d,org,c,j,'2026-01-01','Test',u),(d2,org,c,j,'2026-01-02','Test 2',u);
  insert into public.fimaac_entry_draft_lines(organization_id,company_id,entry_id,line_number,account_code,direction,amount_minor) values(org,c,d,1,'401','credit',9223372036854775807),(org,c,d,2,'601','debit',9223372036854775807),(org,c,d2,1,'401','credit',9223372036854775807),(org,c,d2,2,'601','debit',9223372036854775807);
@@ -32,8 +33,10 @@ begin
  perform set_config('request.jwt.claims','{"aal":"aal2"}',true); select count(*) into n from public.fimaac_trial_balance(c,'2026-01-01','2026-12-31'); if n<>2 then raise exception 'MFA incorrect'; end if;
  execute 'reset role';
  -- 11 écritures équilibrées et scellées avec plus de 1 000 comptes.
+ insert into public.fimaac_chart_accounts(organization_id,company_id,code,label,created_by) values(org,c,'Z-PIVOT','Pivot',u);
  for k in 1..11 loop
    extra:=gen_random_uuid();
+   insert into public.fimaac_chart_accounts(organization_id,company_id,code,label,created_by) select org,c,'T'||((k-1)*99+g)::text,'Test',u from generate_series(1,99) g;
    insert into public.fimaac_entry_drafts(id,organization_id,company_id,journal_id,entry_date,label,created_by) values(extra,org,c,j,'2026-01-04','Lot synthétique',u);
    insert into public.fimaac_entry_draft_lines(organization_id,company_id,entry_id,line_number,account_code,direction,amount_minor)
    select org,c,extra,g,'T'||((k-1)*99+g)::text,'debit',1 from generate_series(1,99) g;

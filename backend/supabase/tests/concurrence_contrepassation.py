@@ -16,6 +16,7 @@ insert into auth.users(id,email,email_confirmed_at) values('{u}','{u}@example.in
 insert into public.fimaac_organizations(id,name,country_code) values('{org}','Test','TG');
 insert into public.fimaac_memberships(organization_id,user_id,role) values('{org}','{u}','owner');
 insert into public.fimaac_companies(id,organization_id,name,country_code,currency_code) values('{company}','{org}','Test','TG','XOF');
+insert into public.fimaac_chart_accounts(organization_id,company_id,code,label,created_by) values('{org}','{company}','401','Fournisseurs','{u}'),('{org}','{company}','601','Achats','{u}');
 insert into public.fimaac_journals(id,organization_id,company_id,code,name) values('{journal}','{org}','{company}','AC','Achats');
 insert into public.fimaac_entry_drafts(id,organization_id,company_id,journal_id,entry_date,label,created_by) values('{draft}','{org}','{company}','{journal}','2026-05-01','Test','{u}');
 insert into public.fimaac_entry_draft_lines(organization_id,company_id,entry_id,line_number,account_code,direction,amount_minor) values('{org}','{company}','{draft}',1,'401','credit',123),('{org}','{company}','{draft}',2,'601','debit',123);

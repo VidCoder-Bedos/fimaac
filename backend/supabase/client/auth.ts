@@ -350,6 +350,38 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return { ok: true, line_count: r.line_count, debit_minor: r.debit_minor, credit_minor: r.credit_minor, balanced: r.balanced };
       } catch { return { ok: false }; }
     },
+    /** Comptes d'un dossier : liste paginée, modifications concurrentes possibles. */
+    async comptes(companyId: string, apres = ""): Promise<{ ok: true; items: Array<{ id: string; code: string; label: string; active: boolean }>; suivante: boolean; curseur: string } | { ok: false }> {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!autorise || !uuid.test(companyId) || typeof apres !== "string" || apres.length > 30 || /[\u0000-\u001f\u007f-\u009f]/.test(apres)) return { ok: false };
+      const courant = generation;
+      try {
+        const { data, error } = await client.rpc("fimaac_list_chart_accounts", { p_company: companyId, p_after: apres, p_limit: 26 });
+        if (error || !autorise || courant !== generation || !Array.isArray(data) || data.length > 26) return { ok: false };
+        const codes = new Set<string>(); const ids = new Set<string>();
+        for (const r of data) {
+          if (!r || typeof r.id !== "string" || !uuid.test(r.id) || ids.has(r.id) || typeof r.code !== "string" || !r.code.trim() || r.code.length > 30 || codes.has(r.code) || typeof r.label !== "string" || !r.label.trim() || r.label.length > 200 || typeof r.active !== "boolean") return { ok: false };
+          codes.add(r.code); ids.add(r.id);
+        }
+        const items = data.slice(0, 25).map((r) => ({ id:r.id, code:r.code, label:r.label, active:r.active }));
+        return { ok: true, items, suivante: data.length > 25, curseur: items.length ? items[items.length-1].code : apres };
+      } catch { return { ok: false }; }
+    },
+    preparerCompte(requestId: string, companyId: string, code: string, label: string) {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!autorise || !uuid.test(requestId) || !uuid.test(companyId) || typeof code !== "string" || !code.trim() || code.trim().length > 30 || /[\u0000-\u001f\u007f-\u009f]/.test(code) || typeof label !== "string" || !label.trim() || label.trim().length > 200 || /[\u0000-\u001f\u007f-\u009f]/.test(label)) return null;
+      return preparerCreation("fimaac_create_chart_account_once", { p_company: companyId, p_request: requestId, p_code: code.trim(), p_label: label.trim() });
+    },
+    async desactiverCompte(companyId: string, code: string): Promise<"confirmee" | "inconnue" | "session_terminee"> {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!autorise || !uuid.test(companyId) || typeof code !== "string" || !code || code.length > 30 || code !== code.trim() || /[\u0000-\u001f\u007f-\u009f]/.test(code)) return "inconnue";
+      const courant = generation;
+      try {
+        const { data, error } = await client.rpc("fimaac_deactivate_chart_account", { p_company: companyId, p_code: code });
+        if (!autorise || courant !== generation) return "session_terminee";
+        return !error && data === true ? "confirmee" : "inconnue";
+      } catch { return autorise && courant === generation ? "inconnue" : "session_terminee"; }
+    },
     /** Totaux des seules écritures comptabilisées dans la période demandée. */
     async balanceConsultative(companyId: string, du: string, au: string): Promise<{ ok: true; lignes: LigneBalance[] } | { ok: false }> {
       if (!autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companyId) || !dateValide(du) || !dateValide(au) || du > au) return { ok: false };

@@ -1,3 +1,4 @@
+import { validerDemandeOriginal, type DemandeOriginal } from "./demandesOriginal";
 import { validerEcritures, validerDetailEcriture, type CurseurEcriture, type Ecriture, type DetailEcriture } from './ecrituresComptables';
 import { validerPagePeriodes } from './periodesDossier';
 import { validerRevue, validerPeriodes, type Revue } from "./revueValidation";
@@ -524,7 +525,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       } catch { return { ok: false }; }
     },
     /** Consultation préparatoire : une absence ne démontre jamais un échec. */
-    async etatDemandeOriginal(requestId: string): Promise<{ok:true;demande:null | {request_id:string;company_id:string;original_name:string;size_bytes:number;state:"pending"|"expired"|"cancelled"|"completed"|"incoherent";expires_at:string;document_id:string|null;created_at:string}} | {ok:false}> {
+    async etatDemandeOriginal(requestId: string): Promise<{ok:true;demande:DemandeOriginal|null}|{ok:false}> {
       const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (!autorise || typeof requestId!=="string" || !uuid.test(requestId)) return {ok:false};
       const courant=generation;
@@ -532,10 +533,22 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         const {data,error}=await client.rpc("fimaac_original_request_status",{p_request_id:requestId});
         if(error || !autorise || courant!==generation || !Array.isArray(data) || data.length>1) return {ok:false};
         if(!data.length) return {ok:true,demande:null};
-        const r=data[0];
-        if(!r || typeof r.request_id!=="string" || r.request_id.toLowerCase()!==requestId.toLowerCase() || typeof r.company_id!=="string" || !uuid.test(r.company_id) || typeof r.original_name!=="string" || !r.original_name.trim() || r.original_name.length>255 || !Number.isSafeInteger(r.size_bytes) || r.size_bytes<1 || r.size_bytes>52428800 || !["pending","expired","cancelled","completed","incoherent"].includes(r.state) || typeof r.expires_at!=="string" || r.expires_at.length>40 || !Number.isFinite(Date.parse(r.expires_at)) || typeof r.created_at!=="string" || r.created_at.length>40 || !Number.isFinite(Date.parse(r.created_at)) || (r.state==="completed" ? typeof r.document_id!=="string" || !uuid.test(r.document_id) : r.document_id!==null)) return {ok:false};
-        return {ok:true,demande:{request_id:r.request_id,company_id:r.company_id,original_name:r.original_name,size_bytes:r.size_bytes,state:r.state,expires_at:r.expires_at,document_id:r.document_id,created_at:r.created_at}};
+        const demande=validerDemandeOriginal(data[0]);
+        return !demande||demande.request_id.toLowerCase()!==requestId.toLowerCase()?{ok:false}:{ok:true,demande};
       } catch { return {ok:false}; }
+    },
+    /** Vue personnelle limitée : liste vide ne signifie pas échec de transfert. */
+    async demandesOriginauxRecentes(companyId:string): Promise<{ok:true;demandes:DemandeOriginal[]}|{ok:false}> {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!autorise||typeof companyId!=="string"||!uuid.test(companyId))return {ok:false};
+      const courant=generation;
+      try {
+        const {data,error}=await client.rpc("fimaac_recent_original_requests",{p_company:companyId});
+        if(error||!autorise||courant!==generation||!Array.isArray(data)||data.length>25)return {ok:false};
+        const demandes:DemandeOriginal[]=[];const ids=new Set<string>();
+        for(const item of data){const r=validerDemandeOriginal(item);if(!r||r.company_id.toLowerCase()!==companyId.toLowerCase()||ids.has(r.request_id.toLowerCase()))return {ok:false};ids.add(r.request_id.toLowerCase());demandes.push(r);}
+        return {ok:true,demandes};
+      } catch {return {ok:false};}
     },
     /** Préparation isolée : ne téléverse aucun octet et ne crée pas de document. */
     preparerReservationOriginale(demande: { requestId: string; companyId: string; nom: string; type: string; taille: number }) {

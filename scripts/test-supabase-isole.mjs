@@ -56,6 +56,10 @@ try {
       body = {access_token:tokenNiveau('aal2'),refresh_token:'fake-2',expires_in:3600,token_type:'bearer',user:mfaUser};
     }
     else if (url.includes('/logout')) return route.fulfill({status:204});
+    else if (url.includes('/rest/v1/rpc/fimaac_recent_original_requests')) {
+      assert.deepEqual(route.request().postDataJSON(),{p_company:'11111111-1111-4111-8111-111111111111'});
+      body=[{request_id:'11111111-1111-4111-8111-111111111111',company_id:'11111111-1111-4111-8111-111111111111',original_name:'Pièce récente.pdf',size_bytes:3,state:'pending',expires_at:'2026-12-11T15:00:00Z',document_id:null,created_at:'2026-12-11T14:00:00Z'}];
+    }
     else if (url.includes('/rest/v1/rpc/fimaac_original_request_status')) {
       const p=route.request().postDataJSON();
       if(p.p_request_id==='99999999-9999-4999-8999-999999999999') body=[];
@@ -223,7 +227,10 @@ try {
   await menu.getByRole('button', {name:'Documents'}).click();
   await page.getByText(/Facture fictive.pdf/).waitFor();
   const reconciliation=page.getByRole('region',{name:"Réconciliation expérimentale d'un original"});
-  await reconciliation.getByLabel('Référence de la demande').fill('11111111-1111-4111-8111-111111111111');
+  await reconciliation.getByRole('button',{name:'Voir mes demandes récentes'}).click();
+  await reconciliation.getByText(/Pièce récente.pdf/).waitFor();
+  await reconciliation.getByRole('button',{name:'Utiliser cette référence'}).click();
+  assert.equal(await reconciliation.getByLabel('Référence de la demande').inputValue(),'11111111-1111-4111-8111-111111111111');
   await reconciliation.getByRole('button',{name:'Vérifier la demande'}).click();
   await reconciliation.getByText(/Finalisation enregistrée en base/).waitFor();
   await reconciliation.getByText('Pièce synthétique.pdf — 3 octets').waitFor();

@@ -709,6 +709,17 @@ describe("Historique personnel des journaux", () => {
 });
 
 describe("Réservation préparatoire d'un original", () => {
+  it("limite l'historique à un dossier et rejette les réponses incohérentes ou tardives",async()=>{
+    const id="11111111-1111-4111-8111-111111111111",autre="22222222-2222-4222-8222-222222222222";
+    const row={request_id:id,company_id:id,original_name:"test.pdf",size_bytes:3,state:"pending",document_id:null,expires_at:"2026-12-11T15:00:00Z",created_at:"2026-12-11T14:00:00Z"};
+    const json=(x:unknown)=>new Response(JSON.stringify(x),{status:200,headers:{"content-type":"application/json"}});let response:unknown=[row];let late=false;let release!:(r:Response)=>void;let signal!:()=>void;const started=new Promise<void>(r=>{signal=r;});
+    const transport:typeof fetch=async(input,init)=>{if(String(input).includes('/token'))return json({access_token:jwt(),token_type:'bearer',expires_in:3600,refresh_token:'refresh-test',user});if(String(input).includes('/rpc/fimaac_recent_original_requests')){expect(JSON.parse(String(init?.body))).toEqual({p_company:id});if(late){signal();return new Promise(r=>{release=r;});}return json(response);}return new Response(null,{status:204});};
+    const auth=creerAuthSupabase(endpoint,cle,transport);expect(await auth.demandesOriginauxRecentes(id)).toEqual({ok:false});await auth.connecter('test@example.invalid','test');
+    expect(await auth.demandesOriginauxRecentes(id)).toEqual({ok:true,demandes:[row]});response=[];expect(await auth.demandesOriginauxRecentes(id)).toEqual({ok:true,demandes:[]});
+    for(const value of [[{...row,company_id:autre}],[row,row],Array(26).fill(row),[{...row,state:'completed'}]]){response=value;expect(await auth.demandesOriginauxRecentes(id)).toEqual({ok:false});}
+    late=true;const pending=auth.demandesOriginauxRecentes(id);await started;await auth.deconnecter();release(json([row]));expect(await pending).toEqual({ok:false});
+  });
+
   it("réconcilie une référence connue sans interpréter une absence comme un échec", async () => {
     const id="11111111-1111-4111-8111-111111111111";
     const row={request_id:id,company_id:id,original_name:"test.pdf",size_bytes:3,state:"completed",document_id:id,expires_at:"2026-12-11T15:00:00Z",created_at:"2026-12-11T14:00:00Z"};

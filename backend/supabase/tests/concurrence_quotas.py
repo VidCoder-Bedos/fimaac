@@ -1,5 +1,6 @@
 """Quota concurrent uniquement sur la base PostgreSQL jetable de CI."""
 import subprocess
+import time
 import uuid
 
 
@@ -40,8 +41,32 @@ select 'READY';
     waiting = run("set lock_timeout='300ms'; " + create, check=False)
     if waiting.returncode == 0 or 'lock timeout' not in waiting.stderr:
         raise AssertionError('La création concurrente aurait dû attendre : ' + waiting.stderr)
-    proc.stdin.write("commit;\nselect 'COMMITTED';\n")
-    proc.stdin.flush()
+    # Une requête démarrée avant le commit doit relire le quota après attente,
+    # et non poursuivre avec un instantané périmé.
+    application = 'quota_test_' + user.replace('-', '')
+    waiter = subprocess.Popen(['psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c',
+                               f"set application_name='{application}'; " + create],
+                              text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            blocked = run(f"select count(*) from pg_stat_activity where application_name='{application}' and wait_event_type='Lock' and wait_event='advisory';").stdout.strip()
+            if blocked == '1':
+                break
+            if waiter.poll() is not None:
+                raise AssertionError('La requête concurrente ne devait pas terminer avant le commit.')
+            time.sleep(0.05)
+        else:
+            raise AssertionError("La requête concurrente n'a pas atteint le verrou advisory.")
+        proc.stdin.write("commit;\nselect 'COMMITTED';\n")
+        proc.stdin.flush()
+        stdout, stderr = waiter.communicate(timeout=10)
+        if waiter.returncode == 0 or 'Limite de création atteinte' not in stderr:
+            raise AssertionError('La requête en attente doit échouer après commit : ' + stdout + stderr)
+    finally:
+        if waiter.poll() is None:
+            waiter.kill()
+            waiter.communicate(timeout=5)
     while True:
         line = proc.stdout.readline()
         if not line:

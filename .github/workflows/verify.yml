@@ -107,3 +107,4 @@ jobs:
         run: |
           timeout 60s python3 backend/supabase/tests/concurrence_acces.py
           timeout 60s python3 backend/supabase/tests/concurrence_creation.py
+          timeout 60s python3 backend/supabase/tests/concurrence_quotas.py

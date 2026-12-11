@@ -18,9 +18,14 @@ try {
   browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   const page = await browser.newPage();
   const user = { id:'user-test', email:'test@example.invalid', aud:'authenticated', role:'authenticated', app_metadata:{}, user_metadata:{}, created_at:'2026-01-01T00:00:00Z' };
-  const token = [{alg:'none',typ:'JWT'}, {sub:'user-test',exp:Math.floor(Date.now()/1000)+3600,session_id:'fake'}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).concat('x').join('.');
+  const token = [{alg:'none',typ:'JWT'}, {sub:'user-test',exp:Math.floor(Date.now()/1000)+3600,session_id:'fake'}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).concat('test').join('.');
   const calls = [];
   let refuserConnexion = true;
+  let mfa = false;
+  let mfaVerifie = false;
+  const factorId = '33333333-3333-4333-8333-333333333333';
+  const mfaUser = {...user, factors:[{id:factorId,factor_type:'totp',status:'verified',friendly_name:'Application test',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z'}]};
+  const tokenNiveau = (aal) => [{alg:'none',typ:'JWT'}, {sub:'user-test',exp:Math.floor(Date.now()/1000)+3600,session_id:'fake',aal}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).concat('test').join('.');
   const unexpected = [];
   await page.route('**/*', async (route) => {
     const url = route.request().url();
@@ -29,8 +34,15 @@ try {
     calls.push(url);
     let body;
     if (url.includes('/token') && refuserConnexion) return route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Identifiants refusés'})});
-    if (url.includes('/token')) body = {access_token:token,refresh_token:'fake',expires_in:3600,token_type:'bearer',user};
-    else if (url.includes('/auth/v1/user')) body = user;
+    if (url.includes('/token')) body = {access_token:mfa ? tokenNiveau('aal1') : token,refresh_token:'fake',expires_in:3600,token_type:'bearer',user:mfa ? mfaUser : user};
+    else if (url.includes('/auth/v1/user')) body = mfa ? mfaUser : user;
+    else if (url.endsWith('/challenge')) body = {id:'test-challenge',type:'totp',expires_at:Math.floor(Date.now()/1000)+60};
+    else if (url.endsWith('/verify')) {
+      const requete = route.request().postDataJSON();
+      if (requete.code !== '123456') return route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Code incorrect'})});
+      mfaVerifie = true;
+      body = {access_token:tokenNiveau('aal2'),refresh_token:'fake-2',expires_in:3600,token_type:'bearer',user:mfaUser};
+    }
     else if (url.includes('/logout')) return route.fulfill({status:204});
     else if (url.includes('/rest/v1/fimaac_organizations')) body = [{id:'o',name:'Cabinet fictif',country_code:'TG'}];
     else if (url.includes('/rest/v1/fimaac_companies')) body = [{id:'11111111-1111-4111-8111-111111111111',name:'Entreprise fictive',organization_id:'o',country_code:'TG',currency_code:'XOF'}];
@@ -73,6 +85,20 @@ try {
   assert.deepEqual(await page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name)), [], 'Aucune base IndexedDB créée.');
   await page.getByRole('button', { name:'Se déconnecter' }).click();
   await page.getByRole('button', { name:'Se connecter' }).waitFor();
+  mfa = true;
+  await page.getByLabel('Mot de passe').fill('test');
+  await page.getByRole('button', { name:'Se connecter' }).click();
+  await page.getByText('Vérification en deux étapes').waitFor();
+  assert.equal(await page.getByRole('option', {name:/Entreprise fictive/}).count(), 0);
+  await page.getByLabel('Code à six chiffres').fill('000000');
+  await page.getByRole('button', {name:'Vérifier'}).click();
+  await page.getByRole('alert').getByText(/Code invalide/).waitFor();
+  await page.getByLabel('Code à six chiffres').fill('123456');
+  await page.getByRole('button', {name:'Vérifier'}).click();
+  await page.getByRole('option', {name:/Entreprise fictive/}).waitFor({state:'attached'});
+  assert.equal(mfaVerifie, true);
+  await page.getByRole('button', {name:'Se déconnecter'}).click();
+  await page.getByRole('button', {name:'Se connecter'}).waitFor();
   assert(calls.some(x => x.includes('fimaac_companies')));
   assert.deepEqual(unexpected, [], `Requête externe inattendue : ${unexpected.join(', ')}`);
   console.log('Mode Supabase isolé : connexion, lecture et déconnexion simulées, sans stockage local.');

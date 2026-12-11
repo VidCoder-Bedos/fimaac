@@ -17,6 +17,9 @@ export default function CloudApp() {
   });
   const [email, setEmail] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
+  const [facteurs, setFacteurs] = useState<Array<{ id: string; nom: string }>>([]);
+  const [facteur, setFacteur] = useState("");
+  const [codeMfa, setCodeMfa] = useState("");
   const [user, setUser] = useState<{ id: string; email: string | null } | null>(null);
   const [dossiers, setDossiers] = useState<Dossiers | null>(null);
   const [message, setMessage] = useState("");
@@ -32,23 +35,49 @@ export default function CloudApp() {
 
   const entrepriseActive = dossiers?.ok ? dossiers.entreprises.find((c) => c.id === companyId) : undefined;
 
+  async function finaliserConnexion() {
+    if (!auth) return;
+    const identite = await auth.utilisateur();
+    if (!identite) { setMessage("La session n'a pas pu être vérifiée."); await auth.deconnecter(); setFacteurs([]); return; }
+    setFacteurs([]); setFacteur(""); setCodeMfa(""); setUser(identite);
+    const resultat = await auth.dossiers();
+    setDossiers(resultat);
+    if (!resultat.ok) setMessage("Impossible de charger les dossiers. Réessayez plus tard.");
+  }
+
   async function connexion(event: React.FormEvent) {
     event.preventDefault();
     if (!auth || busy) return;
     setBusy(true); setMessage(""); setUser(null); setDossiers(null); setCompanyId(""); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
     try {
       if (!await auth.connecter(email, motDePasse)) { setMessage("Connexion impossible. Vérifiez vos identifiants et votre connexion."); return; }
-      const identite = await auth.utilisateur();
-      if (!identite) { setMessage("La session n'a pas pu être vérifiée. Les comptes avec double authentification ne sont pas encore pris en charge dans cet espace."); await auth.deconnecter(); return; }
-      setUser(identite); setMotDePasse("");
-      const resultat = await auth.dossiers();
-      setDossiers(resultat);
-      if (!resultat.ok) setMessage("Impossible de charger les dossiers. Réessayez plus tard.");
+      setMotDePasse("");
+      const resultat = await auth.preparerSecondFacteur();
+      if (!resultat.ok) { setMessage("Vérification de sécurité indisponible ou méthode non prise en charge."); await auth.deconnecter(); return; }
+      if (resultat.facteurs.length) { setFacteurs(resultat.facteurs); setFacteur(resultat.facteurs[0].id); return; }
+      await finaliserConnexion();
     } finally { setBusy(false); }
   }
+  async function confirmerMfa(event: React.FormEvent) {
+    event.preventDefault();
+    if (!auth || busy) return;
+    setBusy(true); setMessage("");
+    try {
+      const ok = await auth.confirmerSecondFacteur(facteur, codeMfa);
+      setCodeMfa("");
+      if (!ok) { setMessage("Code invalide ou vérification indisponible. Réessayez."); return; }
+      await finaliserConnexion();
+    } finally { setBusy(false); }
+  }
+  async function annulerMfa() {
+    if (!auth || busy) return;
+    setBusy(true); setFacteurs([]); setFacteur(""); setCodeMfa(""); setMessage("");
+    await auth.deconnecter(); setBusy(false);
+  }
+
   async function deconnexion() {
     if (!auth || busy) return;
-    setBusy(true); setUser(null); setDossiers(null); setMotDePasse(""); setCompanyId(""); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
+    setBusy(true); setUser(null); setDossiers(null); setMotDePasse(""); setFacteurs([]); setFacteur(""); setCodeMfa(""); setCompanyId(""); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
     const ok = await auth.deconnecter();
     setMessage(ok ? "" : "Déconnexion distante non confirmée. L'accès sur cette page est fermé.");
     setBusy(false);
@@ -109,7 +138,13 @@ export default function CloudApp() {
     <main className="relative ml-36 max-w-3xl px-5 py-12 sm:ml-52 sm:px-8">
       <header className="mb-8"><p className="text-sm font-bold tracking-widest text-indigo-700">FIMAAC</p><h1 className="mt-2 text-3xl font-bold">Espace connecté — essai</h1><p className="mt-2 text-slate-600">Consultation en lecture seule des dossiers, brouillons et métadonnées de documents. Les autres fonctions ne sont pas encore disponibles.</p><p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Espace de test uniquement : ne saisissez pas de données confidentielles.</p></header>
       {!auth ? <div role="alert" className="rounded-xl bg-rose-50 p-5 text-rose-800">Configuration Supabase absente ou invalide. Aucune connexion locale de remplacement n'est utilisée.</div> : !user ?
-        <form onSubmit={connexion} className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        facteurs.length ? <form onSubmit={confirmerMfa} className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-xl font-semibold">Vérification en deux étapes</h2>
+          <label className="block text-sm font-semibold">Application d'authentification<select className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2" value={facteur} onChange={(e) => setFacteur(e.target.value)}>{facteurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}</select></label>
+          <label className="block text-sm font-semibold">Code à six chiffres<input className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={codeMfa} onChange={(e) => setCodeMfa(e.target.value)} required /></label>
+          {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
+          <div className="flex gap-3"><button type="submit" disabled={busy} className="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Vérifier</button><button type="button" disabled={busy} onClick={annulerMfa} className="rounded-lg border border-slate-300 px-4 py-2 font-semibold">Annuler</button></div>
+        </form> : <form onSubmit={connexion} className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <label className="block text-sm font-semibold">Adresse e-mail<input className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
           <label className="block text-sm font-semibold">Mot de passe<input className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2" type="password" autoComplete="current-password" value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} required /></label>
           {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}

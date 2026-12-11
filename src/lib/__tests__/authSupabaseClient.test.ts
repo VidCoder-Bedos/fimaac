@@ -52,6 +52,41 @@ describe("Adaptateur Auth Supabase isolé", () => {
     expect(await auth.dossiers()).toEqual({ ok: false });
     await auth.deconnecter();
   });
+  it("exige le code TOTP et une session AAL2 avant de charger les données", async () => {
+    const factorId = "33333333-3333-4333-8333-333333333333";
+    const factor = { id: factorId, factor_type: "totp", status: "verified", friendly_name: "Téléphone", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" };
+    const mfaUser = { ...user, factors: [factor] };
+    const token = (aal: string) => [Buffer.from('{"alg":"none","typ":"JWT"}').toString("base64url"), Buffer.from(JSON.stringify({ sub: "user-test", exp: Math.floor(Date.now() / 1000) + 3600, session_id: "s", aal })).toString("base64url"), "test"].join(".");
+    let verifyCalls = 0;
+    const transport: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+      if (url.includes("/token")) return json({ access_token: token("aal1"), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user: mfaUser });
+      if (url.includes("/user")) return json(mfaUser);
+      if (url.endsWith("/challenge")) return json({ id: "challenge-test", type: "totp", expires_at: Math.floor(Date.now() / 1000) + 60 });
+      if (url.endsWith("/verify")) {
+        verifyCalls++;
+        expect(JSON.parse(String(init?.body)).challenge_id).toBe("challenge-test");
+        if (verifyCalls === 1) return json({ message: "Code incorrect" }, 400);
+        return json({ access_token: token("aal2"), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test-2", user: mfaUser });
+      }
+      if (url.includes("/logout")) return new Response(null, { status: 204 });
+      return json([]);
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
+    expect(await auth.preparerSecondFacteur()).toEqual({ ok: true, facteurs: [{ id: factorId, nom: "Téléphone" }] });
+    expect(await auth.dossiers()).toEqual({ ok: false });
+    expect(await auth.confirmerSecondFacteur("autre", "123456")).toBe(false);
+    expect(await auth.confirmerSecondFacteur(factorId, "12")).toBe(false);
+    expect(await auth.confirmerSecondFacteur(factorId, "000000")).toBe(false);
+    expect(await auth.dossiers()).toEqual({ ok: false });
+    expect(await auth.confirmerSecondFacteur(factorId, "123456")).toBe(true);
+    expect(await auth.utilisateur()).toEqual({ id: "user-test", email: "test@example.invalid" });
+    expect(await auth.dossiers()).toEqual({ ok: true, organisations: [], entreprises: [] });
+    await auth.deconnecter();
+    expect(await auth.confirmerSecondFacteur(factorId, "123456")).toBe(false);
+  });
   it("lit les dossiers distants et refuse tout accès après déconnexion", async () => {
     const requetes: string[] = [];
     const transport: typeof fetch = async (input) => {

@@ -22,11 +22,14 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
   let autorise = false;
   let generation = 0;
   let connexionEnCours = false;
+  let facteursEnAttente: string[] = [];
+  let verificationEnCours = false;
   return {
     async connecter(email: string, motDePasse: string): Promise<boolean> {
       if (connexionEnCours) return false;
       connexionEnCours = true;
       autorise = false;
+      facteursEnAttente = [];
       const tentative = ++generation;
       try {
         const { data, error } = await client.auth.signInWithPassword({ email: email.trim(), password: motDePasse });
@@ -34,6 +37,37 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return autorise;
       } catch { return false; }
       finally { connexionEnCours = false; }
+    },
+    async preparerSecondFacteur(): Promise<{ ok: true; facteurs: Array<{ id: string; nom: string }> } | { ok: false }> {
+      if (!autorise) return { ok: false };
+      const courant = generation;
+      try {
+        const { data, error } = await client.auth.mfa.listFactors();
+        if (!autorise || courant !== generation) return { ok: false };
+        if (error || !data) { autorise = false; return { ok: false }; }
+        const verified = data.all.filter((f) => f.status === "verified");
+        if (!verified.length) return { ok: true, facteurs: [] };
+        const totp = verified.filter((f) => f.factor_type === "totp" && typeof f.id === "string");
+        // L'accès reste fermé jusqu'à l'obtention d'un jeton AAL2.
+        autorise = false;
+        facteursEnAttente = totp.map((f) => f.id);
+        if (!totp.length) return { ok: false };
+        return { ok: true, facteurs: totp.map((f, i) => ({ id: f.id, nom: f.friendly_name || `Application ${i + 1}` })) };
+      } catch { autorise = false; return { ok: false }; }
+    },
+    async confirmerSecondFacteur(factorId: string, code: string): Promise<boolean> {
+      if (verificationEnCours || autorise || !facteursEnAttente.includes(factorId) || !/^[0-9]{6}$/.test(code)) return false;
+      verificationEnCours = true;
+      const courant = generation;
+      try {
+        const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
+        if (error || courant !== generation) return false;
+        const niveau = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (courant !== generation || niveau.error || niveau.data?.currentLevel !== "aal2") return false;
+        facteursEnAttente = []; autorise = true;
+        return true;
+      } catch { return false; }
+      finally { verificationEnCours = false; }
     },
     async utilisateur(): Promise<{ id: string; email: string | null } | null> {
       if (!autorise) return null;
@@ -109,6 +143,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
     },
     async deconnecter(): Promise<boolean> {
       autorise = false;
+      facteursEnAttente = [];
       generation++;
       try { const { error } = await client.auth.signOut(); return !error; }
       catch { return false; }

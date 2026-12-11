@@ -606,3 +606,26 @@ describe("Créations de dossiers cloud", () => {
     await auth.deconnecter(); expect(await creation.envoyer()).toEqual({ etat: "session_terminee" });
   });
 });
+
+describe("Réconciliation des créations de dossiers", () => {
+  it("ne confond pas une erreur ou une réponse tardive avec une liste vide", async () => {
+    const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
+    let state = "ok"; let signal!: () => void; let release!: (r: Response) => void;
+    const started = new Promise<void>((resolve) => { signal = resolve; });
+    const transport: typeof fetch = async (input) => {
+      if (String(input).includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (String(input).includes("/rpc/fimaac_recent_creation_requests")) {
+        if (state === "late") { signal(); return new Promise((resolve) => { release = resolve; }); }
+        if (state === "invalid") return json([{ request_id: "r", request_kind: "other" }]);
+        return json([{ request_id: "r", request_kind: "company", organization_name: "Cabinet", company_name: "Société", created_at: "2026-12-11T00:00:00Z", organization_id: "unused", company_id: "unused" }]);
+      }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport); expect(await auth.creationsRecentes()).toEqual({ ok: false });
+    await auth.connecter("test@example.invalid", "test");
+    expect(await auth.creationsRecentes()).toEqual({ ok: true, items: [{ request_id: "r", request_kind: "company", organization_name: "Cabinet", company_name: "Société", created_at: "2026-12-11T00:00:00Z" }] });
+    state = "invalid"; expect(await auth.creationsRecentes()).toEqual({ ok: false });
+    state = "late"; const pending = auth.creationsRecentes(); await started; await auth.deconnecter(); release(json([]));
+    expect(await pending).toEqual({ ok: false });
+  });
+});

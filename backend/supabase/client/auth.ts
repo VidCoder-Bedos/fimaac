@@ -239,6 +239,14 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       } catch { return false; }
       finally { verificationEnCours = false; }
     },
+    async creationsRecentes(): Promise<{ ok: true; items: Array<{ request_id: string; request_kind: "organization" | "company"; organization_name: string; company_name: string | null; created_at: string }> } | { ok: false }> {
+      if (!autorise) return { ok: false }; const courant = generation;
+      try {
+        const { data, error } = await client.rpc("fimaac_recent_creation_requests");
+        if (!autorise || courant !== generation || error || !Array.isArray(data) || data.length > 25 || !data.every((r) => typeof r.request_id === "string" && (r.request_kind === "organization" || r.request_kind === "company") && typeof r.organization_name === "string" && (r.company_name === null || typeof r.company_name === "string") && typeof r.created_at === "string")) return { ok: false };
+        return { ok: true, items: data.map((r) => ({ request_id: r.request_id, request_kind: r.request_kind, organization_name: r.organization_name, company_name: r.company_name, created_at: r.created_at })) };
+      } catch { return { ok: false }; }
+    },
     preparerOrganisation(requestId: string, nom: string, pays: string) {
       if (!autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) || !nom.trim() || nom.trim().length > 200 || !/^[A-Z]{2}$/.test(pays)) return null;
       return preparerCreation("fimaac_create_organization_once", { p_request_id: requestId, p_name: nom, p_country_code: pays });

@@ -8,6 +8,7 @@ type Documents = Awaited<ReturnType<Auth["documents"]>>;
 type Brouillons = Awaited<ReturnType<Auth["brouillons"]>>;
 type Lignes = Awaited<ReturnType<Auth["lignesBrouillon"]>>;
 type Controle = Awaited<ReturnType<Auth["verifierBrouillon"]>>;
+type CreationsRecentes = Awaited<ReturnType<Auth["creationsRecentes"]>>;
 type Creation = NonNullable<ReturnType<Auth["preparerOrganisation"]>>;
 type Vue = "dossiers" | "documents" | "comptabilite" | "journaux";
 
@@ -45,6 +46,7 @@ export default function CloudApp() {
   const [paysEntreprise, setPaysEntreprise] = useState("TG");
   const [deviseEntreprise, setDeviseEntreprise] = useState("XOF");
   const [creationEnAttente, setCreationEnAttente] = useState<{ operation: Creation; genre: "organisation" | "entreprise" } | null>(null);
+  const [creationsRecentes, setCreationsRecentes] = useState<CreationsRecentes | null>(null);
   const [avisCreation, setAvisCreation] = useState("");
   const [companyId, setCompanyId] = useState("");
   const [journaux, setJournaux] = useState<Journaux | null>(null);
@@ -135,7 +137,7 @@ export default function CloudApp() {
   async function connexion(event: React.FormEvent) {
     event.preventDefault();
     if (!auth || busy) return;
-    setBusy(true); setMessage(""); setUser(null); setDossiers(null); setPageOrganisations(0); setPageEntreprises(0); setCompanyId(""); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
+    setBusy(true); setMessage(""); setCreationEnAttente(null); setCreationsRecentes(null); setAvisCreation(""); setUser(null); setDossiers(null); setPageOrganisations(0); setPageEntreprises(0); setCompanyId(""); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
     try {
       if (!await auth.connecter(email, motDePasse)) { setMessage("Connexion impossible. Vérifiez vos identifiants et votre connexion."); return; }
       setMotDePasse("");
@@ -164,7 +166,7 @@ export default function CloudApp() {
 
   async function deconnexion() {
     if (!auth || busy) return;
-    setBusy(true); setCreationEnAttente(null); setAvisCreation(""); setUser(null); setDossiers(null); setPageOrganisations(0); setPageEntreprises(0); setMotDePasse(""); setFacteurs([]); setFacteur(""); setCodeMfa(""); setSecretTotp(""); setCodeInscription(""); setAvisSecurite(""); setCompanyId(""); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
+    setBusy(true); setCreationEnAttente(null); setCreationsRecentes(null); setAvisCreation(""); setUser(null); setDossiers(null); setPageOrganisations(0); setPageEntreprises(0); setMotDePasse(""); setFacteurs([]); setFacteur(""); setCodeMfa(""); setSecretTotp(""); setCodeInscription(""); setAvisSecurite(""); setCompanyId(""); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
     const ok = await auth.deconnecter();
     setMessage(ok ? "" : "Déconnexion distante non confirmée. L'accès sur cette page est fermé.");
     setBusy(false);
@@ -189,7 +191,7 @@ export default function CloudApp() {
       if (result === "incorrect") { setAvisSecurite("Code incorrect. Réessayez avec le code actuel de votre application."); return; }
       setSecretTotp("");
       if (result === "ok") { setAvisSecurite("Double authentification activée pour cette session. Conservez votre application d'authentification."); return; }
-      setUser(null); setDossiers(null); setPageOrganisations(0); setPageEntreprises(0); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setCompanyId("");
+      setCreationEnAttente(null); setCreationsRecentes(null); setAvisCreation(""); setUser(null); setDossiers(null); setPageOrganisations(0); setPageEntreprises(0); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setCompanyId("");
       await auth.deconnecter();
       setMessage("Activation non confirmée : la méthode peut être active. Reconnectez-vous avant de continuer.");
     } finally { setBusy(false); }
@@ -201,6 +203,13 @@ export default function CloudApp() {
     finally { setBusy(false); }
   }
 
+  async function consulterCreationsRecentes() {
+    if (!auth || !user || busy) return;
+    setBusy(true); setCreationsRecentes(null);
+    try { setCreationsRecentes(await auth.creationsRecentes()); }
+    finally { setBusy(false); }
+  }
+
   async function envoyerCreation(creation: { operation: Creation; genre: "organisation" | "entreprise" }) {
     if (!auth || !user || busy) return;
     setBusy(true); setAvisCreation(""); setMessage("");
@@ -209,7 +218,7 @@ export default function CloudApp() {
       if (result.etat !== "cree") {
         setAvisCreation("Résultat non confirmé : la création peut avoir réussi. Ne recréez pas le dossier ; réessayez cette même demande ou vérifiez les listes. Une déconnexion ou un rechargement perd la clé de reprise."); return;
       }
-      setCreationEnAttente(null);
+      setCreationEnAttente(null); setCreationsRecentes(null);
       if (creation.genre === "organisation") setNomOrganisation(""); else setNomEntreprise("");
       const listes = await auth.dossiers(pageOrganisations, pageEntreprises);
       setDossiers(listes);
@@ -351,6 +360,9 @@ export default function CloudApp() {
           {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
           {vue === "dossiers" && <>{!dossiers && <p>Chargement des dossiers…</p>}{dossiers && !dossiers.ok && <button type="button" disabled={busy} onClick={() => chargerDossiers(pageOrganisations, pageEntreprises)} className="rounded border px-3 py-2">Réessayer les dossiers</button>}<p className="text-sm text-slate-500">Listes par page de 25 ; des modifications peuvent entraîner des répétitions ou omissions entre les pages.</p>
           {creationActivee && dossiers?.ok && <section className="space-y-4 rounded-lg border border-slate-200 p-4"><h2 className="text-lg font-semibold">Créer un dossier</h2><p className="text-sm text-slate-500">Les créations nécessitent un compte autorisé. Une erreur réseau peut masquer une création réussie.</p>
+            <button type="button" disabled={busy} onClick={consulterCreationsRecentes} className="rounded border px-3 py-2 text-sm disabled:opacity-50">Voir mes créations récentes</button><p className="text-sm text-slate-500">Au plus 25 créations accessibles des dernières 24 heures. Une demande encore en cours, plus ancienne ou devenue inaccessible peut manquer : l'absence ne prouve pas un échec.</p>
+            {creationsRecentes && !creationsRecentes.ok && <p role="alert" className="text-sm text-rose-700">Historique indisponible. Ne déduisez pas qu'une création a échoué.</p>}
+            {creationsRecentes?.ok && (creationsRecentes.items.length ? <ul className="list-disc pl-5 text-sm">{creationsRecentes.items.map((r) => <li key={r.request_id}>{r.request_kind === "organization" ? "Organisation" : "Entreprise"} : {r.organization_name}{r.company_name ? ` — ${r.company_name}` : ""} · {r.created_at}</li>)}</ul> : <p className="text-sm">Aucune création visible dans cette fenêtre.</p>)}
             {avisCreation && <p role="status" className="text-sm">{avisCreation}</p>}
             {creationEnAttente ? <button type="button" disabled={busy} onClick={() => envoyerCreation(creationEnAttente)} className="rounded border border-indigo-700 px-3 py-2 font-semibold text-indigo-700 disabled:opacity-50">Réessayer la même demande</button> : <>
             <form onSubmit={creerOrganisation} className="space-y-2"><h3 className="font-semibold">Organisation</h3><label className="block text-sm">Nom de l'organisation<input className="mt-1 block w-full rounded border px-3 py-2" required maxLength={200} value={nomOrganisation} onChange={(e) => setNomOrganisation(e.target.value)} /></label><label className="block text-sm">Code pays de l'organisation<input className="mt-1 block w-full rounded border px-3 py-2" required pattern="[A-Z]{2}" maxLength={2} value={paysOrganisation} onChange={(e) => setPaysOrganisation(e.target.value.toUpperCase())} /></label><button type="submit" disabled={busy} className="rounded bg-indigo-700 px-3 py-2 font-semibold text-white disabled:opacity-50">Créer l'organisation</button></form>

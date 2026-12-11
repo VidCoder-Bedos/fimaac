@@ -49,6 +49,7 @@ try {
       body = {access_token:tokenNiveau('aal2'),refresh_token:'fake-2',expires_in:3600,token_type:'bearer',user:mfaUser};
     }
     else if (url.includes('/logout')) return route.fulfill({status:204});
+    else if (url.includes('/rest/v1/rpc/fimaac_recent_creation_requests')) body = [{request_id:'55555555-5555-4555-8555-555555555555',request_kind:'organization',organization_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',organization_name:'Cabinet récent',company_id:null,company_name:null,created_at:'2026-12-11T00:00:00Z'}];
     else if (url.includes('/rest/v1/rpc/fimaac_create_organization_once')) {
       creations.push(route.request().postDataJSON());
       if (creations.length === 1) return route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Résultat inconnu'})});
@@ -80,6 +81,9 @@ try {
   refuserConnexion = false;
   await page.getByRole('button', { name:'Se connecter' }).click();
   await page.getByRole('option', {name:/Entreprise fictive/}).waitFor({timeout:15000,state:'attached'});
+  await page.getByRole('button', {name:'Voir mes créations récentes'}).click();
+  await page.getByRole('listitem').filter({hasText:'Cabinet récent'}).waitFor();
+  await page.getByText(/l'absence ne prouve pas un échec/).waitFor();
   await page.getByLabel("Nom de l'organisation").fill('Cabinet test');
   await page.getByRole('button', {name:"Créer l'organisation"}).click();
   await page.getByRole('status').getByText(/Résultat non confirmé/).waitFor();

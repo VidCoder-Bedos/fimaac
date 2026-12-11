@@ -33,15 +33,16 @@ try:
         if line.strip() == 'READY': break
         lines.append(line.strip())
     first_id = lines[-1]
-    names = ['posting_' + u.replace('-', '') + suffix for suffix in ('_replay', '_other', '_close')]
-    actions = [call, f"select public.fimaac_post_draft('{draft}','{period}','{uuid.uuid4()}','{digest}',true);", f"select public.fimaac_close_period('{period}');"]
-    for name, action in zip(names, actions):
-        sql = f"set application_name='{name}'; begin; set local role authenticated; select set_config('request.jwt.claim.sub','{u}',true); {action} commit;"
+    names = ['posting_' + u.replace('-', '') + suffix for suffix in ('_replay', '_other', '_close', '_edit')]
+    actions = [call, f"select public.fimaac_post_draft('{draft}','{period}','{uuid.uuid4()}','{digest}',true);", f"select public.fimaac_close_period('{period}');", f"update public.fimaac_entry_draft_lines set amount_minor=124 where entry_id='{draft}' and line_number=1;"]
+    for i, (name, action) in enumerate(zip(names, actions)):
+        identity = '' if i == 3 else f"set local role authenticated; select set_config('request.jwt.claim.sub','{u}',true);"
+        sql = f"set application_name='{name}'; begin; {identity} {action} commit;"
         children.append(subprocess.Popen(['psql','-X','-qAt','-v','ON_ERROR_STOP=1','-c',sql], stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True))
     deadline = time.monotonic()+10
     while time.monotonic()<deadline:
         waiting = run("select count(*) from pg_stat_activity where application_name in ("+','.join("'"+n+"'" for n in names)+") and wait_event_type='Lock';").stdout.strip()
-        if waiting=='3': break
+        if waiting=='4': break
         if any(child.poll() is not None for child in children): raise AssertionError('Une opération n’attend pas les verrous.')
         time.sleep(.05)
     else: raise AssertionError('Attentes concurrentes non observées.')
@@ -50,6 +51,7 @@ try:
     if children[0].returncode or first_id not in results[0][0].splitlines(): raise AssertionError('Rejeu incorrect : '+str(results[0]))
     if children[1].returncode == 0: raise AssertionError('Deuxième validation du brouillon acceptée.')
     if children[2].returncode or 't' not in results[2][0].splitlines(): raise AssertionError('Clôture incorrecte : '+str(results[2]))
+    if children[3].returncode == 0: raise AssertionError('Modification concurrente après validation acceptée.')
     if run(f"select count(*) from public.fimaac_posted_entries where draft_id='{draft}';").stdout.strip()!='1': raise AssertionError('Écriture dupliquée.')
     if run(f"select state from public.fimaac_periods where id='{period}';").stdout.strip()!='closed': raise AssertionError('Clôture perdue.')
     print('Validation unique, rejeu identique, concurrence de clôture vérifiée.')

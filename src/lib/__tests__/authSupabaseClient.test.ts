@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { creerAuthSupabase } from "../../../backend/supabase/client/auth";
+import { creerAuthSupabase, urlConfirmationPermise } from "../../../backend/supabase/client/auth";
 
 const endpoint = "https://testprojet.supabase.co";
 const cle = "sb_publishable_test_key";
@@ -435,5 +435,48 @@ describe("Pagination indépendante des dossiers", () => {
     mode = "invalid"; expect(await auth.dossiers()).toEqual({ ok: false });
     mode = "late"; const pending = auth.dossiers(); await started; await auth.deconnecter(); release(json([]));
     expect(await pending).toEqual({ ok: false });
+  });
+});
+
+describe("Inscription cloud avec confirmation", () => {
+  const origin = "https://app.example.invalid";
+  const target = `${origin}/`;
+  const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+  it("n'accepte qu'une adresse HTTPS sur l'origine exacte, à la racine", () => {
+    expect(urlConfirmationPermise(target, origin)).toBe(target);
+    for (const url of ["", "http://app.example.invalid/", "https://autre.example.invalid/", "https://app.example.invalid.attacker.invalid/", `${target}?token=1`, `${target}#token`, `${target}ailleurs`, "https://user@app.example.invalid/"]) expect(urlConfirmationPermise(url, origin)).toBeNull();
+  });
+  it("envoie la demande sans ouvrir la session et ne persiste rien", async () => {
+    const calls: Array<{ url: URL; body: unknown }> = [];
+    const store = { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() }; vi.stubGlobal("localStorage", store);
+    const transport: typeof fetch = async (input, init) => { const url = new URL(String(input)); calls.push({ url, body: init?.body && JSON.parse(String(init.body)) }); return json({ user, session: null }); };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.inscrire(" test@example.invalid ", "motdepassefort123", target, origin)).toBe(true);
+    expect(calls).toHaveLength(1); expect(calls[0].url.pathname).toBe("/auth/v1/signup");
+    expect(calls[0].url.searchParams.get("redirect_to")).toBe(target);
+    expect(calls[0].body).toMatchObject({ email: "test@example.invalid", password: "motdepassefort123" });
+    expect(await auth.dossiers()).toEqual({ ok: false }); expect(store.setItem).not.toHaveBeenCalled();
+    expect(await auth.inscrire("test@example.invalid", "court", target, origin)).toBe(false);
+    expect(await auth.inscrire("test@example.invalid", "motdepassefort123", "https://autre.invalid/", origin)).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
+  it("refuse une session inattendue et la déconnecte", async () => {
+    const paths: string[] = [];
+    const transport: typeof fetch = async (input) => { const url = new URL(String(input)); paths.push(url.pathname); if (url.pathname.endsWith("/signup")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user }); return new Response(null, { status: 204 }); };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.inscrire("test@example.invalid", "motdepassefort123", target, origin)).toBe(false);
+    expect(paths).toContain("/auth/v1/logout"); expect(await auth.dossiers()).toEqual({ ok: false });
+  });
+  it("ne lance pas de connexion en parallèle et ne confirme pas une inscription après fermeture", async () => {
+    let signal!: () => void; let release!: (r: Response) => void;
+    const started = new Promise<void>((resolve) => { signal = resolve; });
+    const transport: typeof fetch = async (input) => {
+      if (String(input).includes("/signup")) { signal(); return new Promise((resolve) => { release = resolve; }); }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    const pending = auth.inscrire("test@example.invalid", "motdepassefort123", target, origin); await started;
+    expect(await auth.connecter("test@example.invalid", "motdepassefort123")).toBe(false);
+    await auth.deconnecter(); release(json({ user, session: null })); expect(await pending).toBe(false);
   });
 });

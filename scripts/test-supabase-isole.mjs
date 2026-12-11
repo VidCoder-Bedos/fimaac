@@ -29,12 +29,14 @@ try {
   const unexpected = [];
   await page.route('**/*', async (route) => {
     const url = route.request().url();
+    if (url.startsWith('https://app-fimaac.example.invalid/')) return route.fulfill({status:200,contentType:'text/html',body:build});
     if (url.startsWith(origin + '/') || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
     if (!url.startsWith('https://testprojet.supabase.co/')) { unexpected.push(url); return route.abort(); }
     calls.push(url);
     let body;
-    if (url.includes('/token') && refuserConnexion) return route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Identifiants refusés'})});
-    if (url.includes('/token')) body = {access_token:mfa ? tokenNiveau('aal1') : token,refresh_token:'fake',expires_in:3600,token_type:'bearer',user:mfa ? mfaUser : user};
+    if (url.includes('/auth/v1/signup')) body = {user,session:null};
+    else if (url.includes('/token') && refuserConnexion) return route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Identifiants refusés'})});
+    else if (url.includes('/token')) body = {access_token:mfa ? tokenNiveau('aal1') : token,refresh_token:'fake',expires_in:3600,token_type:'bearer',user:mfa ? mfaUser : user};
     else if (url.includes('/auth/v1/user')) body = mfa ? mfaUser : user;
     else if (url.endsWith('/auth/v1/factors') && route.request().method() === 'POST') body = {id:factorId,type:'totp',totp:{secret:'ABCDEFGHIJKLMNOP',uri:'otpauth://totp/test',qr_code:''}};
     else if (url.endsWith('/challenge')) body = {id:'test-challenge',type:'totp',expires_at:Math.floor(Date.now()/1000)+60};
@@ -130,6 +132,19 @@ try {
   assert.equal(await page.getByText('ABCDEFGHIJKLMNOP').count(), 0, 'La clé secrète disparaît après confirmation.');
   await page.getByRole('button', {name:'Se déconnecter'}).click();
   await page.getByRole('button', {name:'Se connecter'}).waitFor();
+  await page.goto('https://app-fimaac.example.invalid/');
+  await page.getByRole('button', {name:'Créer un compte'}).click();
+  await page.getByLabel('Adresse e-mail').fill('test@example.invalid');
+  await page.getByLabel('Mot de passe', {exact:true}).fill('motdepassefort123');
+  await page.getByLabel('Confirmer le mot de passe').fill('motdepassefort123');
+  await page.getByRole('button', {name:'Envoyer la demande'}).click();
+  await page.getByRole('status').getByText(/Si la demande peut être traitée/).waitFor();
+  assert(calls.some(x => x.includes('/auth/v1/signup') && new URL(x).searchParams.get('redirect_to') === 'https://app-fimaac.example.invalid/'));
+  await page.goto('https://app-fimaac.example.invalid/#access_token=faux&refresh_token=faux&type=signup');
+  await page.reload();
+  await page.getByRole('status').getByText(/Si votre lien était valide/).waitFor();
+  assert.equal(await page.evaluate(() => window.location.hash), '', 'Le jeton ne doit pas rester dans le fragment.');
+  assert.equal(await page.getByRole('button', {name:'Se connecter'}).count(), 1, 'La confirmation ne connecte pas automatiquement.');
   assert(calls.some(x => x.includes('fimaac_companies')));
   assert.deepEqual(unexpected, [], `Requête externe inattendue : ${unexpected.join(', ')}`);
   console.log('Mode Supabase isolé : connexion, lecture et déconnexion simulées, sans stockage local.');

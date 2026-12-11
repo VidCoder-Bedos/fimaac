@@ -1,5 +1,14 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+/** La confirmation doit revenir sur cette application, jamais sur une origine tierce. */
+export function urlConfirmationPermise(config: string, origine: string): string | null {
+  try {
+    const url = new URL(config);
+    if (url.protocol !== "https:" || url.origin !== origine || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
+    return url.href;
+  } catch { return null; }
+}
+
 /**
  * Adaptateur préparatoire isolé du prototype local. Il n'ouvre aucune route et
  * ne donne pas accès aux pages existantes. Aucun compte local de secours.
@@ -26,6 +35,20 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
   let verificationEnCours = false;
   let inscriptionFacteur: string | null = null;
   return {
+    async inscrire(email: string, motDePasse: string, redirect: string, origine: string): Promise<boolean> {
+      const cible = urlConfirmationPermise(redirect, origine);
+      const adresse = email.trim();
+      if (!cible || autorise || connexionEnCours || facteursEnAttente.length || !adresse || adresse.length > 254 || motDePasse.length < 12 || motDePasse.length > 72) return false;
+      connexionEnCours = true;
+      const courant = ++generation;
+      try {
+        const { data, error } = await client.auth.signUp({ email: adresse, password: motDePasse, options: { emailRedirectTo: cible } });
+        // Une configuration qui connecte sans confirmation ne doit jamais ouvrir l'espace.
+        if (data.session) { await client.auth.signOut({ scope: "local" }); return false; }
+        return courant === generation && !error;
+      } catch { return false; }
+      finally { connexionEnCours = false; }
+    },
     async connecter(email: string, motDePasse: string): Promise<boolean> {
       if (connexionEnCours) return false;
       connexionEnCours = true;

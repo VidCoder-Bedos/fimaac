@@ -68,7 +68,28 @@ try {
     await section.waitFor({ state: "detached" });
     console.log(`${fixture.name} : téléversement, aperçu et lecture réussis.`);
   }
-  assert.deepEqual(externalDuringReading, [], "La lecture ne doit appeler aucun service externe");
+  // Archive de secours : seuls les originaux encore en mémoire sont inclus.
+  reading = true;
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exporter les originaux disponibles" }).click();
+  const download = await downloadPromise;
+  const archive = await JSZip.loadAsync(await readFile(await download.path()));
+  const inventory = JSON.parse(await archive.file("inventaire.json").async("string"));
+  const inclus = inventory.documents.filter((d) => d.statut === "inclus");
+  assert.equal(inclus.length, fixtures.length, "Seuls les quatre originaux synthétiques de la session sont inclus");
+  for (const fixture of fixtures) {
+    const item = inclus.find((d) => d.nomDeclare === fixture.name);
+    assert(item, `Original absent : ${fixture.name}`);
+    assert.deepEqual(Buffer.from(await archive.file(item.chemin).async("uint8array")), fixture.buffer);
+  }
+  await page.getByRole("status").getByText(/4 original\(aux\) inclus/).waitFor();
+  reading = false;
+  await page.reload();
+  reading = true;
+  await page.getByRole("button", { name: "Exporter les originaux disponibles" }).click();
+  await page.getByRole("status").getByText(/aucun original disponible dans cette session/i).waitFor();
+  reading = false;
+  assert.deepEqual(externalDuringReading, [], "La lecture et l’export ne doivent appeler aucun service externe");
   assert.deepEqual(errors, [], "Aucune erreur JavaScript n'est attendue");
 } finally {
   await browser?.close();

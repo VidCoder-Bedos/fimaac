@@ -17,6 +17,7 @@ import { bilanConfiance, libelleChampOcr } from "../lib/confiancePiece";
 import { texteOcr } from "../lib/texteOcr";
 import { piecesIncompletes, projetDeDemande, resumeManques } from "../lib/piecesIncompletes";
 import { DocumentViewer } from "../components/DocumentViewer";
+import { ExportOriginauxSession } from "../components/ExportOriginauxSession";
 import type { DocFolder, DocStatus, DocumentItem } from "../lib/types";
 import type { BadgeTone } from "../components/ui";
 import { toast } from "../lib/toast";
@@ -169,6 +170,7 @@ export default function Documents() {
         <div><h2 className="text-xl font-black tracking-tight text-slate-900">Documents — {company.tradeName || company.name}</h2><p className="text-sm text-slate-500">{tr("documents.resume", { total: docs.length, nonClasse: nonClasse.length })}</p></div>
         <Button onClick={() => setUploadOpen(true)}><UploadCloud size={15} /> {tr("documents.televerser")}</Button>
       </div>
+      <ExportOriginauxSession companyId={company.id} user={user} />
       {/* Diagnostic de la dernière extraction */}
       {ocrResult && (
         <div className={`mb-4 rounded-xl border p-4 ${ocrResult.readable ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/50"}`}>

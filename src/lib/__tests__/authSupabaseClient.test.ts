@@ -1,0 +1,84 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { creerAuthSupabase } from "../../../backend/supabase/client/auth";
+
+const endpoint = "https://testprojet.supabase.co";
+const cle = "sb_publishable_test_key";
+const jwt = () => [
+  Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url"),
+  Buffer.from(JSON.stringify({ sub: "user-test", exp: Math.floor(Date.now() / 1000) + 3600, session_id: "s" })).toString("base64url"),
+  "test",
+].join(".");
+const user = { id: "user-test", email: "test@example.invalid", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe("Adaptateur Auth Supabase isolé", () => {
+  it("refuse les hôtes non fiables, clés secrètes et configurations incorrectes", () => {
+    for (const [url, key] of [
+      ["http://testprojet.supabase.co", cle], ["https://testprojet.supabase.co.attacker.example", cle],
+      ["https://testprojet.supabase.co/path", cle], [endpoint, "sb_secret_ne_pas_exposer"], [endpoint, ""],
+    ]) expect(() => creerAuthSupabase(url, key)).toThrow("Configuration Supabase invalide");
+  });
+  it("utilise Auth distant sans persister de jeton dans le navigateur", async () => {
+    const store = { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() };
+    vi.stubGlobal("localStorage", store);
+    const calls: string[] = [];
+    const transport: typeof fetch = async (input) => {
+      const url = String(input); calls.push(url);
+      if (url.includes("/token")) return new Response(JSON.stringify({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user }), { status: 200, headers: { "content-type": "application/json" } });
+      if (url.includes("/user")) return new Response(JSON.stringify(user), { status: 200, headers: { "content-type": "application/json" } });
+      if (url.includes("/logout")) return new Response(null, { status: 204 });
+      return new Response("Not found", { status: 404 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.connecter(" test@example.invalid ", "mot-de-passe-test")).toBe(true);
+    expect(await auth.utilisateur()).toEqual({ id: "user-test", email: "test@example.invalid" });
+    expect(await auth.deconnecter()).toBe(true);
+    expect(await auth.utilisateur()).toBeNull();
+    expect(calls.some((url) => url.startsWith(endpoint + "/auth/v1/token"))).toBe(true);
+    expect(calls.some((url) => url.startsWith(endpoint + "/auth/v1/user"))).toBe(true);
+    expect(store.setItem).not.toHaveBeenCalled();
+  });
+  it("ne réutilise pas la session précédente après une connexion refusée", async () => {
+    let tentative = 0;
+    const transport: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/token")) {
+        tentative++;
+        if (tentative > 1) return new Response(JSON.stringify({ msg: "invalid" }), { status: 400, headers: { "content-type": "application/json" } });
+        return new Response(JSON.stringify({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify(user), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.connecter("test@example.invalid", "bon")).toBe(true);
+    expect(await auth.connecter("autre@example.invalid", "mauvais")).toBe(false);
+    expect(await auth.utilisateur()).toBeNull();
+  });
+  it("ne réactive pas une connexion terminée après une déconnexion", async () => {
+    let repondre!: (response: Response) => void;
+    let debut!: () => void;
+    const demarree = new Promise<void>((resolve) => { debut = resolve; });
+    const transport: typeof fetch = async (input) => {
+      if (String(input).includes("/token")) {
+        debut();
+        return new Promise<Response>((resolve) => { repondre = resolve; });
+      }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    const enCours = auth.connecter("test@example.invalid", "test");
+    await demarree;
+    expect(await auth.connecter("autre@example.invalid", "test")).toBe(false);
+    await auth.deconnecter();
+    repondre(new Response(JSON.stringify({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user }), { status: 200, headers: { "content-type": "application/json" } }));
+    expect(await enCours).toBe(false);
+    expect(await auth.utilisateur()).toBeNull();
+  });
+  it("échoue sans connexion et ne tente aucun compte local de secours", async () => {
+    const transport: typeof fetch = async () => { throw new Error("réseau indisponible"); };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.connecter("demo@example.invalid", "incorrect")).toBe(false);
+    expect(await auth.utilisateur()).toBeNull();
+  });
+});

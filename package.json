@@ -26,6 +26,7 @@
     "test:lecture-interface": "node scripts/test-lecture-interface.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/fra": "^1.0.0",
     "clsx": "2.1.1",

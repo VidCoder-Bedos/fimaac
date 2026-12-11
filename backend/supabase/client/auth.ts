@@ -55,7 +55,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         facteursEnAttente = totp.map((f) => f.id);
         if (!totp.length) return { ok: false };
         return { ok: true, facteurs: totp.map((f, i) => ({ id: f.id, nom: f.friendly_name || `Application ${i + 1}` })) };
-      } catch { autorise = false; return { ok: false }; }
+      } catch { if (courant === generation) autorise = false; return { ok: false }; }
     },
     async confirmerSecondFacteur(factorId: string, code: string): Promise<boolean> {
       if (verificationEnCours || autorise || !facteursEnAttente.includes(factorId) || !/^[0-9]{6}$/.test(code)) return false;
@@ -118,8 +118,10 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         if (niveau.error || niveau.data?.currentLevel !== "aal2") { inscriptionFacteur = null; autorise = false; generation++; return "inconnu"; }
         inscriptionFacteur = null;
         return "ok";
-      } catch { inscriptionFacteur = null; autorise = false; generation++; return "inconnu"; }
-      finally { verificationEnCours = false; }
+      } catch {
+        if (courant === generation) { inscriptionFacteur = null; autorise = false; generation++; }
+        return "inconnu";
+      } finally { verificationEnCours = false; }
     },
     async annulerInscriptionTotp(): Promise<boolean> {
       if (!autorise || !inscriptionFacteur || verificationEnCours) return false;

@@ -123,6 +123,25 @@ describe("Adaptateur Auth Supabase isolé", () => {
     await auth.deconnecter();
     expect(await auth.confirmerInscriptionTotp("123456")).toBe("incorrect");
   });
+  it("ferme la session si l'activation du second facteur est incertaine", async () => {
+    const facteur = "33333333-3333-4333-8333-333333333333";
+    const transport: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+      if (url.includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (url.includes("/user")) return json({ ...user, factors: [] });
+      if (url.endsWith("/factors") && init?.method === "POST") return json({ id: facteur, type: "totp", totp: { secret: "ABCDEFGHIJKLMNOP", uri: "otpauth://totp/test", qr_code: "" } });
+      if (url.endsWith("/challenge")) return json({ id: "challenge-test", type: "totp", expires_at: Math.floor(Date.now()/1000)+60 });
+      if (url.endsWith("/verify")) throw new Error("connexion interrompue");
+      return json([]);
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
+    expect(await auth.inscrireTotp()).toEqual({ ok: true, secret: "ABCDEFGHIJKLMNOP" });
+    expect(await auth.confirmerInscriptionTotp("123456")).toBe("inconnu");
+    expect(await auth.dossiers()).toEqual({ ok: false });
+    expect(await auth.inscrireTotp()).toEqual({ ok: false });
+  });
   it("lit les dossiers distants et refuse tout accès après déconnexion", async () => {
     const requetes: string[] = [];
     const transport: typeof fetch = async (input) => {

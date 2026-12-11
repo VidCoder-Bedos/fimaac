@@ -5,6 +5,7 @@ type Auth = ReturnType<typeof creerAuthSupabase>;
 type Dossiers = Awaited<ReturnType<Auth["dossiers"]>>;
 type Documents = Awaited<ReturnType<Auth["documents"]>>;
 type Brouillons = Awaited<ReturnType<Auth["brouillons"]>>;
+type Lignes = Awaited<ReturnType<Auth["lignesBrouillon"]>>;
 type Vue = "dossiers" | "documents" | "comptabilite";
 
 /** Mode d'essai isolé : aucun composant ni store du prototype n'est chargé. */
@@ -22,6 +23,8 @@ export default function CloudApp() {
   const [companyId, setCompanyId] = useState("");
   const [documents, setDocuments] = useState<Documents | null>(null);
   const [brouillons, setBrouillons] = useState<Brouillons | null>(null);
+  const [lignes, setLignes] = useState<Lignes | null>(null);
+  const [brouillonActif, setBrouillonActif] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const entrepriseActive = dossiers?.ok ? dossiers.entreprises.find((c) => c.id === companyId) : undefined;
@@ -29,7 +32,7 @@ export default function CloudApp() {
   async function connexion(event: React.FormEvent) {
     event.preventDefault();
     if (!auth || busy) return;
-    setBusy(true); setMessage(""); setUser(null); setDossiers(null); setCompanyId(""); setDocuments(null); setBrouillons(null); setVue("dossiers");
+    setBusy(true); setMessage(""); setUser(null); setDossiers(null); setCompanyId(""); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setVue("dossiers");
     try {
       if (!await auth.connecter(email, motDePasse)) { setMessage("Connexion impossible. Vérifiez vos identifiants et votre connexion."); return; }
       const identite = await auth.utilisateur();
@@ -42,7 +45,7 @@ export default function CloudApp() {
   }
   async function deconnexion() {
     if (!auth || busy) return;
-    setBusy(true); setUser(null); setDossiers(null); setMotDePasse(""); setCompanyId(""); setDocuments(null); setBrouillons(null); setVue("dossiers");
+    setBusy(true); setUser(null); setDossiers(null); setMotDePasse(""); setCompanyId(""); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setVue("dossiers");
     const ok = await auth.deconnecter();
     setMessage(ok ? "" : "Déconnexion distante non confirmée. L'accès sur cette page est fermé.");
     setBusy(false);
@@ -50,7 +53,7 @@ export default function CloudApp() {
 
   async function ouvrir(next: Vue) {
     if (!auth || !user || busy) return;
-    setVue(next); setMessage("");
+    setVue(next); setMessage(""); setLignes(null); setBrouillonActif(null);
     if (next === "dossiers") return;
     if (!companyId) { setMessage("Sélectionnez d'abord une entreprise dans Dossiers."); return; }
     setBusy(true);
@@ -65,6 +68,16 @@ export default function CloudApp() {
     } finally { setBusy(false); }
   }
 
+  async function ouvrirBrouillon(id: string) {
+    if (!auth || !user || !companyId || busy) return;
+    setLignes(null); setBrouillonActif(id); setMessage(""); setBusy(true);
+    try {
+      const result = await auth.lignesBrouillon(companyId, id);
+      setLignes(result);
+      if (!result.ok) setMessage("Impossible de charger les lignes du brouillon.");
+    } finally { setBusy(false); }
+  }
+
   return <div className="relative min-h-screen bg-slate-50 text-slate-900">
     <div aria-hidden="true" className="workspace-grid" />
     <aside aria-label="Fonctionnalités" className="fixed inset-y-0 left-0 z-10 w-36 overflow-y-auto border-r border-slate-200 bg-white px-3 py-6 sm:w-52 sm:px-5">
@@ -72,7 +85,7 @@ export default function CloudApp() {
       <nav aria-label="Navigation des fonctionnalités"><ul className="space-y-3 text-sm">{([["dossiers", "Dossiers"], ["comptabilite", "Comptabilité"], ["documents", "Documents"]] as const).map(([id, nom]) => <li key={id}><button type="button" disabled={!user || busy} aria-current={vue === id ? "page" : undefined} onClick={() => ouvrir(id)} className="text-left font-semibold text-indigo-700 disabled:text-slate-400">{nom}</button></li>)}{["Fiscalité", "Banque", "Paie", "Missions", "Rapports", "Assistant"].map((nom) => <li key={nom} aria-disabled="true" className="text-slate-500">{nom}<span className="block text-xs text-slate-400">Indisponible</span></li>)}</ul></nav>
     </aside>
     <main className="relative ml-36 max-w-3xl px-5 py-12 sm:ml-52 sm:px-8">
-      <header className="mb-8"><p className="text-sm font-bold tracking-widest text-indigo-700">FIMAAC</p><h1 className="mt-2 text-3xl font-bold">Espace connecté — essai</h1><p className="mt-2 text-slate-600">Connexion Supabase et consultation des dossiers. Les autres fonctions ne sont pas encore disponibles dans cet espace.</p><p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Espace de test uniquement : ne saisissez pas de données confidentielles.</p></header>
+      <header className="mb-8"><p className="text-sm font-bold tracking-widest text-indigo-700">FIMAAC</p><h1 className="mt-2 text-3xl font-bold">Espace connecté — essai</h1><p className="mt-2 text-slate-600">Consultation en lecture seule des dossiers, brouillons et métadonnées de documents. Les autres fonctions ne sont pas encore disponibles.</p><p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Espace de test uniquement : ne saisissez pas de données confidentielles.</p></header>
       {!auth ? <div role="alert" className="rounded-xl bg-rose-50 p-5 text-rose-800">Configuration Supabase absente ou invalide. Aucune connexion locale de remplacement n'est utilisée.</div> : !user ?
         <form onSubmit={connexion} className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <label className="block text-sm font-semibold">Adresse e-mail<input className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
@@ -86,9 +99,9 @@ export default function CloudApp() {
           {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
           {vue === "dossiers" && <>{!dossiers && <p>Chargement des dossiers…</p>}
           {dossiers?.ok && <><h2 className="text-xl font-semibold">Organisations</h2>{dossiers.organisations.length === 0 ? <p>Aucune organisation accessible.</p> : <ul className="list-disc pl-5">{dossiers.organisations.map((o) => <li key={o.id}>{o.name} — {o.country_code}</li>)}</ul>}
-          <h2 className="text-xl font-semibold">Entreprises</h2>{dossiers.entreprises.length === 0 ? <p>Aucune entreprise accessible.</p> : <label className="block text-sm font-semibold">Sélectionner une entreprise<select value={companyId} onChange={(e) => { setCompanyId(e.target.value); setDocuments(null); setBrouillons(null); }} className="mt-2 block w-full rounded-lg border border-slate-300 p-2"><option value="">Choisir une entreprise</option>{dossiers.entreprises.map((c) => <option key={c.id} value={c.id}>{c.name} — {c.country_code} · {c.currency_code}</option>)}</select></label>}</>}</>}
+          <h2 className="text-xl font-semibold">Entreprises</h2>{dossiers.entreprises.length === 0 ? <p>Aucune entreprise accessible.</p> : <label className="block text-sm font-semibold">Sélectionner une entreprise<select value={companyId} onChange={(e) => { setCompanyId(e.target.value); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); }} className="mt-2 block w-full rounded-lg border border-slate-300 p-2"><option value="">Choisir une entreprise</option>{dossiers.entreprises.map((c) => <option key={c.id} value={c.id}>{c.name} — {c.country_code} · {c.currency_code}</option>)}</select></label>}</>}</>}
           {vue === "documents" && <><h2 className="text-xl font-semibold">Documents</h2><p className="text-sm text-slate-500">Métadonnées des 100 derniers documents visibles. Les originaux ne sont pas encore accessibles ici.</p>{busy && <p>Chargement…</p>}{documents?.ok && (documents.items.length ? <ul className="list-disc pl-5">{documents.items.map((d) => <li key={d.id}>{d.original_name} — {d.size_bytes.toLocaleString("fr-FR")} octets</li>)}</ul> : <p>Aucun document visible.</p>)}</>}
-          {vue === "comptabilite" && <><h2 className="text-xl font-semibold">Brouillons comptables</h2><p className="text-sm text-slate-500">100 derniers brouillons visibles ; aucune écriture n'est validée ici.</p>{busy && <p>Chargement…</p>}{brouillons?.ok && (brouillons.items.length ? <ul className="list-disc pl-5">{brouillons.items.map((d) => <li key={d.id}>{d.entry_date} — {d.label}</li>)}</ul> : <p>Aucun brouillon visible.</p>)}</>}
+          {vue === "comptabilite" && <><h2 className="text-xl font-semibold">Brouillons comptables</h2><p className="text-sm text-slate-500">100 derniers brouillons visibles ; aucune écriture n'est validée ici.</p>{busy && <p>Chargement…</p>}{brouillons?.ok && (brouillons.items.length ? <ul className="list-disc pl-5">{brouillons.items.map((d) => <li key={d.id}><button type="button" disabled={busy} onClick={() => ouvrirBrouillon(d.id)} className="text-left text-indigo-700 underline disabled:opacity-50">{d.entry_date} — {d.label}</button></li>)}</ul> : <p>Aucun brouillon visible.</p>)}{brouillonActif && lignes?.ok && <div className="space-y-3"><h3 className="text-lg font-semibold">Lignes du brouillon</h3><p className="text-sm text-slate-500">Montants exacts en unités mineures enregistrées. Ce détail ne constitue pas une validation comptable.</p>{lignes.tronque && <p role="alert">Affichage incomplet : seules les 100 premières lignes sont montrées.</p>}{lignes.items.length ? <ol className="space-y-2">{lignes.items.map((l) => <li key={l.id} className="rounded-lg border border-slate-200 p-3">Ligne {l.line_number} · Compte {l.account_code} · {l.direction === "debit" ? "Débit" : "Crédit"} : {l.amount_minor} unités mineures</li>)}</ol> : <p>Aucune ligne visible pour ce brouillon.</p>}</div>}</>}
         </section>}
     </main>
   </div>;

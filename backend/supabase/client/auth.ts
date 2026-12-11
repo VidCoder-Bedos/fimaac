@@ -78,6 +78,17 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return { ok: true, items: data };
       } catch { return { ok: false }; }
     },
+    async lignesBrouillon(companyId: string, entryId: string): Promise<{ ok: true; items: Array<{ id: string; line_number: number; account_code: string; direction: "debit" | "credit"; amount_minor: string }>; tronque: boolean } | { ok: false }> {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!autorise || !uuid.test(companyId) || !uuid.test(entryId)) return { ok: false };
+      const courant = generation;
+      try {
+        // La conversion en texte côté PostgreSQL évite toute perte de précision JSON/JavaScript.
+        const { data, error } = await client.from("fimaac_entry_draft_lines").select("id,line_number,account_code,direction,amount_minor::text").eq("company_id", companyId).eq("entry_id", entryId).order("line_number").limit(101);
+        if (!autorise || courant !== generation || error || !Array.isArray(data) || !data.every((d) => typeof d.id === "string" && Number.isSafeInteger(d.line_number) && d.line_number > 0 && typeof d.account_code === "string" && (d.direction === "debit" || d.direction === "credit") && typeof d.amount_minor === "string" && /^[1-9][0-9]*$/.test(d.amount_minor))) return { ok: false };
+        return { ok: true, items: data.slice(0, 100), tronque: data.length > 100 };
+      } catch { return { ok: false }; }
+    },
     async deconnecter(): Promise<boolean> {
       autorise = false;
       generation++;

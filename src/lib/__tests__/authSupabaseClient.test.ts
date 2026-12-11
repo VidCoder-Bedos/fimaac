@@ -85,6 +85,31 @@ describe("Adaptateur Auth Supabase isolé", () => {
     expect(await auth.brouillons(company)).toEqual({ ok: true, items: [{ id: "b", entry_date: "2026-01-01", label: "Facture test" }] });
     expect(requetes.filter((url) => url.includes("/rest/v1/")).every((url) => decodeURIComponent(url).includes("company_id=eq." + company))).toBe(true);
   });
+  it("consulte les lignes filtrées sans perdre la précision des montants", async () => {
+    const company = "11111111-1111-4111-8111-111111111111";
+    const entry = "22222222-2222-4222-8222-222222222222";
+    const urls: string[] = [];
+    let montant: string | number = "9007199254740993";
+    const transport: typeof fetch = async (input) => {
+      const url = String(input); urls.push(url);
+      if (url.includes("/token")) return new Response(JSON.stringify({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user }), { status: 200, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify([{ id: "l", line_number: 1, account_code: "401", direction: "credit", amount_minor: montant }]), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.lignesBrouillon(company, entry)).toEqual({ ok: false });
+    expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
+    expect(await auth.lignesBrouillon(company, "invalide")).toEqual({ ok: false });
+    expect(await auth.lignesBrouillon(company, entry)).toEqual({ ok: true, tronque: false, items: [{ id: "l", line_number: 1, account_code: "401", direction: "credit", amount_minor: "9007199254740993" }] });
+    const query = new URL(urls.at(-1)!).searchParams;
+    expect(query.get("company_id")).toBe("eq." + company);
+    expect(query.get("entry_id")).toBe("eq." + entry);
+    expect(query.get("select")).toContain("amount_minor::text");
+    expect(query.get("limit")).toBe("101");
+    montant = 9007199254740992;
+    expect(await auth.lignesBrouillon(company, entry)).toEqual({ ok: false });
+    await auth.deconnecter();
+    expect(await auth.lignesBrouillon(company, entry)).toEqual({ ok: false });
+  });
   it("ne réutilise pas la session précédente après une connexion refusée", async () => {
     let tentative = 0;
     const transport: typeof fetch = async (input) => {

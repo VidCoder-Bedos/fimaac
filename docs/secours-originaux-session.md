@@ -7,3 +7,15 @@ Dans Documents, pour le dossier courant, « Exporter les originaux disponibles �
 L'archive n'est **ni chiffrée ni automatiquement restaurable**. Protéger son accès, conserver également le JSON, et vérifier l'ouverture et les empreintes sur une copie avant toute manipulation. Un fichier signalé absent doit être retrouvé auprès de sa source ; une archive produite n'est pas forcément complète. La taille totale des originaux disponibles est limitée à 100 Mio et l'inventaire à 1 000 documents ; au-delà, l'export est refusé plutôt que tronqué. Une erreur de lecture ou de calcul empêche la création de l'archive. Le téléchargement peut lui-même être annulé ou échouer côté navigateur : le message affiché ne prouve pas qu'une copie a été conservée durablement.
 
 Le contrôle du dossier et du rôle dans ce prototype est côté navigateur ; il ne constitue pas une sécurité serveur. Les tests utilisent des fichiers synthétiques et couvrent les octets, l'inventaire, les limites, les fichiers manquants, les chemins et le comportement après rechargement. Aucun import automatique ou transfert Supabase n'a lieu.
+
+## Vérifier une archive de secours hors ligne
+
+Sur une machine de confiance disposant de Node.js, depuis ce dépôt, exécuter :
+
+```sh
+node scripts/verifier-secours.mjs /chemin/vers/archive.zip
+```
+
+L'outil lit une copie de l'archive sans réseau, sans extraction et sans modification. Il vérifie la structure ZIP non compressée émise par FIMAAC, les CRC, les tailles, les empreintes SHA-256 de l'inventaire et l'absence de fichiers supplémentaires. Il affiche uniquement les nombres de fichiers inclus et absents et la taille totale. Code de sortie : `0` si le contrôle réussit sans absent, `3` si le contrôle réussit mais des originaux sont absents, `1` si le contrôle échoue, `2` si la commande est incorrecte. Conserver l'archive sur un support protégé ; utiliser une copie stable qui n'est pas modifiée pendant le contrôle.
+
+Ce contrôle détecte des erreurs mais **n'authentifie pas** l'archive : une personne capable de modifier à la fois fichiers et inventaire peut recalculer les empreintes. Il ne vérifie pas que l'inventaire contient tous les documents attendus, ne teste pas l'ouverture métier des pièces et ne restaure rien. Il n'accepte pas les ZIP compressés, chiffrés, modifiés ou d'autres formats. Une sauvegarde JSON distincte et les pièces absentes restent nécessaires. Pour la future solution cloud, une sauvegarde des objets indépendante de la base et un exercice de restauration complet restent à mettre en place.

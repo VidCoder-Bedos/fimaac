@@ -25,6 +25,16 @@ describe("Calcul d'empreinte serveur préparatoire", () => {
     const broken = new ReadableStream<Uint8Array>({ pull(controller) { controller.error(new Error("lecture impossible")); } });
     await expect(verifierOriginal(attendu, { objectId: id, version: "v1", stream: broken })).rejects.toThrow("lecture impossible");
   });
+  it("borne le temps d'une source bloquée et propage une annulation", async () => {
+    let cancelled = false;
+    const stalled = () => new ReadableStream<Uint8Array>({ pull() { return new Promise(() => {}); }, cancel() { cancelled = true; } });
+    await expect(verifierOriginal(attendu, { objectId: id, version: "v1", stream: stalled() }, { delaiMs: 10 })).rejects.toThrow("Délai");
+    expect(cancelled).toBe(true);
+    const controle = new AbortController();
+    const pending = verifierOriginal(attendu, { objectId: id, version: "v1", stream: stalled() }, { signal: controle.signal });
+    controle.abort(); await expect(pending).rejects.toThrow("annulée");
+    await expect(verifierOriginal(attendu, source([]), { delaiMs: 0 })).rejects.toThrow("Délai");
+  });
   it("annule une source qui émet plus d'octets qu'attendu", async () => {
     let cancelled = false;
     const stream = new ReadableStream<Uint8Array>({ pull(controller) { controller.enqueue(new Uint8Array([1, 2, 3, 4])); }, cancel() { cancelled = true; } });

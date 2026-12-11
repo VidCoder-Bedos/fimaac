@@ -30,4 +30,6 @@ create table storage.objects (
 );
 alter table storage.objects enable row level security;
 grant usage on schema storage to authenticated, anon;
-grant select on storage.objects to authenticated, anon;
+-- Supabase Storage accorde l'accès SQL aux rôles API ; la RLS doit fermer
+-- les opérations, et non une absence artificielle de privilèges du substitut.
+grant select, insert, update, delete on storage.objects to authenticated, anon;

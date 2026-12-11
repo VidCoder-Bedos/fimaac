@@ -247,6 +247,16 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return { ok: true, items: data.map((r) => ({ request_id: r.request_id, request_kind: r.request_kind, organization_name: r.organization_name, company_name: r.company_name, created_at: r.created_at })) };
       } catch { return { ok: false }; }
     },
+    /** Historique indicatif : une liste vide ne prouve jamais l'échec d'un envoi. */
+    async demandesBrouillonsRecentes(): Promise<{ ok: true; items: Array<{ request_id: string; draft_id: string; organization_id: string; company_id: string; journal_id: string; created_at: string }> } | { ok: false }> {
+      if (!autorise) return { ok: false }; const courant = generation;
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      try {
+        const { data, error } = await client.rpc("fimaac_recent_draft_requests");
+        if (!autorise || courant !== generation || error || !Array.isArray(data) || data.length > 25 || !data.every((r) => r && [r.request_id, r.draft_id, r.organization_id, r.company_id, r.journal_id].every((v) => typeof v === "string" && uuid.test(v)) && typeof r.created_at === "string" && r.created_at.length <= 40 && Number.isFinite(Date.parse(r.created_at)))) return { ok: false };
+        return { ok: true, items: data.map((r) => ({ request_id: r.request_id, draft_id: r.draft_id, organization_id: r.organization_id, company_id: r.company_id, journal_id: r.journal_id, created_at: r.created_at })) };
+      } catch { return { ok: false }; }
+    },
     preparerOrganisation(requestId: string, nom: string, pays: string) {
       if (!autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) || !nom.trim() || nom.trim().length > 200 || !/^[A-Z]{2}$/.test(pays)) return null;
       return preparerCreation("fimaac_create_organization_once", { p_request_id: requestId, p_name: nom, p_country_code: pays });

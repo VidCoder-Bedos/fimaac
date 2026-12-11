@@ -629,3 +629,31 @@ describe("Réconciliation des créations de dossiers", () => {
     expect(await pending).toEqual({ ok: false });
   });
 });
+
+describe("Réconciliation personnelle des brouillons", () => {
+  it("refuse erreurs, données invalides et réponse arrivée après déconnexion", async () => {
+    const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
+    const id = "11111111-1111-4111-8111-111111111111";
+    const row = { request_id: id, draft_id: id, organization_id: id, company_id: id, journal_id: id, created_at: "2026-12-11T00:00:00Z", extra: "non conservé" };
+    let state = "ok"; let signal!: () => void; let release!: (r: Response) => void;
+    const started = new Promise<void>((resolve) => { signal = resolve; });
+    const transport: typeof fetch = async (input) => {
+      if (String(input).includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (String(input).includes("/rpc/fimaac_recent_draft_requests")) {
+        if (state === "late") { signal(); return new Promise((resolve) => { release = resolve; }); }
+        if (state === "error") return json({ message: "indisponible" }, 403);
+        if (state === "invalid") return json([{ ...row, draft_id: "incorrect" }]);
+        if (state === "overflow") return json(Array(26).fill(row));
+        return json([row]);
+      }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.demandesBrouillonsRecentes()).toEqual({ ok: false });
+    await auth.connecter("test@example.invalid", "test");
+    expect(await auth.demandesBrouillonsRecentes()).toEqual({ ok: true, items: [{ request_id: id, draft_id: id, organization_id: id, company_id: id, journal_id: id, created_at: row.created_at }] });
+    for (state of ["error", "invalid", "overflow"]) expect(await auth.demandesBrouillonsRecentes()).toEqual({ ok: false });
+    state = "late"; const pending = auth.demandesBrouillonsRecentes(); await started; await auth.deconnecter(); release(json([]));
+    expect(await pending).toEqual({ ok: false });
+  });
+});

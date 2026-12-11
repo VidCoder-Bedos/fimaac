@@ -60,6 +60,24 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return { ok: true, organisations: orgs.data, entreprises: companies.data };
       } catch { return { ok: false }; }
     },
+    async documents(companyId: string): Promise<{ ok: true; items: Array<{ id: string; original_name: string; size_bytes: number; created_at: string }> } | { ok: false }> {
+      if (!autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companyId)) return { ok: false };
+      const courant = generation;
+      try {
+        const { data, error } = await client.from("fimaac_documents").select("id,original_name,size_bytes,created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(100);
+        if (!autorise || courant !== generation || error || !Array.isArray(data) || !data.every((d) => typeof d.id === "string" && typeof d.original_name === "string" && Number.isSafeInteger(d.size_bytes) && d.size_bytes > 0 && typeof d.created_at === "string")) return { ok: false };
+        return { ok: true, items: data };
+      } catch { return { ok: false }; }
+    },
+    async brouillons(companyId: string): Promise<{ ok: true; items: Array<{ id: string; entry_date: string; label: string }> } | { ok: false }> {
+      if (!autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companyId)) return { ok: false };
+      const courant = generation;
+      try {
+        const { data, error } = await client.from("fimaac_entry_drafts").select("id,entry_date,label").eq("company_id", companyId).order("created_at", { ascending: false }).limit(100);
+        if (!autorise || courant !== generation || error || !Array.isArray(data) || !data.every((d) => typeof d.id === "string" && typeof d.entry_date === "string" && typeof d.label === "string")) return { ok: false };
+        return { ok: true, items: data };
+      } catch { return { ok: false }; }
+    },
     async deconnecter(): Promise<boolean> {
       autorise = false;
       generation++;

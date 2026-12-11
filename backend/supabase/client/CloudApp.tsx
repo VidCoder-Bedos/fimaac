@@ -3,6 +3,9 @@ import { creerAuthSupabase } from "./auth";
 
 type Auth = ReturnType<typeof creerAuthSupabase>;
 type Dossiers = Awaited<ReturnType<Auth["dossiers"]>>;
+type Documents = Awaited<ReturnType<Auth["documents"]>>;
+type Brouillons = Awaited<ReturnType<Auth["brouillons"]>>;
+type Vue = "dossiers" | "documents" | "comptabilite";
 
 /** Mode d'essai isolé : aucun composant ni store du prototype n'est chargé. */
 export default function CloudApp() {
@@ -15,12 +18,18 @@ export default function CloudApp() {
   const [user, setUser] = useState<{ id: string; email: string | null } | null>(null);
   const [dossiers, setDossiers] = useState<Dossiers | null>(null);
   const [message, setMessage] = useState("");
+  const [vue, setVue] = useState<Vue>("dossiers");
+  const [companyId, setCompanyId] = useState("");
+  const [documents, setDocuments] = useState<Documents | null>(null);
+  const [brouillons, setBrouillons] = useState<Brouillons | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const entrepriseActive = dossiers?.ok ? dossiers.entreprises.find((c) => c.id === companyId) : undefined;
 
   async function connexion(event: React.FormEvent) {
     event.preventDefault();
     if (!auth || busy) return;
-    setBusy(true); setMessage(""); setUser(null); setDossiers(null);
+    setBusy(true); setMessage(""); setUser(null); setDossiers(null); setCompanyId(""); setDocuments(null); setBrouillons(null); setVue("dossiers");
     try {
       if (!await auth.connecter(email, motDePasse)) { setMessage("Connexion impossible. Vérifiez vos identifiants et votre connexion."); return; }
       const identite = await auth.utilisateur();
@@ -33,17 +42,34 @@ export default function CloudApp() {
   }
   async function deconnexion() {
     if (!auth || busy) return;
-    setBusy(true); setUser(null); setDossiers(null); setMotDePasse("");
+    setBusy(true); setUser(null); setDossiers(null); setMotDePasse(""); setCompanyId(""); setDocuments(null); setBrouillons(null); setVue("dossiers");
     const ok = await auth.deconnecter();
     setMessage(ok ? "" : "Déconnexion distante non confirmée. L'accès sur cette page est fermé.");
     setBusy(false);
+  }
+
+  async function ouvrir(next: Vue) {
+    if (!auth || !user || busy) return;
+    setVue(next); setMessage("");
+    if (next === "dossiers") return;
+    if (!companyId) { setMessage("Sélectionnez d'abord une entreprise dans Dossiers."); return; }
+    setBusy(true);
+    try {
+      if (next === "documents") {
+        setDocuments(null); const result = await auth.documents(companyId); setDocuments(result);
+        if (!result.ok) setMessage("Impossible de charger les documents.");
+      } else {
+        setBrouillons(null); const result = await auth.brouillons(companyId); setBrouillons(result);
+        if (!result.ok) setMessage("Impossible de charger les brouillons.");
+      }
+    } finally { setBusy(false); }
   }
 
   return <div className="relative min-h-screen bg-slate-50 text-slate-900">
     <div aria-hidden="true" className="workspace-grid" />
     <aside aria-label="Fonctionnalités" className="fixed inset-y-0 left-0 z-10 w-36 overflow-y-auto border-r border-slate-200 bg-white px-3 py-6 sm:w-52 sm:px-5">
       <p className="mb-5 text-sm font-bold tracking-widest text-indigo-700">FIMAAC</p>
-      <nav aria-label="Navigation des fonctionnalités"><ul className="space-y-3 text-sm"><li className="font-semibold text-indigo-700">Dossiers</li>{["Comptabilité", "Documents", "Fiscalité", "Banque", "Paie", "Missions", "Rapports", "Assistant"].map((nom) => <li key={nom} aria-disabled="true" className="text-slate-500">{nom}<span className="block text-xs text-slate-400">Indisponible</span></li>)}</ul></nav>
+      <nav aria-label="Navigation des fonctionnalités"><ul className="space-y-3 text-sm">{([["dossiers", "Dossiers"], ["comptabilite", "Comptabilité"], ["documents", "Documents"]] as const).map(([id, nom]) => <li key={id}><button type="button" disabled={!user || busy} aria-current={vue === id ? "page" : undefined} onClick={() => ouvrir(id)} className="text-left font-semibold text-indigo-700 disabled:text-slate-400">{nom}</button></li>)}{["Fiscalité", "Banque", "Paie", "Missions", "Rapports", "Assistant"].map((nom) => <li key={nom} aria-disabled="true" className="text-slate-500">{nom}<span className="block text-xs text-slate-400">Indisponible</span></li>)}</ul></nav>
     </aside>
     <main className="relative ml-36 max-w-3xl px-5 py-12 sm:ml-52 sm:px-8">
       <header className="mb-8"><p className="text-sm font-bold tracking-widest text-indigo-700">FIMAAC</p><h1 className="mt-2 text-3xl font-bold">Espace connecté — essai</h1><p className="mt-2 text-slate-600">Connexion Supabase et consultation des dossiers. Les autres fonctions ne sont pas encore disponibles dans cet espace.</p><p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Espace de test uniquement : ne saisissez pas de données confidentielles.</p></header>
@@ -56,10 +82,13 @@ export default function CloudApp() {
           <p className="text-sm text-slate-500">La session est conservée en mémoire et disparaît au rechargement.</p>
         </form> : <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3"><p>Connecté : <strong>{user.email ?? "Compte vérifié"}</strong></p><button type="button" disabled={busy} onClick={deconnexion} className="rounded-lg border border-slate-300 px-4 py-2 font-semibold">Se déconnecter</button></div>
+          {entrepriseActive && <p className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900">Entreprise active : <strong>{entrepriseActive.name}</strong> — {entrepriseActive.country_code} · {entrepriseActive.currency_code}</p>}
           {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
-          {!dossiers && <p>Chargement des dossiers…</p>}
+          {vue === "dossiers" && <>{!dossiers && <p>Chargement des dossiers…</p>}
           {dossiers?.ok && <><h2 className="text-xl font-semibold">Organisations</h2>{dossiers.organisations.length === 0 ? <p>Aucune organisation accessible.</p> : <ul className="list-disc pl-5">{dossiers.organisations.map((o) => <li key={o.id}>{o.name} — {o.country_code}</li>)}</ul>}
-          <h2 className="text-xl font-semibold">Entreprises</h2>{dossiers.entreprises.length === 0 ? <p>Aucune entreprise accessible.</p> : <ul className="list-disc pl-5">{dossiers.entreprises.map((c) => <li key={c.id}>{c.name} — {c.country_code} · {c.currency_code}</li>)}</ul>}</>}
+          <h2 className="text-xl font-semibold">Entreprises</h2>{dossiers.entreprises.length === 0 ? <p>Aucune entreprise accessible.</p> : <label className="block text-sm font-semibold">Sélectionner une entreprise<select value={companyId} onChange={(e) => { setCompanyId(e.target.value); setDocuments(null); setBrouillons(null); }} className="mt-2 block w-full rounded-lg border border-slate-300 p-2"><option value="">Choisir une entreprise</option>{dossiers.entreprises.map((c) => <option key={c.id} value={c.id}>{c.name} — {c.country_code} · {c.currency_code}</option>)}</select></label>}</>}</>}
+          {vue === "documents" && <><h2 className="text-xl font-semibold">Documents</h2><p className="text-sm text-slate-500">Métadonnées des 100 derniers documents visibles. Les originaux ne sont pas encore accessibles ici.</p>{busy && <p>Chargement…</p>}{documents?.ok && (documents.items.length ? <ul className="list-disc pl-5">{documents.items.map((d) => <li key={d.id}>{d.original_name} — {d.size_bytes.toLocaleString("fr-FR")} octets</li>)}</ul> : <p>Aucun document visible.</p>)}</>}
+          {vue === "comptabilite" && <><h2 className="text-xl font-semibold">Brouillons comptables</h2><p className="text-sm text-slate-500">100 derniers brouillons visibles ; aucune écriture n'est validée ici.</p>{busy && <p>Chargement…</p>}{brouillons?.ok && (brouillons.items.length ? <ul className="list-disc pl-5">{brouillons.items.map((d) => <li key={d.id}>{d.entry_date} — {d.label}</li>)}</ul> : <p>Aucun brouillon visible.</p>)}</>}
         </section>}
     </main>
   </div>;

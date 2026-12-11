@@ -68,6 +68,23 @@ describe("Adaptateur Auth Supabase isolé", () => {
     expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
     expect(await auth.dossiers()).toEqual({ ok: false });
   });
+  it("lit les documents et brouillons uniquement pour une entreprise valide", async () => {
+    const company = "11111111-1111-4111-8111-111111111111";
+    const requetes: string[] = [];
+    const transport: typeof fetch = async (input) => {
+      const url = String(input); requetes.push(url);
+      if (url.includes("/token")) return new Response(JSON.stringify({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user }), { status: 200, headers: { "content-type": "application/json" } });
+      const data = url.includes("fimaac_documents") ? [{ id: "d", original_name: "test.pdf", size_bytes: 128, created_at: "2026-01-01T00:00:00Z" }] : [{ id: "b", entry_date: "2026-01-01", label: "Facture test" }];
+      return new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.documents(company)).toEqual({ ok: false });
+    expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
+    expect(await auth.documents("bad,or=(x)")).toEqual({ ok: false });
+    expect(await auth.documents(company)).toEqual({ ok: true, items: [{ id: "d", original_name: "test.pdf", size_bytes: 128, created_at: "2026-01-01T00:00:00Z" }] });
+    expect(await auth.brouillons(company)).toEqual({ ok: true, items: [{ id: "b", entry_date: "2026-01-01", label: "Facture test" }] });
+    expect(requetes.filter((url) => url.includes("/rest/v1/")).every((url) => decodeURIComponent(url).includes("company_id=eq." + company))).toBe(true);
+  });
   it("ne réutilise pas la session précédente après une connexion refusée", async () => {
     let tentative = 0;
     const transport: typeof fetch = async (input) => {

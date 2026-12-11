@@ -33,7 +33,9 @@ try {
     else if (url.includes('/auth/v1/user')) body = user;
     else if (url.includes('/logout')) return route.fulfill({status:204});
     else if (url.includes('/rest/v1/fimaac_organizations')) body = [{id:'o',name:'Cabinet fictif',country_code:'TG'}];
-    else if (url.includes('/rest/v1/fimaac_companies')) body = [{id:'c',name:'Entreprise fictive',organization_id:'o',country_code:'TG',currency_code:'XOF'}];
+    else if (url.includes('/rest/v1/fimaac_companies')) body = [{id:'11111111-1111-4111-8111-111111111111',name:'Entreprise fictive',organization_id:'o',country_code:'TG',currency_code:'XOF'}];
+    else if (url.includes('/rest/v1/fimaac_documents')) body = [{id:'d',original_name:'Facture fictive.pdf',size_bytes:1234,created_at:'2026-01-01T00:00:00Z'}];
+    else if (url.includes('/rest/v1/fimaac_entry_drafts')) body = [{id:'b',entry_date:'2026-01-01',label:'Brouillon fictif'}];
     else { unexpected.push(url); return route.abort(); }
     return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
   });
@@ -46,10 +48,15 @@ try {
   await page.getByLabel('Mot de passe').fill('test');
   await page.getByRole('button', { name:'Se connecter' }).click();
   await page.getByRole('alert').getByText(/Connexion impossible/).waitFor();
-  assert.equal(await page.getByText('Entreprise fictive').count(), 0);
+  assert.equal(await page.getByRole('option', {name:/Entreprise fictive/}).count(), 0);
   refuserConnexion = false;
   await page.getByRole('button', { name:'Se connecter' }).click();
-  await page.getByText('Entreprise fictive').waitFor({timeout:15000});
+  await page.getByRole('option', {name:/Entreprise fictive/}).waitFor({timeout:15000,state:'attached'});
+  await page.getByLabel('Sélectionner une entreprise').selectOption('11111111-1111-4111-8111-111111111111');
+  await menu.getByRole('button', {name:'Documents'}).click();
+  await page.getByText(/Facture fictive.pdf/).waitFor();
+  await menu.getByRole('button', {name:'Comptabilité'}).click();
+  await page.getByText(/Brouillon fictif/).waitFor();
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [], 'Pas de données ni de session en stockage local.');
   assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage)), [], 'Pas de session en sessionStorage.');
   assert.deepEqual(await page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name)), [], 'Aucune base IndexedDB créée.');

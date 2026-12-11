@@ -110,3 +110,4 @@ jobs:
           timeout 60s python3 backend/supabase/tests/concurrence_quotas.py
           timeout 60s python3 backend/supabase/tests/concurrence_brouillon.py
           timeout 60s python3 backend/supabase/tests/concurrence_dossiers.py
+          timeout 60s python3 backend/supabase/tests/concurrence_journal.py

@@ -38,3 +38,10 @@ grant usage on schema storage to authenticated, anon;
 -- Supabase Storage accorde l'accès SQL aux rôles API ; la RLS doit fermer
 -- les opérations, et non une absence artificielle de privilèges du substitut.
 grant select, insert, update, delete on storage.objects to authenticated, anon;
+-- Substitut limité aux tests SQL du helper Storage ; le service HTTP n'est pas reproduit.
+create function storage.operation() returns text language sql stable as $$
+  select current_setting('storage.operation', true)
+$$;
+create function storage.allow_only_operation(expected_operation text) returns boolean language sql stable as $$
+  select coalesce(nullif(regexp_replace(storage.operation(), '^storage\.', ''), '') = nullif(regexp_replace(expected_operation, '^storage\.', ''), ''), false)
+$$;

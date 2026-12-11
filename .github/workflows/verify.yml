@@ -103,6 +103,42 @@ jobs:
             echo "Test : $file"
             psql -X -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Tester le rattrapage comptable hors ordre sur une deuxième base jetable
+        run: |
+          set -euo pipefail
+          # Scénario figé d'après l'historique examiné : ce n'est pas une
+          # commande de déploiement et il ne touche que le service CI jetable.
+          psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE fimaac_ordre_tardif'
+          export PGDATABASE=fimaac_ordre_tardif
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/tests/bootstrap_ci.sql
+          tardives=(
+            20261211193000 20261211193500 20261211194000
+            20261211195000 20261211195500 20261211195700
+            20261211195900 20261211200000 20261211200500
+          )
+          declare -A attendre
+          for version in "${tardives[@]}"; do attendre[$version]=1; done
+          # Appliquer le socle puis les deux migrations d'originaux déjà
+          # présentes sur le projet examiné, avant les neuf comptables.
+          for file in backend/supabase/migrations/*.sql; do
+            version=$(basename "$file" | cut -d_ -f1)
+            [[ $version > 20261211225003 ]] && continue
+            [[ -n ${attendre[$version]:-} ]] && continue
+            echo "Socle : $file"
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+          for version in "${tardives[@]}"; do
+            matches=(backend/supabase/migrations/"$version"_*.sql)
+            [[ ${#matches[@]} == 1 && -f ${matches[0]} ]] || { echo "Migration manquante ou ambiguë : $version" >&2; exit 1; }
+            echo "Rattrapage synthétique : ${matches[0]}"
+            psql -X -v ON_ERROR_STOP=1 -f "${matches[0]}"
+          done
+          # Tester tous les invariants SQL, pas uniquement la comptabilité.
+          for file in backend/supabase/tests/*.sql; do
+            [ "$(basename "$file")" = bootstrap_ci.sql ] && continue
+            echo "Test après rattrapage : $file"
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
       - name: Tester une révocation concurrente
         run: |
           set -euo pipefail

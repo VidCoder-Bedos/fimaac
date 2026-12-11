@@ -39,6 +39,10 @@ export async function finaliserOriginal(jeton:string,requestId:string,deps:Depen
   const verifie=await verifierOriginal({objectId:objet.objectId,version:objet.version,size:reservation.size},objet,{signal:controle.signal,delaiMs:delai});
   if(controle.signal.aborted)return {etat:'non_confirmee'};
   const nouveauTemps=(deps.maintenant??Date.now)();if(!Number.isFinite(nouveauTemps)||(reservation.state==='pending'&&expiration<=nouveauTemps))return {etat:'non_confirmee'};
+  // Une session expirée ou dont le niveau a changé pendant le transfert ne
+  // doit pas être acceptée sur la seule foi du contrôle initial.
+  const reauth=await deps.verifierJeton(jeton,controle.signal);
+  if(controle.signal.aborted||!reauth||!uuid(reauth.actorId)||reauth.actorId.toLowerCase()!==identite.actorId.toLowerCase()||reauth.aal!==identite.aal)return {etat:'non_confirmee'};
   // La base recontrôle droits, expiration, id/version/taille et idempotence.
   const documentId=await deps.finaliser({actorId:identite.actorId,requestId,aal:identite.aal,...verifie},controle.signal);
   if(controle.signal.aborted||!uuid(documentId))return {etat:'non_confirmee'};

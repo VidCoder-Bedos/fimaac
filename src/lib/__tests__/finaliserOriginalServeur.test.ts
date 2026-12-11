@@ -5,7 +5,7 @@ if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:webcrypto
 const actor='11111111-1111-4111-8111-111111111111',request='22222222-2222-4222-8222-222222222222',object='33333333-3333-4333-8333-333333333333',documentId='44444444-4444-4444-8444-444444444444';
 const data=new TextEncoder().encode('original synthétique'), key=`${actor}/${request}/${object}`;
 function setup(){
- const deps={verifierJeton:vi.fn(async()=>({actorId:actor,aal:'aal2' as const})),lireReservation:vi.fn(async(_actorId:string,_requestId:string,_aal:'aal1'|'aal2',_signal:AbortSignal)=>({actorId:actor,requestId:request,objectKey:key,size:data.length,expiresAt:'2026-12-12T00:00:00Z',state:'pending' as 'pending'|'completed'})),lireVersionExacte:vi.fn(async(_key:string,_signal:AbortSignal)=>({objectId:object,version:'v1',size:data.length,stream:new ReadableStream<Uint8Array>({start(c){c.enqueue(data);c.close();}})})),finaliser:vi.fn(async(_args:unknown)=>documentId),maintenant:()=>Date.parse('2026-12-11T00:00:00Z')};return deps;
+ const deps={verifierJeton:vi.fn(async()=>({actorId:actor,aal:'aal2' as 'aal1'|'aal2'})),lireReservation:vi.fn(async(_actorId:string,_requestId:string,_aal:'aal1'|'aal2',_signal:AbortSignal)=>({actorId:actor,requestId:request,objectKey:key,size:data.length,expiresAt:'2026-12-12T00:00:00Z',state:'pending' as 'pending'|'completed'})),lireVersionExacte:vi.fn(async(_key:string,_signal:AbortSignal)=>({objectId:object,version:'v1',size:data.length,stream:new ReadableStream<Uint8Array>({start(c){c.enqueue(data);c.close();}})})),finaliser:vi.fn(async(_args:unknown)=>documentId),maintenant:()=>Date.parse('2026-12-11T00:00:00Z')};return deps;
 }
 describe('Orchestration serveur de finalisation des originaux',()=>{
  it('utilise identité, réservation et octets de sources fiables, sans accepter de hash client',async()=>{
@@ -30,6 +30,10 @@ describe('Orchestration serveur de finalisation des originaux',()=>{
  });
  it('revérifie l’expiration après lecture et ne valide pas les octets arrivés trop tard',async()=>{
   const d=setup();let temps=0;d.maintenant=()=>++temps===1?Date.parse('2026-12-11T00:00:00Z'):Date.parse('2026-12-13T00:00:00Z');
+  expect(await finaliserOriginal('jeton',request,d)).toEqual({etat:'non_confirmee'});expect(d.finaliser).not.toHaveBeenCalled();
+ });
+ it('revérifie l’identité et le niveau avant toute finalisation',async()=>{
+  const d=setup();d.verifierJeton.mockResolvedValueOnce({actorId:actor,aal:'aal2'}).mockResolvedValueOnce({actorId:actor,aal:'aal1'});
   expect(await finaliserOriginal('jeton',request,d)).toEqual({etat:'non_confirmee'});expect(d.finaliser).not.toHaveBeenCalled();
  });
  it('rejoue une réservation terminée sans ignorer la vérification des octets',async()=>{

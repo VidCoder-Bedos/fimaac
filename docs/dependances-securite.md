@@ -1,0 +1,5 @@
+# Dépendances : correctifs et limites
+
+L'audit a signalé des vulnérabilités critiques dans la chaîne Vitest et élevées dans `unzipper`, utilisé par ExcelJS. Vitest a été porté à la version 5.1.2 (Node 22.12 minimum) ; les sous-dépendances d'ExcelJS `unzipper` et `uuid` sont respectivement forcées à 0.12.5 et 11.1.1. Ces substitutions doivent être réévaluées lors des mises à jour d'ExcelJS, et ne remplacent pas des tests sur des documents réels.
+
+Un test synthétique vérifie l'écriture et la lecture XLSX en mémoire et en flux après substitution. La suite complète, la compilation et les tests navigateur doivent aussi être exécutés avant livraison. L'audit npm résiduel signale encore cinq entrées modérées dans la chaîne `exceljs` / `archiver` / `glob` ; elles ne sont pas supprimées ici car une substitution majeure de `glob` pourrait casser les API utilisées par l'export. Il faut évaluer les chemins d'exploitation réels et un correctif compatible avant une mise en production ; ne pas considérer l'application comme auditée ou sécurisée sur cette seule base.

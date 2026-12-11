@@ -385,6 +385,33 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return {ok:true,items:data.map(r=>({request_id:r.request_id,period_id:r.period_id,company_id:r.company_id,starts_on:r.starts_on,ends_on:r.ends_on,state:r.state,created_at:r.created_at}))};
       }catch{return {ok:false};}
     },
+    async periodePourDate(companyId:string,date:string):Promise<{ok:true;periode:{id:string;starts_on:string;ends_on:string}|null}|{ok:false}> {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!autorise||!uuid.test(companyId)||!dateValide(date))return {ok:false};const courant=generation;
+      try {const {data,error}=await client.rpc('fimaac_open_periods_for_date',{p_company:companyId,p_date:date});if(error||!autorise||courant!==generation)return {ok:false};const periodes=validerPeriodes(data,date);return periodes?{ok:true,periode:periodes[0]??null}:{ok:false};}
+      catch{return {ok:false};}
+    },
+    preparerContrepassation(demande:{requestId:string;entryId:string;periodId:string;date:string;motif:string;consentement:boolean}) {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const motif=demande.motif.trim();
+      if(!autorise||demande.consentement!==true||!uuid.test(demande.requestId)||!uuid.test(demande.entryId)||!uuid.test(demande.periodId)||!dateValide(demande.date)||!motif||motif.length>500||/[\u0000-\u001f\u007f-\u009f]/.test(motif))return null;
+      const courant=generation,params={p_entry:demande.entryId,p_period:demande.periodId,p_date:demande.date,p_reason:motif,p_request:demande.requestId,p_consent:true};
+      type Resultat={etat:'confirmee';id:string}|{etat:'inconnue'}|{etat:'session_terminee'};
+      let attente:Promise<Resultat>|null=null,confirmation:Resultat|null=null;
+      return {envoyer():Promise<Resultat>{
+        if(!autorise||courant!==generation)return Promise.resolve({etat:'session_terminee'});
+        if(confirmation)return Promise.resolve(confirmation);if(attente)return attente;
+        attente=(async ():Promise<Resultat>=>{try{const {data,error}=await client.rpc('fimaac_reverse_entry',params);if(!autorise||courant!==generation)return {etat:'session_terminee'};if(error||typeof data!=='string'||!uuid.test(data))return {etat:'inconnue'};confirmation={etat:'confirmee',id:data};return confirmation;}catch{return autorise&&courant===generation?{etat:'inconnue'}:{etat:'session_terminee'};}})().finally(()=>{attente=null;});return attente;
+      }};
+    },
+    async demandesContrepassationsRecentes():Promise<{ok:true;items:Array<{request_id:string;entry_id:string;company_id:string;source_id:string;period_id:string;entry_date:string;entry_number:string;approved_at:string}>}|{ok:false}> {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!autorise)return {ok:false};const courant=generation;
+      try{const {data,error}=await client.rpc('fimaac_recent_reversal_requests');if(error||!autorise||courant!==generation||!Array.isArray(data)||data.length>25)return {ok:false};
+        if(!data.every(r=>r&&[r.request_id,r.entry_id,r.company_id,r.source_id,r.period_id].every(x=>typeof x==='string'&&uuid.test(x))&&typeof r.entry_date==='string'&&dateValide(r.entry_date)&&typeof r.entry_number==='string'&&/^[1-9][0-9]{0,18}$/.test(r.entry_number)&&BigInt(r.entry_number)<=9223372036854775807n&&typeof r.approved_at==='string'&&r.approved_at.length<=40&&Number.isFinite(Date.parse(r.approved_at))))return {ok:false};
+        return {ok:true,items:data.map(r=>({request_id:r.request_id,entry_id:r.entry_id,company_id:r.company_id,source_id:r.source_id,period_id:r.period_id,entry_date:r.entry_date,entry_number:r.entry_number,approved_at:r.approved_at}))};
+      }catch{return {ok:false};}
+    },
     async ecritures(companyId:string,curseur:CurseurEcriture|null=null):Promise<{ok:true;items:Ecriture[];suivante:boolean;curseur:CurseurEcriture|null}|{ok:false}> {
       const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if(!autorise||!uuid.test(companyId)||(curseur&&(!dateValide(curseur.date)||!uuid.test(curseur.id))))return {ok:false};

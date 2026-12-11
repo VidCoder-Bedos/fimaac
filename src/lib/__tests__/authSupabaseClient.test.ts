@@ -817,4 +817,26 @@ describe("Réservation préparatoire d'un original", () => {
     expect(await operation.envoyer()).toEqual({ etat: "session_terminee" }); expect(await auth.comptes(id)).toEqual({ ok: false });
   });
 
+  it("prépare une contrepassation consentie, rejoue la même clé et ferme après déconnexion", async () => {
+    const id="11111111-1111-4111-8111-111111111111", correction="88888888-8888-4888-8888-888888888888";
+    const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{"content-type":"application/json"}});
+    const sent:unknown[]=[];let appels=0;
+    const transport:typeof fetch=async(input,init)=>{const url=String(input);
+      if(url.includes('/token'))return json({access_token:jwt(),token_type:'bearer',expires_in:3600,refresh_token:'refresh-test',user});
+      if(url.includes('/logout'))return new Response(null,{status:204});
+      if(url.includes('fimaac_open_periods_for_date'))return json([{id,starts_on:'2026-01-01',ends_on:'2026-12-31'}]);
+      if(url.includes('fimaac_reverse_entry')){sent.push(JSON.parse(String(init?.body)));return ++appels===1?json({message:'incertain'},503):json(correction);}
+      return json(user);
+    };
+    const auth=creerAuthSupabase(endpoint,cle,transport);const d={requestId:id,entryId:id,periodId:id,date:'2026-01-02',motif:' Erreur ',consentement:true};
+    expect(auth.preparerContrepassation(d)).toBeNull();await auth.connecter('test@example.invalid','test');
+    expect(auth.preparerContrepassation({...d,consentement:false})).toBeNull();expect(auth.preparerContrepassation({...d,motif:'a\nb'})).toBeNull();
+    expect(await auth.periodePourDate(id,d.date)).toEqual({ok:true,periode:{id,starts_on:'2026-01-01',ends_on:'2026-12-31'}});
+    const op=auth.preparerContrepassation(d)!;expect(await op.envoyer()).toEqual({etat:'inconnue'});
+    expect(await op.envoyer()).toEqual({etat:'confirmee',id:correction});expect(sent[0]).toEqual(sent[1]);
+    expect(sent[0]).toEqual({p_entry:id,p_period:id,p_date:d.date,p_reason:'Erreur',p_request:id,p_consent:true});
+    expect(await op.envoyer()).toEqual({etat:'confirmee',id:correction});expect(appels).toBe(2);
+    await auth.deconnecter();expect(await op.envoyer()).toEqual({etat:'session_terminee'});expect(await auth.periodePourDate(id,d.date)).toEqual({ok:false});
+  });
+
 });

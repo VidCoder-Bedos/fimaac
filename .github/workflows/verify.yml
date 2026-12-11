@@ -50,7 +50,7 @@ jobs:
           done
       - name: Mode Supabase isolé sur réponses synthétiques
         run: |
-          VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL=https://testprojet.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_key VITE_SUPABASE_EMAIL_REDIRECT_URL=https://app-fimaac.example.invalid/ VITE_SUPABASE_DOSSIERS_WRITE=enabled VITE_SUPABASE_BROUILLONS_WRITE=enabled VITE_SUPABASE_JOURNAUX_WRITE=enabled VITE_SUPABASE_EXPORT_CONSULTATIF=enabled VITE_SUPABASE_BALANCE_READ=enabled VITE_SUPABASE_COMPTES_TEST=enabled VITE_SUPABASE_VALIDATION_TEST=enabled VITE_SUPABASE_PERIODES_TEST=enabled VITE_SUPABASE_ECRITURES_TEST=enabled npm run build
+          VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL=https://testprojet.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_key VITE_SUPABASE_EMAIL_REDIRECT_URL=https://app-fimaac.example.invalid/ VITE_SUPABASE_DOSSIERS_WRITE=enabled VITE_SUPABASE_BROUILLONS_WRITE=enabled VITE_SUPABASE_JOURNAUX_WRITE=enabled VITE_SUPABASE_EXPORT_CONSULTATIF=enabled VITE_SUPABASE_BALANCE_READ=enabled VITE_SUPABASE_COMPTES_TEST=enabled VITE_SUPABASE_VALIDATION_TEST=enabled VITE_SUPABASE_PERIODES_TEST=enabled VITE_SUPABASE_ECRITURES_TEST=enabled VITE_SUPABASE_CONTREPASSATION_TEST=enabled npm run build
           npm run test:supabase-interface
           VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npm run build
           npm run test:supabase-config

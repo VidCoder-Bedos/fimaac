@@ -33,6 +33,7 @@ try {
   const creationsComptes = [];
   const validations = [];
   const creationsPeriodes = [];
+  const contrepassations = [];
   let cloturesPeriodes=0; let periodeCloturee=false;
   await page.route('**/*', async (route) => {
     const url = route.request().url();
@@ -59,6 +60,16 @@ try {
       const p = route.request().postDataJSON();
       assert.equal(p.p_company_id, '11111111-1111-4111-8111-111111111111');
       body = {version:1,type:'fimaac-export-consultatif',created_at:'2026-01-01T00:00:00Z',company:{id:p.p_company_id,organization_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Entreprise fictive',country_code:'TG',currency_code:'XOF'},journals:[],drafts:[],lines:[],documents:[],counts:{journals:0,drafts:0,lines:0,documents:0},limitations:['originaux absents','autres modules absents','restauration automatique indisponible']};
+    }
+    else if (url.includes('/rest/v1/rpc/fimaac_open_periods_for_date')) {
+      assert.deepEqual(route.request().postDataJSON(),{p_company:'11111111-1111-4111-8111-111111111111',p_date:'2026-01-02'});
+      body=[{id:'66666666-6666-4666-8666-666666666666',starts_on:'2026-01-01',ends_on:'2026-12-31'}];
+    }
+    else if (url.includes('/rest/v1/rpc/fimaac_recent_reversal_requests')) body=contrepassations.length<2?[]:[{request_id:contrepassations[0].p_request,entry_id:'88888888-8888-4888-8888-888888888888',company_id:'11111111-1111-4111-8111-111111111111',source_id:'77777777-7777-4777-8777-777777777777',period_id:'66666666-6666-4666-8666-666666666666',entry_date:'2026-01-02',entry_number:'2',approved_at:'2026-01-01T12:00:00Z'}];
+    else if (url.includes('/rest/v1/rpc/fimaac_reverse_entry')) {
+      contrepassations.push(route.request().postDataJSON());
+      if(contrepassations.length===1)return route.fulfill({status:503,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Résultat inconnu'})});
+      body='88888888-8888-4888-8888-888888888888';
     }
     else if (url.includes('/rest/v1/rpc/fimaac_list_posted_entries')) {
       const p=route.request().postDataJSON();assert.equal(p.p_company,'11111111-1111-4111-8111-111111111111');
@@ -237,7 +248,23 @@ try {
   await ecritures.getByRole('button',{name:'Charger les écritures'}).click();
   await ecritures.getByRole('button',{name:/Écriture fictive/}).click();
   await ecritures.getByText('Débit 9007199254740993 · Crédit 9007199254740993 unités mineures.').waitFor();
-  assert.equal(await ecritures.getByRole('button',{name:/Contrepasser/}).count(),0,'La consultation ne déclenche aucune correction.');
+  const correction=ecritures.getByRole('region',{name:'Contrepassation expérimentale'});
+  await correction.getByText(/Ligne 1 · 601 — Achats fictifs · Crédit 9007199254740993/).waitFor();
+  await correction.getByLabel('Date de contrepassation').fill('2026-01-02');
+  await correction.getByLabel('Motif de contrepassation').fill('Erreur de test');
+  await correction.getByRole('button',{name:'Vérifier la période'}).click();
+  await correction.getByText(/Période ouverte : 2026-01-01/).waitFor();
+  assert.equal(await correction.getByRole('button',{name:'Confirmer la contrepassation'}).isDisabled(),true);
+  assert.equal(contrepassations.length,0,'Aucune contrepassation sans consentement explicite.');
+  await correction.getByRole('checkbox').check();
+  await correction.getByRole('button',{name:'Confirmer la contrepassation'}).click();
+  await correction.getByText(/Résultat non confirmé/).waitFor();
+  await correction.getByRole('button',{name:'Réessayer la même contrepassation'}).click();
+  await correction.getByText(/Contrepassation .* confirmée/).waitFor();
+  assert.deepEqual(contrepassations[0],contrepassations[1]);
+  assert.equal(contrepassations[0].p_consent,true);
+  await correction.getByRole('button',{name:'Voir mes contrepassations récentes'}).click();
+  await correction.getByText(new RegExp(`Demande ${contrepassations[0].p_request}`)).waitFor();
   const periodes=page.getByRole('region',{name:'Périodes du dossier'});
   await periodes.getByLabel('Début de la période').fill('2026-01-01');
   await periodes.getByLabel('Fin de la période').fill('2026-12-31');

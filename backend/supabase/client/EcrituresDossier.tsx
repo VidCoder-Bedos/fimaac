@@ -1,6 +1,7 @@
 import { useEffect,useRef,useState } from 'react';
 import type { creerAuthSupabase } from './auth';
 import type { CurseurEcriture } from './ecrituresComptables';
+import Contrepassation from './Contrepassation';
 type Auth=ReturnType<typeof creerAuthSupabase>;
 type Liste=Awaited<ReturnType<Auth['ecritures']>>;
 type Detail=Awaited<ReturnType<Auth['detailEcriture']>>;
@@ -26,6 +27,7 @@ export default function EcrituresDossier({auth,companyId,visible,bloque}:{auth:A
    {detail.detail.reversal_of&&<p>Contrepassation de {detail.detail.reversal_of} · Motif : {detail.detail.reversal_reason}</p>}{detail.detail.reversed_by&&<p>Contrepassée par {detail.detail.reversed_by}</p>}
    <ol className="space-y-1 text-sm">{detail.detail.lines.map(l=><li key={l.id}>Ligne {l.number} · {l.account_code} — {l.account_label} · {l.direction==='debit'?'Débit':'Crédit'} {l.amount_minor}</li>)}</ol>
    <p>Débit {detail.detail.debit_minor} · Crédit {detail.detail.credit_minor} unités mineures.</p></div>}
+  {import.meta.env.VITE_SUPABASE_CONTREPASSATION_TEST === "enabled" && <Contrepassation auth={auth} companyId={companyId} detail={detail?.ok?detail.detail:null} bloque={bloque||busy} onConfirmee={()=>{setDetail(null);setListe(null);}} />}
   {message&&<p role="status">{message}</p>}
  </section>;
 }

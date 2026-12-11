@@ -51,6 +51,11 @@ try {
       body = {access_token:tokenNiveau('aal2'),refresh_token:'fake-2',expires_in:3600,token_type:'bearer',user:mfaUser};
     }
     else if (url.includes('/logout')) return route.fulfill({status:204});
+    else if (url.includes('/rest/v1/rpc/fimaac_export_company_snapshot')) {
+      const p = route.request().postDataJSON();
+      assert.equal(p.p_company_id, '11111111-1111-4111-8111-111111111111');
+      body = {version:1,type:'fimaac-export-consultatif',created_at:'2026-01-01T00:00:00Z',company:{id:p.p_company_id,organization_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Entreprise fictive',country_code:'TG',currency_code:'XOF'},journals:[],drafts:[],lines:[],documents:[],counts:{journals:0,drafts:0,lines:0,documents:0},limitations:['originaux absents','autres modules absents','restauration automatique indisponible']};
+    }
     else if (url.includes('/rest/v1/rpc/fimaac_recent_journal_requests')) body = [];
     else if (url.includes('/rest/v1/rpc/fimaac_create_journal_once')) {
       creationsJournaux.push(route.request().postDataJSON());
@@ -111,6 +116,15 @@ try {
   assert.equal(creations[2].p_organization_id, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   assert.notEqual(creations[2].p_request_id, creations[1].p_request_id);
   await page.getByLabel('Sélectionner une entreprise').selectOption('11111111-1111-4111-8111-111111111111');
+  const blocExport = page.getByRole('region', {name:'Export consultatif'});
+  await blocExport.getByText(/ne contient pas les originaux/).waitFor();
+  const [download] = await Promise.all([page.waitForEvent('download'), blocExport.getByRole('button', {name:'Exporter les données consultatives'}).click()]);
+  assert.equal(download.suggestedFilename(), 'fimaac-export-consultatif.json');
+  const exportData = JSON.parse(await readFile(await download.path(), 'utf8'));
+  assert.equal(exportData.company.id, '11111111-1111-4111-8111-111111111111');
+  assert.equal(exportData.type, 'fimaac-export-consultatif');
+  assert(exportData.limitations.includes('originaux absents'));
+
   await page.getByRole('navigation', {name:'Pages des organisations'}).getByRole('button', {name:'Suivant'}).click();
   await page.getByRole('listitem').filter({hasText:'Cabinet page deux'}).waitFor();
   assert.equal(await page.getByLabel('Sélectionner une entreprise').inputValue(), '11111111-1111-4111-8111-111111111111');

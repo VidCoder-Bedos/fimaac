@@ -1,3 +1,4 @@
+import { validerExportConsultatif } from "./exportConsultatif";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /** La confirmation doit revenir sur cette application, jamais sur une origine tierce. */
@@ -346,6 +347,17 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         // Ne jamais afficher un statut positif incohérent avec les totaux exacts.
         if (r.balanced !== (r.line_count >= 2 && r.debit_minor !== "0" && r.debit_minor === r.credit_minor)) return { ok: false };
         return { ok: true, line_count: r.line_count, debit_minor: r.debit_minor, credit_minor: r.credit_minor, balanced: r.balanced };
+      } catch { return { ok: false }; }
+    },
+    /** Copie consultative partielle, sans originaux ni restauration. */
+    async exportConsultatif(companyId: string): Promise<{ ok: true; contenu: string } | { ok: false }> {
+      if (!autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companyId)) return { ok: false };
+      const courant = generation;
+      try {
+        const { data, error } = await client.rpc("fimaac_export_company_snapshot", { p_company_id: companyId });
+        if (error || !autorise || courant !== generation) return { ok: false };
+        const contenu = validerExportConsultatif(data, companyId);
+        return contenu === null ? { ok: false } : { ok: true, contenu };
       } catch { return { ok: false }; }
     },
     /** Préparation isolée : ne téléverse aucun octet et ne crée pas de document. */

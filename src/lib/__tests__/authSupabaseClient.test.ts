@@ -747,4 +747,29 @@ describe("Réservation préparatoire d'un original", () => {
     late = true; const pending = op.reserver(); await started; expect(await op.annuler()).toBe("en_cours"); await auth.deconnecter(); release(json([{ object_key: `${id}/${id}/${id}`, expires_at: "2026-12-11T15:00:00Z" }]));
     expect(await pending).toEqual({ etat: "session_terminee" });
   });
+  it("ne produit pas d'export cloud après une déconnexion ou une réponse incohérente", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const data = { version: 1, type: "fimaac-export-consultatif", created_at: "2026-01-01T00:00:00Z", company: { id, organization_id: id, name: "Test", country_code: "TG", currency_code: "XOF" }, journals: [], drafts: [], lines: [], documents: [], counts: { journals: 0, drafts: 0, lines: 0, documents: 0 }, limitations: ["originaux absents", "autres modules absents", "restauration automatique indisponible"] };
+    const json = (x: unknown) => new Response(JSON.stringify(x), { status: 200, headers: { "content-type": "application/json" } });
+    let resolve!: (r: Response) => void; let started!: () => void; let late = false;
+    const pendingStarted = new Promise<void>((r) => { started = r; });
+    const transport: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (url.includes("/logout")) return new Response(null, { status: 204 });
+      if (url.includes("fimaac_export_company_snapshot")) {
+        if (late) { started(); return new Promise<Response>((r) => { resolve = r; }); }
+        return json(data);
+      }
+      return json(user);
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.exportConsultatif(id)).toEqual({ ok: false });
+    await auth.connecter("test@example.invalid", "test");
+    const ok = await auth.exportConsultatif(id); expect(ok.ok).toBe(true);
+    expect(await auth.exportConsultatif("invalid")).toEqual({ ok: false });
+    late = true; const pending = auth.exportConsultatif(id); await pendingStarted; await auth.deconnecter(); resolve(json(data));
+    expect(await pending).toEqual({ ok: false });
+  });
+
 });

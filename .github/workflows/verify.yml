@@ -97,3 +97,5 @@ jobs:
             echo "Test : $file"
             psql -X -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Tester une révocation concurrente
+        run: timeout 60s python3 backend/supabase/tests/concurrence_acces.py

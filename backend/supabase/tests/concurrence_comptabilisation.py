@@ -18,7 +18,7 @@ insert into public.fimaac_organizations(id,name,country_code) values('{org}','Te
 insert into public.fimaac_memberships(organization_id,user_id,role) values('{org}','{u}','owner');
 insert into public.fimaac_companies(id,organization_id,name,country_code,currency_code) values('{company}','{org}','Test','TG','XOF');
 insert into public.fimaac_journals(id,organization_id,company_id,code,name) values('{journal}','{org}','{company}','AC','Achats');
-insert into public.fimaac_entry_drafts(id,organization_id,company_id,journal_id,entry_date,label,created_by) values('{draft}','{org}','{company}','2026-05-01','Test','{u}');
+insert into public.fimaac_entry_drafts(id,organization_id,company_id,journal_id,entry_date,label,created_by) values('{draft}','{org}','{company}','{journal}','2026-05-01','Test','{u}');
 insert into public.fimaac_entry_draft_lines(organization_id,company_id,entry_id,line_number,account_code,direction,amount_minor) values('{org}','{company}','{draft}',1,'401','credit',123),('{org}','{company}','{draft}',2,'601','debit',123);
 insert into public.fimaac_periods(id,organization_id,company_id,starts_on,ends_on,created_by) values('{period}','{org}','{company}','2026-01-01','2026-12-31','{u}');
 grant execute on function public.fimaac_post_draft(uuid,uuid,uuid,text,boolean),public.fimaac_close_period(uuid) to authenticated;

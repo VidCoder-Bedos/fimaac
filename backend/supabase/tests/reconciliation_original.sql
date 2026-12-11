@@ -18,7 +18,7 @@ begin
  execute 'reset role'; update public.fimaac_original_reservations set state='cancelled' where actor_id=u and request_id=req;
  perform set_config('request.jwt.claim.sub',u::text,true); execute 'set local role authenticated';
  if not exists(select 1 from public.fimaac_original_request_status(req) where state='cancelled') then raise exception 'Annulation absente'; end if;
- execute 'reset role'; update public.fimaac_original_reservations set state='pending',expires_at=created_at+interval '1 second',created_at=now()-interval '1 hour' where actor_id=u and request_id=req;
+ execute 'reset role'; update public.fimaac_original_reservations set state='pending',expires_at=now()-interval '59 minutes',created_at=now()-interval '1 hour' where actor_id=u and request_id=req;
  execute 'set local role authenticated'; if not exists(select 1 from public.fimaac_original_request_status(req) where state='expired') then raise exception 'Expiration absente'; end if;
  execute 'reset role'; update public.fimaac_original_reservations set state='completed' where actor_id=u and request_id=req;
  execute 'set local role authenticated'; if not exists(select 1 from public.fimaac_original_request_status(req) where state='incoherent' and document_id is null) then raise exception 'Finalisation incohérente masquée'; end if;

@@ -3,7 +3,7 @@ begin;
 do $$
 declare u1 uuid := gen_random_uuid(); u2 uuid := gen_random_uuid(); o1 uuid := gen_random_uuid(); o2 uuid := gen_random_uuid(); c1 uuid := gen_random_uuid(); c2 uuid := gen_random_uuid(); j1 uuid := gen_random_uuid(); j2 uuid := gen_random_uuid(); e1 uuid := gen_random_uuid(); e2 uuid := gen_random_uuid(); rejected boolean;
 begin
- insert into auth.users (id,email) values (u1,u1::text || '@example.invalid'),(u2,u2::text || '@example.invalid');
+ insert into auth.users(id,email,email_confirmed_at) values (u1,u1::text || '@example.invalid',now()),(u2,u2::text || '@example.invalid',now());
  insert into public.fimaac_organizations (id,name,country_code) values (o1,'Test A','TG'),(o2,'Test B','TG');
  insert into public.fimaac_memberships (organization_id,user_id,role) values (o1,u1,'owner'),(o2,u2,'owner');
  insert into public.fimaac_companies (id,organization_id,name,country_code,currency_code) values (c1,o1,'Test A','TG','XOF'),(c2,o2,'Test B','TG','XOF');

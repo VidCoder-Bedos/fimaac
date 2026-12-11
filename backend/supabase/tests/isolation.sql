@@ -8,9 +8,9 @@ declare
   c1 uuid := gen_random_uuid(); c2 uuid := gen_random_uuid();
   n integer;
 begin
-  insert into auth.users (id, email) values
-    (u1, u1::text || '@example.invalid'), (u2, u2::text || '@example.invalid'),
-    (u3, u3::text || '@example.invalid');
+  insert into auth.users(id,email,email_confirmed_at) values
+    (u1, u1::text || '@example.invalid',now()), (u2, u2::text || '@example.invalid',now()),
+    (u3, u3::text || '@example.invalid',now());
   insert into public.fimaac_organizations (id, name, country_code) values
     (o1, 'Organisation test A', 'TG'), (o2, 'Organisation test B', 'TG');
   insert into public.fimaac_memberships (organization_id, user_id, role) values

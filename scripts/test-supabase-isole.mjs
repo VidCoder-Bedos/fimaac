@@ -56,6 +56,11 @@ try {
       body = {access_token:tokenNiveau('aal2'),refresh_token:'fake-2',expires_in:3600,token_type:'bearer',user:mfaUser};
     }
     else if (url.includes('/logout')) return route.fulfill({status:204});
+    else if (url.includes('/rest/v1/rpc/fimaac_original_request_status')) {
+      const p=route.request().postDataJSON();
+      if(p.p_request_id==='99999999-9999-4999-8999-999999999999') body=[];
+      else { const etat=({'44444444-4444-4444-8444-444444444444':'pending','55555555-5555-4555-8555-555555555555':'expired','66666666-6666-4666-8666-666666666666':'cancelled','77777777-7777-4777-8777-777777777777':'incoherent'})[p.p_request_id]??'completed';body=[{request_id:p.p_request_id,company_id:p.p_request_id==='22222222-2222-4222-8222-222222222222'?'22222222-2222-4222-8222-222222222222':'11111111-1111-4111-8111-111111111111',original_name:'Pièce synthétique.pdf',size_bytes:3,state:etat,expires_at:'2026-12-11T15:00:00Z',document_id:etat==='completed'?'33333333-3333-4333-8333-333333333333':null,created_at:'2026-12-11T14:00:00Z'}]; }
+    }
     else if (url.includes('/rest/v1/rpc/fimaac_export_company_snapshot')) {
       const p = route.request().postDataJSON();
       assert.equal(p.p_company_id, '11111111-1111-4111-8111-111111111111');
@@ -217,6 +222,29 @@ try {
   assert(calls.some(x => x.includes('fimaac_journals') && decodeURIComponent(x).includes('company_id=eq.11111111-1111-4111-8111-111111111111')));
   await menu.getByRole('button', {name:'Documents'}).click();
   await page.getByText(/Facture fictive.pdf/).waitFor();
+  const reconciliation=page.getByRole('region',{name:"Réconciliation expérimentale d'un original"});
+  await reconciliation.getByLabel('Référence de la demande').fill('11111111-1111-4111-8111-111111111111');
+  await reconciliation.getByRole('button',{name:'Vérifier la demande'}).click();
+  await reconciliation.getByText(/Finalisation enregistrée en base/).waitFor();
+  await reconciliation.getByText('Pièce synthétique.pdf — 3 octets').waitFor();
+  for (const [id,message] of [
+    ['44444444-4444-4444-8444-444444444444',/Réservation en attente/],
+    ['55555555-5555-4555-8555-555555555555',/Réservation expirée/],
+    ['66666666-6666-4666-8666-666666666666',/Réservation annulée/],
+    ['77777777-7777-4777-8777-777777777777',/État incohérent/],
+  ]) {
+    await reconciliation.getByLabel('Référence de la demande').fill(id);
+    assert.equal(await reconciliation.getByText('Pièce synthétique.pdf — 3 octets').count(),0);
+    await reconciliation.getByRole('button',{name:'Vérifier la demande'}).click();
+    await reconciliation.getByText(message).waitFor();
+  }
+  await reconciliation.getByLabel('Référence de la demande').fill('99999999-9999-4999-8999-999999999999');
+  await reconciliation.getByRole('button',{name:'Vérifier la demande'}).click();
+  await reconciliation.getByText(/Aucune demande visible/).waitFor();
+  await reconciliation.getByLabel('Référence de la demande').fill('22222222-2222-4222-8222-222222222222');
+  await reconciliation.getByRole('button',{name:'Vérifier la demande'}).click();
+  await reconciliation.getByText(/demande non accessible dans ce dossier/).waitFor();
+  assert.equal(await reconciliation.getByText('Pièce synthétique.pdf — 3 octets').count(),0);
   await page.getByRole('navigation', {name:'Pages des documents'}).getByRole('button', {name:'Suivant'}).click();
   await page.getByText(/Facture page deux.pdf/).waitFor();
   await page.getByRole('navigation', {name:'Pages des documents'}).getByRole('button', {name:'Précédent'}).click();

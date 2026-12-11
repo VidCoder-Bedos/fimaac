@@ -341,6 +341,7 @@ export default function CloudApp() {
           <button type="submit" disabled={busy} className="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? "Connexion…" : "Se connecter"}</button>
           {redirectInscription && <button type="button" disabled={busy} onClick={() => { setMotOublie(true); setMotDePasse(""); setMessage(""); setAvisInscription(""); }} className="block text-sm font-semibold text-indigo-700 underline">Mot de passe oublié</button>}
           {redirectInscription && <button type="button" disabled={busy} onClick={() => { setInscription(true); setMotDePasse(""); setMessage(""); setAvisInscription(""); }} className="block text-sm font-semibold text-indigo-700 underline">Créer un compte</button>}
+          {!redirectInscription && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">L'inscription et la récupération de mot de passe sont indisponibles : l'adresse de retour sécurisée et l'envoi d'e-mails doivent être configurés avant leur activation.</p>}
           {avisInscription && <p role="status" className="text-sm text-slate-700">{avisInscription}</p>}
           <p className="text-sm text-slate-500">La session est conservée en mémoire et disparaît au rechargement.</p>
         </form> : <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

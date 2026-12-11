@@ -68,6 +68,8 @@ try {
   await page.goto(origin);
   const menu = page.getByRole('complementary', { name:'Fonctionnalités' });
   await menu.waitFor();
+  await page.getByText(/L'inscription et la récupération de mot de passe sont indisponibles/).waitFor();
+  assert.equal(await page.getByRole('button', {name:'Créer un compte'}).count(), 0);
   assert.equal(await menu.evaluate(el => getComputedStyle(el).position), 'fixed');
   assert.equal(await menu.getByText('Comptabilité').count(), 1);
   await page.getByLabel('Adresse e-mail').fill('test@example.invalid');

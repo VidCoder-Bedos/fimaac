@@ -28,6 +28,7 @@ try {
   const tokenNiveau = (aal) => [{alg:'none',typ:'JWT'}, {sub:'user-test',exp:Math.floor(Date.now()/1000)+3600,session_id:'fake',aal}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).concat('test').join('.');
   const unexpected = [];
   const creations = [];
+  const creationsBrouillons = [];
   await page.route('**/*', async (route) => {
     const url = route.request().url();
     if (url.startsWith('https://app-fimaac.example.invalid/')) return route.fulfill({status:200,contentType:'text/html',body:build});
@@ -49,6 +50,12 @@ try {
       body = {access_token:tokenNiveau('aal2'),refresh_token:'fake-2',expires_in:3600,token_type:'bearer',user:mfaUser};
     }
     else if (url.includes('/logout')) return route.fulfill({status:204});
+    else if (url.includes('/rest/v1/rpc/fimaac_recent_draft_requests')) body = [];
+    else if (url.includes('/rest/v1/rpc/fimaac_create_entry_draft_once')) {
+      creationsBrouillons.push(route.request().postDataJSON());
+      if (creationsBrouillons.length === 1) return route.fulfill({status:503,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Résultat inconnu'})});
+      body = '22222222-2222-4222-8222-222222222222';
+    }
     else if (url.includes('/rest/v1/rpc/fimaac_recent_creation_requests')) body = [{request_id:'55555555-5555-4555-8555-555555555555',request_kind:'organization',organization_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',organization_name:'Cabinet récent',company_id:null,company_name:null,created_at:'2026-12-11T00:00:00Z'}];
     else if (url.includes('/rest/v1/rpc/fimaac_create_organization_once')) {
       creations.push(route.request().postDataJSON());
@@ -58,7 +65,7 @@ try {
     else if (url.includes('/rest/v1/rpc/fimaac_create_company_once')) { creations.push(route.request().postDataJSON()); body = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'; }
     else if (url.includes('/rest/v1/fimaac_organizations')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'onext',name:'Cabinet page deux',country_code:'TG'}] : Array.from({length:26}, (_,i) => ({id:i===0?'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa':`o${i}`,name:i===0?'Cabinet fictif':`Cabinet ${i}`,country_code:'TG'}));
     else if (url.includes('/rest/v1/fimaac_companies')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'22222222-2222-4222-8222-222222222223',name:'Entreprise page deux',organization_id:'o',country_code:'TG',currency_code:'XOF'}] : Array.from({length:26}, (_,i) => ({id:i===0?'11111111-1111-4111-8111-111111111111':`company${i}`,name:i===0?'Entreprise fictive':`Entreprise ${i}`,organization_id:'o',country_code:'TG',currency_code:'XOF'}));
-    else if (url.includes('/rest/v1/fimaac_journals')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'j-next',code:'VT',name:'Ventes fictives'}] : Array.from({length:26}, (_,i) => ({id:String(i),code:`AC${i}`,name:i===0?'Achats fictifs':`Journal fictif ${i}`}));
+    else if (url.includes('/rest/v1/fimaac_journals')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'j-next',code:'VT',name:'Ventes fictives'}] : Array.from({length:26}, (_,i) => ({id:i===0?'33333333-3333-4333-8333-333333333333':String(i),code:`AC${i}`,name:i===0?'Achats fictifs':`Journal fictif ${i}`}));
     else if (url.includes('/rest/v1/fimaac_documents')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'next',original_name:'Facture page deux.pdf',size_bytes:1234,created_at:'2026-01-01T00:00:00Z'}] : Array.from({length:26}, (_,i) => ({id:String(i),original_name:i===0?'Facture fictive.pdf':`Document fictif ${i}.pdf`,size_bytes:1234,created_at:'2026-01-01T00:00:00Z'}));
     else if (url.includes('/rest/v1/fimaac_entry_drafts')) body = [{id:'22222222-2222-4222-8222-222222222222',entry_date:'2026-01-01',label:'Brouillon fictif'}];
     else if (url.includes('/rest/v1/fimaac_entry_draft_lines')) body = [{id:'l',line_number:1,account_code:'401',direction:'credit',amount_minor:'9007199254740993'}];
@@ -107,11 +114,11 @@ try {
   await page.getByRole('option', {name:/Entreprise fictive/}).waitFor({state:'attached'});
   await page.getByLabel('Sélectionner une entreprise').selectOption('11111111-1111-4111-8111-111111111111');
   await menu.getByRole('button', {name:'Journaux'}).click();
-  await page.getByText(/Achats fictifs/).waitFor();
+  await page.getByRole('listitem').filter({hasText:'Achats fictifs'}).waitFor();
   await page.getByRole('navigation', {name:'Pages des journaux'}).getByRole('button', {name:'Suivant'}).click();
   await page.getByText(/Ventes fictives/).waitFor();
   await page.getByRole('navigation', {name:'Pages des journaux'}).getByRole('button', {name:'Précédent'}).click();
-  await page.getByText(/Achats fictifs/).waitFor();
+  await page.getByRole('listitem').filter({hasText:'Achats fictifs'}).waitFor();
   assert(calls.some(x => x.includes('fimaac_journals') && decodeURIComponent(x).includes('company_id=eq.11111111-1111-4111-8111-111111111111')));
   await menu.getByRole('button', {name:'Documents'}).click();
   await page.getByText(/Facture fictive.pdf/).waitFor();
@@ -120,6 +127,25 @@ try {
   await page.getByRole('navigation', {name:'Pages des documents'}).getByRole('button', {name:'Précédent'}).click();
   await page.getByText(/Facture fictive.pdf/).waitFor();
   await menu.getByRole('button', {name:'Comptabilité'}).click();
+  const creationBrouillon = page.getByRole('region', {name:'Création expérimentale de brouillon'});
+  await creationBrouillon.getByRole('option', {name:/Achats fictifs/}).waitFor({state:'attached'});
+  await creationBrouillon.locator('select').first().selectOption('33333333-3333-4333-8333-333333333333');
+  await creationBrouillon.getByLabel('Date du brouillon').fill('2026-01-12');
+  await creationBrouillon.getByLabel('Libellé du brouillon').fill('Essai synthétique');
+  await creationBrouillon.getByLabel('Compte 1').fill('601');
+  await creationBrouillon.getByLabel('Montant entier en unités mineures 1').fill('9007199254740993');
+  await creationBrouillon.getByLabel('Compte 2').fill('401');
+  await creationBrouillon.getByLabel('Montant entier en unités mineures 2').fill('9007199254740993');
+  await creationBrouillon.getByRole('button', {name:'Créer le brouillon'}).click();
+  await creationBrouillon.getByRole('status').getByText(/Résultat non confirmé/).waitFor();
+  await menu.getByRole('button', {name:'Documents'}).click();
+  await menu.getByRole('button', {name:'Comptabilité'}).click();
+  await creationBrouillon.getByRole('button', {name:'Réessayer le même brouillon'}).click();
+  await creationBrouillon.getByRole('status').getByText(/Brouillon créé/).waitFor();
+  assert.deepEqual(creationsBrouillons[0], creationsBrouillons[1]);
+  assert.equal(creationsBrouillons[0].p_lines[0].amount_minor, '9007199254740993');
+  await creationBrouillon.getByRole('button', {name:'Voir mes demandes de brouillon'}).click();
+  await creationBrouillon.getByText(/Aucune demande visible dans cette fenêtre/).waitFor();
   await page.getByRole('button', {name:/Brouillon fictif/}).click();
   await page.getByText(/9007199254740993 unités mineures/).waitFor();
   await page.getByRole('button', {name:'Contrôler les totaux'}).click();

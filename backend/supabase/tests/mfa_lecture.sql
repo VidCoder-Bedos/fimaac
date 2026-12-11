@@ -17,7 +17,7 @@ begin
  execute 'set local role authenticated';
  if not exists(select 1 from public.fimaac_documents where id=d) then raise exception 'Compte sans facteur refusé'; end if;
  execute 'reset role';
- insert into auth.mfa_factors(user_id,status) values(u,'verified');
+ insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values(gen_random_uuid(),u,'totp','verified',now(),now());
  execute 'set local role authenticated';
  if exists(select 1 from public.fimaac_organizations where id=o) or exists(select 1 from public.fimaac_memberships where organization_id=o) or exists(select 1 from public.fimaac_companies where id=c) or exists(select 1 from public.fimaac_company_access where company_id=c) or exists(select 1 from public.fimaac_journals where id=j) or exists(select 1 from public.fimaac_entry_drafts where id=e) or exists(select 1 from public.fimaac_entry_draft_lines where entry_id=e) or exists(select 1 from public.fimaac_documents where id=d) or exists(select 1 from public.fimaac_check_entry_draft(e)) then raise exception 'Données accessibles en AAL1 malgré un facteur'; end if;
  perform set_config('request.jwt.claims','{}',true);

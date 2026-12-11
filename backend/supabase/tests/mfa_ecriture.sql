@@ -13,7 +13,7 @@ begin
  insert into public.fimaac_memberships(organization_id,user_id,role) values(o,u,'admin'),(o,v,'viewer');
  insert into public.fimaac_companies(id,organization_id,name,country_code,currency_code) values(c,o,'Test','TG','XOF');
  insert into public.fimaac_journals(id,organization_id,company_id,code,name) values(j,o,c,'AC','Achats');
- insert into auth.mfa_factors(user_id,status) values(u,'verified');
+ insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values(gen_random_uuid(),u,'totp','verified',now(),now());
  perform set_config('request.jwt.claim.sub',u::text,true); perform set_config('request.jwt.claims','{"aal":"aal1"}',true); execute 'set local role authenticated';
  blocked:=false; begin perform public.fimaac_create_organization('Test','TG'); exception when insufficient_privilege then blocked:=true; end; if not blocked then raise exception 'Organisation sans MFA'; end if;
  blocked:=false; begin perform public.fimaac_create_company(o,'Test','TG','XOF'); exception when insufficient_privilege then blocked:=true; end; if not blocked then raise exception 'Entreprise sans MFA'; end if;

@@ -10,7 +10,7 @@ create table auth.users (
   banned_until timestamptz,
   is_anonymous boolean not null default false
 );
-create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id), status text not null);
+create table auth.mfa_factors (id uuid primary key, user_id uuid not null references auth.users(id), factor_type text not null, status text not null, created_at timestamptz not null, updated_at timestamptz not null);
 create function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb)
 $$;

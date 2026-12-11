@@ -34,7 +34,7 @@ try {
     else if (url.includes('/logout')) return route.fulfill({status:204});
     else if (url.includes('/rest/v1/fimaac_organizations')) body = [{id:'o',name:'Cabinet fictif',country_code:'TG'}];
     else if (url.includes('/rest/v1/fimaac_companies')) body = [{id:'11111111-1111-4111-8111-111111111111',name:'Entreprise fictive',organization_id:'o',country_code:'TG',currency_code:'XOF'}];
-    else if (url.includes('/rest/v1/fimaac_documents')) body = [{id:'d',original_name:'Facture fictive.pdf',size_bytes:1234,created_at:'2026-01-01T00:00:00Z'}];
+    else if (url.includes('/rest/v1/fimaac_documents')) body = new URL(url).searchParams.get('offset') === '25' ? [{id:'next',original_name:'Facture page deux.pdf',size_bytes:1234,created_at:'2026-01-01T00:00:00Z'}] : Array.from({length:26}, (_,i) => ({id:String(i),original_name:i===0?'Facture fictive.pdf':`Document fictif ${i}.pdf`,size_bytes:1234,created_at:'2026-01-01T00:00:00Z'}));
     else if (url.includes('/rest/v1/fimaac_entry_drafts')) body = [{id:'22222222-2222-4222-8222-222222222222',entry_date:'2026-01-01',label:'Brouillon fictif'}];
     else if (url.includes('/rest/v1/fimaac_entry_draft_lines')) body = [{id:'l',line_number:1,account_code:'401',direction:'credit',amount_minor:'9007199254740993'}];
     else if (url.includes('/rest/v1/rpc/fimaac_check_entry_draft')) body = [{line_count:2,debit_minor:'9007199254740993',credit_minor:'9007199254740993',balanced:true}];
@@ -56,6 +56,10 @@ try {
   await page.getByRole('option', {name:/Entreprise fictive/}).waitFor({timeout:15000,state:'attached'});
   await page.getByLabel('Sélectionner une entreprise').selectOption('11111111-1111-4111-8111-111111111111');
   await menu.getByRole('button', {name:'Documents'}).click();
+  await page.getByText(/Facture fictive.pdf/).waitFor();
+  await page.getByRole('navigation', {name:'Pages des documents'}).getByRole('button', {name:'Suivant'}).click();
+  await page.getByText(/Facture page deux.pdf/).waitFor();
+  await page.getByRole('navigation', {name:'Pages des documents'}).getByRole('button', {name:'Précédent'}).click();
   await page.getByText(/Facture fictive.pdf/).waitFor();
   await menu.getByRole('button', {name:'Comptabilité'}).click();
   await page.getByRole('button', {name:/Brouillon fictif/}).click();

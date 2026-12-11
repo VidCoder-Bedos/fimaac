@@ -81,9 +81,44 @@ describe("Adaptateur Auth Supabase isolé", () => {
     expect(await auth.documents(company)).toEqual({ ok: false });
     expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
     expect(await auth.documents("bad,or=(x)")).toEqual({ ok: false });
-    expect(await auth.documents(company)).toEqual({ ok: true, items: [{ id: "d", original_name: "test.pdf", size_bytes: 128, created_at: "2026-01-01T00:00:00Z" }] });
-    expect(await auth.brouillons(company)).toEqual({ ok: true, items: [{ id: "b", entry_date: "2026-01-01", label: "Facture test" }] });
+    expect(await auth.documents(company)).toEqual({ ok: true, suivante: false, items: [{ id: "d", original_name: "test.pdf", size_bytes: 128, created_at: "2026-01-01T00:00:00Z" }] });
+    expect(await auth.brouillons(company)).toEqual({ ok: true, suivante: false, items: [{ id: "b", entry_date: "2026-01-01", label: "Facture test" }] });
     expect(requetes.filter((url) => url.includes("/rest/v1/")).every((url) => decodeURIComponent(url).includes("company_id=eq." + company))).toBe(true);
+  });
+  it("pagine les documents et brouillons avec un ordre stable et sans cacher les erreurs", async () => {
+    const company = "11111111-1111-4111-8111-111111111111";
+    const urls: URL[] = [];
+    let erreur = false;
+    const transport: typeof fetch = async (input) => {
+      const url = new URL(String(input)); urls.push(url);
+      if (url.pathname.includes("/token")) return new Response(JSON.stringify({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user }), { status: 200, headers: { "content-type": "application/json" } });
+      if (erreur) return new Response(JSON.stringify({ message: "refus" }), { status: 403, headers: { "content-type": "application/json" } });
+      const documents = url.pathname.endsWith("fimaac_documents");
+      const count = url.searchParams.get("offset") === "25" ? 1 : 26;
+      const data = Array.from({ length: count }, (_, i) => documents
+        ? { id: String(i), original_name: "test.pdf", size_bytes: 100, created_at: "2026-01-01" }
+        : { id: String(i), entry_date: "2026-01-01", label: "test" });
+      return new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
+    for (const charger of [auth.documents, auth.brouillons]) {
+      const first = await charger(company, 0);
+      expect(first.ok && first.items.length).toBe(25);
+      expect(first.ok && first.suivante).toBe(true);
+      const second = await charger(company, 1);
+      expect(second.ok && second.items.length).toBe(1);
+      expect(second.ok && second.suivante).toBe(false);
+      expect(urls.at(-1)!.searchParams.get("offset")).toBe("25");
+      expect(urls.at(-1)!.searchParams.get("limit")).toBe("26");
+      expect(urls.at(-1)!.searchParams.get("order")).toBe("created_at.desc,id.desc");
+      const count = urls.length;
+      expect(await charger(company, -1)).toEqual({ ok: false });
+      expect(await charger(company, 1.2)).toEqual({ ok: false });
+      expect(urls).toHaveLength(count);
+    }
+    erreur = true;
+    expect(await auth.documents(company, 1)).toEqual({ ok: false });
   });
   it("consulte les lignes filtrées sans perdre la précision des montants", async () => {
     const company = "11111111-1111-4111-8111-111111111111";

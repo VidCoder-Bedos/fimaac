@@ -370,3 +370,36 @@ describe("Préparation sécurisée d'un brouillon cloud", () => {
     expect(await pending).toEqual({ etat: "session_terminee" });
   });
 });
+
+describe("Consultation des journaux cloud", () => {
+  it("borne et filtre les pages, sans masquer les erreurs ni renvoyer une réponse tardive", async () => {
+    const company = "11111111-1111-4111-8111-111111111111";
+    const urls: URL[] = []; let mode = "ok"; let release!: (r: Response) => void; let signal!: () => void;
+    const started = new Promise<void>((resolve) => { signal = resolve; });
+    const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json" } });
+    const transport: typeof fetch = async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (url.pathname.includes("/fimaac_journals")) {
+        urls.push(url);
+        if (mode === "late") { signal(); return new Promise((resolve) => { release = resolve; }); }
+        if (mode === "invalid") return json([{ id: 1, code: "AC", name: "Achats" }]);
+        return json(Array.from({ length: 26 }, (_, i) => ({ id: String(i), code: `J${i}`, name: "Fictif" })));
+      }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.journaux(company)).toEqual({ ok: false });
+    await auth.connecter("test@example.invalid", "test");
+    expect(await auth.journaux("invalid")).toEqual({ ok: false });
+    expect(await auth.journaux(company, -1)).toEqual({ ok: false });
+    const result = await auth.journaux(company, 1);
+    expect(result.ok && result.items.length).toBe(25); expect(result.ok && result.suivante).toBe(true);
+    expect(urls[0].searchParams.get("company_id")).toBe(`eq.${company}`);
+    expect(urls[0].searchParams.get("offset")).toBe("25"); expect(urls[0].searchParams.get("limit")).toBe("26");
+    expect(urls[0].searchParams.get("order")).toBe("code.asc,id.asc");
+    mode = "invalid"; expect(await auth.journaux(company)).toEqual({ ok: false });
+    mode = "late"; const pending = auth.journaux(company); await started; await auth.deconnecter(); release(json([{ id: "id", code: "AC", name: "Test" }]));
+    expect(await pending).toEqual({ ok: false });
+  });
+});

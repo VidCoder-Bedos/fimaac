@@ -3,11 +3,12 @@ import { creerAuthSupabase } from "./auth";
 
 type Auth = ReturnType<typeof creerAuthSupabase>;
 type Dossiers = Awaited<ReturnType<Auth["dossiers"]>>;
+type Journaux = Awaited<ReturnType<Auth["journaux"]>>;
 type Documents = Awaited<ReturnType<Auth["documents"]>>;
 type Brouillons = Awaited<ReturnType<Auth["brouillons"]>>;
 type Lignes = Awaited<ReturnType<Auth["lignesBrouillon"]>>;
 type Controle = Awaited<ReturnType<Auth["verifierBrouillon"]>>;
-type Vue = "dossiers" | "documents" | "comptabilite";
+type Vue = "dossiers" | "documents" | "comptabilite" | "journaux";
 
 /** Mode d'essai isolé : aucun composant ni store du prototype n'est chargé. */
 export default function CloudApp() {
@@ -28,6 +29,7 @@ export default function CloudApp() {
   const [message, setMessage] = useState("");
   const [vue, setVue] = useState<Vue>("dossiers");
   const [companyId, setCompanyId] = useState("");
+  const [journaux, setJournaux] = useState<Journaux | null>(null);
   const [documents, setDocuments] = useState<Documents | null>(null);
   const [brouillons, setBrouillons] = useState<Brouillons | null>(null);
   const [lignes, setLignes] = useState<Lignes | null>(null);
@@ -51,7 +53,7 @@ export default function CloudApp() {
   async function connexion(event: React.FormEvent) {
     event.preventDefault();
     if (!auth || busy) return;
-    setBusy(true); setMessage(""); setUser(null); setDossiers(null); setCompanyId(""); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
+    setBusy(true); setMessage(""); setUser(null); setDossiers(null); setCompanyId(""); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
     try {
       if (!await auth.connecter(email, motDePasse)) { setMessage("Connexion impossible. Vérifiez vos identifiants et votre connexion."); return; }
       setMotDePasse("");
@@ -80,7 +82,7 @@ export default function CloudApp() {
 
   async function deconnexion() {
     if (!auth || busy) return;
-    setBusy(true); setUser(null); setDossiers(null); setMotDePasse(""); setFacteurs([]); setFacteur(""); setCodeMfa(""); setSecretTotp(""); setCodeInscription(""); setAvisSecurite(""); setCompanyId(""); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
+    setBusy(true); setUser(null); setDossiers(null); setMotDePasse(""); setFacteurs([]); setFacteur(""); setCodeMfa(""); setSecretTotp(""); setCodeInscription(""); setAvisSecurite(""); setCompanyId(""); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
     const ok = await auth.deconnecter();
     setMessage(ok ? "" : "Déconnexion distante non confirmée. L'accès sur cette page est fermé.");
     setBusy(false);
@@ -105,7 +107,7 @@ export default function CloudApp() {
       if (result === "incorrect") { setAvisSecurite("Code incorrect. Réessayez avec le code actuel de votre application."); return; }
       setSecretTotp("");
       if (result === "ok") { setAvisSecurite("Double authentification activée pour cette session. Conservez votre application d'authentification."); return; }
-      setUser(null); setDossiers(null); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setCompanyId("");
+      setUser(null); setDossiers(null); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setCompanyId("");
       await auth.deconnecter();
       setMessage("Activation non confirmée : la méthode peut être active. Reconnectez-vous avant de continuer.");
     } finally { setBusy(false); }
@@ -117,7 +119,7 @@ export default function CloudApp() {
     finally { setBusy(false); }
   }
 
-  async function chargerPage(next: "documents" | "comptabilite", page: number) {
+  async function chargerPage(next: "documents" | "comptabilite" | "journaux", page: number) {
     if (!auth || !user || !companyId || busy) return;
     setMessage(""); setLignes(null); setBrouillonActif(null); setControle(null);
     setBusy(true);
@@ -126,6 +128,10 @@ export default function CloudApp() {
         const result = await auth.documents(companyId, page);
         if (result.ok) { setDocuments(result); setPageListe(page); }
         else { setDocuments(result); setMessage("Impossible de charger cette page de documents. Rouvrez Documents pour réessayer."); }
+      } else if (next === "journaux") {
+        const result = await auth.journaux(companyId, page);
+        if (result.ok) { setJournaux(result); setPageListe(page); }
+        else { setJournaux(result); setMessage("Impossible de charger cette page de journaux. Rouvrez Journaux pour réessayer."); }
       } else {
         const result = await auth.brouillons(companyId, page);
         if (result.ok) { setBrouillons(result); setPageListe(page); }
@@ -137,7 +143,7 @@ export default function CloudApp() {
   async function ouvrir(next: Vue) {
     if (!auth || !user || busy) return;
     setVue(next); setMessage(""); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0);
-    setDocuments(null); setBrouillons(null);
+    setDocuments(null); setJournaux(null); setBrouillons(null);
     if (next === "dossiers") return;
     if (!companyId) { setMessage("Sélectionnez d'abord une entreprise dans Dossiers."); return; }
     await chargerPage(next, 0);
@@ -167,7 +173,7 @@ export default function CloudApp() {
     <div aria-hidden="true" className="workspace-grid" />
     <aside aria-label="Fonctionnalités" className="fixed inset-y-0 left-0 z-10 w-36 overflow-y-auto border-r border-slate-200 bg-white px-3 py-6 sm:w-52 sm:px-5">
       <p className="mb-5 text-sm font-bold tracking-widest text-indigo-700">FIMAAC</p>
-      <nav aria-label="Navigation des fonctionnalités"><ul className="space-y-3 text-sm">{([["dossiers", "Dossiers"], ["comptabilite", "Comptabilité"], ["documents", "Documents"]] as const).map(([id, nom]) => <li key={id}><button type="button" disabled={!user || busy} aria-current={vue === id ? "page" : undefined} onClick={() => ouvrir(id)} className="text-left font-semibold text-indigo-700 disabled:text-slate-400">{nom}</button></li>)}{["Fiscalité", "Banque", "Paie", "Missions", "Rapports", "Assistant"].map((nom) => <li key={nom} aria-disabled="true" className="text-slate-500">{nom}<span className="block text-xs text-slate-400">Indisponible</span></li>)}</ul></nav>
+      <nav aria-label="Navigation des fonctionnalités"><ul className="space-y-3 text-sm">{([["dossiers", "Dossiers"], ["comptabilite", "Comptabilité"], ["journaux", "Journaux"], ["documents", "Documents"]] as const).map(([id, nom]) => <li key={id}><button type="button" disabled={!user || busy} aria-current={vue === id ? "page" : undefined} onClick={() => ouvrir(id)} className="text-left font-semibold text-indigo-700 disabled:text-slate-400">{nom}</button></li>)}{["Fiscalité", "Banque", "Paie", "Missions", "Rapports", "Assistant"].map((nom) => <li key={nom} aria-disabled="true" className="text-slate-500">{nom}<span className="block text-xs text-slate-400">Indisponible</span></li>)}</ul></nav>
     </aside>
     <main className="relative ml-36 max-w-3xl px-5 py-12 sm:ml-52 sm:px-8">
       <header className="mb-8"><p className="text-sm font-bold tracking-widest text-indigo-700">FIMAAC</p><h1 className="mt-2 text-3xl font-bold">Espace connecté — essai</h1><p className="mt-2 text-slate-600">Consultation en lecture seule des dossiers, brouillons et métadonnées de documents. Les autres fonctions ne sont pas encore disponibles.</p><p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Espace de test uniquement : ne saisissez pas de données confidentielles.</p></header>
@@ -191,7 +197,8 @@ export default function CloudApp() {
           {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
           {vue === "dossiers" && <>{!dossiers && <p>Chargement des dossiers…</p>}
           {dossiers?.ok && <><h2 className="text-xl font-semibold">Organisations</h2>{dossiers.organisations.length === 0 ? <p>Aucune organisation accessible.</p> : <ul className="list-disc pl-5">{dossiers.organisations.map((o) => <li key={o.id}>{o.name} — {o.country_code}</li>)}</ul>}
-          <h2 className="text-xl font-semibold">Entreprises</h2>{dossiers.entreprises.length === 0 ? <p>Aucune entreprise accessible.</p> : <label className="block text-sm font-semibold">Sélectionner une entreprise<select value={companyId} onChange={(e) => { setCompanyId(e.target.value); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); }} className="mt-2 block w-full rounded-lg border border-slate-300 p-2"><option value="">Choisir une entreprise</option>{dossiers.entreprises.map((c) => <option key={c.id} value={c.id}>{c.name} — {c.country_code} · {c.currency_code}</option>)}</select></label>}</>}</>}
+          <h2 className="text-xl font-semibold">Entreprises</h2>{dossiers.entreprises.length === 0 ? <p>Aucune entreprise accessible.</p> : <label className="block text-sm font-semibold">Sélectionner une entreprise<select value={companyId} onChange={(e) => { setCompanyId(e.target.value); setDocuments(null); setJournaux(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); }} className="mt-2 block w-full rounded-lg border border-slate-300 p-2"><option value="">Choisir une entreprise</option>{dossiers.entreprises.map((c) => <option key={c.id} value={c.id}>{c.name} — {c.country_code} · {c.currency_code}</option>)}</select></label>}</>}</>}
+          {vue === "journaux" && <><h2 className="text-xl font-semibold">Journaux comptables</h2><p className="text-sm text-slate-500">Journaux accessibles pour cette entreprise, par page de 25. La liste peut changer entre deux pages. Consultation uniquement.</p>{busy && <p>Chargement…</p>}{journaux?.ok && (journaux.items.length ? <ul className="list-disc pl-5">{journaux.items.map((j) => <li key={j.id}>{j.code} — {j.name}</li>)}</ul> : <p>Aucun journal sur cette page.</p>)}{journaux?.ok && <nav aria-label="Pages des journaux" className="flex items-center gap-3"><button type="button" disabled={busy || pageListe === 0} onClick={() => chargerPage("journaux", pageListe - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Précédent</button><span>Page {pageListe + 1}</span><button type="button" disabled={busy || !journaux.suivante || pageListe >= 1000000} onClick={() => chargerPage("journaux", pageListe + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Suivant</button></nav>}</>}
           {vue === "documents" && <><h2 className="text-xl font-semibold">Documents</h2><p className="text-sm text-slate-500">Métadonnées des documents visibles, par page de 25. La liste peut changer entre deux pages. Les originaux ne sont pas encore accessibles ici.</p>{busy && <p>Chargement…</p>}{documents?.ok && (documents.items.length ? <ul className="list-disc pl-5">{documents.items.map((d) => <li key={d.id}>{d.original_name} — {d.size_bytes.toLocaleString("fr-FR")} octets</li>)}</ul> : <p>Aucun document sur cette page.</p>)}{documents?.ok && <nav aria-label="Pages des documents" className="flex items-center gap-3"><button type="button" disabled={busy || pageListe === 0} onClick={() => chargerPage("documents", pageListe - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Précédent</button><span>Page {pageListe + 1}</span><button type="button" disabled={busy || !documents.suivante || pageListe >= 1000000} onClick={() => chargerPage("documents", pageListe + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Suivant</button></nav>}</>}
           {vue === "comptabilite" && <><h2 className="text-xl font-semibold">Brouillons comptables</h2><p className="text-sm text-slate-500">Brouillons visibles par page de 25 ; la liste peut changer entre deux pages. Aucune écriture n'est validée ici.</p>{busy && <p>Chargement…</p>}{brouillons?.ok && (brouillons.items.length ? <ul className="list-disc pl-5">{brouillons.items.map((d) => <li key={d.id}><button type="button" disabled={busy} onClick={() => ouvrirBrouillon(d.id)} className="text-left text-indigo-700 underline disabled:opacity-50">{d.entry_date} — {d.label}</button></li>)}</ul> : <p>Aucun brouillon sur cette page.</p>)}{brouillons?.ok && <nav aria-label="Pages des brouillons" className="flex items-center gap-3"><button type="button" disabled={busy || pageListe === 0} onClick={() => chargerPage("comptabilite", pageListe - 1)} className="rounded border px-3 py-2 disabled:opacity-40">Précédent</button><span>Page {pageListe + 1}</span><button type="button" disabled={busy || !brouillons.suivante || pageListe >= 1000000} onClick={() => chargerPage("comptabilite", pageListe + 1)} className="rounded border px-3 py-2 disabled:opacity-40">Suivant</button></nav>}{brouillonActif && lignes?.ok && <div className="space-y-3"><h3 className="text-lg font-semibold">Lignes du brouillon</h3><p className="text-sm text-slate-500">Montants exacts en unités mineures enregistrées. Ce détail ne constitue pas une validation comptable.</p><button type="button" disabled={busy} onClick={verifier} className="rounded-lg border border-indigo-700 px-3 py-2 font-semibold text-indigo-700 disabled:opacity-50">Contrôler les totaux</button>{controle?.ok && <div className="rounded-lg bg-slate-50 p-3 text-sm"><p className="font-semibold">{controle.balanced ? "Totaux équilibrés au moment du contrôle" : "Totaux non équilibrés ou lignes insuffisantes"}</p><p>{controle.line_count} lignes · Débit : {controle.debit_minor} · Crédit : {controle.credit_minor} unités mineures</p><p>Contrôle indicatif uniquement : ce résultat ne valide ni ne comptabilise le brouillon et peut devenir obsolète.</p></div>}{lignes.tronque && <p role="alert">Affichage incomplet : seules les 100 premières lignes sont montrées.</p>}{lignes.items.length ? <ol className="space-y-2">{lignes.items.map((l) => <li key={l.id} className="rounded-lg border border-slate-200 p-3">Ligne {l.line_number} · Compte {l.account_code} · {l.direction === "debit" ? "Débit" : "Crédit"} : {l.amount_minor} unités mineures</li>)}</ol> : <p>Aucune ligne visible pour ce brouillon.</p>}</div>}</>}
         </section>}

@@ -159,6 +159,15 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return { ok: true, items: data.slice(0, 25), suivante: data.length > 25 };
       } catch { return { ok: false }; }
     },
+    async journaux(companyId: string, page = 0): Promise<{ ok: true; items: Array<{ id: string; code: string; name: string }>; suivante: boolean } | { ok: false }> {
+      if (!Number.isSafeInteger(page) || page < 0 || page > 1000000 || !autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companyId)) return { ok: false };
+      const courant = generation;
+      try {
+        const { data, error } = await client.from("fimaac_journals").select("id,code,name").eq("company_id", companyId).order("code").order("id").range(page * 25, page * 25 + 25);
+        if (!autorise || courant !== generation || error || !Array.isArray(data) || !data.every((j) => typeof j.id === "string" && typeof j.code === "string" && typeof j.name === "string")) return { ok: false };
+        return { ok: true, items: data.slice(0, 25), suivante: data.length > 25 };
+      } catch { return { ok: false }; }
+    },
     async brouillons(companyId: string, page = 0): Promise<{ ok: true; items: Array<{ id: string; entry_date: string; label: string }>; suivante: boolean } | { ok: false }> {
       if (!Number.isSafeInteger(page) || page < 0 || page > 1000000 || !autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companyId)) return { ok: false };
       const courant = generation;

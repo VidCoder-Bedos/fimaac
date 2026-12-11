@@ -15,6 +15,11 @@ begin
  execute 'reset role';
  failed:=false; begin perform public.fimaac_finish_verified_original(u,r,'aal1',obj,'v1',3,h); exception when invalid_parameter_value then failed:=true; end; if not failed then raise exception 'Objet absent accepté'; end if;
  insert into storage.objects(id,bucket_id,name,version,metadata) values(obj,'fimaac-originals',k,'v1','{"size":3}');
+ update storage.objects set metadata='{"size":"incorrect"}' where id=obj;
+ failed:=false; begin perform public.fimaac_finish_verified_original(u,r,'aal1',obj,'v1',3,h); exception when invalid_parameter_value then failed:=true; end; if not failed then raise exception 'Métadonnées Storage invalides acceptées'; end if;
+ update storage.objects set metadata='{"size":4}' where id=obj;
+ failed:=false; begin perform public.fimaac_finish_verified_original(u,r,'aal1',obj,'v1',3,h); exception when invalid_parameter_value then failed:=true; end; if not failed then raise exception 'Taille Storage différente acceptée'; end if;
+ update storage.objects set metadata='{"size":3}' where id=obj;
  failed:=false; begin perform public.fimaac_finish_verified_original(u,r,'aal1',obj,'autre',3,h); exception when invalid_parameter_value then failed:=true; end; if not failed then raise exception 'Mauvaise version acceptée'; end if;
  failed:=false; begin perform public.fimaac_finish_verified_original(u,r,'aal1',obj,'v1',4,h); exception when invalid_parameter_value then failed:=true; end; if not failed then raise exception 'Mauvaise taille acceptée'; end if;
  failed:=false; begin perform public.fimaac_finish_verified_original(x,r,'aal1',obj,'v1',3,h); exception when insufficient_privilege then failed:=true; end; if not failed then raise exception 'Autre acteur accepté'; end if;
@@ -24,6 +29,9 @@ begin
  if doc<>public.fimaac_finish_verified_original(u,r,'aal2',obj,'v1',3,h) then raise exception 'Rejeu non idempotent'; end if;
  failed:=false; begin perform public.fimaac_finish_verified_original(u,r,'aal2',obj,'v1',3,sha256('xyz'::bytea)); exception when invalid_parameter_value then failed:=true; end; if not failed then raise exception 'Empreinte changée acceptée'; end if;
  execute 'reset role';
+ update auth.users set banned_until=now()+interval '1 hour' where id=u;
+ failed:=false; begin perform public.fimaac_finish_verified_original(u,r,'aal2',obj,'v1',3,h); exception when insufficient_privilege then failed:=true; end; if not failed then raise exception 'Rejeu compte banni accepté'; end if;
+ update auth.users set banned_until=null where id=u;
  if (select count(*) from public.fimaac_documents where storage_key=k)<>1 or (select count(*) from public.fimaac_original_verifications where request_id=r and actor_id=u)<>1 then raise exception 'Copie de métadonnées incohérente'; end if;
  perform set_config('request.jwt.claims','{"aal":"aal2"}',true); execute 'set local role authenticated'; if not public.fimaac_cancel_original_reservation(r2) then raise exception 'Annulation refusée'; end if; execute 'reset role';
  failed:=false; begin perform public.fimaac_finish_verified_original(u,r2,'aal2',obj,'v1',3,h); exception when invalid_parameter_value then failed:=true; end; if not failed then raise exception 'Annulation ignorée'; end if;

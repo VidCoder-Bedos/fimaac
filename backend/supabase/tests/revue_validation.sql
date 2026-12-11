@@ -1,8 +1,8 @@
 -- Test synthétique et permissions temporaires ; transaction annulée.
 begin;
-grant execute on function public.fimaac_preview_posting(uuid,uuid),public.fimaac_open_periods_for_draft(uuid,uuid),public.fimaac_post_draft(uuid,uuid,uuid,text,boolean) to authenticated;
+grant execute on function public.fimaac_preview_posting(uuid,uuid),public.fimaac_open_periods_for_draft(uuid,uuid),public.fimaac_post_draft(uuid,uuid,uuid,text,boolean),public.fimaac_recent_posting_requests() to authenticated;
 do $$
-declare u uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); org uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); j uuid:=gen_random_uuid(); d uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); x jsonb; digest text; attendu text; failed boolean;
+declare u uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); org uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); j uuid:=gen_random_uuid(); d uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); x jsonb; digest text; attendu text; failed boolean; req uuid:=gen_random_uuid(); posted uuid;
 begin
  insert into auth.users(id,email,email_confirmed_at) values(u,u::text||'@example.invalid',now()),(v,v::text||'@example.invalid',now());
  insert into public.fimaac_organizations(id,name,country_code) values(org,'Test','TG');
@@ -30,5 +30,22 @@ begin
  execute 'reset role'; insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values(gen_random_uuid(),u,'totp','verified',now(),now());
  perform set_config('request.jwt.claim.sub',u::text,true); execute 'set local role authenticated'; failed:=false; begin perform public.fimaac_preview_posting(c,d); exception when insufficient_privilege then failed:=true; end; if not failed then raise exception 'MFA ignoré'; end if;
  perform set_config('request.jwt.claims','{"aal":"aal2"}',true); if public.fimaac_preview_posting(c,d)->>'draft_id'<>d::text then raise exception 'MFA invalide'; end if;
+ execute 'reset role'; update public.fimaac_entry_draft_lines set account_code='401' where entry_id=d and line_number=1; execute 'set local role authenticated';
+ posted:=public.fimaac_post_draft(d,p,req,public.fimaac_preview_posting(c,d)->>'digest',true);
+ if not exists(select 1 from public.fimaac_recent_posting_requests() r where r.request_id=req and r.entry_id=posted and r.company_id=c and r.draft_id=d and r.period_id=p and r.entry_number='1') then raise exception 'Historique personnel absent'; end if;
+ execute 'reset role'; update public.fimaac_memberships set role='accountant' where organization_id=org and user_id=u;
+ insert into public.fimaac_company_access(organization_id,company_id,user_id) values(org,c,u); execute 'set local role authenticated';
+ if not exists(select 1 from public.fimaac_recent_posting_requests() r where r.request_id=req) then raise exception 'Historique comptable attribué absent'; end if;
+ execute 'reset role'; delete from public.fimaac_company_access where organization_id=org and company_id=c and user_id=u; execute 'set local role authenticated';
+ if exists(select 1 from public.fimaac_recent_posting_requests()) then raise exception 'Historique malgré révocation dossier'; end if;
+ execute 'reset role'; update public.fimaac_memberships set role='owner' where organization_id=org and user_id=u; execute 'set local role authenticated';
+ perform set_config('request.jwt.claims','{"aal":"aal1"}',true);
+ if exists(select 1 from public.fimaac_recent_posting_requests()) then raise exception 'Historique sans MFA'; end if;
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ if exists(select 1 from public.fimaac_recent_posting_requests()) then raise exception 'Historique autre acteur'; end if;
+ perform set_config('request.jwt.claim.sub',u::text,true); perform set_config('request.jwt.claims','{"aal":"aal2"}',true);
+ execute 'reset role'; delete from public.fimaac_memberships where organization_id=org and user_id=u; execute 'set local role authenticated';
+ if exists(select 1 from public.fimaac_recent_posting_requests()) then raise exception 'Historique après révocation'; end if;
+
 end $$;
 rollback;

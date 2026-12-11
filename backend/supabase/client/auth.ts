@@ -384,6 +384,16 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return {ok:true,items:data.map(r=>({request_id:r.request_id,period_id:r.period_id,company_id:r.company_id,starts_on:r.starts_on,ends_on:r.ends_on,state:r.state,created_at:r.created_at}))};
       }catch{return {ok:false};}
     },
+    async demandesValidationsRecentes(): Promise<{ok:true;items:Array<{request_id:string;entry_id:string;company_id:string;draft_id:string;period_id:string;entry_date:string;entry_number:string;approved_at:string}>}|{ok:false}> {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!autorise)return {ok:false}; const courant=generation;
+      try {
+        const {data,error}=await client.rpc('fimaac_recent_posting_requests');
+        if(error||!autorise||courant!==generation||!Array.isArray(data)||data.length>25)return {ok:false};
+        if(!data.every(r=>r && [r.request_id,r.entry_id,r.company_id,r.draft_id,r.period_id].every(x=>typeof x==='string'&&uuid.test(x)) && typeof r.entry_date==='string'&&dateValide(r.entry_date) && typeof r.entry_number==='string'&&/^[1-9][0-9]{0,18}$/.test(r.entry_number)&&BigInt(r.entry_number)<=9223372036854775807n && typeof r.approved_at==='string'&&r.approved_at.length<=40&&Number.isFinite(Date.parse(r.approved_at))))return {ok:false};
+        return {ok:true,items:data.map(r=>({request_id:r.request_id,entry_id:r.entry_id,company_id:r.company_id,draft_id:r.draft_id,period_id:r.period_id,entry_date:r.entry_date,entry_number:r.entry_number,approved_at:r.approved_at}))};
+      } catch {return {ok:false};}
+    },
     /** Revue complète obtenue en un seul instantané, sans validation comptable. */
     async revueComptable(companyId: string, draftId: string): Promise<{ ok: true; revue: Revue; periode: {id:string; starts_on:string; ends_on:string} | null } | { ok: false }> {
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

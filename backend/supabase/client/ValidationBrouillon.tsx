@@ -8,6 +8,7 @@ type Demande={ operation:Operation; requestId:string; company:string; draft:stri
 /** Revue expérimentale : la validation serveur reste fermée. */
 export default function ValidationBrouillon({auth,companyId,draftId,visible,bloque}:{auth:Auth;companyId:string;draftId:string|null;visible:boolean;bloque:boolean}) {
   const [revue,setRevue]=useState<Revue|null>(null); const [consentement,setConsentement]=useState(false);
+  const [historique,setHistorique]=useState<Awaited<ReturnType<Auth['demandesValidationsRecentes']>>|null>(null);
   const [demande,setDemande]=useState<Demande|null>(null); const [message,setMessage]=useState(''); const [busy,setBusy]=useState(false);
   const enCours=useRef(false); const actif=useRef(false); const selection=useRef({companyId,draftId}); selection.current={companyId,draftId};
   useEffect(() => {actif.current=true;return () => {actif.current=false;};},[]);
@@ -26,6 +27,12 @@ export default function ValidationBrouillon({auth,companyId,draftId,visible,bloq
       if(r.etat==='validee') { setDemande(null);setRevue(null);setConsentement(false);setMessage(`Écriture ${r.id} confirmée pour le brouillon ${d.draft}.`); }
       else setMessage('Résultat non confirmé : une écriture peut déjà exister. Réessayez uniquement la même demande ; ne créez pas une nouvelle validation.');
     } finally {enCours.current=false;if(actif.current)setBusy(false);}
+  }
+  async function chargerHistorique() {
+    if(enCours.current||bloque)return;
+    enCours.current=true;setBusy(true);setHistorique(null);
+    try {const r=await auth.demandesValidationsRecentes();if(actif.current)setHistorique(r);}
+    finally {enCours.current=false;if(actif.current)setBusy(false);}
   }
   function valider() {
     if (!revue?.ok || !revue.periode || !revue.revue.balanced || revue.revue.lines.some(l=>!l.account_active) || !consentement || demande || busy || bloque || revue.revue.company_id!==companyId || revue.revue.draft_id!==draftId) return;
@@ -49,6 +56,11 @@ export default function ValidationBrouillon({auth,companyId,draftId,visible,bloq
         <button type="button" disabled={busy||bloque||!consentement||!revue.periode||!revue.revue.balanced||revue.revue.lines.some(l=>!l.account_active)||revue.revue.company_id!==companyId||revue.revue.draft_id!==draftId} onClick={valider} className="rounded bg-rose-800 px-3 py-2 font-semibold text-white disabled:opacity-50">Comptabiliser ce brouillon</button>
       </div>}
     </>}
+    <div className="space-y-2 border-t border-rose-300 pt-3">
+      <button type="button" disabled={busy||bloque} onClick={chargerHistorique} className="rounded border px-3 py-2 disabled:opacity-50">Voir mes validations récentes</button>
+      <p className="text-sm">Au plus 25 validations personnelles visibles sur 24 heures. Une absence ne prouve pas un échec ; vérifiez avant toute nouvelle demande.</p>
+      {historique && (!historique.ok ? <p>Historique indisponible ou non autorisé.</p> : historique.items.length===0 ? <p>Aucune validation visible dans cette fenêtre.</p> : <ul>{historique.items.map(r=><li key={r.request_id}>Demande {r.request_id} · Écriture {r.entry_id} · Dossier {r.company_id} · Brouillon {r.draft_id} · Période {r.period_id} · Numéro {r.entry_number} · Date {r.entry_date}</li>)}</ul>)}
+    </div>
     {message && <p role="status">{message}</p>}
   </section>;
 }

@@ -31,6 +31,7 @@ try {
   const creationsBrouillons = [];
   const creationsJournaux = [];
   const creationsComptes = [];
+  const validations = [];
   await page.route('**/*', async (route) => {
     const url = route.request().url();
     if (url.startsWith('https://app-fimaac.example.invalid/')) return route.fulfill({status:200,contentType:'text/html',body:build});
@@ -56,6 +57,18 @@ try {
       const p = route.request().postDataJSON();
       assert.equal(p.p_company_id, '11111111-1111-4111-8111-111111111111');
       body = {version:1,type:'fimaac-export-consultatif',created_at:'2026-01-01T00:00:00Z',company:{id:p.p_company_id,organization_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Entreprise fictive',country_code:'TG',currency_code:'XOF'},journals:[],drafts:[],lines:[],documents:[],counts:{journals:0,drafts:0,lines:0,documents:0},limitations:['originaux absents','autres modules absents','restauration automatique indisponible']};
+    }
+    else if (url.includes('/rest/v1/rpc/fimaac_preview_posting')) {
+      const p=route.request().postDataJSON();
+      assert.deepEqual(p,{p_company:'11111111-1111-4111-8111-111111111111',p_draft:'22222222-2222-4222-8222-222222222222'});
+      body={company_id:p.p_company,draft_id:p.p_draft,journal_id:'33333333-3333-4333-8333-333333333333',entry_date:'2026-01-01',label:'Brouillon fictif',digest:'a'.repeat(64),line_count:2,debit_minor:'9007199254740993',credit_minor:'9007199254740993',balanced:true,lines:[{id:'44444444-4444-4444-8444-444444444444',number:1,account_code:'601',account_label:'Achats fictifs',account_active:true,direction:'debit',amount_minor:'9007199254740993'},{id:'55555555-5555-4555-8555-555555555555',number:2,account_code:'401',account_label:'Fournisseurs fictifs',account_active:true,direction:'credit',amount_minor:'9007199254740993'}]};
+    }
+    else if (url.includes('/rest/v1/rpc/fimaac_open_periods_for_draft')) body=[{id:'66666666-6666-4666-8666-666666666666',starts_on:'2026-01-01',ends_on:'2026-12-31'}];
+    else if (url.includes('/rest/v1/rpc/fimaac_recent_posting_requests')) body=validations.length<2?[]:[{request_id:validations[0].p_request,entry_id:'77777777-7777-4777-8777-777777777777',company_id:'11111111-1111-4111-8111-111111111111',draft_id:'22222222-2222-4222-8222-222222222222',period_id:'66666666-6666-4666-8666-666666666666',entry_date:'2026-01-01',entry_number:'1',approved_at:'2026-01-01T12:00:00Z'}];
+    else if (url.includes('/rest/v1/rpc/fimaac_post_draft')) {
+      validations.push(route.request().postDataJSON());
+      if(validations.length===1) return route.fulfill({status:503,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Résultat inconnu'})});
+      body='77777777-7777-4777-8777-777777777777';
     }
     else if (url.includes('/rest/v1/rpc/fimaac_list_chart_accounts')) body = [{id:'44444444-4444-4444-8444-444444444444',code:'401',label:'Fournisseurs fictifs',active:true}];
     else if (url.includes('/rest/v1/rpc/fimaac_create_chart_account_once')) {
@@ -219,6 +232,27 @@ try {
   await page.getByRole('button', {name:'Contrôler les totaux'}).click();
   await page.getByText('Totaux équilibrés au moment du contrôle').waitFor();
   await page.getByText(/ce résultat ne valide ni ne comptabilise/).waitFor();
+  const validation = page.getByRole('region',{name:'Validation expérimentale'});
+  await validation.getByRole('button',{name:'Revoir le brouillon sélectionné'}).click();
+  await validation.getByText(/Totaux équilibrés : débit 9007199254740993/).waitFor();
+  const comptabiliser=validation.getByRole('button',{name:'Comptabiliser ce brouillon'});
+  assert.equal(await comptabiliser.isDisabled(),true,'Aucune validation sans consentement.');
+  assert.equal(validations.length,0);
+  await validation.getByRole('checkbox').check();
+  await comptabiliser.click();
+  await validation.getByText(/Résultat non confirmé/).waitFor();
+  await menu.getByRole('button',{name:'Documents'}).click();
+  await menu.getByRole('button',{name:'Comptabilité'}).click();
+  assert.equal(await validation.getByRole('button',{name:'Réessayer la même validation'}).isDisabled(),true,'Le brouillon doit être de nouveau sélectionné.');
+  await page.getByRole('button',{name:/Brouillon fictif/}).click();
+  await validation.getByRole('button',{name:'Réessayer la même validation'}).click();
+  await validation.getByText(/Écriture .* confirmée/).waitFor();
+  assert.equal(validations.length,2);
+  assert.deepEqual(validations[0],validations[1],'Le rejeu conserve clé, contenu et consentement.');
+  assert.equal(validations[0].p_consent,true);
+  assert.equal(validations[0].p_digest,'a'.repeat(64));
+  await validation.getByRole('button',{name:'Voir mes validations récentes'}).click();
+  await validation.getByText(new RegExp(`Demande ${validations[0].p_request}`)).waitFor();
   assert(calls.some(x => x.includes('fimaac_entry_draft_lines') && decodeURIComponent(x).includes('entry_id=eq.22222222-2222-4222-8222-222222222222')));
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [], 'Pas de données ni de session en stockage local.');
   assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage)), [], 'Pas de session en sessionStorage.');

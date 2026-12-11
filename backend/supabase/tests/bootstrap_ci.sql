@@ -34,6 +34,8 @@ create table storage.objects (
   name text not null,
   version text,
   metadata jsonb,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
   unique(bucket_id, name)
 );
 alter table storage.objects enable row level security;

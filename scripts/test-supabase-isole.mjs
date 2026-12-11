@@ -60,6 +60,14 @@ try {
       assert.equal(p.p_company_id, '11111111-1111-4111-8111-111111111111');
       body = {version:1,type:'fimaac-export-consultatif',created_at:'2026-01-01T00:00:00Z',company:{id:p.p_company_id,organization_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Entreprise fictive',country_code:'TG',currency_code:'XOF'},journals:[],drafts:[],lines:[],documents:[],counts:{journals:0,drafts:0,lines:0,documents:0},limitations:['originaux absents','autres modules absents','restauration automatique indisponible']};
     }
+    else if (url.includes('/rest/v1/rpc/fimaac_list_posted_entries')) {
+      const p=route.request().postDataJSON();assert.equal(p.p_company,'11111111-1111-4111-8111-111111111111');
+      body=[{id:'77777777-7777-4777-8777-777777777777',journal_id:'33333333-3333-4333-8333-333333333333',period_id:'66666666-6666-4666-8666-666666666666',entry_date:'2026-01-01',entry_number:'1',label:'Écriture fictive',reversal_of:null}];
+    }
+    else if (url.includes('/rest/v1/rpc/fimaac_posted_entry_detail')) {
+      const p=route.request().postDataJSON();assert.deepEqual(p,{p_company:'11111111-1111-4111-8111-111111111111',p_entry:'77777777-7777-4777-8777-777777777777'});
+      body={id:p.p_entry,company_id:p.p_company,journal_id:'33333333-3333-4333-8333-333333333333',period_id:'66666666-6666-4666-8666-666666666666',entry_date:'2026-01-01',entry_number:'1',label:'Écriture fictive',reversal_of:null,reversal_reason:null,reversed_by:null,line_count:2,debit_minor:'9007199254740993',credit_minor:'9007199254740993',lines:[{id:'44444444-4444-4444-8444-444444444444',number:1,account_code:'601',account_label:'Achats fictifs',direction:'debit',amount_minor:'9007199254740993'},{id:'55555555-5555-4555-8555-555555555555',number:2,account_code:'401',account_label:'Fournisseurs fictifs',direction:'credit',amount_minor:'9007199254740993'}]};
+    }
     else if (url.includes('/rest/v1/rpc/fimaac_list_periods')) {
       const p=route.request().postDataJSON();assert.equal(p.p_company,'11111111-1111-4111-8111-111111111111');
       body=[{id:'66666666-6666-4666-8666-666666666666',starts_on:'2026-01-01',ends_on:'2026-12-31',state:periodeCloturee?'closed':'open'}];
@@ -225,6 +233,11 @@ try {
   await balance.getByRole('cell', {name:'-18446744073709551614', exact:true}).waitFor();
   await balance.getByLabel('Au').fill('2026-11-30');
   assert.equal(await balance.getByRole('table').count(), 0, 'Une modification des dates efface le résultat devenu obsolète.');
+  const ecritures=page.getByRole('region',{name:'Écritures comptabilisées'});
+  await ecritures.getByRole('button',{name:'Charger les écritures'}).click();
+  await ecritures.getByRole('button',{name:/Écriture fictive/}).click();
+  await ecritures.getByText('Débit 9007199254740993 · Crédit 9007199254740993 unités mineures.').waitFor();
+  assert.equal(await ecritures.getByRole('button',{name:/Contrepasser/}).count(),0,'La consultation ne déclenche aucune correction.');
   const periodes=page.getByRole('region',{name:'Périodes du dossier'});
   await periodes.getByLabel('Début de la période').fill('2026-01-01');
   await periodes.getByLabel('Fin de la période').fill('2026-12-31');

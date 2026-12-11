@@ -1,3 +1,4 @@
+import { validerEcritures, validerDetailEcriture, type CurseurEcriture, type Ecriture, type DetailEcriture } from './ecrituresComptables';
 import { validerPagePeriodes } from './periodesDossier';
 import { validerRevue, validerPeriodes, type Revue } from "./revueValidation";
 import { dateValide, validerBalance, type LigneBalance } from "./balanceConsultative";
@@ -383,6 +384,21 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         if(!data.every(r=>r&&uuid.test(r.request_id)&&uuid.test(r.period_id)&&uuid.test(r.company_id)&&dateValide(r.starts_on)&&dateValide(r.ends_on)&&r.starts_on<=r.ends_on&&(r.state==="open"||r.state==="closed")&&typeof r.created_at==="string"&&r.created_at.length<=40&&Number.isFinite(Date.parse(r.created_at))))return {ok:false};
         return {ok:true,items:data.map(r=>({request_id:r.request_id,period_id:r.period_id,company_id:r.company_id,starts_on:r.starts_on,ends_on:r.ends_on,state:r.state,created_at:r.created_at}))};
       }catch{return {ok:false};}
+    },
+    async ecritures(companyId:string,curseur:CurseurEcriture|null=null):Promise<{ok:true;items:Ecriture[];suivante:boolean;curseur:CurseurEcriture|null}|{ok:false}> {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!autorise||!uuid.test(companyId)||(curseur&&(!dateValide(curseur.date)||!uuid.test(curseur.id))))return {ok:false};
+      const courant=generation;
+      try{const {data,error}=await client.rpc('fimaac_list_posted_entries',{p_company:companyId,p_after_date:curseur?.date??null,p_after_id:curseur?.id??null,p_limit:26});
+        if(error||!autorise||generation!==courant)return {ok:false};const page=validerEcritures(data,curseur);if(!page)return {ok:false};
+        const items=page.slice(0,25),dernier=items.at(-1);return {ok:true,items,suivante:page.length>25,curseur:dernier?{date:dernier.entry_date,id:dernier.id}:curseur};
+      }catch{return {ok:false};}
+    },
+    async detailEcriture(companyId:string,entryId:string):Promise<{ok:true;detail:DetailEcriture}|{ok:false}> {
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!autorise||!uuid.test(companyId)||!uuid.test(entryId))return {ok:false};const courant=generation;
+      try{const {data,error}=await client.rpc('fimaac_posted_entry_detail',{p_company:companyId,p_entry:entryId});if(error||!autorise||courant!==generation)return {ok:false};const detail=validerDetailEcriture(data,companyId,entryId);return detail?{ok:true,detail}:{ok:false};}
+      catch{return {ok:false};}
     },
     async demandesValidationsRecentes(): Promise<{ok:true;items:Array<{request_id:string;entry_id:string;company_id:string;draft_id:string;period_id:string;entry_date:string;entry_number:string;approved_at:string}>}|{ok:false}> {
       const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -39,7 +39,7 @@ export default function CloudApp() {
     try {
       if (!await auth.connecter(email, motDePasse)) { setMessage("Connexion impossible. Vérifiez vos identifiants et votre connexion."); return; }
       const identite = await auth.utilisateur();
-      if (!identite) { setMessage("La session n'a pas pu être vérifiée."); await auth.deconnecter(); return; }
+      if (!identite) { setMessage("La session n'a pas pu être vérifiée. Les comptes avec double authentification ne sont pas encore pris en charge dans cet espace."); await auth.deconnecter(); return; }
       setUser(identite); setMotDePasse("");
       const resultat = await auth.dossiers();
       setDossiers(resultat);

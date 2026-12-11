@@ -42,6 +42,11 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         // getUser vérifie le jeton auprès d'Auth ; ne pas se fier à une session locale.
         const { data, error } = await client.auth.getUser();
         if (courant !== generation || !autorise || error || !data.user) return null;
+        if (data.user.factors?.some((factor) => factor.status === "verified")) {
+          const niveau = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+          if (courant !== generation || !autorise) return null;
+          if (niveau.error || niveau.data?.currentLevel !== "aal2") { autorise = false; generation++; return null; }
+        }
         return { id: data.user.id, email: data.user.email ?? null };
       } catch { return null; }
     },

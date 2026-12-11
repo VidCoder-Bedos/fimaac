@@ -39,6 +39,19 @@ describe("Adaptateur Auth Supabase isolé", () => {
     expect(calls.some((url) => url.startsWith(endpoint + "/auth/v1/user"))).toBe(true);
     expect(store.setItem).not.toHaveBeenCalled();
   });
+  it("ne donne pas accès à un compte MFA sans second facteur vérifié", async () => {
+    const mfaUser = { ...user, factors: [{ id: "factor-test", factor_type: "totp", status: "verified", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" }] };
+    const transport: typeof fetch = async (input) => {
+      if (String(input).includes("/token")) return new Response(JSON.stringify({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user: mfaUser }), { status: 200, headers: { "content-type": "application/json" } });
+      if (String(input).includes("/user")) return new Response(JSON.stringify(mfaUser), { status: 200, headers: { "content-type": "application/json" } });
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
+    expect(await auth.utilisateur()).toBeNull();
+    expect(await auth.dossiers()).toEqual({ ok: false });
+    await auth.deconnecter();
+  });
   it("lit les dossiers distants et refuse tout accès après déconnexion", async () => {
     const requetes: string[] = [];
     const transport: typeof fetch = async (input) => {

@@ -36,6 +36,7 @@ try {
     if (url.includes('/token') && refuserConnexion) return route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Identifiants refusés'})});
     if (url.includes('/token')) body = {access_token:mfa ? tokenNiveau('aal1') : token,refresh_token:'fake',expires_in:3600,token_type:'bearer',user:mfa ? mfaUser : user};
     else if (url.includes('/auth/v1/user')) body = mfa ? mfaUser : user;
+    else if (url.endsWith('/auth/v1/factors') && route.request().method() === 'POST') body = {id:factorId,type:'totp',totp:{secret:'ABCDEFGHIJKLMNOP',uri:'otpauth://totp/test',qr_code:''}};
     else if (url.endsWith('/challenge')) body = {id:'test-challenge',type:'totp',expires_at:Math.floor(Date.now()/1000)+60};
     else if (url.endsWith('/verify')) {
       const requete = route.request().postDataJSON();
@@ -97,6 +98,19 @@ try {
   await page.getByRole('button', {name:'Vérifier'}).click();
   await page.getByRole('option', {name:/Entreprise fictive/}).waitFor({state:'attached'});
   assert.equal(mfaVerifie, true);
+  await page.getByRole('button', {name:'Se déconnecter'}).click();
+  await page.getByRole('button', {name:'Se connecter'}).waitFor();
+  mfa = false;
+  await page.getByLabel('Mot de passe').fill('test');
+  await page.getByRole('button', {name:'Se connecter'}).click();
+  await page.getByRole('option', {name:/Entreprise fictive/}).waitFor({state:'attached'});
+  await page.getByText('Sécurité du compte').click();
+  await page.getByRole('button', {name:'Activer la double authentification'}).click();
+  await page.getByText('ABCDEFGHIJKLMNOP').waitFor();
+  await page.getByLabel('Code de votre application').fill('123456');
+  await page.getByRole('button', {name:"Confirmer l'activation"}).click();
+  await page.getByRole('status').getByText(/Double authentification activée/).waitFor();
+  assert.equal(await page.getByText('ABCDEFGHIJKLMNOP').count(), 0, 'La clé secrète disparaît après confirmation.');
   await page.getByRole('button', {name:'Se déconnecter'}).click();
   await page.getByRole('button', {name:'Se connecter'}).waitFor();
   assert(calls.some(x => x.includes('fimaac_companies')));

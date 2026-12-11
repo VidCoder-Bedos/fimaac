@@ -24,12 +24,14 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
   let connexionEnCours = false;
   let facteursEnAttente: string[] = [];
   let verificationEnCours = false;
+  let inscriptionFacteur: string | null = null;
   return {
     async connecter(email: string, motDePasse: string): Promise<boolean> {
       if (connexionEnCours) return false;
       connexionEnCours = true;
       autorise = false;
       facteursEnAttente = [];
+      inscriptionFacteur = null;
       const tentative = ++generation;
       try {
         const { data, error } = await client.auth.signInWithPassword({ email: email.trim(), password: motDePasse });
@@ -83,6 +85,53 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         }
         return { id: data.user.id, email: data.user.email ?? null };
       } catch { return null; }
+    },
+    async inscrireTotp(): Promise<{ ok: true; secret: string } | { ok: false }> {
+      if (!autorise || verificationEnCours || inscriptionFacteur) return { ok: false };
+      verificationEnCours = true;
+      const courant = generation;
+      try {
+        // Ne pas ajouter de facteur si une méthode vérifiée existe déjà.
+        const facteurs = await client.auth.mfa.listFactors();
+        if (!autorise || courant !== generation || facteurs.error || !facteurs.data || facteurs.data.all.some((f) => f.status === "verified")) return { ok: false };
+        const { data, error } = await client.auth.mfa.enroll({ factorType: "totp", issuer: "FIMAAC" });
+        if (!autorise || courant !== generation || error || !data || data.type !== "totp" || typeof data.id !== "string" || typeof data.totp.secret !== "string" || !/^[A-Z2-7]{16,128}$/.test(data.totp.secret)) return { ok: false };
+        inscriptionFacteur = data.id;
+        return { ok: true, secret: data.totp.secret };
+      } catch { return { ok: false }; }
+      finally { verificationEnCours = false; }
+    },
+    async confirmerInscriptionTotp(code: string): Promise<"ok" | "incorrect" | "inconnu"> {
+      if (!autorise || !inscriptionFacteur || verificationEnCours || !/^[0-9]{6}$/.test(code)) return "incorrect";
+      verificationEnCours = true;
+      const courant = generation;
+      try {
+        const { error } = await client.auth.mfa.challengeAndVerify({ factorId: inscriptionFacteur, code });
+        if (courant !== generation) return "inconnu";
+        if (error) {
+          // Une erreur réseau ou serveur peut survenir après l'activation du facteur.
+          if (error.status === 400 || error.status === 422) return "incorrect";
+          inscriptionFacteur = null; autorise = false; generation++; return "inconnu";
+        }
+        const niveau = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (courant !== generation) return "inconnu";
+        if (niveau.error || niveau.data?.currentLevel !== "aal2") { inscriptionFacteur = null; autorise = false; generation++; return "inconnu"; }
+        inscriptionFacteur = null;
+        return "ok";
+      } catch { inscriptionFacteur = null; autorise = false; generation++; return "inconnu"; }
+      finally { verificationEnCours = false; }
+    },
+    async annulerInscriptionTotp(): Promise<boolean> {
+      if (!autorise || !inscriptionFacteur || verificationEnCours) return false;
+      const factorId = inscriptionFacteur;
+      inscriptionFacteur = null;
+      verificationEnCours = true;
+      const courant = generation;
+      try {
+        const { error } = await client.auth.mfa.unenroll({ factorId });
+        return courant === generation && !error;
+      } catch { return false; }
+      finally { verificationEnCours = false; }
     },
     async dossiers(): Promise<{ ok: true; organisations: Array<{ id: string; name: string; country_code: string }>; entreprises: Array<{ id: string; name: string; organization_id: string; country_code: string; currency_code: string }> } | { ok: false }> {
       if (!autorise) return { ok: false };
@@ -144,6 +193,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
     async deconnecter(): Promise<boolean> {
       autorise = false;
       facteursEnAttente = [];
+      inscriptionFacteur = null;
       generation++;
       try { const { error } = await client.auth.signOut(); return !error; }
       catch { return false; }

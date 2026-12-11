@@ -20,6 +20,9 @@ export default function CloudApp() {
   const [facteurs, setFacteurs] = useState<Array<{ id: string; nom: string }>>([]);
   const [facteur, setFacteur] = useState("");
   const [codeMfa, setCodeMfa] = useState("");
+  const [secretTotp, setSecretTotp] = useState("");
+  const [codeInscription, setCodeInscription] = useState("");
+  const [avisSecurite, setAvisSecurite] = useState("");
   const [user, setUser] = useState<{ id: string; email: string | null } | null>(null);
   const [dossiers, setDossiers] = useState<Dossiers | null>(null);
   const [message, setMessage] = useState("");
@@ -77,10 +80,41 @@ export default function CloudApp() {
 
   async function deconnexion() {
     if (!auth || busy) return;
-    setBusy(true); setUser(null); setDossiers(null); setMotDePasse(""); setFacteurs([]); setFacteur(""); setCodeMfa(""); setCompanyId(""); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
+    setBusy(true); setUser(null); setDossiers(null); setMotDePasse(""); setFacteurs([]); setFacteur(""); setCodeMfa(""); setSecretTotp(""); setCodeInscription(""); setAvisSecurite(""); setCompanyId(""); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setPageListe(0); setVue("dossiers");
     const ok = await auth.deconnecter();
     setMessage(ok ? "" : "Déconnexion distante non confirmée. L'accès sur cette page est fermé.");
     setBusy(false);
+  }
+
+  async function demarrerInscriptionTotp() {
+    if (!auth || !user || busy || secretTotp) return;
+    setBusy(true); setAvisSecurite("");
+    try {
+      const result = await auth.inscrireTotp();
+      if (result.ok) setSecretTotp(result.secret);
+      else setAvisSecurite("Impossible de préparer une méthode TOTP. Vérifiez qu'aucune méthode n'est déjà activée ; une méthode en attente peut subsister.");
+    } finally { setBusy(false); }
+  }
+  async function validerInscriptionTotp(event: React.FormEvent) {
+    event.preventDefault();
+    if (!auth || !user || busy) return;
+    setBusy(true); setAvisSecurite("");
+    try {
+      const result = await auth.confirmerInscriptionTotp(codeInscription);
+      setCodeInscription("");
+      if (result === "incorrect") { setAvisSecurite("Code incorrect. Réessayez avec le code actuel de votre application."); return; }
+      setSecretTotp("");
+      if (result === "ok") { setAvisSecurite("Double authentification activée pour cette session. Conservez votre application d'authentification."); return; }
+      setUser(null); setDossiers(null); setDocuments(null); setBrouillons(null); setLignes(null); setBrouillonActif(null); setControle(null); setCompanyId("");
+      await auth.deconnecter();
+      setMessage("Activation non confirmée : la méthode peut être active. Reconnectez-vous avant de continuer.");
+    } finally { setBusy(false); }
+  }
+  async function annulerInscriptionTotp() {
+    if (!auth || busy || !secretTotp) return;
+    setBusy(true); setSecretTotp(""); setCodeInscription("");
+    try { setAvisSecurite(await auth.annulerInscriptionTotp() ? "Activation annulée." : "Annulation non confirmée : une méthode en attente peut subsister."); }
+    finally { setBusy(false); }
   }
 
   async function chargerPage(next: "documents" | "comptabilite", page: number) {
@@ -152,6 +186,7 @@ export default function CloudApp() {
           <p className="text-sm text-slate-500">La session est conservée en mémoire et disparaît au rechargement.</p>
         </form> : <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3"><p>Connecté : <strong>{user.email ?? "Compte vérifié"}</strong></p><button type="button" disabled={busy} onClick={deconnexion} className="rounded-lg border border-slate-300 px-4 py-2 font-semibold">Se déconnecter</button></div>
+          <details className="rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer font-semibold">Sécurité du compte</summary><div className="mt-3 space-y-3 text-sm"><p>Ajoutez une application d'authentification uniquement si vous pouvez conserver son accès. La récupération d'un compte sans cette application n'est pas encore disponible ici.</p>{!secretTotp ? <button type="button" disabled={busy} onClick={demarrerInscriptionTotp} className="rounded border border-indigo-700 px-3 py-2 font-semibold text-indigo-700 disabled:opacity-50">Activer la double authentification</button> : <form onSubmit={validerInscriptionTotp} className="space-y-3"><p>Ajoutez manuellement cette clé secrète dans votre application. Ne la partagez avec personne.</p><code className="block break-all rounded bg-slate-100 p-3 select-all">{secretTotp}</code><label className="block font-semibold">Code de votre application<input className="mt-2 block w-full rounded border border-slate-300 px-3 py-2" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={codeInscription} onChange={(e) => setCodeInscription(e.target.value)} required /></label><div className="flex gap-3"><button type="submit" disabled={busy} className="rounded bg-indigo-700 px-3 py-2 font-semibold text-white disabled:opacity-50">Confirmer l'activation</button><button type="button" disabled={busy} onClick={annulerInscriptionTotp} className="rounded border px-3 py-2">Annuler l'activation</button></div></form>}{avisSecurite && <p role="status">{avisSecurite}</p>}</div></details>
           {entrepriseActive && <p className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900">Entreprise active : <strong>{entrepriseActive.name}</strong> — {entrepriseActive.country_code} · {entrepriseActive.currency_code}</p>}
           {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
           {vue === "dossiers" && <>{!dossiers && <p>Chargement des dossiers…</p>}

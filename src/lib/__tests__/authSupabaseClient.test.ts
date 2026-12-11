@@ -679,3 +679,31 @@ describe("Création idempotente de journal préparatoire", () => {
     await auth.deconnecter(); expect(await creation.envoyer()).toEqual({ etat: "session_terminee" });
   });
 });
+
+describe("Historique personnel des journaux", () => {
+  it("refuse les données invalides et les réponses après déconnexion", async () => {
+    const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
+    const id = "11111111-1111-4111-8111-111111111111";
+    const row = { request_id: id, journal_id: id, organization_id: id, company_id: id, code: "ACH", name: "Achats", created_at: "2026-12-11T00:00:00Z", extra: "ignoré" };
+    let state = "ok"; let signal!: () => void; let release!: (r: Response) => void;
+    const started = new Promise<void>((resolve) => { signal = resolve; });
+    const transport: typeof fetch = async (input) => {
+      if (String(input).includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (String(input).includes("/rpc/fimaac_recent_journal_requests")) {
+        if (state === "late") { signal(); return new Promise((resolve) => { release = resolve; }); }
+        if (state === "error") return json({ message: "interdit" }, 403);
+        if (state === "invalid") return json([{ ...row, journal_id: "incorrect" }]);
+        if (state === "overflow") return json(Array(26).fill(row));
+        return json([row]);
+      }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.demandesJournauxRecentes()).toEqual({ ok: false });
+    await auth.connecter("test@example.invalid", "test");
+    expect(await auth.demandesJournauxRecentes()).toEqual({ ok: true, items: [{ request_id: id, journal_id: id, organization_id: id, company_id: id, code: "ACH", name: "Achats", created_at: row.created_at }] });
+    for (state of ["error", "invalid", "overflow"]) expect(await auth.demandesJournauxRecentes()).toEqual({ ok: false });
+    state = "late"; const pending = auth.demandesJournauxRecentes(); await started; await auth.deconnecter(); release(json([]));
+    expect(await pending).toEqual({ ok: false });
+  });
+});

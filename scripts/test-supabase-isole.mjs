@@ -51,6 +51,7 @@ try {
       body = {access_token:tokenNiveau('aal2'),refresh_token:'fake-2',expires_in:3600,token_type:'bearer',user:mfaUser};
     }
     else if (url.includes('/logout')) return route.fulfill({status:204});
+    else if (url.includes('/rest/v1/rpc/fimaac_recent_journal_requests')) body = [];
     else if (url.includes('/rest/v1/rpc/fimaac_create_journal_once')) {
       creationsJournaux.push(route.request().postDataJSON());
       if (creationsJournaux.length === 1) return route.fulfill({status:503,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Résultat inconnu'})});
@@ -122,6 +123,8 @@ try {
   await menu.getByRole('button', {name:'Journaux'}).click();
   await page.getByRole('listitem').filter({hasText:'Achats fictifs'}).waitFor();
   const creationJournal = page.getByRole('region', {name:'Création expérimentale de journal'});
+  await creationJournal.getByRole('button', {name:'Voir mes demandes de journal'}).click();
+  await creationJournal.getByText(/Aucune demande visible dans cette fenêtre/).waitFor();
   await creationJournal.getByLabel('Code du journal').fill('VE');
   await creationJournal.getByLabel('Nom du journal').fill('Ventes fictives');
   await creationJournal.getByRole('button', {name:'Créer le journal'}).click();

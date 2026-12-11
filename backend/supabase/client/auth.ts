@@ -266,6 +266,16 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       if (!autorise || !uuid.test(requestId) || !uuid.test(organizationId) || !nom.trim() || nom.trim().length > 200 || !/^[A-Z]{2}$/.test(pays) || !/^[A-Z]{3}$/.test(devise)) return null;
       return preparerCreation("fimaac_create_company_once", { p_request_id: requestId, p_organization_id: organizationId, p_name: nom, p_country_code: pays, p_currency_code: devise });
     },
+    /** Historique indicatif des créations personnelles, sans garantie d'exhaustivité. */
+    async demandesJournauxRecentes(): Promise<{ ok: true; items: Array<{ request_id: string; journal_id: string; organization_id: string; company_id: string; code: string; name: string; created_at: string }> } | { ok: false }> {
+      if (!autorise) return { ok: false }; const courant = generation;
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      try {
+        const { data, error } = await client.rpc("fimaac_recent_journal_requests");
+        if (!autorise || courant !== generation || error || !Array.isArray(data) || data.length > 25 || !data.every((r) => r && [r.request_id, r.journal_id, r.organization_id, r.company_id].every((v) => typeof v === "string" && uuid.test(v)) && typeof r.code === "string" && r.code.length > 0 && r.code.length <= 20 && typeof r.name === "string" && r.name.length > 0 && r.name.length <= 200 && typeof r.created_at === "string" && r.created_at.length <= 40 && Number.isFinite(Date.parse(r.created_at)))) return { ok: false };
+        return { ok: true, items: data.map((r) => ({ request_id: r.request_id, journal_id: r.journal_id, organization_id: r.organization_id, company_id: r.company_id, code: r.code, name: r.name, created_at: r.created_at })) };
+      } catch { return { ok: false }; }
+    },
     /** Même clé et contenu en mémoire pour un rejeu, sans écriture tant que le serveur est fermé. */
     preparerJournal(requestId: string, companyId: string, code: string, nom: string) {
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

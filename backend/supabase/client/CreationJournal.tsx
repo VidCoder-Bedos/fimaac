@@ -12,6 +12,7 @@ export default function CreationJournal({ auth, companyId, visible, bloque }: { 
   const [busy, setBusy] = useState(false);
   const envoiEnCours = useRef(false);
   const [message, setMessage] = useState("");
+  const [historique, setHistorique] = useState<Awaited<ReturnType<Auth["demandesJournauxRecentes"]>> | null>(null);
 
   async function envoyer(creation: NonNullable<typeof attente>) {
     if (envoiEnCours.current || busy || bloque) return;
@@ -19,12 +20,17 @@ export default function CreationJournal({ auth, companyId, visible, bloque }: { 
     try {
       const result = await creation.operation.envoyer();
       if (result.etat === "cree") {
-        setAttente(null); setCode(""); setNom("");
+        setAttente(null); setHistorique(null); setCode(""); setNom("");
         setMessage("Journal créé. Rouvrez la liste des journaux pour l'actualiser.");
       } else {
         setMessage("Résultat non confirmé : le journal peut exister. Réessayez uniquement cette même demande. Une déconnexion ou un rechargement fait perdre sa clé.");
       }
     } finally { envoiEnCours.current = false; setBusy(false); }
+  }
+  async function voirHistorique() {
+    if (busy || bloque) return;
+    setBusy(true); setHistorique(null);
+    try { setHistorique(await auth.demandesJournauxRecentes()); } finally { setBusy(false); }
   }
   function creer(event: React.FormEvent) {
     event.preventDefault();
@@ -41,6 +47,10 @@ export default function CreationJournal({ auth, companyId, visible, bloque }: { 
   return <section hidden={!visible} aria-label="Création expérimentale de journal" className="mt-6 space-y-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
     <h3 className="font-semibold">Création de journal — test uniquement</h3>
     <p className="text-sm">Réservée aux propriétaires et administrateurs autorisés. N'utilisez pas de données confidentielles dans cet espace d'essai.</p>
+    <p className="text-sm">Historique limité à 25 demandes sur 24 heures et aux droits actuels : une absence ne prouve pas un échec.</p>
+    <button type="button" disabled={busy || bloque} onClick={voirHistorique} className="rounded border px-3 py-2 disabled:opacity-50">Voir mes demandes de journal</button>
+    {historique && !historique.ok && <p role="alert">Historique indisponible : ne déduisez pas que la demande a échoué.</p>}
+    {historique?.ok && (historique.items.length ? <ul className="text-sm">{historique.items.map((r) => <li key={r.request_id}>Demande {r.request_id} · {r.code} — {r.name} · Entreprise {r.company_id} · {r.created_at}</li>)}</ul> : <p>Aucune demande visible dans cette fenêtre.</p>)}
     {message && <p role="status">{message}</p>}
     {attente ? <div className="space-y-2"><p className="text-sm">Demande {attente.requestId} · Entreprise {attente.entreprise} · Code {attente.code}. Notez ces références avant de quitter.</p><p className="text-sm">Après rechargement, vérifiez les journaux de l'entreprise et contactez un administrateur avant toute nouvelle demande : une liste incomplète ou inaccessible ne prouve pas un échec.</p><button type="button" disabled={busy || bloque} onClick={() => envoyer(attente)} className="rounded border border-indigo-700 px-3 py-2 disabled:opacity-50">Réessayer le même journal</button></div> : <form onSubmit={creer} className="space-y-3">
       {!companyId && <p>Sélectionnez d'abord une entreprise dans Dossiers.</p>}

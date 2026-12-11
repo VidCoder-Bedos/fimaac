@@ -214,3 +214,17 @@ Sur l'instantané du projet examiné, le contrôle relève neuf migrations local
 La CI crée aussi une deuxième base PostgreSQL **jetable** avec les substituts Auth et Storage. Elle applique les migrations locales jusqu'à `20261211225003` dans l'ordre du scénario observé : d'abord celles déjà présentes, notamment les deux migrations d'originaux récentes, puis les neuf migrations comptables absentes, dans leur ordre relatif. Elle exécute ensuite toute la suite SQL transactionnelle. Cet essai est figé sur l'instantané examiné ; il ne déduit pas l'état actuel du projet et ne constitue pas un outil de déploiement.
 
 Même si cet essai réussit, le projet réel peut différer des fichiers locaux (notamment les quatorze divergences textuelles), de son historique déclaré ou des substituts PostgreSQL. L'essai ne compare pas les schémas effectifs, ne teste pas les données existantes, l'API gérée ou Storage réel et ne valide pas une sauvegarde. Relever à nouveau l'état, examiner les différences, tester sur une copie appropriée et disposer d'une sauvegarde restaurable avant toute décision d'application ; ne pas modifier l'historique pour masquer les écarts.
+
+#### Revue manuelle des textes de migration
+
+Pour examiner une différence sans la masquer, on peut exporter **séparément** l'historique SQL (qui peut contenir des informations sensibles) dans un fichier JSON privé, hors dépôt :
+
+```sql
+select json_agg(json_build_object('version', version, 'name', name,
+  'statements', statements) order by version)
+from supabase_migrations.schema_migrations;
+```
+
+Puis `node scripts/diff-migration-cloud.mjs HISTORIQUE_SQL.json 20261211101719` affiche le diff brut distant → local pour cette version. Les instructions distantes sont jointes par un retour à la ligne ; le diff peut donc aussi signaler une différence de représentation. Codes : 0 textes et noms identiques, 3 différence, 1 entrée invalide ou erreur, 2 usage incorrect. Git est nécessaire. Le fichier exporté, l'affichage et les fichiers temporaires privés de l'outil peuvent contenir du SQL sensible : choisir une machine sûre, ne pas les publier et supprimer l'export après usage. En cas d'interruption brutale, vérifier les fichiers temporaires `fimaac-diff-*`. Cet outil ne contacte pas la base et n'exécute aucun SQL ; un diff doit être examiné par un humain.
+
+Une préanalyse en lecture seule des 31 textes distants observés a calculé un indicateur après suppression des commentaires initiaux et de **tous** les espaces, tabulations et sauts de ligne : 26 indicateurs correspondent aux textes locaux. Les cinq autres (`20261211101719`, `20261211101730`, `20261211101744`, `20261211145845`, `20261211152213`) correspondent aussi si l'on supprime de plus les séquences `--` jusqu'à la fin de chaque ligne avant de retirer ces caractères. **Ce n'est pas une analyse SQL** : ces suppressions touchent aussi les chaînes littérales et corps de fonctions, et MD5 n'est pas une preuve d'identité. Elles peuvent donc masquer des différences importantes. Les quatorze écarts initiaux ne sont pas levés : comparer les textes bruts et vérifier le schéma effectif et les droits avant toute décision.

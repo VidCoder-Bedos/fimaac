@@ -192,3 +192,19 @@ Lancer `node scripts/essai-storage.mjs` après injection sécurisée des variabl
 Cet outil n'a **pas** été exécuté sur Supabase réel dans cet environnement. Ses tests simulent le réseau. Un résultat positif ne prouve pas les accès utilisateur, les politiques RLS, les courses concurrentes, les protections contre un acteur privilégié, la disponibilité future, l'absence d'objets orphelins ou une sauvegarde/restauration ; il ne suffit pas à activer le lecteur ni à autoriser des données sensibles. Les contrôles de sécurité et essais de bout en bout restent indispensables.
 
 La migration `20261211225003_historique_originaux_personnel.sql`, appliquée au projet d'essai mais fermée aux clients, prépare l'historique des 25 dernières demandes personnelles d'un dossier sur 24 heures. Elle vérifie compte, MFA, rôle et attribution actuels ; une liste vide ou partielle ne démontre pas un échec. L'interface expérimentale peut sélectionner une référence de cette liste, sans sauvegarde locale ni transfert. Les contrôles de données, d'isolation et de session sont testés sur réponses simulées et SQL transactionnel ; un sous-ensemble SQL a été exécuté puis annulé sur le projet réel. Les accès HTTP restent fermés et la présence physique des fichiers n'est pas vérifiée.
+
+### Garde de divergence des migrations
+
+Le contrôle du projet d'essai a révélé que les neuf migrations comptables locales `20261211193000` à `20261211200500` ne sont pas appliquées alors que deux migrations d'originaux plus récentes le sont. Ne pas lancer aveuglément une synchronisation ni renommer l'historique distant : revoir l'ordre et les dépendances sur une base jetable, prévoir une sauvegarde vérifiée et confirmer l'état réel avant application.
+
+`scripts/verifier-migrations-cloud.mjs` compare hors ligne les fichiers du dépôt à un instantané JSON de l'historique distant, sans réseau ni écriture. Les objets du tableau doivent contenir `version`, `name` et `md5`. La requête suivante génère le tableau côté PostgreSQL, sans données métier ni secrets :
+
+```sql
+select json_agg(json_build_object('version', version, 'name', name,
+  'md5', md5(btrim(array_to_string(statements, E'\n'), E' \n\r\t'))) order by version)
+from supabase_migrations.schema_migrations;
+```
+
+Enregistrer le tableau JSON dans un fichier temporaire protégé, puis exécuter `node scripts/verifier-migrations-cloud.mjs CHEMIN.json`. Codes : 0 identique, 3 écarts, 1 entrée invalide ou inaccessible, 2 usage incorrect. Le contrôle ignore seulement les espaces, tabulations et retours à la ligne aux extrémités avant de calculer MD5 ; une différence peut provenir de commentaires ou de mise en forme, sans prouver une différence de comportement. MD5 sert ici au repérage de divergence, pas à authentifier l'historique. Un export incomplet, une altération intentionnelle, le schéma effectif, les droits et les données ne sont pas vérifiés.
+
+Sur l'instantané du projet examiné, le contrôle relève neuf migrations locales non appliquées antérieures au dernier historique distant et quatorze différences textuelles dans des migrations présentes ; plusieurs sont des commentaires ou de la mise en forme, les autres demandent une revue. Cet état daté peut changer : réexporter avant chaque décision. Aucune migration n'est exécutée par ce contrôle.

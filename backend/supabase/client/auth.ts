@@ -135,19 +135,19 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       } catch { return false; }
       finally { verificationEnCours = false; }
     },
-    async dossiers(): Promise<{ ok: true; organisations: Array<{ id: string; name: string; country_code: string }>; entreprises: Array<{ id: string; name: string; organization_id: string; country_code: string; currency_code: string }> } | { ok: false }> {
-      if (!autorise) return { ok: false };
+    async dossiers(pageOrganisations = 0, pageEntreprises = 0): Promise<{ ok: true; organisations: Array<{ id: string; name: string; country_code: string }>; entreprises: Array<{ id: string; name: string; organization_id: string; country_code: string; currency_code: string }>; organisationsSuivante: boolean; entreprisesSuivante: boolean } | { ok: false }> {
+      if (![pageOrganisations, pageEntreprises].every((page) => Number.isSafeInteger(page) && page >= 0 && page <= 1000000) || !autorise) return { ok: false };
       const courant = generation;
       try {
         const [orgs, companies] = await Promise.all([
-          client.from("fimaac_organizations").select("id,name,country_code").order("name"),
-          client.from("fimaac_companies").select("id,name,organization_id,country_code,currency_code").order("name"),
+          client.from("fimaac_organizations").select("id,name,country_code").order("name").order("id").range(pageOrganisations * 25, pageOrganisations * 25 + 25),
+          client.from("fimaac_companies").select("id,name,organization_id,country_code,currency_code").order("name").order("id").range(pageEntreprises * 25, pageEntreprises * 25 + 25),
         ]);
         if (courant !== generation || !autorise || orgs.error || companies.error || !Array.isArray(orgs.data) || !Array.isArray(companies.data)) return { ok: false };
         const isText = (value: unknown): value is string => typeof value === "string";
         if (!orgs.data.every((o) => isText(o.id) && isText(o.name) && isText(o.country_code)) ||
           !companies.data.every((c) => isText(c.id) && isText(c.name) && isText(c.organization_id) && isText(c.country_code) && isText(c.currency_code))) return { ok: false };
-        return { ok: true, organisations: orgs.data, entreprises: companies.data };
+        return { ok: true, organisations: orgs.data.slice(0, 25), entreprises: companies.data.slice(0, 25), organisationsSuivante: orgs.data.length > 25, entreprisesSuivante: companies.data.length > 25 };
       } catch { return { ok: false }; }
     },
     async documents(companyId: string, page = 0): Promise<{ ok: true; items: Array<{ id: string; original_name: string; size_bytes: number; created_at: string }>; suivante: boolean } | { ok: false }> {

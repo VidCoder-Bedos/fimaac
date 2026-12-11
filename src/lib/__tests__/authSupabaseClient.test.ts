@@ -83,7 +83,7 @@ describe("Adaptateur Auth Supabase isolé", () => {
     expect(await auth.dossiers()).toEqual({ ok: false });
     expect(await auth.confirmerSecondFacteur(factorId, "123456")).toBe(true);
     expect(await auth.utilisateur()).toEqual({ id: "user-test", email: "test@example.invalid" });
-    expect(await auth.dossiers()).toEqual({ ok: true, organisations: [], entreprises: [] });
+    expect(await auth.dossiers()).toEqual({ ok: true, organisations: [], entreprises: [], organisationsSuivante: false, entreprisesSuivante: false });
     await auth.deconnecter();
     expect(await auth.confirmerSecondFacteur(factorId, "123456")).toBe(false);
   });
@@ -157,7 +157,7 @@ describe("Adaptateur Auth Supabase isolé", () => {
     expect(await auth.dossiers()).toEqual({ ok: false });
     expect(requetes).toHaveLength(0);
     expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
-    expect(await auth.dossiers()).toEqual({ ok: true, organisations: [{ id: "o", name: "Cabinet fictif", country_code: "TG" }], entreprises: [{ id: "c", name: "Entreprise fictive", organization_id: "o", country_code: "TG", currency_code: "XOF" }] });
+    expect(await auth.dossiers()).toEqual({ ok: true, organisations: [{ id: "o", name: "Cabinet fictif", country_code: "TG" }], entreprises: [{ id: "c", name: "Entreprise fictive", organization_id: "o", country_code: "TG", currency_code: "XOF" }], organisationsSuivante: false, entreprisesSuivante: false });
     expect(await auth.deconnecter()).toBe(true);
     const nb = requetes.length;
     expect(await auth.dossiers()).toEqual({ ok: false });
@@ -400,6 +400,40 @@ describe("Consultation des journaux cloud", () => {
     expect(urls[0].searchParams.get("order")).toBe("code.asc,id.asc");
     mode = "invalid"; expect(await auth.journaux(company)).toEqual({ ok: false });
     mode = "late"; const pending = auth.journaux(company); await started; await auth.deconnecter(); release(json([{ id: "id", code: "AC", name: "Test" }]));
+    expect(await pending).toEqual({ ok: false });
+  });
+});
+
+describe("Pagination indépendante des dossiers", () => {
+  it("limite chaque liste, ordonne les homonymes et protège contre les réponses invalides ou tardives", async () => {
+    const requetes: URL[] = []; let mode = "normal"; let release!: (r: Response) => void; let signal!: () => void;
+    const started = new Promise<void>((resolve) => { signal = resolve; });
+    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { "content-type": "application/json" } });
+    const transport: typeof fetch = async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (url.pathname.includes("fimaac_organizations") || url.pathname.includes("fimaac_companies")) {
+        requetes.push(url); const org = url.pathname.includes("organizations");
+        if (mode === "late" && org) { signal(); return new Promise((resolve) => { release = resolve; }); }
+        if (mode === "invalid" && org) return json([{ id: 4, name: "Invalide", country_code: "TG" }]);
+        return json(Array.from({ length: org ? 26 : 2 }, (_, i) => org ? { id: `o${i}`, name: "Même nom", country_code: "TG" } : { id: `c${i}`, name: "Même nom", country_code: "TG", organization_id: "o", currency_code: "XOF" }));
+      }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    await auth.connecter("test@example.invalid", "test");
+    expect(await auth.dossiers(-1, 0)).toEqual({ ok: false }); expect(requetes).toHaveLength(0);
+    const result = await auth.dossiers(1, 2);
+    expect(result.ok && result.organisations.length).toBe(25);
+    expect(result.ok && result.organisationsSuivante).toBe(true);
+    expect(result.ok && result.entreprisesSuivante).toBe(false);
+    const org = requetes.find((url) => url.pathname.endsWith("fimaac_organizations"))!;
+    const entreprises = requetes.find((url) => url.pathname.endsWith("fimaac_companies"))!;
+    expect(org.searchParams.get("order")).toBe("name.asc,id.asc"); expect(entreprises.searchParams.get("order")).toBe("name.asc,id.asc");
+    expect(org.searchParams.get("offset")).toBe("25"); expect(entreprises.searchParams.get("offset")).toBe("50");
+    expect(org.searchParams.get("limit")).toBe("26"); expect(entreprises.searchParams.get("limit")).toBe("26");
+    mode = "invalid"; expect(await auth.dossiers()).toEqual({ ok: false });
+    mode = "late"; const pending = auth.dossiers(); await started; await auth.deconnecter(); release(json([]));
     expect(await pending).toEqual({ ok: false });
   });
 });

@@ -23,5 +23,13 @@ describe('Vérification serveur Auth Supabase',()=>{
   const transport=vi.fn<typeof fetch>(async()=>new Response('x'.repeat(32769)));const verifier=creerVerificateurJetonSupabase({url,clePublique:'sb_publishable_test',transport,maintenant:()=>now*1000});
   expect(await verifier(token(),signal())).toBeNull();transport.mockRejectedValueOnce(new Error('erreur'));expect(await verifier(token(),signal())).toBeNull();const a=new AbortController();a.abort();expect(await verifier(token(),a.signal)).toBeNull();
  });
+ it('rejette un jeton expiré pendant la réponse Auth et ferme les réponses refusées',async()=>{
+  let temps=now*1000;const annuler=vi.fn();
+  const transport=vi.fn<typeof fetch>(async()=>{temps=(now+3600)*1000;return json({id});});
+  const verifier=creerVerificateurJetonSupabase({url,clePublique:'sb_publishable_test',transport,maintenant:()=>temps});
+  expect(await verifier(token(),signal())).toBeNull();
+  temps=now*1000;transport.mockResolvedValueOnce(new Response(new ReadableStream({cancel:annuler}),{status:401}));
+  expect(await verifier(token(),signal())).toBeNull();expect(annuler).toHaveBeenCalledOnce();
+ });
  it('refuse les destinations et clés non publiques',()=>{for(const c of [{url:'http://testprojet.supabase.co',clePublique:'sb_publishable_test'},{url:'https://testprojet.supabase.co.evil.invalid',clePublique:'sb_publishable_test'},{url,clePublique:'sb_secret_test'}])expect(()=>creerVerificateurJetonSupabase(c)).toThrow();});
 });

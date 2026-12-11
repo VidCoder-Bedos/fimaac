@@ -18,12 +18,15 @@ export function creerVerificateurJetonSupabase(config:{url:string;clePublique:st
   if(!Number.isSafeInteger(now)||!uuid(claims.sub)||claims.iss!==issuer||claims.aud!=='authenticated'||(claims.aal!=='aal1'&&claims.aal!=='aal2')||!Number.isSafeInteger(claims.exp)||(claims.exp as number)<=now||!Number.isSafeInteger(claims.iat)||(claims.iat as number)>now+60||(claims.nbf!==undefined&&(!Number.isSafeInteger(claims.nbf)||(claims.nbf as number)>now)))return null;
   try{
    const r=await transport(`${origine}/auth/v1/user`,{method:'GET',headers:{apikey:config.clePublique,authorization:`Bearer ${token}`,accept:'application/json'},redirect:'error',cache:'no-store',signal});
-   if(signal.aborted||r.status!==200||!r.body)return null;
+   if(signal.aborted||r.status!==200||!r.body){if(r.body)void r.body.cancel().catch(()=>{});return null;}
    const lecteur=r.body.getReader();let fini=false,total=0;const chunks:Uint8Array[]=[];
    try{while(true){const {done,value}=await lecteur.read();if(done){fini=true;break;}if(!(value instanceof Uint8Array)||!value.byteLength||(total+=value.byteLength)>32768)return null;chunks.push(value);}
     if(signal.aborted)return null;const b=new Uint8Array(total);let offset=0;for(const c of chunks){b.set(c,offset);offset+=c.byteLength;}
     let data:unknown;try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b));}finally{b.fill(0);}
     if(!data||typeof data!=='object'||Array.isArray(data)||!('id' in data)||!uuid(data.id)||data.id.toLowerCase()!==(claims.sub as string).toLowerCase())return null;
+    // La lecture distante peut avoir duré au-delà de l'expiration du jeton.
+    const fin=Math.floor((config.maintenant??Date.now)()/1000);
+    if(signal.aborted||!Number.isSafeInteger(fin)||(claims.exp as number)<=fin||(claims.iat as number)>fin+60||(claims.nbf!==undefined&&(claims.nbf as number)>fin))return null;
     return {actorId:data.id,aal:claims.aal as 'aal1'|'aal2'};
    }finally{if(!fini)void lecteur.cancel().catch(()=>{});lecteur.releaseLock();}
   }catch{return null;}

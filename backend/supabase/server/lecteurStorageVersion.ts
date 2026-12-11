@@ -13,7 +13,7 @@ export function creerLecteurStorageVersion(config:{url:string;cleSecrete:string;
  const transport=config.transport??fetch,base=`${u.origin}/storage/v1/object`,headers={apikey:config.cleSecrete,authorization:`Bearer ${config.cleSecrete}`,accept:'application/json'};
  async function info(cle:string,signal:AbortSignal):Promise<Info>{
   const r=await transport(`${base}/info/authenticated/fimaac-originals/${cle}`,{method:'GET',headers,cache:'no-store',redirect:'error',signal});
-  if(r.status!==200||!r.body||signal.aborted)throw new Error('Informations Storage indisponibles.');
+  if(r.status!==200||!r.body||signal.aborted){if(r.body)void r.body.cancel().catch(()=>{});throw new Error('Informations Storage indisponibles.');}
   const lecteur=r.body.getReader();let fini=false,total=0;const morceaux:Uint8Array[]=[];
   try{while(true){const p=await lecteur.read();if(p.done){fini=true;break;}if(!(p.value instanceof Uint8Array)||!p.value.byteLength||(total+=p.value.byteLength)>32768)throw new Error('Informations Storage invalides.');morceaux.push(p.value);}
    if(signal.aborted)throw new Error('Lecture annulée.');const bytes=new Uint8Array(total);let pos=0;for(const m of morceaux){bytes.set(m,pos);pos+=m.length;}

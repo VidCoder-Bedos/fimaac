@@ -28,6 +28,11 @@ describe('Lecteur Storage versionné expérimental',()=>{
    const f=fixture(info(),make);await expect(f.lire(key,new AbortController().signal)).rejects.toThrow();
   }
  });
+ it('annule le corps des réponses info refusées',async()=>{
+  const annuler=vi.fn();const transport:typeof fetch=async()=>new Response(new ReadableStream({cancel:annuler}),{status:403});
+  const lire=creerLecteurStorageVersion({url,cleSecrete:'sb_secret_test',protocoleVerifie:true,transport});
+  await expect(lire(key,new AbortController().signal)).rejects.toThrow();expect(annuler).toHaveBeenCalledOnce();
+ });
  it('refuse réponses info invalides, clés détournées et protocoles non attestés',async()=>{
   const transport=vi.fn<typeof fetch>(async()=>json({...info(),name:'autre'}));const lire=creerLecteurStorageVersion({url,cleSecrete:'sb_secret_test',protocoleVerifie:true,transport});
   await expect(lire(key,new AbortController().signal)).rejects.toThrow();await expect(lire('../autre',new AbortController().signal)).rejects.toThrow();expect(transport).toHaveBeenCalledTimes(1);

@@ -35,6 +35,7 @@ try {
     calls.push(url);
     let body;
     if (url.includes('/auth/v1/signup')) body = {user,session:null};
+    else if (url.includes('/auth/v1/recover')) body = {};
     else if (url.includes('/token') && refuserConnexion) return route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Identifiants refusés'})});
     else if (url.includes('/token')) body = {access_token:mfa ? tokenNiveau('aal1') : token,refresh_token:'fake',expires_in:3600,token_type:'bearer',user:mfa ? mfaUser : user};
     else if (url.includes('/auth/v1/user')) body = mfa ? mfaUser : user;
@@ -140,6 +141,20 @@ try {
   await page.getByRole('button', {name:'Envoyer la demande'}).click();
   await page.getByRole('status').getByText(/Si la demande peut être traitée/).waitFor();
   assert(calls.some(x => x.includes('/auth/v1/signup') && new URL(x).searchParams.get('redirect_to') === 'https://app-fimaac.example.invalid/'));
+  await page.getByRole('button', {name:'Mot de passe oublié'}).click();
+  await page.getByLabel('Adresse e-mail').fill('test@example.invalid');
+  await page.getByRole('button', {name:'Envoyer le lien'}).click();
+  await page.getByRole('status').getByText(/Si cette adresse peut recevoir un lien/).waitFor();
+  assert(calls.some(x => x.includes('/auth/v1/recover') && new URL(x).searchParams.get('redirect_to') === 'https://app-fimaac.example.invalid/'));
+  await page.goto('https://app-fimaac.example.invalid/#access_token=' + encodeURIComponent(token) + '&refresh_token=fake&type=recovery');
+  await page.reload();
+  await page.getByRole('heading', {name:'Choisir un nouveau mot de passe'}).waitFor();
+  assert.equal(await page.evaluate(() => window.location.hash), '');
+  await page.getByLabel('Nouveau mot de passe').fill('nouveaumotdepasse123');
+  await page.getByLabel('Confirmer le mot de passe').fill('nouveaumotdepasse123');
+  await page.getByRole('button', {name:'Modifier le mot de passe'}).click();
+  await page.getByRole('status').getByText(/Mot de passe modifié/).waitFor();
+  assert.equal(await page.getByRole('button', {name:'Se connecter'}).count(), 1);
   await page.goto('https://app-fimaac.example.invalid/#access_token=faux&refresh_token=faux&type=signup');
   await page.reload();
   await page.getByRole('status').getByText(/Si votre lien était valide/).waitFor();

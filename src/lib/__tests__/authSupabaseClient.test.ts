@@ -480,3 +480,102 @@ describe("Inscription cloud avec confirmation", () => {
     await auth.deconnecter(); release(json({ user, session: null })); expect(await pending).toBe(false);
   });
 });
+
+describe("Récupération du mot de passe cloud", () => {
+  const origin = "https://app.example.invalid"; const target = `${origin}/`;
+  const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
+  it("demande le lien sur la même origine puis modifie le mot de passe sans ouvrir les dossiers", async () => {
+    const calls: Array<{ url: URL; body: unknown; method: string }> = [];
+    const transport: typeof fetch = async (input, init) => {
+      const url = new URL(String(input)); const method = init?.method || "GET";
+      calls.push({ url, method, body: init?.body && JSON.parse(String(init.body)) });
+      if (url.pathname.endsWith("/recover")) return json({});
+      if (url.pathname.endsWith("/user") && method === "PUT") return json(user);
+      if (url.pathname.endsWith("/user")) return json({ ...user, factors: [] });
+      if (url.pathname.endsWith("/logout")) return new Response(null, { status: 204 });
+      return json({ error: "unexpected" }, 500);
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.demanderRecuperation("test@example.invalid", target, origin)).toBe(true);
+    expect(calls[0].url.searchParams.get("redirect_to")).toBe(target);
+    expect(await auth.ouvrirRecuperation(jwt(), "refresh-test")).toEqual({ ok: true, facteurs: [] });
+    expect(await auth.dossiers()).toEqual({ ok: false });
+    expect(await auth.connecter("test@example.invalid", "autre")).toBe(false);
+    expect(await auth.terminerRecuperation("nouveaumotdepasse123")).toBe(true);
+    expect(calls.some((c) => c.method === "PUT" && JSON.stringify(c.body).includes("nouveaumotdepasse123"))).toBe(true);
+    expect(calls.some((c) => c.url.pathname.endsWith("/logout"))).toBe(true);
+    expect(await auth.dossiers()).toEqual({ ok: false });
+  });
+  it("ne modifie rien si un facteur est activé sans avoir fourni un niveau AAL2", async () => {
+    const factor = { id: "33333333-3333-4333-8333-333333333333", factor_type: "totp", status: "verified", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" };
+    let writes = 0;
+    const transport: typeof fetch = async (input, init) => {
+      const url = new URL(String(input)); if (url.pathname.endsWith("/user") && init?.method === "PUT") { writes++; return json(user); }
+      if (url.pathname.endsWith("/user")) return json({ ...user, factors: [factor] });
+      if (url.pathname.endsWith("/logout")) return new Response(null, { status: 204 });
+      return json({ message: "Code incorrect" }, 400);
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.ouvrirRecuperation(jwt(), "refresh-test")).toEqual({ ok: true, facteurs: [{ id: factor.id, nom: "Application 1" }] });
+    expect(await auth.terminerRecuperation("nouveaumotdepasse123")).toBe(false);
+    expect(await auth.confirmerMfaRecuperation(factor.id, "123456")).toBe(false);
+    expect(await auth.terminerRecuperation("nouveaumotdepasse123")).toBe(false);
+    expect(writes).toBe(0); await auth.deconnecter();
+  });
+  it("refuse un lien invalide, une redirection externe et une réponse tardive", async () => {
+    let signal!: () => void; let release!: (r: Response) => void; const started = new Promise<void>((resolve) => { signal = resolve; });
+    const transport: typeof fetch = async (input) => {
+      const url = new URL(String(input)); if (url.pathname.endsWith("/user")) { signal(); return new Promise((resolve) => { release = resolve; }); }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.demanderRecuperation("x@example.invalid", "https://autre.invalid/", origin)).toBe(false);
+    expect(await auth.ouvrirRecuperation("", "")).toEqual({ ok: false });
+    const pending = auth.ouvrirRecuperation(jwt(), "refresh-test"); await started;
+    await auth.deconnecter(); release(json({ ...user, factors: [] }));
+    expect(await pending).toEqual({ ok: false }); expect(await auth.dossiers()).toEqual({ ok: false });
+  });
+});
+
+describe("Récupération avec MFA", () => {
+  it("exige un code et un jeton AAL2 avant le changement", async () => {
+    const factor = { id: "33333333-3333-4333-8333-333333333333", factor_type: "totp", status: "verified", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" };
+    const mfaUser = { ...user, factors: [factor] };
+    const token = (aal: string) => [Buffer.from('{"alg":"none","typ":"JWT"}').toString("base64url"), Buffer.from(JSON.stringify({ sub: "user-test", exp: Math.floor(Date.now() / 1000) + 3600, session_id: "s", aal })).toString("base64url"), "test"].join(".");
+    const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+    let writes = 0;
+    const transport: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/challenge")) return json({ id: "challenge", type: "totp", expires_at: Math.floor(Date.now() / 1000) + 60 });
+      if (url.endsWith("/verify")) return JSON.parse(String(init?.body)).code === "123456" ? json({ access_token: token("aal2"), refresh_token: "refresh-test-2", expires_in: 3600, token_type: "bearer", user: mfaUser }) : json({ message: "Code incorrect" }, 400);
+      if (url.includes("/user") && init?.method === "PUT") { writes++; return json(mfaUser); }
+      if (url.includes("/user")) return json(mfaUser);
+      if (url.includes("/logout")) return new Response(null, { status: 204 });
+      return json({ message: "Erreur" }, 400);
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.ouvrirRecuperation(token("aal1"), "refresh-test")).toEqual({ ok: true, facteurs: [{ id: factor.id, nom: "Application 1" }] });
+    expect(await auth.confirmerMfaRecuperation(factor.id, "000000")).toBe(false); expect(writes).toBe(0);
+    expect(await auth.confirmerMfaRecuperation(factor.id, "123456")).toBe(true);
+    expect(await auth.terminerRecuperation("nouveaumotdepasse123")).toBe(true); expect(writes).toBe(1);
+    expect(await auth.utilisateur()).toBeNull();
+  });
+});
+
+describe("Modification des facteurs pendant une récupération", () => {
+  it("refuse le changement si un facteur vérifié apparaît après l'ouverture", async () => {
+    let actif = false; let writes = 0;
+    const factor = { id: "33333333-3333-4333-8333-333333333333", factor_type: "totp", status: "verified", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" };
+    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { "content-type": "application/json" } });
+    const transport: typeof fetch = async (input, init) => {
+      if (String(input).includes("/user") && init?.method === "PUT") { writes++; return json(user); }
+      if (String(input).includes("/user")) return json({ ...user, factors: actif ? [factor] : [] });
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.ouvrirRecuperation(jwt(), "refresh-test")).toEqual({ ok: true, facteurs: [] });
+    actif = true;
+    expect(await auth.terminerRecuperation("nouveaumotdepasse123")).toBe(false);
+    expect(writes).toBe(0); expect(await auth.dossiers()).toEqual({ ok: false });
+  });
+});

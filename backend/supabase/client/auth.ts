@@ -34,11 +34,13 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
   let facteursEnAttente: string[] = [];
   let verificationEnCours = false;
   let inscriptionFacteur: string | null = null;
+  let recuperation: "aucune" | "mfa" | "prete" = "aucune";
+  let facteursRecuperation: string[] = [];
   return {
     async inscrire(email: string, motDePasse: string, redirect: string, origine: string): Promise<boolean> {
       const cible = urlConfirmationPermise(redirect, origine);
       const adresse = email.trim();
-      if (!cible || autorise || connexionEnCours || facteursEnAttente.length || !adresse || adresse.length > 254 || motDePasse.length < 12 || motDePasse.length > 72) return false;
+      if (!cible || autorise || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length || !adresse || adresse.length > 254 || motDePasse.length < 12 || motDePasse.length > 72) return false;
       connexionEnCours = true;
       const courant = ++generation;
       try {
@@ -49,8 +51,68 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       } catch { return false; }
       finally { connexionEnCours = false; }
     },
+    async demanderRecuperation(email: string, redirect: string, origine: string): Promise<boolean> {
+      const cible = urlConfirmationPermise(redirect, origine); const adresse = email.trim();
+      if (!cible || !adresse || adresse.length > 254 || autorise || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length) return false;
+      connexionEnCours = true; const courant = ++generation;
+      try { const { error } = await client.auth.resetPasswordForEmail(adresse, { redirectTo: cible }); return courant === generation && !error; }
+      catch { return false; } finally { connexionEnCours = false; }
+    },
+    async ouvrirRecuperation(accessToken: string, refreshToken: string): Promise<{ ok: true; facteurs: Array<{ id: string; nom: string }> } | { ok: false }> {
+      if (autorise || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length || !accessToken || !refreshToken || accessToken.length > 8192 || refreshToken.length > 8192) return { ok: false };
+      connexionEnCours = true; const courant = ++generation; let accepte = false;
+      try {
+        const session = await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+        if (courant !== generation || session.error || !session.data.session) return { ok: false };
+        const utilisateur = await client.auth.getUser();
+        if (courant !== generation || utilisateur.error || !utilisateur.data.user) return { ok: false };
+        const liste = await client.auth.mfa.listFactors();
+        if (courant !== generation || liste.error || !liste.data) return { ok: false };
+        const verifies = liste.data.all.filter((f) => f.status === "verified");
+        const totp = verifies.filter((f) => f.factor_type === "totp" && typeof f.id === "string");
+        if (verifies.length && !totp.length) return { ok: false };
+        facteursRecuperation = totp.map((f) => f.id);
+        recuperation = totp.length ? "mfa" : "prete"; accepte = true;
+        return { ok: true, facteurs: totp.map((f, i) => ({ id: f.id, nom: f.friendly_name || `Application ${i + 1}` })) };
+      } catch { return { ok: false }; }
+      finally {
+        if (!accepte) { recuperation = "aucune"; facteursRecuperation = []; try { await client.auth.signOut({ scope: "local" }); } catch { /* accès déjà fermé localement */ } }
+        connexionEnCours = false;
+      }
+    },
+    async confirmerMfaRecuperation(factorId: string, code: string): Promise<boolean> {
+      if (recuperation !== "mfa" || verificationEnCours || !facteursRecuperation.includes(factorId) || !/^[0-9]{6}$/.test(code)) return false;
+      verificationEnCours = true; const courant = generation;
+      try {
+        const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
+        if (courant !== generation || error) return false;
+        const niveau = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (courant !== generation || niveau.error || niveau.data?.currentLevel !== "aal2") return false;
+        facteursRecuperation = []; recuperation = "prete"; return true;
+      } catch { return false; } finally { verificationEnCours = false; }
+    },
+    async terminerRecuperation(motDePasse: string): Promise<boolean> {
+      if (recuperation !== "prete" || verificationEnCours || motDePasse.length < 12 || motDePasse.length > 72) return false;
+      verificationEnCours = true; const courant = generation; let succes = false;
+      try {
+        // Vérifier à nouveau les facteurs juste avant la modification, sans ouvrir l'accès aux dossiers.
+        const facteurs = await client.auth.mfa.listFactors();
+        if (courant !== generation || facteurs.error || !facteurs.data) return false;
+        if (facteurs.data.all.some((f) => f.status === "verified")) {
+          const niveau = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+          if (courant !== generation || niveau.error || niveau.data?.currentLevel !== "aal2") return false;
+        }
+        const { error } = await client.auth.updateUser({ password: motDePasse }); succes = courant === generation && !error;
+      } catch { /* résultat incertain : ne jamais supposer que le mot de passe est inchangé */ }
+      finally {
+        recuperation = "aucune"; facteursRecuperation = []; generation++;
+        try { await client.auth.signOut({ scope: "local" }); } catch { /* accès déjà fermé localement */ }
+        verificationEnCours = false;
+      }
+      return succes;
+    },
     async connecter(email: string, motDePasse: string): Promise<boolean> {
-      if (connexionEnCours) return false;
+      if (connexionEnCours || verificationEnCours || recuperation !== "aucune") return false;
       connexionEnCours = true;
       autorise = false;
       facteursEnAttente = [];
@@ -259,6 +321,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       autorise = false;
       facteursEnAttente = [];
       inscriptionFacteur = null;
+      recuperation = "aucune"; facteursRecuperation = [];
       generation++;
       try { const { error } = await client.auth.signOut(); return !error; }
       catch { return false; }

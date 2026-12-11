@@ -16,6 +16,8 @@ export default function CloudApp() {
     try { return creerAuthSupabase(import.meta.env.VITE_SUPABASE_URL ?? "", import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ""); }
     catch { return null; }
   });
+  const [motOublie, setMotOublie] = useState(false);
+  const [recuperationActive, setRecuperationActive] = useState(false);
   const [inscription, setInscription] = useState(false);
   const [confirmationMotDePasse, setConfirmationMotDePasse] = useState("");
   const [avisInscription, setAvisInscription] = useState("");
@@ -49,11 +51,15 @@ export default function CloudApp() {
     const fragment = new URLSearchParams(window.location.hash.slice(1));
     if (fragment.has("access_token") || fragment.has("refresh_token") || fragment.has("error_code")) {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
-      setAvisInscription(fragment.get("type") === "recovery"
-        ? "La réinitialisation du mot de passe n'est pas encore disponible dans cet espace."
-        : "Si votre lien était valide, vous pouvez maintenant vous connecter. Sinon, demandez un nouveau lien.");
+      if (fragment.get("type") === "recovery" && auth && redirectInscription && fragment.get("access_token") && fragment.get("refresh_token")) {
+        setBusy(true);
+        void auth.ouvrirRecuperation(fragment.get("access_token")!, fragment.get("refresh_token")!).then((resultat) => {
+          if (!resultat.ok) { setAvisInscription("Lien invalide ou expiré. Demandez un nouveau lien de réinitialisation."); return; }
+          setRecuperationActive(true); setFacteurs(resultat.facteurs); setFacteur(resultat.facteurs[0]?.id ?? "");
+        }).finally(() => setBusy(false));
+      } else setAvisInscription("Si votre lien était valide, vous pouvez maintenant vous connecter. Sinon, demandez un nouveau lien.");
     }
-  }, []);
+  }, [auth, redirectInscription]);
 
   const entrepriseActive = dossiers?.ok ? dossiers.entreprises.find((c) => c.id === companyId) : undefined;
 
@@ -80,6 +86,40 @@ export default function CloudApp() {
       setInscription(false);
       setAvisInscription("Si la demande peut être traitée, un e-mail de confirmation sera envoyé. Vérifiez votre messagerie avant de vous connecter.");
     } finally { setBusy(false); }
+  }
+
+  async function demanderMotDePasse(event: React.FormEvent) {
+    event.preventDefault(); if (!auth || !redirectInscription || busy) return;
+    setBusy(true); setMessage("");
+    try {
+      const ok = await auth.demanderRecuperation(email, redirectInscription, window.location.origin);
+      if (!ok) { setMessage("La demande n'a pas pu être confirmée. Réessayez plus tard."); return; }
+      setMotOublie(false); setAvisInscription("Si cette adresse peut recevoir un lien, consultez votre messagerie pour poursuivre.");
+    } finally { setBusy(false); }
+  }
+  async function confirmerRecuperationMfa(event: React.FormEvent) {
+    event.preventDefault(); if (!auth || busy) return;
+    setBusy(true); setMessage("");
+    try {
+      const ok = await auth.confirmerMfaRecuperation(facteur, codeMfa); setCodeMfa("");
+      if (!ok) { setMessage("Code invalide ou vérification indisponible. Réessayez."); return; }
+      setFacteurs([]); setFacteur("");
+    } finally { setBusy(false); }
+  }
+  async function changerMotDePasse(event: React.FormEvent) {
+    event.preventDefault(); if (!auth || busy) return;
+    if (motDePasse !== confirmationMotDePasse) { setMessage("Les mots de passe ne correspondent pas."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const ok = await auth.terminerRecuperation(motDePasse);
+      setMotDePasse(""); setConfirmationMotDePasse(""); setRecuperationActive(false);
+      setAvisInscription(ok ? "Mot de passe modifié. Vous pouvez maintenant vous connecter." : "Modification non confirmée. Essayez de vous connecter ou demandez un nouveau lien.");
+    } finally { setBusy(false); }
+  }
+  async function annulerRecuperation() {
+    if (!auth || busy) return; setBusy(true);
+    try { await auth.deconnecter(); setRecuperationActive(false); setFacteurs([]); setFacteur(""); setCodeMfa(""); setMotDePasse(""); setConfirmationMotDePasse(""); setMessage(""); }
+    finally { setBusy(false); }
   }
 
   async function connexion(event: React.FormEvent) {
@@ -228,12 +268,21 @@ export default function CloudApp() {
     <main className="relative ml-36 max-w-3xl px-5 py-12 sm:ml-52 sm:px-8">
       <header className="mb-8"><p className="text-sm font-bold tracking-widest text-indigo-700">FIMAAC</p><h1 className="mt-2 text-3xl font-bold">Espace connecté — essai</h1><p className="mt-2 text-slate-600">Consultation en lecture seule des dossiers, brouillons et métadonnées de documents. Les autres fonctions ne sont pas encore disponibles.</p><p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Espace de test uniquement : ne saisissez pas de données confidentielles.</p></header>
       {!auth ? <div role="alert" className="rounded-xl bg-rose-50 p-5 text-rose-800">Configuration Supabase absente ou invalide. Aucune connexion locale de remplacement n'est utilisée.</div> : !user ?
-        facteurs.length ? <form onSubmit={confirmerMfa} className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        facteurs.length ? <form onSubmit={recuperationActive ? confirmerRecuperationMfa : confirmerMfa} className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-xl font-semibold">Vérification en deux étapes</h2>
           <label className="block text-sm font-semibold">Application d'authentification<select className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2" value={facteur} onChange={(e) => setFacteur(e.target.value)}>{facteurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}</select></label>
           <label className="block text-sm font-semibold">Code à six chiffres<input className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={codeMfa} onChange={(e) => setCodeMfa(e.target.value)} required /></label>
           {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
-          <div className="flex gap-3"><button type="submit" disabled={busy} className="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Vérifier</button><button type="button" disabled={busy} onClick={annulerMfa} className="rounded-lg border border-slate-300 px-4 py-2 font-semibold">Annuler</button></div>
+          <div className="flex gap-3"><button type="submit" disabled={busy} className="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Vérifier</button><button type="button" disabled={busy} onClick={recuperationActive ? annulerRecuperation : annulerMfa} className="rounded-lg border border-slate-300 px-4 py-2 font-semibold">Annuler</button></div>
+        </form> : recuperationActive ? <form onSubmit={changerMotDePasse} className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-xl font-semibold">Choisir un nouveau mot de passe</h2>
+          <label className="block text-sm font-semibold">Nouveau mot de passe<input className="mt-2 w-full rounded-lg border px-3 py-2" type="password" autoComplete="new-password" minLength={12} maxLength={72} value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} required /></label>
+          <label className="block text-sm font-semibold">Confirmer le mot de passe<input className="mt-2 w-full rounded-lg border px-3 py-2" type="password" autoComplete="new-password" minLength={12} maxLength={72} value={confirmationMotDePasse} onChange={(e) => setConfirmationMotDePasse(e.target.value)} required /></label>
+          {message && <p role="alert">{message}</p>}<div className="flex gap-3"><button type="submit" disabled={busy} className="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Modifier le mot de passe</button><button type="button" disabled={busy} onClick={annulerRecuperation} className="rounded-lg border px-4 py-2">Annuler</button></div>
+        </form> : motOublie && redirectInscription ? <form onSubmit={demanderMotDePasse} className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-xl font-semibold">Mot de passe oublié</h2><p className="text-sm text-slate-600">Un lien vous permettra de choisir un nouveau mot de passe. Votre second facteur reste requis s'il est activé.</p>
+          <label className="block text-sm font-semibold">Adresse e-mail<input className="mt-2 w-full rounded-lg border px-3 py-2" type="email" autoComplete="username" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+          {message && <p role="alert">{message}</p>}<div className="flex gap-3"><button type="submit" disabled={busy} className="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Envoyer le lien</button><button type="button" disabled={busy} onClick={() => { setMotOublie(false); setMessage(""); }} className="rounded-lg border px-4 py-2">Retour</button></div>
         </form> : inscription && redirectInscription ? <form onSubmit={inscrire} className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-xl font-semibold">Créer un compte</h2><p className="text-sm text-slate-600">Un lien de confirmation sera envoyé avant votre première connexion. Aucun dossier n'est créé automatiquement.</p>
           <label className="block text-sm font-semibold">Adresse e-mail<input className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2" type="email" autoComplete="username" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
@@ -245,6 +294,7 @@ export default function CloudApp() {
           <label className="block text-sm font-semibold">Mot de passe<input className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2" type="password" autoComplete="current-password" value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} required /></label>
           {message && <p role="alert" className="text-sm text-rose-700">{message}</p>}
           <button type="submit" disabled={busy} className="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? "Connexion…" : "Se connecter"}</button>
+          {redirectInscription && <button type="button" disabled={busy} onClick={() => { setMotOublie(true); setMotDePasse(""); setMessage(""); setAvisInscription(""); }} className="block text-sm font-semibold text-indigo-700 underline">Mot de passe oublié</button>}
           {redirectInscription && <button type="button" disabled={busy} onClick={() => { setInscription(true); setMotDePasse(""); setMessage(""); setAvisInscription(""); }} className="block text-sm font-semibold text-indigo-700 underline">Créer un compte</button>}
           {avisInscription && <p role="status" className="text-sm text-slate-700">{avisInscription}</p>}
           <p className="text-sm text-slate-500">La session est conservée en mémoire et disparaît au rechargement.</p>

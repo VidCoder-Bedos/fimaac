@@ -168,7 +168,7 @@ begin
  select * into d from public.fimaac_entry_drafts where id=p_draft for update;
  select * into existing from public.fimaac_posted_entries p where p.approved_by=auth.uid() and p.request_id=p_request;
  if found then
-   if existing.draft_id is distinct from p_draft or existing.period_id is distinct from p_period or existing.draft_digest is distinct from p_digest then raise exception 'Identifiant déjà utilisé' using errcode='22023'; end if;
+   if existing.sealed is not true or existing.draft_id is distinct from p_draft or existing.period_id is distinct from p_period or existing.draft_digest is distinct from p_digest then raise exception 'Identifiant déjà utilisé' using errcode='22023'; end if;
    return existing.id;
  end if;
  if exists(select 1 from public.fimaac_posted_entries p where p.draft_id=p_draft) then raise exception 'Brouillon déjà comptabilisé' using errcode='22023'; end if;

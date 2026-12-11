@@ -27,10 +27,11 @@ begin
  select * into source from public.fimaac_posted_entries where id=p_entry for update;
  select * into existing from public.fimaac_posted_entries p where p.approved_by=auth.uid() and p.request_id=p_request;
  if found then
-   if existing.reversal_of is distinct from p_entry or existing.period_id is distinct from p_period or existing.entry_date is distinct from p_date or existing.reversal_reason is distinct from trim(p_reason) then
+   if existing.sealed is not true or existing.reversal_of is distinct from p_entry or existing.period_id is distinct from p_period or existing.entry_date is distinct from p_date or existing.reversal_reason is distinct from trim(p_reason) then
      raise exception 'Identifiant déjà utilisé' using errcode='22023'; end if;
    return existing.id;
  end if;
+ if source.sealed is not true or p_date<source.entry_date then raise exception 'Écriture source ou date invalide' using errcode='22023'; end if;
  if source.reversal_of is not null then raise exception 'Contrepassation de contrepassation indisponible' using errcode='22023'; end if;
  if exists(select 1 from public.fimaac_posted_entries p where p.reversal_of=p_entry) then raise exception 'Écriture déjà contrepassée' using errcode='22023'; end if;
  select * into period from public.fimaac_periods p where p.id=p_period and p.organization_id=org and p.company_id=source.company_id for share;

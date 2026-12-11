@@ -16,6 +16,7 @@ begin
  select r.digest into digest from public.fimaac_review_draft(draft) r;
  source:=public.fimaac_post_draft(draft,p1,gen_random_uuid(),digest,true);
  if not public.fimaac_close_period(p1) then raise exception 'Clôture impossible'; end if;
+ refused:=false; begin perform public.fimaac_reverse_entry(source,p1,'2026-01-01','Erreur',request,true); exception when invalid_parameter_value then refused:=true; end; if not refused then raise exception 'Correction antérieure acceptée'; end if;
  refused:=false; begin perform public.fimaac_reverse_entry(source,p1,'2026-08-01','Erreur',request,true); exception when invalid_parameter_value then refused:=true; end; if not refused then raise exception 'Période close acceptée'; end if;
  refused:=false; begin perform public.fimaac_reverse_entry(source,p2,'2027-01-01','Erreur',request,false); exception when invalid_parameter_value then refused:=true; end; if not refused then raise exception 'Consentement absent accepté'; end if;
  refused:=false; begin perform public.fimaac_reverse_entry(source,p2,'2026-12-31','Erreur',request,true); exception when invalid_parameter_value then refused:=true; end; if not refused then raise exception 'Date hors période acceptée'; end if;

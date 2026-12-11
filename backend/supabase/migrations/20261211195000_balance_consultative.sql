@@ -13,7 +13,7 @@ begin
  then raise exception 'Accès refusé' using errcode='42501'; end if;
  select count(distinct l.account_code) into accounts from public.fimaac_posted_entries e
  join public.fimaac_posted_lines l on l.organization_id=e.organization_id and l.company_id=e.company_id and l.entry_id=e.id
- where e.company_id=p_company and e.entry_date between p_from and p_to;
+ where e.company_id=p_company and e.sealed and e.entry_date between p_from and p_to;
  if accounts>1000 then raise exception 'Balance trop volumineuse' using errcode='54000'; end if;
  return query select l.account_code,
   coalesce(sum(l.amount_minor) filter(where l.direction='debit'),0)::text,
@@ -21,7 +21,7 @@ begin
   (coalesce(sum(l.amount_minor) filter(where l.direction='debit'),0)-coalesce(sum(l.amount_minor) filter(where l.direction='credit'),0))::text
  from public.fimaac_posted_entries e
  join public.fimaac_posted_lines l on l.organization_id=e.organization_id and l.company_id=e.company_id and l.entry_id=e.id
- where e.company_id=p_company and e.entry_date between p_from and p_to
+ where e.company_id=p_company and e.sealed and e.entry_date between p_from and p_to
  group by l.account_code order by l.account_code collate "C";
 end $$;
 revoke all on function public.fimaac_trial_balance(uuid,date,date) from public,anon,authenticated;

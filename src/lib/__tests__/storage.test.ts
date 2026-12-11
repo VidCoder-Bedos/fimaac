@@ -20,6 +20,7 @@ import {
 } from "../storage";
 import { storageSnapshot, exportDB, getDB } from "../store";
 import { seedDatabase } from "../seed";
+import { texteur } from "../i18n";
 
 const BUDGET = 1_000_000;
 
@@ -87,12 +88,24 @@ describe("stockage > messages", () => {
   });
 });
 
+describe("stockage > limites de l'export", () => {
+  it("signale partout que les fichiers originaux sont exclus du JSON", () => {
+    for (const usage of [0, BUDGET * 0.8, BUDGET]) {
+      expect(storageMessage(measureUsage(usage, BUDGET)).detail).toContain("ne contient pas les fichiers originaux");
+    }
+    expect(storageMessage(measureUsage(0, BUDGET), "échec").detail).toContain("ne contient pas les fichiers originaux");
+    for (const key of ["parametres.sauvegardeSousTitre", "parametres.resetAstuce", "adminPages.sauvegardeInfo"] as const) {
+      expect(texteur("fr")(key)).toContain("fichiers originaux");
+    }
+  });
+});
+
 describe("stockage > sauvegarde", () => {
   it("le nom de fichier est horodaté et stable", () => {
     expect(backupFileName(new Date(2026, 10, 28, 9, 5))).toBe("fimaac-sauvegarde_2026-11-28_0905.json");
   });
 
-  it("l'export sérialise la totalité du dossier", () => {
+  it("l'export sérialise les données structurées", () => {
     const db = seedDatabase();
     const json = exportDB();
     const parsed = JSON.parse(json) as typeof db;

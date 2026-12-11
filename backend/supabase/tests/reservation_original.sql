@@ -5,7 +5,7 @@ create policy fimaac_test_upload on storage.objects for insert to authenticated 
  storage.allow_only_operation('object.upload') and public.fimaac_can_upload_original(bucket_id,name)
 );
 do $$
-declare u uuid:=gen_random_uuid(); x uuid:=gen_random_uuid(); owner_id uuid:=gen_random_uuid(); o uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); k text; k2 text; expiry timestamptz; failed boolean; i integer;
+declare u uuid:=gen_random_uuid(); x uuid:=gen_random_uuid(); owner_id uuid:=gen_random_uuid(); o uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); r2 uuid; k text; k2 text; expiry timestamptz; failed boolean; i integer;
 begin
  insert into auth.users(id,email,email_confirmed_at) values(u,u::text||'@example.invalid',now()),(x,x::text||'@example.invalid',now()),(owner_id,owner_id::text||'@example.invalid',now());
  insert into public.fimaac_organizations(id,name,country_code) values(o,'Test','TG');
@@ -40,6 +40,9 @@ begin
  failed:=false; begin perform * from public.fimaac_reserve_original(gen_random_uuid(),c,'B','text/plain',1); exception when raise_exception then failed:=true; end; if not failed then raise exception 'Quota actif non appliqué'; end if;
  execute 'reset role'; update public.fimaac_original_reservations set expires_at=clock_timestamp()-interval '1 hour',created_at=clock_timestamp()-interval '2 hours' where actor_id=u and state='pending';
  execute 'set local role authenticated'; perform * from public.fimaac_reserve_original(gen_random_uuid(),c,'C','text/plain',1);
+ -- Les annulations libèrent les places actives mais ne contournent pas la limite horaire.
+ for i in 1..18 loop r2:=gen_random_uuid(); perform * from public.fimaac_reserve_original(r2,c,'D','text/plain',1); perform public.fimaac_cancel_original_reservation(r2); end loop;
+ failed:=false; begin perform * from public.fimaac_reserve_original(gen_random_uuid(),c,'E','text/plain',1); exception when raise_exception then failed:=true; end; if not failed then raise exception 'Quota horaire non appliqué'; end if;
  execute 'reset role'; update auth.users set banned_until=now()+interval '1 hour' where id=u; execute 'set local role authenticated';
  if public.fimaac_can_upload_original('fimaac-originals',k) then raise exception 'Compte banni accepté'; end if;
  execute 'reset role'; if has_function_privilege('anon','public.fimaac_reserve_original(uuid,uuid,text,text,bigint)','execute') then raise exception 'Fonction anonyme ouverte'; end if;

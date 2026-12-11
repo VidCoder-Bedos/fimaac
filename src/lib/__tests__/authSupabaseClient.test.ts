@@ -707,3 +707,44 @@ describe("Historique personnel des journaux", () => {
     expect(await pending).toEqual({ ok: false });
   });
 });
+
+describe("Réservation préparatoire d'un original", () => {
+  it("rejoue la même demande après erreur, valide la réponse et interdit la reprise après demande d'annulation", async () => {
+    const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
+    const id = "11111111-1111-4111-8111-111111111111"; const calls: unknown[] = []; let cancel = 0;
+    const transport: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (url.includes("/rpc/fimaac_reserve_original")) { calls.push(JSON.parse(String(init?.body))); return calls.length === 1 ? json({ message: "erreur" }, 503) : json([{ object_key: `${id}/${id}/${id}`, expires_at: "2026-12-11T15:00:00Z" }]); }
+      if (url.includes("/rpc/fimaac_cancel_original_reservation")) { cancel++; return json({ message: "erreur" }, 503); }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    const demande = { requestId: id, companyId: id, nom: "Facture.pdf", type: "application/pdf", taille: 12 };
+    expect(auth.preparerReservationOriginale(demande)).toBeNull();
+    await auth.connecter("test@example.invalid", "test");
+    expect(auth.preparerReservationOriginale({ ...demande, taille: 52428801 })).toBeNull();
+    const operation = auth.preparerReservationOriginale(demande)!; demande.nom = "modifié.pdf";
+    expect(await operation.reserver()).toEqual({ etat: "inconnu" });
+    expect(await operation.reserver()).toEqual({ etat: "reserve", cle: `${id}/${id}/${id}`, expiration: "2026-12-11T15:00:00Z" });
+    expect(calls).toHaveLength(2); expect(calls[0]).toEqual(calls[1]); expect(calls[0]).toMatchObject({ p_original_name: "Facture.pdf" });
+    expect(await operation.annuler()).toBe("inconnue"); expect(cancel).toBe(1);
+    expect(await operation.reserver()).toEqual({ etat: "annulation_demandee" });
+    await auth.deconnecter(); expect(await operation.annuler()).toBe("session_terminee");
+  });
+  it("ne valide pas une clé d'un autre dossier ou une réponse tardive", async () => {
+    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { "content-type": "application/json" } });
+    const id = "11111111-1111-4111-8111-111111111111"; const autre = "22222222-2222-4222-8222-222222222222";
+    let late = false; let signal!: () => void; let release!: (r: Response) => void; const started = new Promise<void>((r) => { signal = r; });
+    const transport: typeof fetch = async (input) => {
+      if (String(input).includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (String(input).includes("/rpc/fimaac_reserve_original")) { if (late) { signal(); return new Promise((resolve) => { release = resolve; }); } return json([{ object_key: `${id}/${autre}/${id}`, expires_at: "2026-12-11T15:00:00Z" }]); }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport); await auth.connecter("test@example.invalid", "test");
+    const op = auth.preparerReservationOriginale({ requestId: id, companyId: id, nom: "f", type: "text/plain", taille: 1 })!;
+    expect(await op.reserver()).toEqual({ etat: "inconnu" });
+    late = true; const pending = op.reserver(); await started; expect(await op.annuler()).toBe("en_cours"); await auth.deconnecter(); release(json([{ object_key: `${id}/${id}/${id}`, expires_at: "2026-12-11T15:00:00Z" }]));
+    expect(await pending).toEqual({ etat: "session_terminee" });
+  });
+});

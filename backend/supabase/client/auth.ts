@@ -348,6 +348,46 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return { ok: true, line_count: r.line_count, debit_minor: r.debit_minor, credit_minor: r.credit_minor, balanced: r.balanced };
       } catch { return { ok: false }; }
     },
+    /** Préparation isolée : ne téléverse aucun octet et ne crée pas de document. */
+    preparerReservationOriginale(demande: { requestId: string; companyId: string; nom: string; type: string; taille: number }) {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!autorise || !uuid.test(demande.requestId) || !uuid.test(demande.companyId) || typeof demande.nom !== "string" || !demande.nom.trim() || demande.nom.trim().length > 255 || typeof demande.type !== "string" || !demande.type.trim() || demande.type.trim().length > 255 || !Number.isSafeInteger(demande.taille) || demande.taille < 1 || demande.taille > 52428800) return null;
+      const params = { p_request_id: demande.requestId, p_company_id: demande.companyId, p_original_name: demande.nom, p_content_type: demande.type, p_size: demande.taille };
+      const courant = generation; const companyId = demande.companyId;
+      type Reservation = { etat: "reserve"; cle: string; expiration: string } | { etat: "inconnu" } | { etat: "session_terminee" } | { etat: "annulation_demandee" };
+      let pending: Promise<Reservation> | null = null; let confirmation: Reservation | null = null; let annulationDemandee = false;
+      return {
+        reserver(): Promise<Reservation> {
+          if (!autorise || courant !== generation) return Promise.resolve({ etat: "session_terminee" });
+          if (annulationDemandee) return Promise.resolve({ etat: "annulation_demandee" });
+          // L’horloge locale ne prouve pas que la réservation est encore active ; elle peut seulement interdire une reprise manifestement périmée.
+          if (confirmation) return Promise.resolve(confirmation.etat === "reserve" && Date.parse(confirmation.expiration) <= Date.now() ? { etat: "inconnu" } : confirmation);
+          if (pending) return pending;
+          pending = (async (): Promise<Reservation> => {
+            try {
+              const { data, error } = await client.rpc("fimaac_reserve_original", params);
+              if (!autorise || courant !== generation) return { etat: "session_terminee" };
+              if (error || !Array.isArray(data) || data.length !== 1) return { etat: "inconnu" };
+              const r = data[0]; const parts = typeof r?.object_key === "string" ? r.object_key.split("/") : [];
+              if (parts.length !== 3 || !uuid.test(parts[0]) || parts[1].toLowerCase() !== companyId.toLowerCase() || !uuid.test(parts[2]) || typeof r.expires_at !== "string" || r.expires_at.length > 40 || !Number.isFinite(Date.parse(r.expires_at))) return { etat: "inconnu" };
+              confirmation = { etat: "reserve", cle: r.object_key, expiration: r.expires_at }; return confirmation;
+            } catch { return { etat: "inconnu" }; }
+          })().finally(() => { pending = null; });
+          return pending;
+        },
+        async annuler(): Promise<"confirmee" | "inconnue" | "session_terminee" | "en_cours"> {
+          if (!autorise || courant !== generation) return "session_terminee";
+          if (pending) return "en_cours";
+          // Même une erreur peut cacher une annulation réussie : ne plus proposer le téléversement.
+          annulationDemandee = true; confirmation = null;
+          try {
+            const { data, error } = await client.rpc("fimaac_cancel_original_reservation", { p_request_id: params.p_request_id });
+            if (!autorise || courant !== generation) return "session_terminee";
+            return !error && data === true ? "confirmee" : "inconnue";
+          } catch { return "inconnue"; }
+        },
+      };
+    },
     /** Prépare un envoi uniquement en mémoire. Aucun appel n'est fait avant envoyer().
      * Une réponse inconnue doit être rejouée avec ce même objet, jamais une nouvelle clé.
      * API préparatoire : aucun écran ne l'utilise et le serveur refuse encore les écritures.

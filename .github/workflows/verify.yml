@@ -48,6 +48,12 @@ jobs:
               exit 1
             fi
           done
+      - name: Mode Supabase isolé sur réponses synthétiques
+        run: |
+          VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL=https://testprojet.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_key npm run build
+          npm run test:supabase-interface
+          VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npm run build
+          npm run test:supabase-config
       - name: Conserver la trace de l'échec
         if: failure()
         uses: actions/upload-artifact@v4

@@ -39,6 +39,35 @@ describe("Adaptateur Auth Supabase isolé", () => {
     expect(calls.some((url) => url.startsWith(endpoint + "/auth/v1/user"))).toBe(true);
     expect(store.setItem).not.toHaveBeenCalled();
   });
+  it("lit les dossiers distants et refuse tout accès après déconnexion", async () => {
+    const requetes: string[] = [];
+    const transport: typeof fetch = async (input) => {
+      const url = String(input); requetes.push(url);
+      let body: unknown = [];
+      if (url.includes("/token")) body = { access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user };
+      else if (url.includes("fimaac_organizations")) body = [{ id: "o", name: "Cabinet fictif", country_code: "TG" }];
+      else if (url.includes("fimaac_companies")) body = [{ id: "c", name: "Entreprise fictive", organization_id: "o", country_code: "TG", currency_code: "XOF" }];
+      else if (url.includes("/logout")) return new Response(null, { status: 204 });
+      return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.dossiers()).toEqual({ ok: false });
+    expect(requetes).toHaveLength(0);
+    expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
+    expect(await auth.dossiers()).toEqual({ ok: true, organisations: [{ id: "o", name: "Cabinet fictif", country_code: "TG" }], entreprises: [{ id: "c", name: "Entreprise fictive", organization_id: "o", country_code: "TG", currency_code: "XOF" }] });
+    expect(await auth.deconnecter()).toBe(true);
+    const nb = requetes.length;
+    expect(await auth.dossiers()).toEqual({ ok: false });
+    expect(requetes).toHaveLength(nb);
+  });
+  it("ne transforme pas une erreur de base en liste vide", async () => {
+    const transport: typeof fetch = async (input) => String(input).includes("/token")
+      ? new Response(JSON.stringify({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user }), { status: 200, headers: { "content-type": "application/json" } })
+      : new Response(JSON.stringify({ message: "indisponible" }), { status: 503, headers: { "content-type": "application/json" } });
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
+    expect(await auth.dossiers()).toEqual({ ok: false });
+  });
   it("ne réutilise pas la session précédente après une connexion refusée", async () => {
     let tentative = 0;
     const transport: typeof fetch = async (input) => {

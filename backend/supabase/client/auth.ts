@@ -45,6 +45,21 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return { id: data.user.id, email: data.user.email ?? null };
       } catch { return null; }
     },
+    async dossiers(): Promise<{ ok: true; organisations: Array<{ id: string; name: string; country_code: string }>; entreprises: Array<{ id: string; name: string; organization_id: string; country_code: string; currency_code: string }> } | { ok: false }> {
+      if (!autorise) return { ok: false };
+      const courant = generation;
+      try {
+        const [orgs, companies] = await Promise.all([
+          client.from("fimaac_organizations").select("id,name,country_code").order("name"),
+          client.from("fimaac_companies").select("id,name,organization_id,country_code,currency_code").order("name"),
+        ]);
+        if (courant !== generation || !autorise || orgs.error || companies.error || !Array.isArray(orgs.data) || !Array.isArray(companies.data)) return { ok: false };
+        const isText = (value: unknown): value is string => typeof value === "string";
+        if (!orgs.data.every((o) => isText(o.id) && isText(o.name) && isText(o.country_code)) ||
+          !companies.data.every((c) => isText(c.id) && isText(c.name) && isText(c.organization_id) && isText(c.country_code) && isText(c.currency_code))) return { ok: false };
+        return { ok: true, organisations: orgs.data, entreprises: companies.data };
+      } catch { return { ok: false }; }
+    },
     async deconnecter(): Promise<boolean> {
       autorise = false;
       generation++;

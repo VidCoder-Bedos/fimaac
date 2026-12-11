@@ -23,7 +23,9 @@
     "pretest": "npm run prepare:lecture",
     "pretest:watch": "npm run prepare:lecture",
     "test:lecture-navigateur": "node scripts/test-lecture-navigateur.mjs",
-    "test:lecture-interface": "node scripts/test-lecture-interface.mjs"
+    "test:lecture-interface": "node scripts/test-lecture-interface.mjs",
+    "test:supabase-interface": "node scripts/test-supabase-isole.mjs",
+    "test:supabase-config": "node scripts/test-supabase-config.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

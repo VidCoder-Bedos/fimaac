@@ -1,0 +1,64 @@
+// Build d'essai uniquement : réponses fictives, aucun contact avec Supabase réel.
+import { preview } from 'vite';
+import { chromium } from 'playwright-core';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+
+const executablePath = process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
+if (!executablePath) throw new Error('Chromium introuvable. Définir CHROME_PATH.');
+const build = await readFile('dist/index.html', 'utf8');
+assert(!build.includes('fimaac_db_v1'), 'Le build Supabase ne doit pas inclure le store local.');
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
+let browser;
+try {
+  const address = server.httpServer.address();
+  if (!address || typeof address === 'string') throw new Error('Port indisponible');
+  const origin = `http://127.0.0.1:${address.port}`;
+  browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const page = await browser.newPage();
+  const user = { id:'user-test', email:'test@example.invalid', aud:'authenticated', role:'authenticated', app_metadata:{}, user_metadata:{}, created_at:'2026-01-01T00:00:00Z' };
+  const token = [{alg:'none',typ:'JWT'}, {sub:'user-test',exp:Math.floor(Date.now()/1000)+3600,session_id:'fake'}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).concat('x').join('.');
+  const calls = [];
+  let refuserConnexion = true;
+  const unexpected = [];
+  await page.route('**/*', async (route) => {
+    const url = route.request().url();
+    if (url.startsWith(origin + '/') || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
+    if (!url.startsWith('https://testprojet.supabase.co/')) { unexpected.push(url); return route.abort(); }
+    calls.push(url);
+    let body;
+    if (url.includes('/token') && refuserConnexion) return route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Identifiants refusés'})});
+    if (url.includes('/token')) body = {access_token:token,refresh_token:'fake',expires_in:3600,token_type:'bearer',user};
+    else if (url.includes('/auth/v1/user')) body = user;
+    else if (url.includes('/logout')) return route.fulfill({status:204});
+    else if (url.includes('/rest/v1/fimaac_organizations')) body = [{id:'o',name:'Cabinet fictif',country_code:'TG'}];
+    else if (url.includes('/rest/v1/fimaac_companies')) body = [{id:'c',name:'Entreprise fictive',organization_id:'o',country_code:'TG',currency_code:'XOF'}];
+    else { unexpected.push(url); return route.abort(); }
+    return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
+  });
+  await page.goto(origin);
+  const menu = page.getByRole('complementary', { name:'Fonctionnalités' });
+  await menu.waitFor();
+  assert.equal(await menu.evaluate(el => getComputedStyle(el).position), 'fixed');
+  assert.equal(await menu.getByText('Comptabilité').count(), 1);
+  await page.getByLabel('Adresse e-mail').fill('test@example.invalid');
+  await page.getByLabel('Mot de passe').fill('test');
+  await page.getByRole('button', { name:'Se connecter' }).click();
+  await page.getByRole('alert').getByText(/Connexion impossible/).waitFor();
+  assert.equal(await page.getByText('Entreprise fictive').count(), 0);
+  refuserConnexion = false;
+  await page.getByRole('button', { name:'Se connecter' }).click();
+  await page.getByText('Entreprise fictive').waitFor({timeout:15000});
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [], 'Pas de données ni de session en stockage local.');
+  assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage)), [], 'Pas de session en sessionStorage.');
+  assert.deepEqual(await page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name)), [], 'Aucune base IndexedDB créée.');
+  await page.getByRole('button', { name:'Se déconnecter' }).click();
+  await page.getByRole('button', { name:'Se connecter' }).waitFor();
+  assert(calls.some(x => x.includes('fimaac_companies')));
+  assert.deepEqual(unexpected, [], `Requête externe inattendue : ${unexpected.join(', ')}`);
+  console.log('Mode Supabase isolé : connexion, lecture et déconnexion simulées, sans stockage local.');
+} finally {
+  await browser?.close();
+  await new Promise((resolve, reject) => server.httpServer.close(error => error ? reject(error) : resolve()));
+}

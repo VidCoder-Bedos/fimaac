@@ -3,14 +3,22 @@ import { fileURLToPath } from "url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { loadEnv } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss(), viteSingleFile()],
+export default defineConfig(({ mode }) => {
+  const cloud = loadEnv(mode, process.cwd(), "VITE_").VITE_FIMAAC_MODE === "supabase";
+  return {
+  plugins: [react(), tailwindcss(), {
+    name: "polices-locales-mode-supabase",
+    transformIndexHtml(html) {
+      return cloud ? html.replace(/<link\b(?=[^>]*\bhref="https:\/\/fonts\.(?:googleapis|gstatic)\.com)[^>]*>\s*/g, "") : html;
+    },
+  }, viteSingleFile()],
   // Arena previews use a proxied host rather than localhost.
   server: { allowedHosts: [".e2b.app"] },
   /**
@@ -32,4 +40,5 @@ export default defineConfig({
       "@": path.resolve(__dirname, "src"),
     },
   },
+  };
 });

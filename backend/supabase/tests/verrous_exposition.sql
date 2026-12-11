@@ -1,0 +1,32 @@
+-- Garde-fou de la phase expérimentale fermée, pas audit complet de sécurité.
+-- Une ouverture future doit être explicitement revue et remplacer ce contrat.
+begin;
+do $$
+declare t record; f record; role_name text; privilege_name text;
+  allowed_functions text[] := array[
+    'fimaac_active_account()', 'fimaac_mfa_satisfied()',
+    'fimaac_can_access_company(uuid,uuid)', 'fimaac_check_entry_draft(uuid)'
+  ];
+begin
+  for t in select c.oid, c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname like 'fimaac\_%' escape '\' and c.relkind in ('r','p') loop
+    if not t.relrowsecurity then raise exception 'RLS absente sur %', t.relname; end if;
+    foreach role_name in array array['anon','authenticated'] loop
+      foreach privilege_name in array array['INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] loop
+        if has_table_privilege(role_name,t.oid,privilege_name) then raise exception 'Droit % de % sur %',privilege_name,role_name,t.relname; end if;
+      end loop;
+    end loop;
+    if has_table_privilege('anon',t.oid,'SELECT') then raise exception 'Lecture anonyme sur %',t.relname; end if;
+  end loop;
+  for f in select p.oid, p.proname, oidvectortypes(p.proargtypes) args from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname like 'fimaac\_%' escape '\' loop
+    if has_function_privilege('anon',f.oid,'EXECUTE') then raise exception 'Fonction anonyme : %',f.proname; end if;
+    if has_function_privilege('authenticated',f.oid,'EXECUTE') and not (f.proname || '(' || replace(f.args, ', ', ',') || ')' = any(allowed_functions)) then
+      raise exception 'Fonction client inattendue : %(%)',f.proname,f.args;
+    end if;
+  end loop;
+  if not exists(select 1 from storage.buckets where id='fimaac-originals' and not public and file_size_limit=52428800) then raise exception 'Bucket absent, public ou limite modifiée'; end if;
+  if not exists(select 1 from pg_class where oid='storage.objects'::regclass and relrowsecurity) then raise exception 'RLS Storage absente'; end if;
+  if exists(select 1 from pg_policies where schemaname='storage' and tablename='objects') then raise exception 'Politique Storage à examiner avant ouverture'; end if;
+end $$;
+rollback;

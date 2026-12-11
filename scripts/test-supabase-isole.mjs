@@ -32,6 +32,8 @@ try {
   const creationsJournaux = [];
   const creationsComptes = [];
   const validations = [];
+  const creationsPeriodes = [];
+  let cloturesPeriodes=0; let periodeCloturee=false;
   await page.route('**/*', async (route) => {
     const url = route.request().url();
     if (url.startsWith('https://app-fimaac.example.invalid/')) return route.fulfill({status:200,contentType:'text/html',body:build});
@@ -57,6 +59,21 @@ try {
       const p = route.request().postDataJSON();
       assert.equal(p.p_company_id, '11111111-1111-4111-8111-111111111111');
       body = {version:1,type:'fimaac-export-consultatif',created_at:'2026-01-01T00:00:00Z',company:{id:p.p_company_id,organization_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Entreprise fictive',country_code:'TG',currency_code:'XOF'},journals:[],drafts:[],lines:[],documents:[],counts:{journals:0,drafts:0,lines:0,documents:0},limitations:['originaux absents','autres modules absents','restauration automatique indisponible']};
+    }
+    else if (url.includes('/rest/v1/rpc/fimaac_list_periods')) {
+      const p=route.request().postDataJSON();assert.equal(p.p_company,'11111111-1111-4111-8111-111111111111');
+      body=[{id:'66666666-6666-4666-8666-666666666666',starts_on:'2026-01-01',ends_on:'2026-12-31',state:periodeCloturee?'closed':'open'}];
+    }
+    else if (url.includes('/rest/v1/rpc/fimaac_create_period_once')) {
+      creationsPeriodes.push(route.request().postDataJSON());
+      if(creationsPeriodes.length===1) return route.fulfill({status:503,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Résultat inconnu'})});
+      body='66666666-6666-4666-8666-666666666666';
+    }
+    else if (url.includes('/rest/v1/rpc/fimaac_recent_period_requests')) body=creationsPeriodes.length<2?[]:[{request_id:creationsPeriodes[0].p_request,period_id:'66666666-6666-4666-8666-666666666666',company_id:'11111111-1111-4111-8111-111111111111',starts_on:'2026-01-01',ends_on:'2026-12-31',state:periodeCloturee?'closed':'open',created_at:'2026-01-01T12:00:00Z'}];
+    else if (url.includes('/rest/v1/rpc/fimaac_close_period_for_company')) {
+      assert.deepEqual(route.request().postDataJSON(),{p_company:'11111111-1111-4111-8111-111111111111',p_period:'66666666-6666-4666-8666-666666666666'});
+      cloturesPeriodes++;periodeCloturee=true;
+      return route.fulfill({status:503,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({message:'Résultat inconnu'})});
     }
     else if (url.includes('/rest/v1/rpc/fimaac_preview_posting')) {
       const p=route.request().postDataJSON();
@@ -208,6 +225,28 @@ try {
   await balance.getByRole('cell', {name:'-18446744073709551614', exact:true}).waitFor();
   await balance.getByLabel('Au').fill('2026-11-30');
   assert.equal(await balance.getByRole('table').count(), 0, 'Une modification des dates efface le résultat devenu obsolète.');
+  const periodes=page.getByRole('region',{name:'Périodes du dossier'});
+  await periodes.getByLabel('Début de la période').fill('2026-01-01');
+  await periodes.getByLabel('Fin de la période').fill('2026-12-31');
+  await periodes.getByRole('button',{name:'Créer la période'}).click();
+  await periodes.getByText(/Résultat non confirmé/).waitFor();
+  await periodes.getByRole('button',{name:'Réessayer la même période'}).click();
+  await periodes.getByText(/Période .* créée/).waitFor();
+  assert.deepEqual(creationsPeriodes[0],creationsPeriodes[1]);
+  await periodes.getByRole('button',{name:'Voir mes demandes de période'}).click();
+  await periodes.getByText(new RegExp(`Demande ${creationsPeriodes[0].p_request}`)).waitFor();
+  await periodes.getByRole('button',{name:'Charger les périodes'}).click();
+  await periodes.getByRole('button',{name:'Clôturer 2026-01-01'}).click();
+  assert.equal(cloturesPeriodes,0,'Une clôture exige confirmation explicite.');
+  await periodes.getByRole('button',{name:'Annuler'}).click();
+  assert.equal(cloturesPeriodes,0);
+  await periodes.getByRole('button',{name:'Clôturer 2026-01-01'}).click();
+  await periodes.getByRole('button',{name:'Confirmer la clôture'}).click();
+  await periodes.getByText(/Clôture non confirmée/).waitFor();
+  assert.equal(cloturesPeriodes,1);
+  await periodes.getByRole('button',{name:'Charger les périodes'}).click();
+  await periodes.getByText(/2026-01-01 au 2026-12-31 · Clôturée/).waitFor();
+  assert.equal(await periodes.getByRole('button',{name:'Clôturer 2026-01-01'}).count(),0);
   const creationBrouillon = page.getByRole('region', {name:'Création expérimentale de brouillon'});
   await creationBrouillon.getByRole('option', {name:/Achats fictifs/}).waitFor({state:'attached'});
   await creationBrouillon.locator('select').first().selectOption('33333333-3333-4333-8333-333333333333');

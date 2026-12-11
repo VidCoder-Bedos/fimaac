@@ -1,3 +1,4 @@
+import { validerPagePeriodes } from './periodesDossier';
 import { validerRevue, validerPeriodes, type Revue } from "./revueValidation";
 import { dateValide, validerBalance, type LigneBalance } from "./balanceConsultative";
 import { validerExportConsultatif } from "./exportConsultatif";
@@ -358,9 +359,8 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       try {
         const {data,error}=await client.rpc("fimaac_list_periods",{p_company:companyId,p_after_date:curseur?.date??null,p_after_id:curseur?.id??null,p_limit:26});
         if(error || !autorise || courant!==generation || !Array.isArray(data) || data.length>26)return {ok:false};
-        const ids=new Set<string>();
-        for(const p of data) { if(!p || !uuid.test(p.id) || ids.has(p.id) || !dateValide(p.starts_on) || !dateValide(p.ends_on) || p.starts_on>p.ends_on || (p.state!=="open" && p.state!=="closed"))return {ok:false};ids.add(p.id); }
-        const items=data.slice(0,25).map(p=>({id:p.id,starts_on:p.starts_on,ends_on:p.ends_on,state:p.state as "open"|"closed"}));
+        const page=validerPagePeriodes(data,curseur); if(!page)return {ok:false};
+        const items=page.slice(0,25);
         const dernier=items.length?items[items.length-1]:null;
         return {ok:true,items,suivante:data.length>25,curseur:dernier?{date:dernier.starts_on,id:dernier.id}:curseur};
       }catch{return {ok:false};}

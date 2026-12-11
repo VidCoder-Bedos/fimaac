@@ -1,0 +1,35 @@
+-- Parcours synthétique de bout en bout, grants temporaires et rollback obligatoire.
+begin;
+grant execute on function public.fimaac_create_organization_once(uuid,text,text),public.fimaac_create_company_once(uuid,uuid,text,text,text),public.fimaac_create_journal_once(uuid,uuid,text,text),public.fimaac_create_entry_draft_once(uuid,uuid,date,text,jsonb),public.fimaac_create_chart_account_once(uuid,uuid,text,text),public.fimaac_create_period_once(uuid,uuid,date,date),public.fimaac_preview_posting(uuid,uuid),public.fimaac_open_periods_for_draft(uuid,uuid),public.fimaac_post_draft(uuid,uuid,uuid,text,boolean),public.fimaac_reverse_entry(uuid,uuid,date,text,uuid,boolean),public.fimaac_trial_balance(uuid,date,date),public.fimaac_close_period_for_company(uuid,uuid),public.fimaac_recent_posting_requests() to authenticated;
+do $$
+declare u uuid:=gen_random_uuid(); intrus uuid:=gen_random_uuid(); org uuid; c uuid; j uuid; d uuid; p uuid; e uuid; r uuid; req uuid:=gen_random_uuid(); h text; refused boolean; snap jsonb;
+begin
+ insert into auth.users(id,email,email_confirmed_at) values(u,u::text||'@example.invalid',now()),(intrus,intrus::text||'@example.invalid',now());
+ perform set_config('request.jwt.claim.sub',u::text,true); execute 'set local role authenticated';
+ org:=public.fimaac_create_organization_once(gen_random_uuid(),'Cabinet synthétique','TG');
+ c:=public.fimaac_create_company_once(gen_random_uuid(),org,'Société synthétique','TG','XOF');
+ j:=public.fimaac_create_journal_once(gen_random_uuid(),c,'AC','Achats');
+ perform public.fimaac_create_chart_account_once(c,gen_random_uuid(),'401','Fournisseurs');
+ perform public.fimaac_create_chart_account_once(c,gen_random_uuid(),'601','Achats');
+ p:=public.fimaac_create_period_once(c,gen_random_uuid(),'2026-01-01','2026-12-31');
+ d:=public.fimaac_create_entry_draft_once(gen_random_uuid(),j,'2026-03-01','Pièce synthétique','[{"account_code":"601","direction":"debit","amount_minor":"9007199254740993"},{"account_code":"401","direction":"credit","amount_minor":"9007199254740993"}]'::jsonb);
+ snap:=public.fimaac_preview_posting(c,d);h:=snap->>'digest';
+ if snap->>'balanced'<>'true' or snap->>'debit_minor'<>'9007199254740993' or (select count(*) from public.fimaac_open_periods_for_draft(c,d) where id=p)<>1 then raise exception 'Revue ou période incohérente'; end if;
+ refused:=false;begin perform public.fimaac_post_draft(d,p,req,h,false);exception when invalid_parameter_value then refused:=true;end;if not refused then raise exception 'Consentement absent accepté';end if;
+ e:=public.fimaac_post_draft(d,p,req,h,true);
+ if e<>public.fimaac_post_draft(d,p,req,h,true) then raise exception 'Rejeu de validation incorrect';end if;
+ if not exists(select 1 from public.fimaac_recent_posting_requests() where request_id=req and entry_id=e and draft_id=d) then raise exception 'Réconciliation absente';end if;
+ if (select net_debit_minor from public.fimaac_trial_balance(c,'2026-01-01','2026-12-31') where account_code='601')<>'9007199254740993' then raise exception 'Balance initiale incorrecte';end if;
+ r:=public.fimaac_reverse_entry(e,p,'2026-03-02','Correction synthétique',gen_random_uuid(),true);
+ if (select net_debit_minor from public.fimaac_trial_balance(c,'2026-01-01','2026-12-31') where account_code='601')<>'0' then raise exception 'Contrepassation absente de la balance';end if;
+ if (select count(*) from public.fimaac_recent_posting_requests())<>1 then raise exception 'Contrepassation confondue avec validation de brouillon';end if;
+ if not public.fimaac_close_period_for_company(c,p) then raise exception 'Clôture refusée';end if;
+ if exists(select 1 from public.fimaac_open_periods_for_draft(c,d)) then raise exception 'Période close encore ouverte';end if;
+ perform set_config('request.jwt.claim.sub',intrus::text,true);refused:=false;
+ begin perform public.fimaac_trial_balance(c,'2026-01-01','2026-12-31');exception when insufficient_privilege then refused:=true;end;
+ if not refused or exists(select 1 from public.fimaac_recent_posting_requests()) then raise exception 'Isolation rompue';end if;
+ execute 'reset role';
+ if (select count(*) from public.fimaac_posted_entries where id in(e,r))<>2 then raise exception 'Écritures attendues absentes';end if;
+end $$;
+set constraints fimaac_require_sealed_entry immediate;
+rollback;

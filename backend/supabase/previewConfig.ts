@@ -7,5 +7,5 @@ export function configurerApercuCloud(env: NodeJS.ProcessEnv): void {
   env.VITE_FIMAAC_MODE ??= "supabase";
   env.VITE_SUPABASE_URL ??= "https://lzrpxldcxtsxolwpfwxc.supabase.co";
   env.VITE_SUPABASE_PUBLISHABLE_KEY ??= "sb_publishable_BMFiolE4MO_bkHkEg2RphA_ZsxKoV7j";
-  env.VITE_SUPABASE_EMAIL_REDIRECT_URL ??= "https://fimaac-git-arena-2d4b47d6-fimaac-vidcoder-bedos.vercel.app/";
+  // L’inscription reste fermée tant que la protection Vercel, l’URL Auth et l’e-mail ne sont pas vérifiés.
 }

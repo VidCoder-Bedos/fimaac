@@ -17,7 +17,7 @@ describe("Configuration de l'aperçu cloud", () => {
     expect(env.VITE_FIMAAC_MODE).toBe("supabase");
     expect(env.VITE_SUPABASE_URL).toBe("https://lzrpxldcxtsxolwpfwxc.supabase.co");
     expect(env.VITE_SUPABASE_PUBLISHABLE_KEY).toMatch(/^sb_publishable_/);
-    expect(env.VITE_SUPABASE_EMAIL_REDIRECT_URL).toBe("https://fimaac-git-arena-2d4b47d6-fimaac-vidcoder-bedos.vercel.app/");
+    expect(env.VITE_SUPABASE_EMAIL_REDIRECT_URL).toBeUndefined();
     expect(env.VITE_SUPABASE_DOSSIERS_WRITE).toBeUndefined();
     expect(JSON.stringify(env)).not.toMatch(/sb_secret_|service_role/);
   });

@@ -5,12 +5,14 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import { loadEnv } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
+import { configurerApercuCloud } from "./backend/supabase/previewConfig";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
+  configurerApercuCloud(process.env);
   const cloud = loadEnv(mode, process.cwd(), "VITE_").VITE_FIMAAC_MODE === "supabase";
   return {
   plugins: [react(), tailwindcss(), {

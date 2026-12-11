@@ -114,8 +114,8 @@ jobs:
           export PGDATABASE=fimaac_ordre_tardif
           # Les rôles PostgreSQL sont partagés par toutes les bases du service
           # et ont déjà été créés par le bootstrap de la première base.
-          [[ $(sed -n '2,4p' backend/supabase/tests/bootstrap_ci.sql) == $'create role anon nologin;\ncreate role authenticated nologin;\ncreate role service_role nologin;' ]]
-          tail -n +5 backend/supabase/tests/bootstrap_ci.sql | psql -X -v ON_ERROR_STOP=1
+          [[ $(sed -n '3,5p' backend/supabase/tests/bootstrap_ci.sql) == $'create role anon nologin;\ncreate role authenticated nologin;\ncreate role service_role nologin;' ]]
+          tail -n +6 backend/supabase/tests/bootstrap_ci.sql | psql -X -v ON_ERROR_STOP=1
           tardives=(
             20261211193000 20261211193500 20261211194000
             20261211195000 20261211195500 20261211195700

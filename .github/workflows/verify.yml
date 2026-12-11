@@ -132,12 +132,15 @@ jobs:
             echo "Socle : $file"
             psql -X -v ON_ERROR_STOP=1 -f "$file"
           done
+          # Exercer aussi un dossier, un brouillon et une réservation déjà présents.
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/upgrade-test/preparer.sql
           for version in "${tardives[@]}"; do
             matches=(backend/supabase/migrations/"$version"_*.sql)
             [[ ${#matches[@]} == 1 && -f ${matches[0]} ]] || { echo "Migration manquante ou ambiguë : $version" >&2; exit 1; }
             echo "Rattrapage synthétique : ${matches[0]}"
             psql -X -v ON_ERROR_STOP=1 -f "${matches[0]}"
           done
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/upgrade-test/verifier.sql
           # Tester tous les invariants SQL, pas uniquement la comptabilité.
           for file in backend/supabase/tests/*.sql; do
             [ "$(basename "$file")" = bootstrap_ci.sql ] && continue

@@ -192,6 +192,37 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return { ok: true, line_count: r.line_count, debit_minor: r.debit_minor, credit_minor: r.credit_minor, balanced: r.balanced };
       } catch { return { ok: false }; }
     },
+    /** Prépare un envoi uniquement en mémoire. Aucun appel n'est fait avant envoyer().
+     * Une réponse inconnue doit être rejouée avec ce même objet, jamais une nouvelle clé.
+     * API préparatoire : aucun écran ne l'utilise et le serveur refuse encore les écritures.
+     */
+    preparerBrouillon(demande: { requestId: string; journalId: string; date: string; libelle: string; lignes: Array<{ account_code: string; direction: "debit" | "credit"; amount_minor: string }> }): { envoyer(): Promise<{ etat: "cree"; id: string } | { etat: "inconnu" } | { etat: "session_terminee" }> } | null {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(demande.date) ? new Date(demande.date + "T00:00:00Z") : null;
+      if (!autorise || !uuid.test(demande.requestId) || !uuid.test(demande.journalId) || !date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== demande.date || typeof demande.libelle !== "string" || demande.libelle.trim().length < 1 || demande.libelle.trim().length > 500 || !Array.isArray(demande.lignes) || demande.lignes.length < 1 || demande.lignes.length > 100 || !demande.lignes.every((l) => l && typeof l.account_code === "string" && l.account_code.trim().length >= 1 && l.account_code.trim().length <= 30 && (l.direction === "debit" || l.direction === "credit") && typeof l.amount_minor === "string" && /^[1-9][0-9]{0,18}$/.test(l.amount_minor) && BigInt(l.amount_minor) <= 9223372036854775807n)) return null;
+      // Copier le contenu : une modification du formulaire ne doit pas changer un rejeu.
+      const params = { p_request_id: demande.requestId, p_journal_id: demande.journalId, p_entry_date: demande.date, p_label: demande.libelle, p_lines: demande.lignes.map((l) => ({ account_code: l.account_code, direction: l.direction, amount_minor: l.amount_minor })) };
+      const courant = generation;
+      type Resultat = { etat: "cree"; id: string } | { etat: "inconnu" } | { etat: "session_terminee" };
+      let enCours: Promise<Resultat> | null = null;
+      let confirmation: Resultat | null = null;
+      return { envoyer(): Promise<Resultat> {
+        if (!autorise || generation !== courant) return Promise.resolve({ etat: "session_terminee" });
+        if (confirmation) return Promise.resolve(confirmation);
+        if (enCours) return enCours;
+        enCours = (async (): Promise<Resultat> => {
+          try {
+            const { data, error } = await client.rpc("fimaac_create_entry_draft_once", params);
+            // Une fin de session ou une erreur de transport ne prouve jamais l'absence de création.
+            if (!autorise || generation !== courant) return { etat: "session_terminee" };
+            if (error || typeof data !== "string" || !uuid.test(data)) return { etat: "inconnu" };
+            confirmation = { etat: "cree", id: data };
+            return confirmation;
+          } catch { return { etat: "inconnu" }; }
+        })().finally(() => { enCours = null; });
+        return enCours;
+      } };
+    },
     async deconnecter(): Promise<boolean> {
       autorise = false;
       facteursEnAttente = [];

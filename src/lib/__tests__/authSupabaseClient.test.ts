@@ -317,3 +317,56 @@ describe("Adaptateur Auth Supabase isolé", () => {
     expect(await auth.utilisateur()).toBeNull();
   });
 });
+
+describe("Préparation sécurisée d'un brouillon cloud", () => {
+  const journalId = "11111111-1111-4111-8111-111111111111";
+  const requestId = "22222222-2222-4222-8222-222222222222";
+  const draftId = "33333333-3333-4333-8333-333333333333";
+  const demande = () => ({ journalId, requestId, date: "2026-12-10", libelle: "Facture", lignes: [{ account_code: "601", direction: "debit" as const, amount_minor: "9007199254740993" }] });
+  const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+  it("gèle le contenu, partage les appels simultanés et conserve la clé après une réponse inconnue", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    let calls = 0;
+    const transport: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (url.includes("/rpc/")) { bodies.push(JSON.parse(String(init?.body))); calls++; return calls === 1 ? json({ message: "indisponible" }, 503) : json(draftId); }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(auth.preparerBrouillon(demande())).toBeNull();
+    expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
+    const input = demande();
+    const operation = auth.preparerBrouillon(input)!;
+    input.libelle = "Autre"; input.lignes[0].amount_minor = "1";
+    const [a, b] = await Promise.all([operation.envoyer(), operation.envoyer()]);
+    expect(a).toEqual({ etat: "inconnu" }); expect(b).toEqual(a); expect(calls).toBe(1);
+    expect(await operation.envoyer()).toEqual({ etat: "cree", id: draftId });
+    expect(await operation.envoyer()).toEqual({ etat: "cree", id: draftId });
+    expect(calls).toBe(2); expect(bodies[0]).toEqual(bodies[1]);
+    expect(bodies[0]).toMatchObject({ p_request_id: requestId, p_label: "Facture", p_lines: [{ amount_minor: "9007199254740993" }] });
+    await auth.deconnecter();
+    expect(await operation.envoyer()).toEqual({ etat: "session_terminee" });
+  });
+  it("refuse les valeurs invalides avant tout envoi", async () => {
+    const transport: typeof fetch = async (input) => String(input).includes("/token") ? json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user }) : new Response(null, { status: 204 });
+    const auth = creerAuthSupabase(endpoint, cle, transport); await auth.connecter("test@example.invalid", "test");
+    expect(auth.preparerBrouillon({ ...demande(), date: "2026-02-30" })).toBeNull();
+    expect(auth.preparerBrouillon({ ...demande(), requestId: "invalide" })).toBeNull();
+    expect(auth.preparerBrouillon({ ...demande(), lignes: [{ account_code: "601", direction: "debit", amount_minor: "9223372036854775808" }] })).toBeNull();
+    await auth.deconnecter();
+  });
+  it("ne présente pas une réponse tardive comme une confirmation après déconnexion", async () => {
+    let repondre!: (response: Response) => void; let signal!: () => void;
+    const commence = new Promise<void>((resolve) => { signal = resolve; });
+    const transport: typeof fetch = async (input) => {
+      if (String(input).includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (String(input).includes("/rpc/")) { signal(); return new Promise((resolve) => { repondre = resolve; }); }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport); await auth.connecter("test@example.invalid", "test");
+    const operation = auth.preparerBrouillon(demande())!; const pending = operation.envoyer();
+    await commence; await auth.deconnecter(); repondre(json(draftId));
+    expect(await pending).toEqual({ etat: "session_terminee" });
+  });
+});

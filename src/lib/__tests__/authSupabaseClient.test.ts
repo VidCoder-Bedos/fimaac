@@ -110,6 +110,32 @@ describe("Adaptateur Auth Supabase isolé", () => {
     await auth.deconnecter();
     expect(await auth.lignesBrouillon(company, entry)).toEqual({ ok: false });
   });
+  it("ne présente un contrôle comme équilibré que sur une réponse serveur cohérente", async () => {
+    const entry = "22222222-2222-4222-8222-222222222222";
+    const appels: Array<{ url: string; body: string | null }> = [];
+    let resultat: unknown = [{ line_count: 2, debit_minor: "9007199254740993", credit_minor: "9007199254740993", balanced: true }];
+    const transport: typeof fetch = async (input, init) => {
+      const url = String(input); appels.push({ url, body: typeof init?.body === "string" ? init.body : null });
+      if (url.includes("/token")) return new Response(JSON.stringify({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user }), { status: 200, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify(resultat), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(await auth.verifierBrouillon(entry)).toEqual({ ok: false });
+    expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
+    expect(await auth.verifierBrouillon("incorrect")).toEqual({ ok: false });
+    expect(await auth.verifierBrouillon(entry)).toEqual({ ok: true, line_count: 2, debit_minor: "9007199254740993", credit_minor: "9007199254740993", balanced: true });
+    expect(JSON.parse(appels.at(-1)!.body!)).toEqual({ p_entry_id: entry });
+    resultat = [{ line_count: 2, debit_minor: "10", credit_minor: "11", balanced: false }];
+    expect(await auth.verifierBrouillon(entry)).toMatchObject({ ok: true, balanced: false });
+    resultat = [{ line_count: 2, debit_minor: "10", credit_minor: "11", balanced: true }];
+    expect(await auth.verifierBrouillon(entry)).toEqual({ ok: false });
+    resultat = [];
+    expect(await auth.verifierBrouillon(entry)).toEqual({ ok: false });
+    resultat = [{ line_count: 2, debit_minor: 10, credit_minor: "10", balanced: true }];
+    expect(await auth.verifierBrouillon(entry)).toEqual({ ok: false });
+    await auth.deconnecter();
+    expect(await auth.verifierBrouillon(entry)).toEqual({ ok: false });
+  });
   it("ne réutilise pas la session précédente après une connexion refusée", async () => {
     let tentative = 0;
     const transport: typeof fetch = async (input) => {

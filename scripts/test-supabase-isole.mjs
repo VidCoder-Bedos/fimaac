@@ -37,6 +37,7 @@ try {
     else if (url.includes('/rest/v1/fimaac_documents')) body = [{id:'d',original_name:'Facture fictive.pdf',size_bytes:1234,created_at:'2026-01-01T00:00:00Z'}];
     else if (url.includes('/rest/v1/fimaac_entry_drafts')) body = [{id:'22222222-2222-4222-8222-222222222222',entry_date:'2026-01-01',label:'Brouillon fictif'}];
     else if (url.includes('/rest/v1/fimaac_entry_draft_lines')) body = [{id:'l',line_number:1,account_code:'401',direction:'credit',amount_minor:'9007199254740993'}];
+    else if (url.includes('/rest/v1/rpc/fimaac_check_entry_draft')) body = [{line_count:2,debit_minor:'9007199254740993',credit_minor:'9007199254740993',balanced:true}];
     else { unexpected.push(url); return route.abort(); }
     return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});
   });
@@ -59,6 +60,9 @@ try {
   await menu.getByRole('button', {name:'Comptabilité'}).click();
   await page.getByRole('button', {name:/Brouillon fictif/}).click();
   await page.getByText(/9007199254740993 unités mineures/).waitFor();
+  await page.getByRole('button', {name:'Contrôler les totaux'}).click();
+  await page.getByText('Totaux équilibrés au moment du contrôle').waitFor();
+  await page.getByText(/ce résultat ne valide ni ne comptabilise/).waitFor();
   assert(calls.some(x => x.includes('fimaac_entry_draft_lines') && decodeURIComponent(x).includes('entry_id=eq.22222222-2222-4222-8222-222222222222')));
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [], 'Pas de données ni de session en stockage local.');
   assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage)), [], 'Pas de session en sessionStorage.');

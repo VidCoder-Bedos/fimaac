@@ -7,7 +7,7 @@ begin
  insert into public.fimaac_organizations(id,name,country_code) values(o,'Test','TG');
  insert into public.fimaac_memberships(organization_id,user_id,role) values(o,u,'accountant'),(o,v,'viewer');
  insert into public.fimaac_companies(id,organization_id,name,country_code,currency_code) values(c,o,'Test','TG','XOF');
- insert into public.fimaac_company_access(organization_id,company_id,user_id) values(o,c,u);
+ insert into public.fimaac_company_access(organization_id,company_id,user_id) values(o,c,u),(o,c,v);
  insert into public.fimaac_journals(id,organization_id,company_id,code,name) values(j,o,c,'AC','Test');
  insert into public.fimaac_entry_drafts(id,organization_id,company_id,journal_id,entry_date,label,created_by) values(e,o,c,j,current_date,'Test',u);
  perform set_config('request.jwt.claim.sub',u::text,true); execute 'set local role authenticated';
@@ -23,7 +23,12 @@ begin
  execute 'set local role authenticated';
  select * into r from public.fimaac_check_entry_draft(e);
  if not r.balanced or r.line_count <> 3 then raise exception 'Brouillon équilibré rejeté'; end if;
+ execute 'reset role';
+ delete from public.fimaac_company_access where organization_id=o and company_id=c and user_id=u;
+ execute 'set local role authenticated';
+ if exists(select 1 from public.fimaac_check_entry_draft(e)) then raise exception 'Contrôle autorisé après retrait du dossier'; end if;
  perform set_config('request.jwt.claim.sub',v::text,true);
+ if not exists(select 1 from public.fimaac_entry_drafts where id=e) then raise exception 'Le lecteur attribué doit voir le brouillon'; end if;
  if exists(select 1 from public.fimaac_check_entry_draft(e)) then raise exception 'Lecteur non autorisé'; end if;
  perform set_config('request.jwt.claim.sub',x::text,true);
  if exists(select 1 from public.fimaac_check_entry_draft(e)) then raise exception 'Utilisateur externe non autorisé'; end if;

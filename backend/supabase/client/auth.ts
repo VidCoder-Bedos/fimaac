@@ -89,6 +89,19 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         return { ok: true, items: data.slice(0, 100), tronque: data.length > 100 };
       } catch { return { ok: false }; }
     },
+    async verifierBrouillon(entryId: string): Promise<{ ok: true; line_count: number; debit_minor: string; credit_minor: string; balanced: boolean } | { ok: false }> {
+      if (!autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entryId)) return { ok: false };
+      const courant = generation;
+      try {
+        const { data, error } = await client.rpc("fimaac_check_entry_draft", { p_entry_id: entryId });
+        if (!autorise || courant !== generation || error || !Array.isArray(data) || data.length !== 1) return { ok: false };
+        const r = data[0];
+        if (!r || !Number.isSafeInteger(r.line_count) || r.line_count < 0 || typeof r.debit_minor !== "string" || !/^(0|[1-9][0-9]*)$/.test(r.debit_minor) || typeof r.credit_minor !== "string" || !/^(0|[1-9][0-9]*)$/.test(r.credit_minor) || typeof r.balanced !== "boolean") return { ok: false };
+        // Ne jamais afficher un statut positif incohérent avec les totaux exacts.
+        if (r.balanced !== (r.line_count >= 2 && r.debit_minor !== "0" && r.debit_minor === r.credit_minor)) return { ok: false };
+        return { ok: true, line_count: r.line_count, debit_minor: r.debit_minor, credit_minor: r.credit_minor, balanced: r.balanced };
+      } catch { return { ok: false }; }
+    },
     async deconnecter(): Promise<boolean> {
       autorise = false;
       generation++;

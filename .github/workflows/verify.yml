@@ -50,7 +50,7 @@ jobs:
           done
       - name: Mode Supabase isolé sur réponses synthétiques
         run: |
-          VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL=https://testprojet.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_key VITE_SUPABASE_EMAIL_REDIRECT_URL=https://app-fimaac.example.invalid/ VITE_SUPABASE_DOSSIERS_WRITE=enabled VITE_SUPABASE_BROUILLONS_WRITE=enabled VITE_SUPABASE_JOURNAUX_WRITE=enabled VITE_SUPABASE_EXPORT_CONSULTATIF=enabled npm run build
+          VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL=https://testprojet.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_key VITE_SUPABASE_EMAIL_REDIRECT_URL=https://app-fimaac.example.invalid/ VITE_SUPABASE_DOSSIERS_WRITE=enabled VITE_SUPABASE_BROUILLONS_WRITE=enabled VITE_SUPABASE_JOURNAUX_WRITE=enabled VITE_SUPABASE_EXPORT_CONSULTATIF=enabled VITE_SUPABASE_BALANCE_READ=enabled npm run build
           npm run test:supabase-interface
           VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npm run build
           npm run test:supabase-config
@@ -106,7 +106,7 @@ jobs:
       - name: Tester une révocation concurrente
         run: |
           set -euo pipefail
-          for test in acces creation quotas brouillon dossiers journal original finalisation_original comptabilisation; do
+          for test in acces creation quotas brouillon dossiers journal original finalisation_original comptabilisation contrepassation; do
             if ! output=$(timeout 60s python3 "backend/supabase/tests/concurrence_${test}.py" 2>&1); then
               printf '%s\n' "$output" >&2
               echo "::error::Concurrence $test — $(printf '%s' "$output" | tail -c 3000 | tr '\n' ' ')"

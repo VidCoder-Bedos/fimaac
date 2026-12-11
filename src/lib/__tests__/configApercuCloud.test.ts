@@ -22,6 +22,7 @@ describe("Configuration de l'aperçu cloud", () => {
     expect(env.VITE_SUPABASE_BROUILLONS_WRITE).toBeUndefined();
     expect(env.VITE_SUPABASE_JOURNAUX_WRITE).toBeUndefined();
     expect(env.VITE_SUPABASE_EXPORT_CONSULTATIF).toBeUndefined();
+    expect(env.VITE_SUPABASE_BALANCE_READ).toBeUndefined();
     expect(JSON.stringify(env)).not.toMatch(/sb_secret_|service_role/);
   });
   it("respecte une configuration explicite", () => {

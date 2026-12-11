@@ -1,3 +1,4 @@
+import { dateValide, validerBalance, type LigneBalance } from "./balanceConsultative";
 import { validerExportConsultatif } from "./exportConsultatif";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -347,6 +348,16 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         // Ne jamais afficher un statut positif incohérent avec les totaux exacts.
         if (r.balanced !== (r.line_count >= 2 && r.debit_minor !== "0" && r.debit_minor === r.credit_minor)) return { ok: false };
         return { ok: true, line_count: r.line_count, debit_minor: r.debit_minor, credit_minor: r.credit_minor, balanced: r.balanced };
+      } catch { return { ok: false }; }
+    },
+    /** Totaux des seules écritures comptabilisées dans la période demandée. */
+    async balanceConsultative(companyId: string, du: string, au: string): Promise<{ ok: true; lignes: LigneBalance[] } | { ok: false }> {
+      if (!autorise || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companyId) || !dateValide(du) || !dateValide(au) || du > au) return { ok: false };
+      const courant = generation;
+      try {
+        const { data, error } = await client.rpc("fimaac_trial_balance", { p_company: companyId, p_from: du, p_to: au });
+        if (error || !autorise || courant !== generation) return { ok: false };
+        const lignes = validerBalance(data); return lignes === null ? { ok: false } : { ok: true, lignes };
       } catch { return { ok: false }; }
     },
     /** Copie consultative partielle, sans originaux ni restauration. */

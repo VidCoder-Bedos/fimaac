@@ -56,6 +56,10 @@ try {
       assert.equal(p.p_company_id, '11111111-1111-4111-8111-111111111111');
       body = {version:1,type:'fimaac-export-consultatif',created_at:'2026-01-01T00:00:00Z',company:{id:p.p_company_id,organization_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Entreprise fictive',country_code:'TG',currency_code:'XOF'},journals:[],drafts:[],lines:[],documents:[],counts:{journals:0,drafts:0,lines:0,documents:0},limitations:['originaux absents','autres modules absents','restauration automatique indisponible']};
     }
+    else if (url.includes('/rest/v1/rpc/fimaac_trial_balance')) {
+      assert.deepEqual(route.request().postDataJSON(), {p_company:'11111111-1111-4111-8111-111111111111',p_from:'2026-01-01',p_to:'2026-12-31'});
+      body = [{account_code:'401',debit_minor:'0',credit_minor:'18446744073709551614',net_debit_minor:'-18446744073709551614'}];
+    }
     else if (url.includes('/rest/v1/rpc/fimaac_recent_journal_requests')) body = [];
     else if (url.includes('/rest/v1/rpc/fimaac_create_journal_once')) {
       creationsJournaux.push(route.request().postDataJSON());
@@ -161,6 +165,13 @@ try {
   await page.getByRole('navigation', {name:'Pages des documents'}).getByRole('button', {name:'Précédent'}).click();
   await page.getByText(/Facture fictive.pdf/).waitFor();
   await menu.getByRole('button', {name:'Comptabilité'}).click();
+  const balance = page.getByRole('region', {name:'Balance consultative'});
+  await balance.getByText(/Aucun solde d'ouverture/).waitFor();
+  await balance.getByLabel('Du').fill('2026-01-01'); await balance.getByLabel('Au').fill('2026-12-31');
+  await balance.getByRole('button', {name:'Consulter'}).click();
+  await balance.getByRole('cell', {name:'-18446744073709551614', exact:true}).waitFor();
+  await balance.getByLabel('Au').fill('2026-11-30');
+  assert.equal(await balance.getByRole('table').count(), 0, 'Une modification des dates efface le résultat devenu obsolète.');
   const creationBrouillon = page.getByRole('region', {name:'Création expérimentale de brouillon'});
   await creationBrouillon.getByRole('option', {name:/Achats fictifs/}).waitFor({state:'attached'});
   await creationBrouillon.locator('select').first().selectOption('33333333-3333-4333-8333-333333333333');

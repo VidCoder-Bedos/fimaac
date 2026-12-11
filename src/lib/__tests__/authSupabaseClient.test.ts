@@ -772,4 +772,25 @@ describe("Réservation préparatoire d'un original", () => {
     expect(await pending).toEqual({ ok: false });
   });
 
+  it("ne présente pas une balance incohérente ou reçue après déconnexion", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const valide = [{ account_code: "401", debit_minor: "0", credit_minor: "42", net_debit_minor: "-42" }];
+    const json = (x: unknown) => new Response(JSON.stringify(x), { status: 200, headers: { "content-type": "application/json" } });
+    let mode: "normal" | "incoherent" | "attente" = "normal"; let resolve!: (r: Response) => void; let started!: () => void; let appels = 0;
+    const pendingStarted = new Promise<void>((r) => { started = r; });
+    const transport: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (url.includes("/logout")) return new Response(null, { status: 204 });
+      if (url.includes("fimaac_trial_balance")) { appels++; if (mode === "attente") { started(); return new Promise<Response>((r) => { resolve = r; }); } return json(mode === "normal" ? valide : [{ ...valide[0], net_debit_minor: "0" }]); }
+      return json(user);
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport); await auth.connecter("test@example.invalid", "test");
+    expect(await auth.balanceConsultative(id, "2026-02-30", "2026-12-31")).toEqual({ ok: false }); expect(appels).toBe(0);
+    expect(await auth.balanceConsultative(id, "2026-01-01", "2026-12-31")).toEqual({ ok: true, lignes: [{ compte: "401", debit: "0", credit: "42", netDebit: "-42" }] });
+    mode = "incoherent"; expect(await auth.balanceConsultative(id, "2026-01-01", "2026-12-31")).toEqual({ ok: false });
+    mode = "attente"; const pending = auth.balanceConsultative(id, "2026-01-01", "2026-12-31"); await pendingStarted; await auth.deconnecter(); resolve(json(valide));
+    expect(await pending).toEqual({ ok: false });
+  });
+
 });

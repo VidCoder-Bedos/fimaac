@@ -21,7 +21,7 @@ create table public.fimaac_posted_entries (
  id uuid primary key default gen_random_uuid(), organization_id uuid not null, company_id uuid not null, period_id uuid not null, journal_id uuid not null,
  draft_id uuid not null unique, request_id uuid not null, approved_by uuid not null references auth.users(id) on delete restrict,
  draft_digest text not null check(draft_digest ~ '^[0-9a-f]{64}$'), entry_number bigint not null check(entry_number>0),
- entry_date date not null, label text not null, approved_at timestamptz not null default clock_timestamp(),
+ entry_date date not null, label text not null, sealed boolean not null default false, approved_at timestamptz not null default clock_timestamp(),
  unique(approved_by,request_id), unique(period_id,journal_id,entry_number), unique(organization_id,company_id,id),
  foreign key(organization_id,company_id,period_id) references public.fimaac_periods(organization_id,company_id,id) on delete restrict,
  foreign key(organization_id,company_id,journal_id) references public.fimaac_journals(organization_id,company_id,id) on delete restrict,
@@ -61,8 +61,37 @@ create trigger fimaac_guard_posted_draft before update or delete on public.fimaa
 create function public.fimaac_guard_posted_record() returns trigger language plpgsql set search_path=pg_catalog as $$
 begin raise exception 'Écriture comptabilisée immuable' using errcode='42501'; end $$;
 revoke all on function public.fimaac_guard_posted_record() from public,anon,authenticated;
-create trigger fimaac_guard_posted_entry before update or delete on public.fimaac_posted_entries for each row execute function public.fimaac_guard_posted_record();
+-- Le scellement est la seule mise à jour autorisée de l'en-tête ; il doit
+-- intervenir dans la transaction d'insertion avant le contrôle différé.
+create function public.fimaac_guard_posted_entry() returns trigger language plpgsql set search_path=pg_catalog as $$
+begin
+ if tg_op='UPDATE' and not old.sealed and new.sealed and (to_jsonb(new)-'sealed')=(to_jsonb(old)-'sealed') then return new; end if;
+ raise exception 'Écriture comptabilisée immuable' using errcode='42501';
+end $$;
+revoke all on function public.fimaac_guard_posted_entry() from public,anon,authenticated;
+create trigger fimaac_guard_posted_entry before update or delete on public.fimaac_posted_entries for each row execute function public.fimaac_guard_posted_entry();
 create trigger fimaac_guard_posted_lines before update or delete on public.fimaac_posted_lines for each row execute function public.fimaac_guard_posted_record();
+create function public.fimaac_guard_posted_line_insert() returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+declare locked boolean;
+begin
+ select e.sealed into locked from public.fimaac_posted_entries e where e.id=new.entry_id for update;
+ if not found or locked then raise exception 'Écriture comptabilisée immuable' using errcode='42501'; end if;
+ return new;
+end $$;
+revoke all on function public.fimaac_guard_posted_line_insert() from public,anon,authenticated;
+create trigger fimaac_guard_posted_line_insert before insert on public.fimaac_posted_lines for each row execute function public.fimaac_guard_posted_line_insert();
+-- Interdit de valider une transaction avec une écriture incomplète ou déséquilibrée.
+create function public.fimaac_require_sealed_entry() returns trigger language plpgsql security definer set search_path=pg_catalog as $$
+declare locked boolean; n bigint; deb numeric; cred numeric;
+begin
+ select e.sealed into locked from public.fimaac_posted_entries e where e.id=new.id;
+ select count(*),coalesce(sum(l.amount_minor) filter(where l.direction='debit'),0),coalesce(sum(l.amount_minor) filter(where l.direction='credit'),0)
+ into n,deb,cred from public.fimaac_posted_lines l where l.entry_id=new.id;
+ if locked is distinct from true or n<2 or n>100 or deb<=0 or deb<>cred then raise exception 'Écriture incomplète ou déséquilibrée' using errcode='23514'; end if;
+ return null;
+end $$;
+revoke all on function public.fimaac_require_sealed_entry() from public,anon,authenticated;
+create constraint trigger fimaac_require_sealed_entry after insert or update on public.fimaac_posted_entries deferrable initially deferred for each row execute function public.fimaac_require_sealed_entry();
 
 -- Contrôle partagé, verrouille les droits ; aucun accès accordé par cette fonction.
 create function public.fimaac_lock_accounting_access(p_company uuid,p_admin_only boolean) returns uuid
@@ -139,7 +168,7 @@ begin
  select * into d from public.fimaac_entry_drafts where id=p_draft for update;
  select * into existing from public.fimaac_posted_entries p where p.approved_by=auth.uid() and p.request_id=p_request;
  if found then
-   if existing.draft_id<>p_draft or existing.period_id<>p_period or existing.draft_digest<>p_digest then raise exception 'Identifiant déjà utilisé' using errcode='22023'; end if;
+   if existing.draft_id is distinct from p_draft or existing.period_id is distinct from p_period or existing.draft_digest is distinct from p_digest then raise exception 'Identifiant déjà utilisé' using errcode='22023'; end if;
    return existing.id;
  end if;
  if exists(select 1 from public.fimaac_posted_entries p where p.draft_id=p_draft) then raise exception 'Brouillon déjà comptabilisé' using errcode='22023'; end if;
@@ -154,6 +183,7 @@ begin
  values(org,d.company_id,p_period,d.journal_id,d.id,p_request,auth.uid(),p_digest,num,d.entry_date,d.label) returning id into posted;
  insert into public.fimaac_posted_lines(organization_id,company_id,entry_id,line_number,account_code,direction,amount_minor)
  select org,d.company_id,posted,l.line_number,l.account_code,l.direction,l.amount_minor from public.fimaac_entry_draft_lines l where l.entry_id=d.id order by l.line_number;
+ update public.fimaac_posted_entries set sealed=true where id=posted;
  return posted;
 end $$;
 revoke all on function public.fimaac_post_draft(uuid,uuid,uuid,text,boolean) from public,anon,authenticated;

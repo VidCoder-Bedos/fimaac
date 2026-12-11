@@ -266,6 +266,12 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       if (!autorise || !uuid.test(requestId) || !uuid.test(organizationId) || !nom.trim() || nom.trim().length > 200 || !/^[A-Z]{2}$/.test(pays) || !/^[A-Z]{3}$/.test(devise)) return null;
       return preparerCreation("fimaac_create_company_once", { p_request_id: requestId, p_organization_id: organizationId, p_name: nom, p_country_code: pays, p_currency_code: devise });
     },
+    /** Même clé et contenu en mémoire pour un rejeu, sans écriture tant que le serveur est fermé. */
+    preparerJournal(requestId: string, companyId: string, code: string, nom: string) {
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!autorise || !uuid.test(requestId) || !uuid.test(companyId) || !/^[A-Z0-9][A-Z0-9-]{0,19}$/.test(code.trim().toUpperCase()) || !nom.trim() || nom.trim().length > 200) return null;
+      return preparerCreation("fimaac_create_journal_once", { p_request_id: requestId, p_company_id: companyId, p_code: code, p_name: nom });
+    },
     async dossiers(pageOrganisations = 0, pageEntreprises = 0): Promise<{ ok: true; organisations: Array<{ id: string; name: string; country_code: string }>; entreprises: Array<{ id: string; name: string; organization_id: string; country_code: string; currency_code: string }>; organisationsSuivante: boolean; entreprisesSuivante: boolean } | { ok: false }> {
       if (![pageOrganisations, pageEntreprises].every((page) => Number.isSafeInteger(page) && page >= 0 && page <= 1000000) || !autorise) return { ok: false };
       const courant = generation;

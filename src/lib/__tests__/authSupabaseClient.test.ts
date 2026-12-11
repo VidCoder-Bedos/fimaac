@@ -657,3 +657,25 @@ describe("Réconciliation personnelle des brouillons", () => {
     expect(await pending).toEqual({ ok: false });
   });
 });
+
+describe("Création idempotente de journal préparatoire", () => {
+  it("rejoue la même demande après une réponse inconnue sans masquer la déconnexion", async () => {
+    const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
+    const id = "11111111-1111-4111-8111-111111111111"; const calls: unknown[] = [];
+    const transport: typeof fetch = async (input, init) => {
+      if (String(input).includes("/token")) return json({ access_token: jwt(), token_type: "bearer", expires_in: 3600, refresh_token: "refresh-test", user });
+      if (String(input).includes("/rpc/fimaac_create_journal_once")) { calls.push(JSON.parse(String(init?.body))); return calls.length === 1 ? json({ message: "erreur" }, 503) : json(id); }
+      return new Response(null, { status: 204 });
+    };
+    const auth = creerAuthSupabase(endpoint, cle, transport);
+    expect(auth.preparerJournal(id, id, "ACH", "Achats")).toBeNull();
+    await auth.connecter("test@example.invalid", "test");
+    expect(auth.preparerJournal(id, id, "échec", "Achats")).toBeNull();
+    const creation = auth.preparerJournal(id, id, "ACH", "Achats")!;
+    expect(await creation.envoyer()).toEqual({ etat: "inconnu" });
+    expect(await creation.envoyer()).toEqual({ etat: "cree", id });
+    expect(await creation.envoyer()).toEqual({ etat: "cree", id });
+    expect(calls).toHaveLength(2); expect(calls[0]).toEqual(calls[1]);
+    await auth.deconnecter(); expect(await creation.envoyer()).toEqual({ etat: "session_terminee" });
+  });
+});

@@ -114,3 +114,51 @@ jobs:
             fi
             printf '%s\n' "$output"
           done
+
+
+  postgres-restore:
+    name: PostgreSQL restauration synthétique
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fimaac_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fimaac_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 6
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: fimaac_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer le schéma de test jetable
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/tests/bootstrap_ci.sql
+          for file in backend/supabase/migrations/*.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Exercer une restauration PostgreSQL synthétique isolée
+        run: |
+          set -euo pipefail
+          # Uniquement le service PostgreSQL jetable de cette CI, jamais Supabase.
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/jeu_synthetique.sql
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/verifier_synthetique.sql
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U postgres -Fc fimaac_test > "$RUNNER_TEMP/fimaac-synthetique.dump"
+          psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE fimaac_restore'
+          docker exec -i "${{ job.services.postgres.id }}" pg_restore -U postgres --exit-on-error -d fimaac_restore < "$RUNNER_TEMP/fimaac-synthetique.dump"
+          PGDATABASE=fimaac_restore psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/verifier_synthetique.sql
+          # La source reste intacte. Aucun dump n'est publié comme artefact.
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/verifier_synthetique.sql
+          rm "$RUNNER_TEMP/fimaac-synthetique.dump"

@@ -30,6 +30,14 @@ export function putDocumentFile(docId: string, file: File): void {
   protegerSortie();
 }
 
+/** Remplit seulement les emplacements vides, en un seul passage synchrone. */
+export function restaurerDocumentFiles(fichiers: ReadonlyArray<{id: string; fichier: File}>): boolean {
+  if (!fichiers.length || new Set(fichiers.map(x => x.id)).size !== fichiers.length || fichiers.some(x => !x.id || registry.has(x.id))) return false;
+  for (const {id, fichier} of fichiers) registry.set(id, fichier);
+  protegerSortie();
+  return true;
+}
+
 /** Retrouve le fichier réel d'une pièce (null si session rechargée). */
 export function getDocumentFile(docId: string): File | null {
   return registry.get(docId) ?? null;

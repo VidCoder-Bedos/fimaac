@@ -99,6 +99,25 @@ try {
   reading = true;
   await page.getByRole("button", { name: "Exporter les originaux disponibles" }).click();
   await page.getByRole("status").getByText(/aucun original disponible dans cette session/i).waitFor();
+  // La réassociation est explicite, locale, et ne remplace jamais un original présent.
+  await page.getByLabel("Choisir une archive de secours ZIP").setInputFiles(await download.path());
+  await page.getByText(/4 original\(aux\) vérifié\(s\)/i).waitFor();
+  await page.getByRole("button", { name: "Réassocier ces originaux pour cette session" }).click();
+  await page.getByRole("status").getByText(/4 original\(aux\) réassocié\(s\) en mémoire/i).waitFor();
+  assert.equal(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", {cancelable:true}))), true);
+  const secondeArchive = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exporter les originaux disponibles" }).click();
+  const zipRestaure = await JSZip.loadAsync(await readFile(await (await secondeArchive).path()));
+  const inventaireRestaure = JSON.parse(await zipRestaure.file("inventaire.json").async("string"));
+  for (const fixture of fixtures) {
+    const item = inventaireRestaure.documents.find(d => d.nomDeclare === fixture.name);
+    assert(item && item.statut === "inclus");
+    assert.deepEqual(Buffer.from(await zipRestaure.file(item.chemin).async("uint8array")), fixture.buffer);
+  }
+  await page.getByLabel("Choisir une archive de secours ZIP").setInputFiles(await download.path());
+  await page.getByText(/4 original\(aux\) vérifié\(s\)/i).waitFor();
+  await page.getByRole("button", { name: "Réassocier ces originaux pour cette session" }).click();
+  await page.getByRole("status").getByText(/original déjà présent/i).waitFor();
   reading = false;
   assert.deepEqual(externalDuringReading, [], "La lecture et l’export ne doivent appeler aucun service externe");
   assert.deepEqual(errors, [], "Aucune erreur JavaScript n'est attendue");

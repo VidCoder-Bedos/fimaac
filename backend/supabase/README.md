@@ -193,6 +193,8 @@ Cet outil n'a **pas** été exécuté sur Supabase réel dans cet environnement.
 
 La migration `20261211225003_historique_originaux_personnel.sql`, appliquée au projet d'essai mais fermée aux clients, prépare l'historique des 25 dernières demandes personnelles d'un dossier sur 24 heures. Elle vérifie compte, MFA, rôle et attribution actuels ; une liste vide ou partielle ne démontre pas un échec. L'interface expérimentale peut sélectionner une référence de cette liste, sans sauvegarde locale ni transfert. Les contrôles de données, d'isolation et de session sont testés sur réponses simulées et SQL transactionnel ; un sous-ensemble SQL a été exécuté puis annulé sur le projet réel. Les accès HTTP restent fermés et la présence physique des fichiers n'est pas vérifiée.
 
+La [feuille de route de bascule](../../docs/feuille-route-bascule-supabase.md) regroupe les décisions, les étapes et leurs conditions d’arrêt.
+
 ### Garde de divergence des migrations
 
 Le contrôle du projet d'essai a révélé que les neuf migrations comptables locales `20261211193000` à `20261211200500` ne sont pas appliquées alors que deux migrations d'originaux plus récentes le sont. Ne pas lancer aveuglément une synchronisation ni renommer l'historique distant : revoir l'ordre et les dépendances sur une base jetable, prévoir une sauvegarde vérifiée et confirmer l'état réel avant application.

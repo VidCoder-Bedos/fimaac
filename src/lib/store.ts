@@ -96,7 +96,7 @@ function migrate(parsed: Record<string, unknown>): DBState {
   return s as DBState;
 }
 
-type IncidentStockage = { raison: "illisible" | "version" | "indisponible" | "supprime" | "conflit"; copie: string | null; copieMemoire?: string };
+type IncidentStockage = { raison: "illisible" | "version" | "indisponible" | "supprime" | "conflit" | "verrou"; copie: string | null; copieMemoire?: string };
 let incidentStockage: IncidentStockage | null = null;
 const auditeursIncident = new Set<() => void>();
 function protegerSource(raison: IncidentStockage["raison"], copie: string | null, copieMemoire?: string) {
@@ -183,20 +183,24 @@ function sourceConforme(): boolean {
   return false;
 }
 
-function persist() {
-  if (!sourceConforme()) return;
+function persist(candidate: DBState = state): boolean {
+  if (!sourceConforme()) return false;
+  // Hors navigateur, les tests ne disposent volontairement pas de localStorage.
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return true;
   try {
-    const sortie=JSON.stringify(state);
+    const sortie=JSON.stringify(candidate);
     localStorage.setItem(KEY, sortie);
     derniereSource=sortie;
     persistError = null;
     lastPersistedAt = new Date().toISOString();
+    return true;
   } catch (e) {
     const err = e as { name?: string; message?: string };
     persistError =
       err?.name === "QuotaExceededError" || /quota/i.test(err?.message || "")
         ? "quota de stockage du navigateur dépassé"
         : err?.message || String(e);
+    return false;
   }
 }
 
@@ -225,22 +229,58 @@ function subscribe(cb: () => void): () => void {
  * (bug TOCTOU du pattern « read-then-clone »).
  */
 let chain: Promise<void> = Promise.resolve();
+let mutationsEnAttente = 0;
+
+const NOM_VERROU_LOCAL = "fimaac-local-store-v1";
+
+async function executerMutation(fn: (s: DBState) => void): Promise<void> {
+  const appliquer = () => {
+    if (incidentStockage) return;
+    const next: DBState = structuredClone(state);
+    fn(next);
+    state = next;
+    persist();
+    listeners.forEach((l) => l());
+  };
+  // Les instances récentes coopèrent ; les anciens onglets, imports directs et
+  // réinitialisations synchrones ne prennent pas ce verrou. Le contrôle de
+  // source reste obligatoire, y compris quand l'API n'existe pas.
+  if (typeof navigator === "undefined" || !navigator.locks?.request) { appliquer(); return; }
+  const controle = new AbortController();
+  let timeout: ReturnType<typeof setTimeout>;
+  const expiration = new Promise<never>((_, reject) => {
+    timeout = setTimeout(() => { controle.abort(); reject(new Error("verrou expiré")); }, 10000);
+  });
+  let acquis = false;
+  try {
+    const attente = navigator.locks.request(NOM_VERROU_LOCAL, { mode: "exclusive", signal: controle.signal }, () => {
+      // Même une implémentation qui ignore l'annulation ne peut appliquer
+      // tardivement une action déjà signalée comme non exécutée.
+      if (controle.signal.aborted || incidentStockage) return;
+      acquis = true;
+      clearTimeout(timeout);
+      appliquer();
+    });
+    await Promise.race([attente, expiration]);
+  } catch (error) {
+    if (acquis) throw error; // Une erreur métier ne doit pas être masquée comme un verrou.
+    let copie: string | null = null, copieMemoire: string | undefined;
+    try { copie=localStorage.getItem(KEY); } catch { /* source indisponible */ }
+    try { copieMemoire=JSON.stringify(state, null, 2); } catch { /* copie indisponible */ }
+    protegerSource("verrou", copie, copieMemoire);
+  } finally { clearTimeout(timeout!); }
+}
 
 export function mutate(fn: (s: DBState) => void): void {
   if (incidentStockage) return;
+  mutationsEnAttente++;
   chain = chain
-    .then(() => {
-      if (incidentStockage) return;
-      const next: DBState = structuredClone(state);
-      fn(next);
-      state = next;
-      persist();
-      listeners.forEach((l) => l());
-    })
+    .then(() => executerMutation(fn))
     .catch((err) => {
       // Une mutation qui échoue ne casse jamais la file ni les suivantes.
       console.error("[FIMAAC] mutation échouée :", err);
-    });
+    })
+    .finally(() => { mutationsEnAttente--; });
 }
 
 /**
@@ -287,12 +327,14 @@ if (typeof window !== "undefined") {
   });
 }
 
-export function resetDB(): void {
-  // Ne pas remplacer l'état en mémoire avant d'avoir détecté un conflit.
-  if (!sourceConforme()) return;
-  state = seedDatabase();
-  persist();
+export function resetDB(): boolean {
+  // Ne pas remplacer une base alors qu'une action de l'ancien état est en attente.
+  if (mutationsEnAttente || !sourceConforme()) return false;
+  const next=seedDatabase();
+  if (!persist(next)) { listeners.forEach(l => l()); return false; }
+  state = next;
   listeners.forEach((l) => l());
+  return true;
 }
 
 export function exportDB(): string {
@@ -300,12 +342,13 @@ export function exportDB(): string {
 }
 
 export function importDB(json: string): boolean {
-  if (!sourceConforme()) return false;
+  if (mutationsEnAttente || !sourceConforme()) return false;
   try {
-    state = lireBase(json);
-    persist();
+    const next = lireBase(json);
+    if (!persist(next)) { listeners.forEach(l => l()); return false; }
+    state = next;
     listeners.forEach((l) => l());
-    return !incidentStockage;
+    return true;
   } catch {
     return false;
   }

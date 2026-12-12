@@ -89,7 +89,9 @@ export function Settings() {
   if (!user) return null;
   const doImport = () => {
     const v = prompt(tr("parametres.collezJson"));
-    if (v && importDB(v)) toast(tr("parametres.importReussi"));
+    if (!v) return;
+    if (importDB(v)) toast(tr("parametres.importReussi"));
+    else toast(tr("parametres.remplacementRefuse"), undefined, "danger");
   };
   return (
     <Page>
@@ -187,9 +189,10 @@ export function Settings() {
               <Button
                 variant="danger"
                 onClick={() => {
-                  resetDB();
+                  const ok = resetDB();
                   setConfirmReset(false);
-                  toast(tr("parametres.donneesRestaurees"), undefined, "success");
+                  if (ok) toast(tr("parametres.donneesRestaurees"), undefined, "success");
+                  else toast(tr("parametres.remplacementRefuse"), undefined, "danger");
                 }}
               >
                 <RotateCcw size={15} /> {tr("parametres.effacerRestaurer")}

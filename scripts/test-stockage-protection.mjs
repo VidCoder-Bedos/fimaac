@@ -37,5 +37,24 @@ try{
  const externe=await retardPage.evaluate(()=>{const d=JSON.parse(localStorage.getItem('fimaac_db_v1'));d.companies[0].name='Modification synthétique extérieure';const s=JSON.stringify(d);localStorage.setItem('fimaac_db_v1',s);return s;});
  await retardPage.getByRole('button',{name:'Se connecter'}).click();await retardPage.getByRole('heading',{name:/Stockage local protégé/}).waitFor();
  assert.equal(await retardPage.evaluate(()=>localStorage.getItem('fimaac_db_v1')),externe);
- await retard.close();console.log('Stockage illisible, version future, copies et conflits entre onglets : contrôles synthétiques réussis.');
+ await retard.close();
+ // Deux pages coopérantes : une mutation doit attendre le verrou Web Locks.
+ const verrous=await browser.newContext();await verrous.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ const bloqueur=await verrous.newPage(),travail=await verrous.newPage();await bloqueur.goto(`${origin}/#/login`);await travail.goto(`${origin}/#/login`);
+ assert.equal(await bloqueur.evaluate(()=>!!navigator.locks),true,'Web Locks doit être disponible dans Chromium sur cette origine');
+ await bloqueur.evaluate(()=>{window.verrouPris=false;window.verrouTest=navigator.locks.request('fimaac-local-store-v1',()=>{window.verrouPris=true;return new Promise(r=>{window.libererVerrou=r;});});});
+ await bloqueur.waitForFunction(()=>window.verrouPris===true);
+ await travail.locator('input[type="email"]').fill('compta@cabinet.demo');await travail.locator('input[type="password"]').fill('Cabinet@2026');
+ await travail.getByRole('button',{name:'Se connecter'}).click();
+ await travail.waitForFunction(async()=>((await navigator.locks.query()).pending||[]).some(x=>x.name==='fimaac-local-store-v1'));
+ assert.equal(await travail.evaluate(()=>JSON.parse(localStorage.getItem('fimaac_db_v1')).session.userId),null);
+ await bloqueur.evaluate(()=>window.libererVerrou());
+ await travail.waitForFunction(()=>JSON.parse(localStorage.getItem('fimaac_db_v1')).session.userId!==null);
+ // Un échec du remplacement ne doit ni écraser la base ni afficher un succès.
+ await travail.goto(`${origin}/#/app/parametres?onglet=data`);
+ await travail.getByRole('button',{name:'Réinitialiser',exact:true}).waitFor();
+ const avantQuota=await travail.evaluate(()=>{const brut=localStorage.getItem('fimaac_db_v1');const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='fimaac_db_v1')throw new DOMException('quota','QuotaExceededError');return original.call(this,k,v);};return brut;});
+ await travail.getByRole('button',{name:'Réinitialiser',exact:true}).click();await travail.getByRole('button',{name:'Effacer et restaurer'}).click();
+ await travail.getByText(/Opération non effectuée/).waitFor();assert.equal(await travail.evaluate(()=>localStorage.getItem('fimaac_db_v1')),avantQuota);
+ await verrous.close();console.log('Stockage protégé, concurrence et échec de remplacement : contrôles synthétiques réussis.');
 }finally{await browser?.close();await new Promise((resolve,reject)=>server.httpServer.close(e=>e?reject(e):resolve()));}

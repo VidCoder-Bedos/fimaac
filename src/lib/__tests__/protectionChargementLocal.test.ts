@@ -68,6 +68,48 @@ describe('Protection du stockage local au chargement',()=>{
   const externe=JSON.parse(env.source()!);externe.companies[0].name='autre onglet';const raw=JSON.stringify(externe);env.externe(raw);evenement(env.fenetre,cle,raw);
   expect(store.incidentStockageLocal()?.raison).toBe('conflit');expect(JSON.parse(store.incidentStockageLocal()!.copieMemoire!).companies[0].name).toBe('travail non enregistré');expect(env.source()).toBe(raw);
  });
+ it.each(['reset','import'])('refuse %s tant qu’une mutation de l’ancienne base est en attente',async operation=>{
+  const env=environnement(null);const store=await import('../store');const ancien=store.exportDB();const source=env.source();
+  store.mutate(s=>{s.companies[0].name='mutation en attente';});
+  const ok=operation==='reset'?store.resetDB():store.importDB(ancien);
+  expect(ok).toBe(false);expect(env.source()).toBe(source);await store.attendreMutations();
+  expect(store.getDB().companies[0].name).toBe('mutation en attente');
+  expect(operation==='reset'?store.resetDB():store.importDB(ancien)).toBe(true);
+ });
+ it.each(['reset','import'])('ne remplace pas la mémoire si %s échoue à écrire',async operation=>{
+  const env=environnement(null);const store=await import('../store');store.mutate(s=>{s.companies[0].name='travail conservé';});await store.attendreMutations();
+  const avant=store.exportDB(),source=env.source();const candidat=JSON.parse(avant);candidat.companies[0].name='import';
+  env.stockage.setItem.mockImplementationOnce(()=>{throw new Error('quota');});
+  const ok=operation==='reset'?store.resetDB():store.importDB(JSON.stringify(candidat));
+  expect(ok).toBe(false);expect(store.exportDB()).toBe(avant);expect(env.source()).toBe(source);expect(store.storageSnapshot().persistError).toContain('quota');
+ });
+ it('libère la file même si une mutation lève une erreur',async()=>{
+  const env=environnement(null);const store=await import('../store');const spy=vi.spyOn(console,'error').mockImplementation(()=>{});
+  try {store.mutate(()=>{throw new Error('synthétique');});expect(store.resetDB()).toBe(false);await store.attendreMutations();expect(store.resetDB()).toBe(true);expect(env.stockage.setItem).toHaveBeenCalledTimes(2);}
+  finally {spy.mockRestore();}
+ });
+ it('attend le verrou coopératif avant une mutation et refuse un remplacement en attente',async()=>{
+  const env=environnement(null);let liberer!:()=>void;const attente=new Promise<void>(r=>{liberer=r;});const demander=vi.fn(async (_nom:string,_options:unknown,fn:()=>void)=>{await attente;fn();});
+  vi.stubGlobal('navigator',{locks:{request:demander}});const store=await import('../store');const source=env.source();
+  store.mutate(s=>{s.companies[0].name='sous verrou';});await Promise.resolve();expect(demander).toHaveBeenCalledTimes(1);expect(env.source()).toBe(source);expect(store.resetDB()).toBe(false);
+  liberer();await store.attendreMutations();expect(store.getDB().companies[0].name).toBe('sous verrou');expect(JSON.parse(env.source()!).companies[0].name).toBe('sous verrou');
+ });
+ it('bloque sans appliquer la mutation si le verrou est refusé',async()=>{
+  const env=environnement(null);vi.stubGlobal('navigator',{locks:{request:vi.fn(async()=>{throw new Error('refus');})}});
+  const store=await import('../store');const source=env.source();const nom=store.getDB().companies[0].name;
+  store.mutate(s=>{s.companies[0].name='ne pas appliquer';});await store.attendreMutations();
+  expect(store.incidentStockageLocal()?.raison).toBe('verrou');expect(store.getDB().companies[0].name).toBe(nom);expect(env.source()).toBe(source);
+ });
+ it('refuse une acquisition tardive même si une implémentation ignore l’annulation',async()=>{
+  vi.useFakeTimers();const env=environnement(null);let liberer!:()=>void;
+  vi.stubGlobal('navigator',{locks:{request:(_nom:string,_options:unknown,fn:()=>void)=>new Promise<void>(r=>{liberer=()=>{fn();r();};})}});
+  try {
+   const store=await import('../store');const source=env.source();const nom=store.getDB().companies[0].name;
+   store.mutate(s=>{s.companies[0].name='ne pas appliquer';});await Promise.resolve();await vi.advanceTimersByTimeAsync(10000);await store.attendreMutations();
+   expect(store.incidentStockageLocal()?.raison).toBe('verrou');liberer();await Promise.resolve();
+   expect(store.getDB().companies[0].name).toBe(nom);expect(env.source()).toBe(source);
+  } finally {vi.useRealTimers();}
+ });
  it('bloque si le stockage est inaccessible',async()=>{
   vi.stubGlobal('window',new EventTarget());vi.stubGlobal('localStorage',{getItem:()=>{throw new Error('blocked');},setItem:vi.fn()});
   const store=await import('../store');expect(store.incidentStockageLocal()).toEqual({raison:'indisponible',copie:null});

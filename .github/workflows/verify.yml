@@ -107,6 +107,8 @@ jobs:
         run: bash backend/supabase/diagnostics/test_posture_ci.sh
       - name: Tester les empreintes comparatives de schéma
         run: bash backend/supabase/diagnostics/test_empreintes_ci.sh
+      - name: Tester les empreintes de droits effectifs
+        run: bash backend/supabase/diagnostics/test_droits_ci.sh
       - name: Tester le rattrapage comptable hors ordre sur une deuxième base jetable
         run: |
           set -Eeuo pipefail

@@ -122,8 +122,10 @@ try {
   // exportables depuis l'écran de protection, sans réassocier à la nouvelle base.
   const nomDossier = await page.evaluate(id => JSON.parse(localStorage.getItem("fimaac_db_v1")).companies.find(c => c.id === id)?.name, inventory.companyId);
   assert(nomDossier);
+  reading = false; // L'ouverture d'une page charge ses propres ressources d'interface.
   const autreOnglet = await context.newPage();
   await autreOnglet.goto(`${origin}/#/login`);
+  reading = true; // Les opérations de secours restent surveillées séparément.
   const sourceExterne = await autreOnglet.evaluate(() => {
     const db=JSON.parse(localStorage.getItem("fimaac_db_v1"));
     db.companies[0].name="Modification extérieure synthétique";

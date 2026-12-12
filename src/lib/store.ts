@@ -354,6 +354,34 @@ export function importDB(json: string): boolean {
   }
 }
 
+/**
+ * Verrou non bloquant pour les remplacements demandés par l'interface.
+ * Les API synchrones restent disponibles aux tests : elles ne prennent pas ce
+ * verrou et ne doivent pas être utilisées par un écran de remplacement.
+ */
+async function remplacerAvecVerrou(action: () => boolean): Promise<boolean> {
+  if (incidentStockage || mutationsEnAttente) return false;
+  if (typeof navigator === "undefined" || !navigator.locks?.request) return action();
+  let actif = true;
+  let timeout: ReturnType<typeof setTimeout>;
+  const expiration = new Promise<boolean>(resolve => { timeout=setTimeout(() => { actif=false; resolve(false); }, 10000); });
+  try {
+    const operation=navigator.locks.request(NOM_VERROU_LOCAL, { mode: "exclusive", ifAvailable: true }, verrou => {
+      if (!actif || !verrou || incidentStockage || mutationsEnAttente) return false;
+      return action();
+    });
+    return await Promise.race([operation, expiration]);
+  } catch { return false; }
+  finally { actif=false; clearTimeout(timeout!); }
+}
+
+export function resetDBAvecVerrou(autorise: () => boolean): Promise<boolean> {
+  return remplacerAvecVerrou(() => autorise() && resetDB());
+}
+export function importDBAvecVerrou(json: string, autorise: () => boolean): Promise<boolean> {
+  return remplacerAvecVerrou(() => autorise() && importDB(json));
+}
+
 export function useDB(): DBState {
   return useSyncExternalStore(subscribe, getDB, getDB);
 }

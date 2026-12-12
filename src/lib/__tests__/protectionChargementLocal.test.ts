@@ -110,6 +110,27 @@ describe('Protection du stockage local au chargement',()=>{
    expect(store.getDB().companies[0].name).toBe(nom);expect(env.source()).toBe(source);
   } finally {vi.useRealTimers();}
  });
+ it.each(['reset','import'])('verrouille %s et revérifie son autorisation au moment de l’écriture',async operation=>{
+  const env=environnement(null);let callback!:(verrou:object|null)=>boolean;let resolve!:(v:boolean)=>void;
+  const request=vi.fn((_nom:string,options:unknown,fn:typeof callback)=>{expect(options).toEqual({mode:'exclusive',ifAvailable:true});callback=fn;return new Promise<boolean>(r=>{resolve=r;});});
+  vi.stubGlobal('navigator',{locks:{request}});const store=await import('../store');const avant=env.source();let autorise=true;
+  const resultat=operation==='reset'?store.resetDBAvecVerrou(()=>autorise):store.importDBAvecVerrou(store.exportDB(),()=>autorise);
+  autorise=false;resolve(callback({}));expect(await resultat).toBe(false);expect(env.source()).toBe(avant);
+  const second=operation==='reset'?store.resetDBAvecVerrou(()=>true):store.importDBAvecVerrou(store.exportDB(),()=>true);
+  resolve(callback(null));expect(await second).toBe(false);expect(env.source()).toBe(avant);
+ });
+ it('refuse un remplacement tardif après expiration du verrou',async()=>{
+  vi.useFakeTimers();try {
+   const env=environnement(null);let callback!:(v:object)=>boolean;let resolve!:(v:boolean)=>void;
+   vi.stubGlobal('navigator',{locks:{request:(_n:string,_o:unknown,fn:typeof callback)=>{callback=fn;return new Promise<boolean>(r=>{resolve=r;});}}});
+   const store=await import('../store');const avant=env.source();const resultat=store.resetDBAvecVerrou(()=>true);
+   await vi.advanceTimersByTimeAsync(10000);expect(await resultat).toBe(false);resolve(callback({}));await Promise.resolve();expect(env.source()).toBe(avant);
+  } finally {vi.useRealTimers();}
+ });
+ it('détecte les originaux de la session sans les supprimer',async()=>{
+  environnement(null);const documents=await import('../documentStore');expect(documents.contientOriginauxSession()).toBe(false);
+  const fichier={} as File;documents.putDocumentFile('piece',fichier);expect(documents.contientOriginauxSession()).toBe(true);expect(documents.getDocumentFile('piece')).toBe(fichier);
+ });
  it('bloque si le stockage est inaccessible',async()=>{
   vi.stubGlobal('window',new EventTarget());vi.stubGlobal('localStorage',{getItem:()=>{throw new Error('blocked');},setItem:vi.fn()});
   const store=await import('../store');expect(store.incidentStockageLocal()).toEqual({raison:'indisponible',copie:null});

@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CreditCard, Check, AlertTriangle, Download, Upload, RotateCcw, CheckCircle2, KeyRound, Mail } from "lucide-react";
-import { useDB, resetDB, exportDB, importDB } from "../lib/store";
+import { useDB, getDB, resetDBAvecVerrou, exportDB, importDBAvecVerrou } from "../lib/store";
+import { contientOriginauxSession } from "../lib/documentStore";
 import { useAuth } from "../lib/auth";
 import { Page } from "../components/Layout";
 import { Card, Button, Badge, StatusBadge, SectionHeading, Tabs, Avatar, Field, Input, Modal } from "../components/ui";
 import { Can } from "../components/Can";
 import { changePlan, payInvoice, changeOwnPassword, changeOwnEmail, setExigerTiersCabinet } from "../lib/actions";
-import { libelleRole } from "../lib/permissions";
+import { hasPermission, libelleRole } from "../lib/permissions";
 import type { Organization } from "../lib/types";
 import { fcfa, formatDate } from "../lib/format";
 import { toast } from "../lib/toast";
@@ -85,13 +86,28 @@ export function Settings() {
   // P12 — une réinitialisation ne se demande pas dans un `confirm()` natif, qui
   // ne dit ni ce qui est effacé ni ce qui est conservé.
   const [confirmReset, setConfirmReset] = useState(false);
+  const [importOuvert, setImportOuvert] = useState(false);
+  const [jsonImport, setJsonImport] = useState("");
+  const [remplacementOccupe, setRemplacementOccupe] = useState(false);
+  const verrouRemplacement = useRef(false);
   const org = db.organizations.find((o) => o.id === user?.organizationId);
   if (!user) return null;
-  const doImport = () => {
-    const v = prompt(tr("parametres.collezJson"));
-    if (!v) return;
-    if (importDB(v)) toast(tr("parametres.importReussi"));
-    else toast(tr("parametres.remplacementRefuse"), undefined, "danger");
+  const autoriseRemplacement = () => {
+    const current=getDB();
+    const acteur=current.users.find(u=>u.id===user.id && u.id===current.session.userId && u.active);
+    return !!acteur && hasPermission(acteur.role,"settings.manage") && !contientOriginauxSession();
+  };
+  const remplacer = async (mode:"import"|"reset") => {
+    if (verrouRemplacement.current) return;
+    if (contientOriginauxSession()) { toast(tr("parametres.originauxBloquants"), undefined, "danger"); return; }
+    verrouRemplacement.current=true; setRemplacementOccupe(true);
+    try {
+      const ok=mode==="import" ? await importDBAvecVerrou(jsonImport,autoriseRemplacement) : await resetDBAvecVerrou(autoriseRemplacement);
+      if (ok) {
+        setImportOuvert(false); setJsonImport(""); setConfirmReset(false);
+        toast(tr(mode==="import"?"parametres.importReussi":"parametres.donneesRestaurees"), undefined, "success");
+      } else toast(tr(contientOriginauxSession()?"parametres.originauxBloquants":"parametres.remplacementRefuse"), undefined, "danger");
+    } finally { verrouRemplacement.current=false; setRemplacementOccupe(false); }
   };
   return (
     <Page>
@@ -172,10 +188,10 @@ export function Settings() {
               >
                 <Download size={15} /> {tr("parametres.exporter")}
               </Button>
-              <Button variant="outline" onClick={doImport}><Upload size={15} /> {tr("parametres.importer")}</Button>
+              <Can permission="settings.manage"><Button variant="outline" onClick={() => setImportOuvert(true)} disabled={remplacementOccupe}><Upload size={15} /> {tr("parametres.importer")}</Button></Can>
               {/* M2 — la réinitialisation du dossier n'est pas offerte à tous les rôles */}
               <Can permission="settings.manage">
-                <Button variant="danger" onClick={() => setConfirmReset(true)}><RotateCcw size={15} /> {tr("parametres.reinitialiser")}</Button>
+                <Button variant="danger" disabled={remplacementOccupe} onClick={() => setConfirmReset(true)}><RotateCcw size={15} /> {tr("parametres.reinitialiser")}</Button>
               </Can>
             </div>
           </Card>
@@ -188,16 +204,19 @@ export function Settings() {
               <Button variant="outline" onClick={() => setConfirmReset(false)}>{tr("parametres.annuler")}</Button>
               <Button
                 variant="danger"
-                onClick={() => {
-                  const ok = resetDB();
-                  setConfirmReset(false);
-                  if (ok) toast(tr("parametres.donneesRestaurees"), undefined, "success");
-                  else toast(tr("parametres.remplacementRefuse"), undefined, "danger");
-                }}
+                disabled={remplacementOccupe}
+                onClick={() => { void remplacer("reset"); }}
               >
                 <RotateCcw size={15} /> {tr("parametres.effacerRestaurer")}
               </Button>
             </div>
+          </Modal>
+          <Modal open={importOuvert} onClose={() => { if (!remplacementOccupe) { setImportOuvert(false); setJsonImport(""); } }} title={tr("parametres.importTitre")} size="sm">
+            <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{tr("parametres.importAvertissement")}</p>
+            <label className="mt-3 block text-sm font-medium">{tr("parametres.importJson")}
+              <textarea value={jsonImport} onChange={e => setJsonImport(e.target.value)} disabled={remplacementOccupe} rows={7} className="mt-1 block w-full rounded border p-2" />
+            </label>
+            <div className="mt-4 flex justify-end gap-2"><Button variant="outline" disabled={remplacementOccupe} onClick={() => { setImportOuvert(false); setJsonImport(""); }}>{tr("parametres.annuler")}</Button><Button variant="danger" disabled={remplacementOccupe || !jsonImport.trim()} onClick={() => { void remplacer("import"); }}>{tr("parametres.importConfirmer")}</Button></div>
           </Modal>
           <Card className="p-6">
             <div className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">

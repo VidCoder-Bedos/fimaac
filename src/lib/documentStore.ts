@@ -38,6 +38,9 @@ export function restaurerDocumentFiles(fichiers: ReadonlyArray<{id: string; fich
   return true;
 }
 
+/** Les remplacements de base doivent d'abord laisser l'utilisateur sauver ces originaux. */
+export function contientOriginauxSession(): boolean { return registry.size > 0; }
+
 /** Retrouve le fichier réel d'une pièce (null si session rechargée). */
 export function getDocumentFile(docId: string): File | null {
   return registry.get(docId) ?? null;

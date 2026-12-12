@@ -66,6 +66,20 @@ export async function comparerRestauration(reference, restaure) {
   return { conformes, absents, supplementaires, differents, octetsReference: totalA, octetsRestaures: totalB };
 }
 
+/** Construit un inventaire d'octets locaux, sans écrire ni contacter le cloud. */
+export async function creerInventaireRestauration(dossier) {
+  const avant = await lister(dossier);
+  const documents = []; let total = 0;
+  for (const id of avant.noms) {
+    const fichier = await empreinte(dossier, id);
+    total += fichier.size; if (total > maxTotal) erreur();
+    documents.push({ id, taille: fichier.size, sha256: fichier.sha256 });
+  }
+  const apres = await lister(dossier);
+  if (!identique(avant.stat, apres.stat) || avant.noms.join(',') !== apres.noms.join(',')) erreur();
+  return { version: 1, documents };
+}
+
 /** Vérifie un inventaire d'exercice contre des fichiers locaux sans écriture. */
 export async function verifierInventaireRestauration(inventaire, dossier) {
   if (!inventaire || typeof inventaire !== 'object' || Array.isArray(inventaire)

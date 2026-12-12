@@ -238,6 +238,10 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -qAt -f backend/supabase/restore-test/export_inventaire_synthetique.sql > "$travail/attendu.json"
           node backend/supabase/restore-test/creer_fichiers_synthetiques.mjs "$travail/attendu.json" "$travail"
           node scripts/verifier-inventaire-restauration.mjs "$travail/attendu.json" "$travail/source"
+          # Figer aussi les empreintes directement depuis les octets factices.
+          node scripts/creer-inventaire-restauration.mjs "$travail/source" "$travail/octets.json"
+          node -e 'const a=require(process.argv[1]),b=require(process.argv[2]);if(JSON.stringify(a)!==JSON.stringify(b))process.exit(1)' "$travail/attendu.json" "$travail/octets.json"
+          node scripts/verifier-inventaire-restauration.mjs "$travail/octets.json" "$travail/restaure"
           docker exec "${{ job.services.postgres.id }}" pg_dump -U postgres -Fc fimaac_test > "$travail/base.dump"
           psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE fimaac_restore'
           docker exec -i "${{ job.services.postgres.id }}" pg_restore -U postgres --exit-on-error -d fimaac_restore < "$travail/base.dump"
@@ -246,11 +250,14 @@ jobs:
           PGDATABASE=fimaac_restore psql -X -v ON_ERROR_STOP=1 -qAt -f backend/supabase/restore-test/export_inventaire_synthetique.sql > "$travail/restaure.json"
           cmp "$travail/attendu.json" "$travail/restaure.json"
           node scripts/verifier-inventaire-restauration.mjs "$travail/restaure.json" "$travail/restaure"
+          node scripts/verifier-inventaire-restauration.mjs "$travail/octets.json" "$travail/restaure"
           node scripts/comparer-restauration.mjs "$travail/source" "$travail/restaure"
           # Tester des écarts distincts, jamais sur les sources ou la sauvegarde.
           id=$(node -e 'const d=require(process.argv[1]).documents; if(d.length!==2||!/^[-0-9a-f]{36}$/.test(d[0].id))process.exit(1);console.log(d[0].id)' "$travail/attendu.json")
           printf 'abd' > "$travail/restaure/$id"
           if node scripts/verifier-inventaire-restauration.mjs "$travail/restaure.json" "$travail/restaure" > "$travail/rapport"; then exit 1; else [ "$?" -eq 3 ]; fi
+          grep -F 'différents : 1' "$travail/rapport"
+          if node scripts/verifier-inventaire-restauration.mjs "$travail/octets.json" "$travail/restaure" > "$travail/rapport"; then exit 1; else [ "$?" -eq 3 ]; fi
           grep -F 'différents : 1' "$travail/rapport"
           rm -- "$travail/restaure/$id"
           if node scripts/verifier-inventaire-restauration.mjs "$travail/restaure.json" "$travail/restaure" > "$travail/rapport"; then exit 1; else [ "$?" -eq 3 ]; fi

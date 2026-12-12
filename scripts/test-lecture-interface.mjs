@@ -52,7 +52,7 @@ try {
   for (const fixture of fixtures) {
     await page.getByRole("button", { name: "Téléverser", exact: true }).click();
     await page.getByText(/les fichiers originaux restent uniquement en mémoire/i).waitFor();
-    await page.locator('input[type="file"]').setInputFiles(fixture);
+    await page.locator('input[type="file"][multiple]').setInputFiles(fixture);
     await page.getByRole("button", { name: "Téléverser & lire" }).click();
     const name = page.getByText(fixture.name, { exact: true });
     await name.waitFor();

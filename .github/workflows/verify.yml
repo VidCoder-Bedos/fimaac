@@ -103,6 +103,8 @@ jobs:
             echo "Test : $file"
             psql -X -v ON_ERROR_STOP=1 -f "$file"
           done
+      - name: Tester le diagnostic de posture fermée en lecture seule
+        run: bash backend/supabase/diagnostics/test_posture_ci.sh
       - name: Tester le rattrapage comptable hors ordre sur une deuxième base jetable
         run: |
           set -Eeuo pipefail

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { creerAuthSupabase, urlConfirmationPermise } from "../../../backend/supabase/client/auth";
+import { creerAuthSupabase as creerAuthSupabaseBrut, urlConfirmationPermise } from "../../../backend/supabase/client/auth";
 
 const endpoint = "https://testprojet.supabase.co";
 const cle = "sb_publishable_test_key";
@@ -9,6 +9,25 @@ const jwt = () => [
   "test",
 ].join(".");
 const user = { id: "user-test", email: "test@example.invalid", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
+
+// Les tests métier ci-dessous simulent explicitement un compte sans facteur ;
+// les scénarios MFA utilisent l'adaptateur brut et ses réponses dédiées.
+function creerAuthSupabase(url: string, key: string, transport?: typeof fetch) {
+  let listeEnCours = false;
+  const simulation: typeof fetch | undefined = transport && (async (input, init) => {
+    if (listeEnCours && new URL(String(input)).pathname === "/auth/v1/user")
+      return new Response(JSON.stringify({ ...user, factors: [] }), { status: 200, headers: { "content-type": "application/json" } });
+    return transport(input, init);
+  });
+  const auth = creerAuthSupabaseBrut(url, key, simulation);
+  return { ...auth, async connecter(email: string, password: string) {
+    const ok = await auth.connecter(email, password);
+    if (!ok) return false;
+    listeEnCours = true;
+    try { const verification = await auth.preparerSecondFacteur(); return verification.ok && verification.facteurs.length === 0; }
+    finally { listeEnCours = false; }
+  } };
+}
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -46,7 +65,7 @@ describe("Adaptateur Auth Supabase isolé", () => {
       if (String(input).includes("/user")) return new Response(JSON.stringify(mfaUser), { status: 200, headers: { "content-type": "application/json" } });
       return new Response(null, { status: 204 });
     };
-    const auth = creerAuthSupabase(endpoint, cle, transport);
+    const auth = creerAuthSupabaseBrut(endpoint, cle, transport);
     expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
     expect(await auth.utilisateur()).toBeNull();
     expect(await auth.dossiers()).toEqual({ ok: false });
@@ -73,7 +92,7 @@ describe("Adaptateur Auth Supabase isolé", () => {
       if (url.includes("/logout")) return new Response(null, { status: 204 });
       return json([]);
     };
-    const auth = creerAuthSupabase(endpoint, cle, transport);
+    const auth = creerAuthSupabaseBrut(endpoint, cle, transport);
     expect(await auth.connecter("test@example.invalid", "test")).toBe(true);
     expect(await auth.preparerSecondFacteur()).toEqual({ ok: true, facteurs: [{ id: factorId, nom: "Téléphone" }] });
     expect(await auth.dossiers()).toEqual({ ok: false });

@@ -35,6 +35,8 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
   });
 
   let autorise = false;
+  // La session issue du mot de passe n'autorise aucune donnée avant l'examen MFA.
+  let premierFacteurValide = false;
   let generation = 0;
   let connexionEnCours = false;
   let facteursEnAttente: string[] = [];
@@ -140,32 +142,42 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       if (connexionEnCours || verificationEnCours || recuperation !== "aucune") return false;
       connexionEnCours = true;
       autorise = false;
+      premierFacteurValide = false;
       facteursEnAttente = [];
       inscriptionFacteur = null;
       const tentative = ++generation;
+      let accepte = false;
       try {
         const { data, error } = await client.auth.signInWithPassword({ email: email.trim(), password: motDePasse });
-        autorise = tentative === generation && !error && !!data.user && !!data.session;
-        return autorise;
+        accepte = tentative === generation && !error && !!data.user && !!data.session;
+        premierFacteurValide = accepte;
+        return accepte;
       } catch { return false; }
-      finally { connexionEnCours = false; }
+      finally {
+        // Le SDK peut recevoir une session après une déconnexion ou conserver
+        // l'ancienne après un refus. L'effacer avant d'accepter une autre tentative.
+        if (!accepte) { try { await client.auth.signOut({ scope: "local" }); } catch { /* accès déjà fermé */ } }
+        connexionEnCours = false;
+      }
     },
     async preparerSecondFacteur(): Promise<{ ok: true; facteurs: Array<{ id: string; nom: string }> } | { ok: false }> {
-      if (!autorise) return { ok: false };
+      if (!premierFacteurValide || verificationEnCours) return { ok: false };
+      verificationEnCours = true;
       const courant = generation;
       try {
         const { data, error } = await client.auth.mfa.listFactors();
-        if (!autorise || courant !== generation) return { ok: false };
-        if (error || !data) { autorise = false; return { ok: false }; }
+        if (!premierFacteurValide || courant !== generation) return { ok: false };
+        // Une erreur ou une réponse inutilisable ne doit jamais ouvrir l'accès.
+        if (error || !data || !Array.isArray(data.all)) { premierFacteurValide = false; return { ok: false }; }
+        premierFacteurValide = false;
         const verified = data.all.filter((f) => f.status === "verified");
-        if (!verified.length) return { ok: true, facteurs: [] };
+        if (!verified.length) { autorise = true; return { ok: true, facteurs: [] }; }
         const totp = verified.filter((f) => f.factor_type === "totp" && typeof f.id === "string");
-        // L'accès reste fermé jusqu'à l'obtention d'un jeton AAL2.
-        autorise = false;
         facteursEnAttente = totp.map((f) => f.id);
         if (!totp.length) return { ok: false };
         return { ok: true, facteurs: totp.map((f, i) => ({ id: f.id, nom: f.friendly_name || `Application ${i + 1}` })) };
-      } catch { if (courant === generation) autorise = false; return { ok: false }; }
+      } catch { if (courant === generation) premierFacteurValide = false; return { ok: false }; }
+      finally { verificationEnCours = false; }
     },
     async confirmerSecondFacteur(factorId: string, code: string): Promise<boolean> {
       if (verificationEnCours || autorise || !facteursEnAttente.includes(factorId) || !/^[0-9]{6}$/.test(code)) return false;
@@ -623,6 +635,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
     },
     async deconnecter(): Promise<boolean> {
       autorise = false;
+      premierFacteurValide = false;
       facteursEnAttente = [];
       inscriptionFacteur = null;
       recuperation = "aucune"; facteursRecuperation = [];

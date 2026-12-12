@@ -4,7 +4,7 @@ begin;
 do $$
 declare f fimaac_ci_rattrapage.fixture%rowtype; p uuid; e uuid; h text; cle text; refuse boolean;
 begin
- if current_database() <> 'fimaac_ordre_tardif' then raise exception 'Base jetable attendue'; end if;
+ if current_database() not in ('fimaac_ordre_tardif','fimaac_rattrapage_restaure') then raise exception 'Base jetable attendue'; end if;
  select * into strict f from fimaac_ci_rattrapage.fixture;
  if f.instantane is distinct from fimaac_ci_rattrapage.instantane() then raise exception 'Données préexistantes modifiées par le rattrapage'; end if;
  if has_function_privilege('authenticated','public.fimaac_post_draft(uuid,uuid,uuid,text,boolean)','execute') or has_function_privilege('authenticated','public.fimaac_original_request_status(uuid)','execute') then raise exception 'Fonction client ouverte'; end if;

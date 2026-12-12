@@ -15,6 +15,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  comparaison-lexicale:
+    name: Comparaison lexicale des migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer le parseur épinglé
+        run: python -m pip install 'pglast==8.9'
+      - name: Tests hors ligne sur migrations synthétiques
+        run: python -B -m unittest discover -s scripts/tests -p 'test_comparer_jetons_migrations.py' -v
+
   verify:
     name: npm run verify
     runs-on: ubuntu-latest

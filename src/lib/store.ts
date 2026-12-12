@@ -96,7 +96,7 @@ function migrate(parsed: Record<string, unknown>): DBState {
   return s as DBState;
 }
 
-type IncidentStockage = { raison: "illisible" | "version" | "indisponible" | "supprime"; copie: string | null; copieMemoire?: string };
+type IncidentStockage = { raison: "illisible" | "version" | "indisponible" | "supprime" | "conflit"; copie: string | null; copieMemoire?: string };
 let incidentStockage: IncidentStockage | null = null;
 const auditeursIncident = new Set<() => void>();
 function protegerSource(raison: IncidentStockage["raison"], copie: string | null, copieMemoire?: string) {
@@ -121,18 +121,27 @@ function lireBase(raw: string): DBState {
   return migrate(parsed);
 }
 
+// Texte exact observé, pour détecter une écriture externe avant persistance.
+// Ce contrôle n'est pas atomique : deux onglets peuvent encore écrire ensemble.
+let derniereSource: string | null | undefined;
 function load(): DBState {
   // Les tests et l'exécution hors navigateur n'ont pas de stockage local.
   if (typeof window === "undefined" && typeof localStorage === "undefined") return seedDatabase();
   let raw: string | null;
   try { raw = localStorage.getItem(KEY); }
   catch { protegerSource("indisponible", null); return seedDatabase(); }
+  derniereSource = raw;
   if (raw !== null) {
     try { return lireBase(raw); }
     catch (e) { protegerSource(e instanceof Error && e.message === "version" ? "version" : "illisible", raw); return seedDatabase(); }
   }
   const fresh = seedDatabase();
-  try { localStorage.setItem(KEY, JSON.stringify(fresh)); }
+  try {
+    // Une autre instance peut avoir initialisé entre la lecture et la création.
+    const actuelle=localStorage.getItem(KEY);
+    if (actuelle !== null) { protegerSource("conflit", actuelle); return fresh; }
+    const initiale=JSON.stringify(fresh); localStorage.setItem(KEY, initiale); derniereSource=initiale;
+  }
   catch { protegerSource("indisponible", null); }
   return fresh;
 }
@@ -154,10 +163,32 @@ export function getDB(): DBState {
 let persistError: string | null = null;
 let lastPersistedAt: string | null = null;
 
+function sourceConforme(): boolean {
+  if (incidentStockage) return false;
+  if (derniereSource === undefined) return true; // Exécution hors navigateur.
+  let actuelle: string | null;
+  try { actuelle=localStorage.getItem(KEY); }
+  catch {
+    let copieMemoire: string | undefined;
+    try { copieMemoire=JSON.stringify(state, null, 2); } catch { /* copie indisponible */ }
+    protegerSource("indisponible", null, copieMemoire);
+    persistError = "stockage local inaccessible : écriture bloquée";
+    return false;
+  }
+  if (actuelle === derniereSource) return true;
+  let copieMemoire: string | undefined;
+  try { copieMemoire=JSON.stringify(state, null, 2); } catch { /* copie indisponible */ }
+  protegerSource("conflit", actuelle, copieMemoire);
+  persistError = "stockage local modifié dans un autre onglet : écriture bloquée";
+  return false;
+}
+
 function persist() {
-  if (incidentStockage) { persistError = "stockage local protégé : écriture bloquée"; return; }
+  if (!sourceConforme()) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    const sortie=JSON.stringify(state);
+    localStorage.setItem(KEY, sortie);
+    derniereSource=sortie;
     persistError = null;
     lastPersistedAt = new Date().toISOString();
   } catch (e) {
@@ -238,19 +269,27 @@ if (typeof window !== "undefined") {
     // Capturer le travail en mémoire avant de bloquer ; il peut être incomplet
     // et n'inclut pas les mutations encore en attente ni les fichiers originaux.
     const copieMemoire = () => { try { return JSON.stringify(state, null, 2); } catch { return undefined; } };
-    if (e.key === null || e.newValue === null) { protegerSource("supprime", null, copieMemoire()); return; }
+    let actuelle: string | null;
+    try { actuelle=localStorage.getItem(KEY); }
+    catch { protegerSource("indisponible", null, copieMemoire()); return; }
+    if (actuelle === derniereSource) return; // Événement retardé déjà pris en compte.
+    if (actuelle === null) { protegerSource("supprime", null, copieMemoire()); return; }
+    // Une écriture locale échouée reste en mémoire : ne pas la remplacer en silence.
+    if (persistError) { protegerSource("conflit", actuelle, copieMemoire()); return; }
     try {
-      const incoming = lireBase(e.newValue);
+      const incoming = lireBase(actuelle);
       state = incoming;
+      derniereSource = actuelle;
       listeners.forEach((l) => l());
     } catch (error) {
-      protegerSource(error instanceof Error && error.message === "version" ? "version" : "illisible", e.newValue, copieMemoire());
+      protegerSource(error instanceof Error && error.message === "version" ? "version" : "illisible", actuelle, copieMemoire());
     }
   });
 }
 
 export function resetDB(): void {
-  if (incidentStockage) return;
+  // Ne pas remplacer l'état en mémoire avant d'avoir détecté un conflit.
+  if (!sourceConforme()) return;
   state = seedDatabase();
   persist();
   listeners.forEach((l) => l());
@@ -261,12 +300,12 @@ export function exportDB(): string {
 }
 
 export function importDB(json: string): boolean {
-  if (incidentStockage) return false;
+  if (!sourceConforme()) return false;
   try {
     state = lireBase(json);
     persist();
     listeners.forEach((l) => l());
-    return true;
+    return !incidentStockage;
   } catch {
     return false;
   }

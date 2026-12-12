@@ -28,5 +28,14 @@ try{
  await premier.getByRole('heading',{name:/Stockage local protégé/}).waitFor();assert.equal(await premier.evaluate(()=>localStorage.getItem('fimaac_db_v1')),'{autre-onglet');
  const sauvegardeMemoire=premier.waitForEvent('download');await premier.getByRole('button',{name:/Télécharger l’état en mémoire/}).click();
  const copieMemoire=JSON.parse(await readFile(await (await sauvegardeMemoire).path(),'utf8'));assert.equal(copieMemoire.booted,true);
- await multi.close();console.log('Stockage illisible, version future, copie brute et conflit entre onglets : contrôles synthétiques réussis.');
+ await multi.close();
+ // Écriture modifiée sans événement dans ce même onglet : reproduit une
+ // modification observée avant la livraison d'un événement inter-onglets.
+ const retard=await browser.newContext();await retard.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ const retardPage=await retard.newPage();await retardPage.goto(`${origin}/#/login`);
+ await retardPage.locator('input[type="email"]').fill('compta@cabinet.demo');await retardPage.locator('input[type="password"]').fill('Cabinet@2026');
+ const externe=await retardPage.evaluate(()=>{const d=JSON.parse(localStorage.getItem('fimaac_db_v1'));d.companies[0].name='Modification synthétique extérieure';const s=JSON.stringify(d);localStorage.setItem('fimaac_db_v1',s);return s;});
+ await retardPage.getByRole('button',{name:'Se connecter'}).click();await retardPage.getByRole('heading',{name:/Stockage local protégé/}).waitFor();
+ assert.equal(await retardPage.evaluate(()=>localStorage.getItem('fimaac_db_v1')),externe);
+ await retard.close();console.log('Stockage illisible, version future, copies et conflits entre onglets : contrôles synthétiques réussis.');
 }finally{await browser?.close();await new Promise((resolve,reject)=>server.httpServer.close(e=>e?reject(e):resolve()));}

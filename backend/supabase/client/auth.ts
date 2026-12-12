@@ -44,6 +44,13 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
   let inscriptionFacteur: string | null = null;
   let recuperation: "aucune" | "mfa" | "prete" = "aucune";
   let facteursRecuperation: string[] = [];
+  async function effacerSessionDepassee(courant: number) {
+    // Le SDK peut enregistrer un jeton MFA après la déconnexion locale.
+    // Garder le verrou de vérification jusqu'à la fin du nettoyage.
+    if (courant !== generation) {
+      try { await client.auth.signOut({ scope: "local" }); } catch { /* accès déjà fermé localement */ }
+    }
+  }
   function preparerCreation(rpc: string, params: Record<string, string>) {
     const courant = generation;
     type Resultat = { etat: "cree"; id: string } | { etat: "inconnu" } | { etat: "session_terminee" };
@@ -67,7 +74,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
     async inscrire(email: string, motDePasse: string, redirect: string, origine: string): Promise<boolean> {
       const cible = urlConfirmationPermise(redirect, origine);
       const adresse = email.trim();
-      if (!cible || autorise || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length || !adresse || adresse.length > 254 || motDePasse.length < 12 || motDePasse.length > 72) return false;
+      if (!cible || autorise || premierFacteurValide || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length || !adresse || adresse.length > 254 || motDePasse.length < 12 || motDePasse.length > 72) return false;
       connexionEnCours = true;
       const courant = ++generation;
       try {
@@ -80,13 +87,13 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
     },
     async demanderRecuperation(email: string, redirect: string, origine: string): Promise<boolean> {
       const cible = urlConfirmationPermise(redirect, origine); const adresse = email.trim();
-      if (!cible || !adresse || adresse.length > 254 || autorise || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length) return false;
+      if (!cible || !adresse || adresse.length > 254 || autorise || premierFacteurValide || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length) return false;
       connexionEnCours = true; const courant = ++generation;
       try { const { error } = await client.auth.resetPasswordForEmail(adresse, { redirectTo: cible }); return courant === generation && !error; }
       catch { return false; } finally { connexionEnCours = false; }
     },
     async ouvrirRecuperation(accessToken: string, refreshToken: string): Promise<{ ok: true; facteurs: Array<{ id: string; nom: string }> } | { ok: false }> {
-      if (autorise || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length || !accessToken || !refreshToken || accessToken.length > 8192 || refreshToken.length > 8192) return { ok: false };
+      if (autorise || premierFacteurValide || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length || !accessToken || !refreshToken || accessToken.length > 8192 || refreshToken.length > 8192) return { ok: false };
       connexionEnCours = true; const courant = ++generation; let accepte = false;
       try {
         const session = await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
@@ -116,7 +123,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         const niveau = await client.auth.mfa.getAuthenticatorAssuranceLevel();
         if (courant !== generation || niveau.error || niveau.data?.currentLevel !== "aal2") return false;
         facteursRecuperation = []; recuperation = "prete"; return true;
-      } catch { return false; } finally { verificationEnCours = false; }
+      } catch { return false; } finally { await effacerSessionDepassee(courant); verificationEnCours = false; }
     },
     async terminerRecuperation(motDePasse: string): Promise<boolean> {
       if (recuperation !== "prete" || verificationEnCours || motDePasse.length < 12 || motDePasse.length > 72) return false;
@@ -161,7 +168,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       }
     },
     async preparerSecondFacteur(): Promise<{ ok: true; facteurs: Array<{ id: string; nom: string }> } | { ok: false }> {
-      if (!premierFacteurValide || verificationEnCours) return { ok: false };
+      if (!premierFacteurValide || connexionEnCours || verificationEnCours || recuperation !== "aucune") return { ok: false };
       verificationEnCours = true;
       const courant = generation;
       try {
@@ -191,7 +198,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
         facteursEnAttente = []; autorise = true;
         return true;
       } catch { return false; }
-      finally { verificationEnCours = false; }
+      finally { await effacerSessionDepassee(courant); verificationEnCours = false; }
     },
     async utilisateur(): Promise<{ id: string; email: string | null } | null> {
       if (!autorise) return null;
@@ -243,7 +250,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       } catch {
         if (courant === generation) { inscriptionFacteur = null; autorise = false; generation++; }
         return "inconnu";
-      } finally { verificationEnCours = false; }
+      } finally { await effacerSessionDepassee(courant); verificationEnCours = false; }
     },
     async annulerInscriptionTotp(): Promise<boolean> {
       if (!autorise || !inscriptionFacteur || verificationEnCours) return false;

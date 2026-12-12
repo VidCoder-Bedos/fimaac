@@ -28,6 +28,24 @@ describe('Barrière Auth avant examen MFA',()=>{
   expect((await auth.dossiers()).ok).toBe(true);expect(appelsDonnees).toBeGreaterThan(0);
   await auth.deconnecter();
  });
+ it('refuse inscription et récupération pendant une session en attente de contrôle MFA',async()=>{
+  const appels:string[]=[];
+  const transport:typeof fetch=async input=>{
+   const url=String(input);appels.push(url);
+   if(url.includes('/token'))return json({access_token:jwt(),token_type:'bearer',expires_in:3600,refresh_token:'refresh',user});
+   if(url.includes('/user'))return json(user);
+   return new Response(null,{status:204});
+  };
+  const auth=creerAuthSupabase(endpoint,cle,transport);
+  expect(await auth.connecter('test@example.invalid','test')).toBe(true);
+  const avant=appels.length,origine='https://fimaac.example.invalid',redirect=origine+'/';
+  expect(await auth.inscrire('autre@example.invalid','motdepassevalide123',redirect,origine)).toBe(false);
+  expect(await auth.demanderRecuperation('autre@example.invalid',redirect,origine)).toBe(false);
+  expect(await auth.ouvrirRecuperation(jwt(),'autre-refresh')).toEqual({ok:false});
+  expect(appels).toHaveLength(avant);
+  expect(await auth.preparerSecondFacteur()).toEqual({ok:true,facteurs:[]});
+  await auth.deconnecter();
+ });
  it('ne donne pas accès si la vérification échoue',async()=>{
   const transport:typeof fetch=async input=>String(input).includes('/token')?json({access_token:jwt(),token_type:'bearer',expires_in:3600,refresh_token:'refresh',user}):String(input).includes('/user')?json({message:'indisponible'},403):new Response(null,{status:204});
   const auth=creerAuthSupabase(endpoint,cle,transport);expect(await auth.connecter('test@example.invalid','test')).toBe(true);

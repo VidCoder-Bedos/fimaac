@@ -48,8 +48,10 @@ try {
   await page.locator('input[type="password"]').fill("Cabinet@2026");
   await page.getByRole("button", { name: "Se connecter" }).click();
   await page.goto(`${origin}/#/app/documents`);
+  assert.equal(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }))), false, "Pas d'avertissement sans original en mémoire");
   for (const fixture of fixtures) {
     await page.getByRole("button", { name: "Téléverser", exact: true }).click();
+    await page.getByText(/les fichiers originaux restent uniquement en mémoire/i).waitFor();
     await page.locator('input[type="file"]').setInputFiles(fixture);
     await page.getByRole("button", { name: "Téléverser & lire" }).click();
     const name = page.getByText(fixture.name, { exact: true });
@@ -84,7 +86,16 @@ try {
   }
   await page.getByRole("status").getByText(/4 original\(aux\) inclus/).waitFor();
   reading = false;
+  assert.equal(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }))), true, "L'export ne désactive pas l'avertissement de perte");
+  let avertissements = 0;
+  page.once("dialog", async (dialog) => {
+    assert.equal(dialog.type(), "beforeunload");
+    avertissements += 1;
+    await dialog.accept();
+  });
   await page.reload();
+  assert.equal(avertissements, 1, "Un avertissement natif doit précéder le rechargement");
+  assert.equal(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }))), false, "Après rechargement, aucun original n'est présent en mémoire");
   reading = true;
   await page.getByRole("button", { name: "Exporter les originaux disponibles" }).click();
   await page.getByRole("status").getByText(/aucun original disponible dans cette session/i).waitFor();

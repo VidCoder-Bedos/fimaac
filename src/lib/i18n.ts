@@ -367,6 +367,7 @@ const FR = {
 
   "documents.upload.titre": "Téléverser & lire",
   "documents.upload.explication": "Chaque pièce est rattachée à un exercice, un mois et une catégorie. Elle est ensuite lue : seules les données réellement lisibles sont extraites — les zones illisibles sont signalées, jamais devinées.",
+  "documents.upload.memoire": "Attention : les fichiers originaux restent uniquement en mémoire dans cet onglet. Un rechargement ou une fermeture les fait perdre dans FIMAAC. Conservez vos originaux et exportez les fichiers disponibles avant de quitter.",
   "documents.upload.fichiers": "{nombre} fichier(s) sélectionné(s)",
   "documents.upload.choisir": "Cliquez ou glissez vos fichiers",
   "documents.upload.lecture": "Lecture…",
@@ -1689,6 +1690,7 @@ const EN: Record<Cle, string> = {
 
   "documents.upload.titre": "Upload & read",
   "documents.upload.explication": "Each document is assigned to a financial year, a month and a category. It is then read: only genuinely readable data is extracted — unreadable areas are flagged, never guessed.",
+  "documents.upload.memoire": "Warning: original files are kept only in this tab’s memory. Reloading or closing it removes them from FIMAAC. Keep your originals and export available files before leaving.",
   "documents.upload.fichiers": "{nombre} file(s) selected",
   "documents.upload.choisir": "Click or drag your files",
   "documents.upload.lecture": "Reading…",

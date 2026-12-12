@@ -105,6 +105,8 @@ jobs:
           done
       - name: Tester le diagnostic de posture fermée en lecture seule
         run: bash backend/supabase/diagnostics/test_posture_ci.sh
+      - name: Tester les empreintes comparatives de schéma
+        run: bash backend/supabase/diagnostics/test_empreintes_ci.sh
       - name: Tester le rattrapage comptable hors ordre sur une deuxième base jetable
         run: |
           set -Eeuo pipefail

@@ -47,6 +47,9 @@ try {
   await page.locator('input[type="email"]').fill("compta@cabinet.demo");
   await page.locator('input[type="password"]').fill("Cabinet@2026");
   await page.getByRole("button", { name: "Se connecter" }).click();
+  // La mutation de session passe par Web Locks et peut ne pas être persistée
+  // au retour du clic ; naviguer trop tôt peut rouvrir la page de connexion.
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("fimaac_db_v1") || "null")?.session?.userId != null);
   await page.goto(`${origin}/#/app/documents`);
   assert.equal(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }))), false, "Pas d'avertissement sans original en mémoire");
   for (const fixture of fixtures) {

@@ -41,7 +41,7 @@ jobs:
           npm run verify 2>&1 | tee verify.log
       - name: Lecture locale sur images et PDF synthétiques dans Chromium
         run: |
-          for test in test:lecture-navigateur test:lecture-interface; do
+          for test in test:lecture-navigateur test:lecture-interface test:stockage-protection; do
             if ! npm run "$test" 2>lecture-erreur.log; then
               cat lecture-erreur.log >&2
               echo "::error::$test — $(tail -c 3000 lecture-erreur.log | tr '\n' ' ')"

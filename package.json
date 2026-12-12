@@ -25,7 +25,8 @@
     "test:lecture-navigateur": "node scripts/test-lecture-navigateur.mjs",
     "test:lecture-interface": "node scripts/test-lecture-interface.mjs",
     "test:supabase-interface": "node scripts/test-supabase-isole.mjs",
-    "test:supabase-config": "node scripts/test-supabase-config.mjs"
+    "test:supabase-config": "node scripts/test-supabase-config.mjs",
+    "test:stockage-protection": "node scripts/test-stockage-protection.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

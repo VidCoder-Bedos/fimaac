@@ -11,7 +11,7 @@ async function demarrer() {
   }
   const App = mode === "supabase"
     ? (await import("../backend/supabase/client/CloudApp")).default
-    : (await import("./App")).default;
+    : (await import("./StockageLocalGate")).default;
   createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
 }
 void demarrer();

@@ -96,32 +96,44 @@ function migrate(parsed: Record<string, unknown>): DBState {
   return s as DBState;
 }
 
+type IncidentStockage = { raison: "illisible" | "version" | "indisponible" | "supprime"; copie: string | null; copieMemoire?: string };
+let incidentStockage: IncidentStockage | null = null;
+const auditeursIncident = new Set<() => void>();
+function protegerSource(raison: IncidentStockage["raison"], copie: string | null, copieMemoire?: string) {
+  // Conserver la première copie observée : un autre onglet peut changer la clé.
+  if (!incidentStockage) { incidentStockage = copieMemoire === undefined ? { raison, copie } : { raison, copie, copieMemoire }; auditeursIncident.forEach(f => f()); }
+}
+export function incidentStockageLocal(): IncidentStockage | null { return incidentStockage; }
+export function abonnerIncidentStockage(f: () => void): () => void { auditeursIncident.add(f); return () => auditeursIncident.delete(f); }
+
+/** Validation minimale de structure, pas certification de la base ni de son contenu. */
+function lireBase(raw: string): DBState {
+  const data: unknown = JSON.parse(raw);
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("illisible");
+  const parsed = data as Record<string, unknown>;
+  if (parsed.booted !== true || !["organizations", "users", "companies"].every(k => Array.isArray(parsed[k]))) throw new Error("illisible");
+  if (parsed.version !== undefined && (!Number.isSafeInteger(parsed.version) || (parsed.version as number) < 1)) throw new Error("illisible");
+  if (typeof parsed.version === "number" && parsed.version > DB_VERSION) throw new Error("version");
+  if (parsed.version === DB_VERSION) {
+    if (![...COLLECTION_KEYS, "journals", "fiscalYears", "periods", "entries"].every(k => Array.isArray(parsed[k])) || !parsed.session || typeof parsed.session !== "object" || Array.isArray(parsed.session) || !parsed.preferences || typeof parsed.preferences !== "object" || Array.isArray(parsed.preferences)) throw new Error("illisible");
+    return parsed as unknown as DBState;
+  }
+  return migrate(parsed);
+}
+
 function load(): DBState {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as DBState & { version?: number };
-      if (parsed && parsed.booted) {
-        try {
-          // État d'une version antérieure → migration normalisante.
-          // Si la migration échoue (état illisible) → re-seed propre ci-dessous.
-          return parsed.version === DB_VERSION
-            ? parsed
-            : migrate(parsed as unknown as Record<string, unknown>);
-        } catch {
-          /* état corrompu → re-seed */
-        }
-      }
-    }
-  } catch {
-    /* localStorage indisponible ou JSON invalide */
+  // Les tests et l'exécution hors navigateur n'ont pas de stockage local.
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return seedDatabase();
+  let raw: string | null;
+  try { raw = localStorage.getItem(KEY); }
+  catch { protegerSource("indisponible", null); return seedDatabase(); }
+  if (raw !== null) {
+    try { return lireBase(raw); }
+    catch (e) { protegerSource(e instanceof Error && e.message === "version" ? "version" : "illisible", raw); return seedDatabase(); }
   }
   const fresh = seedDatabase();
-  try {
-    localStorage.setItem(KEY, JSON.stringify(fresh));
-  } catch {
-    /* quota dépassé — l'application fonctionne en mémoire pour la session */
-  }
+  try { localStorage.setItem(KEY, JSON.stringify(fresh)); }
+  catch { protegerSource("indisponible", null); }
   return fresh;
 }
 
@@ -143,6 +155,7 @@ let persistError: string | null = null;
 let lastPersistedAt: string | null = null;
 
 function persist() {
+  if (incidentStockage) { persistError = "stockage local protégé : écriture bloquée"; return; }
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
     persistError = null;
@@ -183,8 +196,10 @@ function subscribe(cb: () => void): () => void {
 let chain: Promise<void> = Promise.resolve();
 
 export function mutate(fn: (s: DBState) => void): void {
+  if (incidentStockage) return;
   chain = chain
     .then(() => {
+      if (incidentStockage) return;
       const next: DBState = structuredClone(state);
       fn(next);
       state = next;
@@ -217,20 +232,25 @@ export function attendreMutations(): Promise<void> {
  */
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key !== KEY || !e.newValue) return;
+    if (incidentStockage || (e.key !== KEY && e.key !== null)) return;
+    // `clear()` émet key=null. Ne pas réécrire ensuite une base effacée ailleurs.
+    if (e.storageArea && e.storageArea !== localStorage) return;
+    // Capturer le travail en mémoire avant de bloquer ; il peut être incomplet
+    // et n'inclut pas les mutations encore en attente ni les fichiers originaux.
+    const copieMemoire = () => { try { return JSON.stringify(state, null, 2); } catch { return undefined; } };
+    if (e.key === null || e.newValue === null) { protegerSource("supprime", null, copieMemoire()); return; }
     try {
-      const incoming = JSON.parse(e.newValue) as DBState;
-      if (incoming?.booted && incoming.version === DB_VERSION) {
-        state = incoming;
-        listeners.forEach((l) => l());
-      }
-    } catch {
-      /* événement storage illisible — ignoré */
+      const incoming = lireBase(e.newValue);
+      state = incoming;
+      listeners.forEach((l) => l());
+    } catch (error) {
+      protegerSource(error instanceof Error && error.message === "version" ? "version" : "illisible", e.newValue, copieMemoire());
     }
   });
 }
 
 export function resetDB(): void {
+  if (incidentStockage) return;
   state = seedDatabase();
   persist();
   listeners.forEach((l) => l());
@@ -241,12 +261,9 @@ export function exportDB(): string {
 }
 
 export function importDB(json: string): boolean {
+  if (incidentStockage) return false;
   try {
-    const parsed = JSON.parse(json) as DBState & { version?: number };
-    if (!parsed || !parsed.booted) return false;
-    state = parsed.version === DB_VERSION
-      ? parsed
-      : migrate(parsed as unknown as Record<string, unknown>);
+    state = lireBase(json);
     persist();
     listeners.forEach((l) => l());
     return true;

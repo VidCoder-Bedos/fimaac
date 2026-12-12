@@ -65,3 +65,32 @@ export async function comparerRestauration(reference, restaure) {
   if (!identique(a.stat, finA.stat) || !identique(b.stat, finB.stat) || a.noms.join(',') !== finA.noms.join(',') || b.noms.join(',') !== finB.noms.join(',')) erreur();
   return { conformes, absents, supplementaires, differents, octetsReference: totalA, octetsRestaures: totalB };
 }
+
+/** Vérifie un inventaire d'exercice contre des fichiers locaux sans écriture. */
+export async function verifierInventaireRestauration(inventaire, dossier) {
+  if (!inventaire || typeof inventaire !== 'object' || Array.isArray(inventaire)
+      || Object.keys(inventaire).sort().join(',') !== 'documents,version' || inventaire.version !== 1
+      || !Array.isArray(inventaire.documents) || !inventaire.documents.length || inventaire.documents.length > maxFichiers) erreur();
+  const attendus = new Map(); let octetsAttendus = 0;
+  for (const d of inventaire.documents) {
+    if (!d || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).sort().join(',') !== 'id,sha256,taille'
+        || typeof d.id !== 'string' || !nomValide.test(d.id) || attendus.has(d.id)
+        || !Number.isSafeInteger(d.taille) || d.taille < 1 || d.taille > maxFichier
+        || typeof d.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(d.sha256)) erreur();
+    octetsAttendus += d.taille; if (octetsAttendus > maxTotal) erreur();
+    attendus.set(d.id, d);
+  }
+  const avant = await lister(dossier, true), presents = new Set(avant.noms);
+  let conformes = 0, absents = 0, supplementaires = 0, differents = 0, octetsLus = 0;
+  for (const [id] of attendus) if (!presents.has(id)) absents++;
+  for (const id of avant.noms) {
+    const fichier = await empreinte(dossier, id); octetsLus += fichier.size; if (octetsLus > maxTotal) erreur();
+    const attendu = attendus.get(id);
+    if (!attendu) supplementaires++;
+    else if (attendu.taille === fichier.size && attendu.sha256 === fichier.sha256) conformes++;
+    else differents++;
+  }
+  const apres = await lister(dossier, true);
+  if (!identique(avant.stat, apres.stat) || avant.noms.join(',') !== apres.noms.join(',')) erreur();
+  return { conformes, absents, supplementaires, differents, octetsAttendus, octetsLus };
+}

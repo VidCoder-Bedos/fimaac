@@ -17,6 +17,7 @@ import { bilanConfiance, libelleChampOcr } from "../lib/confiancePiece";
 import { texteOcr } from "../lib/texteOcr";
 import { piecesIncompletes, projetDeDemande, resumeManques } from "../lib/piecesIncompletes";
 import { DocumentViewer } from "../components/DocumentViewer";
+import { ExportOriginauxSession } from "../components/ExportOriginauxSession";
 import type { DocFolder, DocStatus, DocumentItem } from "../lib/types";
 import type { BadgeTone } from "../components/ui";
 import { toast } from "../lib/toast";
@@ -169,6 +170,7 @@ export default function Documents() {
         <div><h2 className="text-xl font-black tracking-tight text-slate-900">Documents — {company.tradeName || company.name}</h2><p className="text-sm text-slate-500">{tr("documents.resume", { total: docs.length, nonClasse: nonClasse.length })}</p></div>
         <Button onClick={() => setUploadOpen(true)}><UploadCloud size={15} /> {tr("documents.televerser")}</Button>
       </div>
+      <ExportOriginauxSession key={company.id} companyId={company.id} user={user} />
       {/* Diagnostic de la dernière extraction */}
       {ocrResult && (
         <div className={`mb-4 rounded-xl border p-4 ${ocrResult.readable ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/50"}`}>
@@ -458,6 +460,7 @@ function UploadModal({ open, onClose, companyId, defaultExercise, defaultMonth }
     <Modal open={open} onClose={onClose} title={tr("documents.upload.titre")}>
       <div className="space-y-4">
         <div className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> {tr("documents.upload.explication")}</div>
+        <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">{tr("documents.upload.memoire")}</p>
         <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed py-8 hover:border-indigo-300 hover:bg-slate-50">
           <UploadCloud size={26} className="mb-2 text-indigo-600" /><p className="text-sm font-semibold text-slate-700">{files ? tr("documents.upload.fichiers", { nombre: files.length }) : tr("documents.upload.choisir")}</p>
           <input type="file" multiple className="hidden" onChange={(e) => setFiles(e.target.files)} />

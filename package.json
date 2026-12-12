@@ -23,9 +23,13 @@
     "pretest": "npm run prepare:lecture",
     "pretest:watch": "npm run prepare:lecture",
     "test:lecture-navigateur": "node scripts/test-lecture-navigateur.mjs",
-    "test:lecture-interface": "node scripts/test-lecture-interface.mjs"
+    "test:lecture-interface": "node scripts/test-lecture-interface.mjs",
+    "test:supabase-interface": "node scripts/test-supabase-isole.mjs",
+    "test:supabase-config": "node scripts/test-supabase-config.mjs",
+    "test:stockage-protection": "node scripts/test-stockage-protection.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/fra": "^1.0.0",
     "clsx": "2.1.1",
@@ -53,6 +57,15 @@
     "typescript": "5.9.3",
     "vite": "7.3.7",
     "vite-plugin-singlefile": "2.3.0",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "11.1.1"
+    }
+  },
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   }
 }

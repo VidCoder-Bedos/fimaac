@@ -15,6 +15,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  comparaison-lexicale:
+    name: Comparaison lexicale des migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer le parseur épinglé
+        run: python -m pip install 'pglast==8.9'
+      - name: Tests hors ligne sur migrations synthétiques
+        run: python -B -m unittest discover -s scripts/tests -p 'test_comparer_jetons_migrations.py' -v
+
   verify:
     name: npm run verify
     runs-on: ubuntu-latest
@@ -41,13 +55,19 @@ jobs:
           npm run verify 2>&1 | tee verify.log
       - name: Lecture locale sur images et PDF synthétiques dans Chromium
         run: |
-          for test in test:lecture-navigateur test:lecture-interface; do
+          for test in test:lecture-navigateur test:lecture-interface test:stockage-protection; do
             if ! npm run "$test" 2>lecture-erreur.log; then
               cat lecture-erreur.log >&2
               echo "::error::$test — $(tail -c 3000 lecture-erreur.log | tr '\n' ' ')"
               exit 1
             fi
           done
+      - name: Mode Supabase isolé sur réponses synthétiques
+        run: |
+          VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL=https://testprojet.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_key VITE_SUPABASE_EMAIL_REDIRECT_URL=https://app-fimaac.example.invalid/ VITE_SUPABASE_DOSSIERS_WRITE=enabled VITE_SUPABASE_BROUILLONS_WRITE=enabled VITE_SUPABASE_JOURNAUX_WRITE=enabled VITE_SUPABASE_EXPORT_CONSULTATIF=enabled VITE_SUPABASE_BALANCE_READ=enabled VITE_SUPABASE_COMPTES_TEST=enabled VITE_SUPABASE_VALIDATION_TEST=enabled VITE_SUPABASE_PERIODES_TEST=enabled VITE_SUPABASE_ECRITURES_TEST=enabled VITE_SUPABASE_CONTREPASSATION_TEST=enabled VITE_SUPABASE_RECONCILIATION_TEST=enabled npm run build
+          npm run test:supabase-interface
+          VITE_FIMAAC_MODE=supabase VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npm run build
+          npm run test:supabase-config
       - name: Conserver la trace de l'échec
         if: failure()
         uses: actions/upload-artifact@v4
@@ -56,3 +76,199 @@ jobs:
           path: verify.log
           if-no-files-found: warn
           retention-days: 7
+
+  postgres-security:
+    name: PostgreSQL migrations et isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fimaac_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fimaac_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 6
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: fimaac_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Créer les substituts Supabase de test
+        run: psql -X -v ON_ERROR_STOP=1 -f backend/supabase/tests/bootstrap_ci.sql
+      - name: Appliquer les migrations et exécuter les tests transactionnels
+        run: |
+          set -euo pipefail
+          for file in backend/supabase/migrations/*.sql; do
+            echo "Migration : $file"
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+          for file in backend/supabase/tests/*.sql; do
+            [ "$(basename "$file")" = bootstrap_ci.sql ] && continue
+            echo "Test : $file"
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Tester le diagnostic de posture fermée en lecture seule
+        run: bash backend/supabase/diagnostics/test_posture_ci.sh
+      - name: Tester les dépendances des vues exposées
+        run: bash backend/supabase/diagnostics/test_vues_ci.sh
+      - name: Tester les empreintes comparatives de schéma
+        run: bash backend/supabase/diagnostics/test_empreintes_ci.sh
+      - name: Tester les empreintes de droits effectifs
+        run: bash backend/supabase/diagnostics/test_droits_ci.sh
+      - name: Tester le rattrapage comptable hors ordre sur une deuxième base jetable
+        run: |
+          set -Eeuo pipefail
+          psql() { command psql "$@" 2>&1 | tee /tmp/fimaac-ordre-sql.log; }
+          trap 'echo "::error::Rattrapage synthétique ligne $LINENO, commande $BASH_COMMAND : $(tail -c 2500 /tmp/fimaac-ordre-sql.log 2>/dev/null | tr "\n" " ")"' ERR
+          # Scénario figé d'après l'historique examiné : ce n'est pas une
+          # commande de déploiement et il ne touche que le service CI jetable.
+          psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE fimaac_ordre_tardif'
+          export PGDATABASE=fimaac_ordre_tardif
+          # Les rôles PostgreSQL sont partagés par toutes les bases du service
+          # et ont déjà été créés par le bootstrap de la première base.
+          [[ $(sed -n '3,5p' backend/supabase/tests/bootstrap_ci.sql) == $'create role anon nologin;\ncreate role authenticated nologin;\ncreate role service_role nologin;' ]]
+          tail -n +6 backend/supabase/tests/bootstrap_ci.sql | psql -X -v ON_ERROR_STOP=1
+          tardives=(
+            20261211193000 20261211193500 20261211194000
+            20261211195000 20261211195500 20261211195700
+            20261211195900 20261211200000 20261211200500
+          )
+          declare -A attendre
+          for version in "${tardives[@]}"; do attendre[$version]=1; done
+          # Appliquer le socle puis les deux migrations d'originaux déjà
+          # présentes sur le projet examiné, avant les neuf comptables.
+          for file in backend/supabase/migrations/*.sql; do
+            version=$(basename "$file" | cut -d_ -f1)
+            [[ $version > 20261211225003 ]] && continue
+            [[ -n ${attendre[$version]:-} ]] && continue
+            echo "Socle : $file"
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+          # Exercer aussi un dossier, un brouillon et une réservation déjà présents.
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/upgrade-test/preparer.sql
+          # Sauvegarde synthétique avant rattrapage, restaurée dans une troisième
+          # base isolée. Ne jamais réutiliser cette procédure sur Supabase géré.
+          dump="$RUNNER_TEMP/fimaac-avant-rattrapage-synthetique.dump"
+          trap 'rm -f "$dump"' EXIT
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U postgres -Fc fimaac_ordre_tardif > "$dump"
+          psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE fimaac_rattrapage_restaure'
+          docker exec -i "${{ job.services.postgres.id }}" pg_restore -U postgres --exit-on-error -d fimaac_rattrapage_restaure < "$dump"
+          for base in fimaac_ordre_tardif fimaac_rattrapage_restaure; do
+            export PGDATABASE="$base"
+            for version in "${tardives[@]}"; do
+              matches=(backend/supabase/migrations/"$version"_*.sql)
+              [[ ${#matches[@]} == 1 && -f ${matches[0]} ]] || { echo "Migration manquante ou ambiguë : $version" >&2; exit 1; }
+              echo "Rattrapage synthétique sur $base : ${matches[0]}"
+              psql -X -v ON_ERROR_STOP=1 -f "${matches[0]}"
+            done
+            psql -X -v ON_ERROR_STOP=1 -f backend/supabase/upgrade-test/verifier.sql
+          done
+          export PGDATABASE=fimaac_ordre_tardif
+          # Tester tous les invariants SQL, pas uniquement la comptabilité.
+          for file in backend/supabase/tests/*.sql; do
+            [ "$(basename "$file")" = bootstrap_ci.sql ] && continue
+            echo "Test après rattrapage : $file"
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Tester une révocation concurrente
+        run: |
+          set -euo pipefail
+          for test in acces creation quotas brouillon dossiers journal original finalisation_original comptabilisation contrepassation comptes periodes; do
+            if ! output=$(timeout 60s python3 "backend/supabase/tests/concurrence_${test}.py" 2>&1); then
+              printf '%s\n' "$output" >&2
+              echo "::error::Concurrence $test — $(printf '%s' "$output" | tail -c 3000 | tr '\n' ' ')"
+              exit 1
+            fi
+            printf '%s\n' "$output"
+          done
+
+
+  postgres-restore:
+    name: PostgreSQL restauration synthétique
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fimaac_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fimaac_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 6
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: fimaac_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer le schéma de test jetable
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/tests/bootstrap_ci.sql
+          for file in backend/supabase/migrations/*.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Exercer une restauration PostgreSQL synthétique isolée
+        run: |
+          set -euo pipefail
+          # Uniquement le service PostgreSQL jetable et des fichiers factices.
+          travail=$(mktemp -d "$RUNNER_TEMP/fimaac-reprise-XXXXXX")
+          trap 'rm -rf -- "$travail"' EXIT
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/jeu_synthetique.sql
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/verifier_synthetique.sql
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/jeu_originaux_synthetiques.sql
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/verifier_originaux_synthetiques.sql
+          # Instantané figé avant la sauvegarde ; pas de transfert concurrent.
+          psql -X -v ON_ERROR_STOP=1 -qAt -f backend/supabase/restore-test/export_inventaire_synthetique.sql > "$travail/attendu.json"
+          node backend/supabase/restore-test/creer_fichiers_synthetiques.mjs "$travail/attendu.json" "$travail"
+          node scripts/verifier-inventaire-restauration.mjs "$travail/attendu.json" "$travail/source"
+          # Figer aussi les empreintes directement depuis les octets factices.
+          node scripts/creer-inventaire-restauration.mjs "$travail/source" "$travail/octets.json"
+          node -e 'const a=require(process.argv[1]),b=require(process.argv[2]);if(JSON.stringify(a)!==JSON.stringify(b))process.exit(1)' "$travail/attendu.json" "$travail/octets.json"
+          node scripts/verifier-inventaire-restauration.mjs "$travail/octets.json" "$travail/restaure"
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U postgres -Fc fimaac_test > "$travail/base.dump"
+          psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE fimaac_restore'
+          docker exec -i "${{ job.services.postgres.id }}" pg_restore -U postgres --exit-on-error -d fimaac_restore < "$travail/base.dump"
+          PGDATABASE=fimaac_restore psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/verifier_synthetique.sql
+          PGDATABASE=fimaac_restore psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/verifier_originaux_synthetiques.sql
+          PGDATABASE=fimaac_restore psql -X -v ON_ERROR_STOP=1 -qAt -f backend/supabase/restore-test/export_inventaire_synthetique.sql > "$travail/restaure.json"
+          cmp "$travail/attendu.json" "$travail/restaure.json"
+          node scripts/verifier-inventaire-restauration.mjs "$travail/restaure.json" "$travail/restaure"
+          node scripts/verifier-inventaire-restauration.mjs "$travail/octets.json" "$travail/restaure"
+          node scripts/comparer-restauration.mjs "$travail/source" "$travail/restaure"
+          # Tester des écarts distincts, jamais sur les sources ou la sauvegarde.
+          id=$(node -e 'const d=require(process.argv[1]).documents; if(d.length!==2||!/^[-0-9a-f]{36}$/.test(d[0].id))process.exit(1);console.log(d[0].id)' "$travail/attendu.json")
+          printf 'abd' > "$travail/restaure/$id"
+          if node scripts/verifier-inventaire-restauration.mjs "$travail/restaure.json" "$travail/restaure" > "$travail/rapport"; then exit 1; else [ "$?" -eq 3 ]; fi
+          grep -F 'différents : 1' "$travail/rapport"
+          if node scripts/verifier-inventaire-restauration.mjs "$travail/octets.json" "$travail/restaure" > "$travail/rapport"; then exit 1; else [ "$?" -eq 3 ]; fi
+          grep -F 'différents : 1' "$travail/rapport"
+          rm -- "$travail/restaure/$id"
+          if node scripts/verifier-inventaire-restauration.mjs "$travail/restaure.json" "$travail/restaure" > "$travail/rapport"; then exit 1; else [ "$?" -eq 3 ]; fi
+          grep -F 'absents : 1' "$travail/rapport"
+          test ! -e "$travail/restaure/00000000-0000-4000-8000-000000000000"
+          printf 'extra' > "$travail/restaure/00000000-0000-4000-8000-000000000000"
+          if node scripts/verifier-inventaire-restauration.mjs "$travail/restaure.json" "$travail/restaure" > "$travail/rapport"; then exit 1; else [ "$?" -eq 3 ]; fi
+          grep -F 'supplémentaires : 1' "$travail/rapport"
+          # Les données source et la copie intermédiaire restent inchangées.
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/verifier_synthetique.sql
+          psql -X -v ON_ERROR_STOP=1 -f backend/supabase/restore-test/verifier_originaux_synthetiques.sql
+          node scripts/comparer-restauration.mjs "$travail/source" "$travail/copie"

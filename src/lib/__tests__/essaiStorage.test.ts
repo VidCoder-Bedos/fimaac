@@ -42,10 +42,44 @@ describe('Diagnostic Storage synthétique opt-in',()=>{
  it('ne supprime rien si la création du bucket n’est pas confirmée',async()=>{
   for(const opts of [{failCreation:true},{perdreCreation:true}]) {const f=fixture(opts);const r=await essayerStorage({projet,cleSecrete,confirmation:projet,autorisation,transport:f.transport});expect(r.nettoyage).toBe('creation_non_confirmee');expect(f.calls.some(x=>x.method==='DELETE')).toBe(false);expect(JSON.stringify(r)).not.toContain(cleSecrete);}
  });
+ it('borne une création qui ignore l’annulation et signale la ressource incertaine',async()=>{
+  let signal:AbortSignal|undefined,appels=0;
+  const transport:typeof fetch=async(_input,init)=>{appels++;signal=init?.signal??undefined;return new Promise<Response>(()=>{});};
+  const r=await essayerStorage({projet,cleSecrete,confirmation:projet,autorisation,transport,timeoutMs:100});
+  expect(r).toMatchObject({ok:false,etape:'creation',nettoyage:'creation_non_confirmee'});expect(r.bucket).toMatch(/^fimaac-essai-/);
+  expect(signal?.aborted).toBe(true);expect(appels).toBe(1);expect(JSON.stringify(r)).not.toContain(cleSecrete);
+ });
+ it('nettoie après un téléversement bloqué et annule une réponse arrivée tardivement',async()=>{
+  let finir!:(r:Response)=>void,signalAnnulation!:()=>void;const annulation=new Promise<void>(r=>{signalAnnulation=r;});const appels:Array<{path:string;method:string}>=[];
+  const transport:typeof fetch=async(input,init)=>{
+   const path=new URL(String(input)).pathname,method=String(init?.method);appels.push({path,method});
+   if(path==='/storage/v1/bucket'&&method==='POST')return new Response('{}',{status:200});
+   if(method==='POST')return new Promise<Response>(r=>{finir=r;});
+   if(method==='DELETE')return new Response('{}',{status:200});
+   throw new Error('inattendu');
+  };
+  const r=await essayerStorage({projet,cleSecrete,confirmation:projet,autorisation,transport,timeoutMs:100});
+  expect(r).toMatchObject({ok:false,etape:'televersement',nettoyage:'non_confirme'});expect(r.bucket).toMatch(/^fimaac-essai-/);expect(appels.filter(x=>x.method==='DELETE')).toHaveLength(2);
+  finir(new Response(new ReadableStream({cancel(){signalAnnulation();}}),{status:200}));await annulation;
+ });
+ it('signale un nettoyage incertain si son corps ne termine jamais',async()=>{
+  let annule=false;const appels:Array<{path:string;method:string}>=[];
+  const transport:typeof fetch=async(input,init)=>{
+   const path=new URL(String(input)).pathname,method=String(init?.method);appels.push({path,method});
+   if(path==='/storage/v1/bucket'&&method==='POST')return new Response('{}',{status:200});
+   if(method==='POST')return new Response('{}',{status:500});
+   if(method==='DELETE')return new Response(new ReadableStream({cancel(){annule=true;}}),{status:200});
+   throw new Error('inattendu');
+  };
+  const r=await essayerStorage({projet,cleSecrete,confirmation:projet,autorisation,transport,timeoutMs:100});
+  expect(r).toMatchObject({ok:false,etape:'televersement',nettoyage:'non_confirme'});expect(r.bucket).toMatch(/^fimaac-essai-/);
+  expect(annule).toBe(true);expect(appels.filter(x=>x.method==='DELETE')).toHaveLength(1);
+ });
  it('refuse toute configuration non confirmée avant réseau et sans clé en argument',async()=>{
   let appels=0;const transport:typeof fetch=async()=>{appels++;throw new Error('réseau');};
   await expect(essayerStorage({projet,cleSecrete,confirmation:'non',autorisation,transport})).rejects.toThrow();
-  await expect(essayerStorage({projet:'evil.invalid',cleSecrete,confirmation:'evil.invalid',autorisation,transport})).rejects.toThrow();expect(appels).toBe(0);
+  await expect(essayerStorage({projet:'evil.invalid',cleSecrete,confirmation:'evil.invalid',autorisation,transport})).rejects.toThrow();
+  for(const timeoutMs of [0,-1,15001,Number.NaN])await expect(essayerStorage({projet,cleSecrete,confirmation:projet,autorisation,transport,timeoutMs})).rejects.toThrow();expect(appels).toBe(0);
   const cli=spawnSync(process.execPath,['scripts/essai-storage.mjs'],{env:{PATH:process.env.PATH??''},encoding:'utf8'});expect(cli.status).toBe(2);expect(cli.stderr).toContain('Aucun essai effectué');
  });
 });

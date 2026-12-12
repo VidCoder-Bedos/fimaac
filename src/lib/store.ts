@@ -3,6 +3,7 @@ import type { DBState, JournalEntry } from "./types";
 import { seedDatabase } from "./seed";
 import { brancherLangueDossier } from "./i18n";
 import { measureSerialized, type StorageUsage } from "./storage";
+import { contientOriginauxSession } from "./documentStore";
 
 /**
  * B1 — VERSIONNEMENT + MIGRATION du schéma persistant.
@@ -318,6 +319,9 @@ if (typeof window !== "undefined") {
     if (persistError) { protegerSource("conflit", actuelle, copieMemoire()); return; }
     try {
       const incoming = lireBase(actuelle);
+      // Ne jamais associer les fichiers de cette page à une base différente,
+      // ni rejouer une action en attente sur un état remplacé entre-temps.
+      if (mutationsEnAttente || contientOriginauxSession()) { protegerSource("conflit", actuelle, copieMemoire()); return; }
       state = incoming;
       derniereSource = actuelle;
       listeners.forEach((l) => l());

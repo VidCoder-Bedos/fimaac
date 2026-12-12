@@ -12,7 +12,7 @@ import { texteur } from "../lib/i18n";
 import type { User } from "../lib/types";
 
 /** Outil de secours du prototype local, pas une sauvegarde du cloud. */
-export function ExportOriginauxSession({ companyId, user }: { companyId: string; user: User | null }) {
+export function ExportOriginauxSession({ companyId, user, secoursUniquement = false }: { companyId: string; user: User | null; secoursUniquement?: boolean }) {
   const tr = texteur(useDB().preferences.langue);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -70,7 +70,7 @@ export function ExportOriginauxSession({ companyId, user }: { companyId: string;
   return <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
     <p>{texte.avertissement}</p>
     <Button variant="outline" onClick={exporter} disabled={busy}><Download size={15} /> {busy ? texte.preparation : texte.exporter}</Button>
-    {hasPermission(user.role,"documents.upload") && <div className="mt-3 space-y-2 border-t border-amber-200 pt-3">
+    {!secoursUniquement && hasPermission(user.role,"documents.upload") && <div className="mt-3 space-y-2 border-t border-amber-200 pt-3">
       <p>{tr("secours.introduction")}</p>
       <label className="block font-medium">{tr("secours.choisir")}<input type="file" accept=".zip,application/zip" disabled={busy} className="mt-1 block max-w-full text-sm" onChange={e=>{const f=e.currentTarget.files?.[0]; e.currentTarget.value=""; void analyser(f);}} /></label>
       {preparation && <div className="space-y-2"><p role="status">{tr("secours.preview",{nombre:preparation.originaux.length,absents:preparation.absents})}</p><Button variant="outline" onClick={restaurer} disabled={busy}>{tr("secours.confirmer")}</Button>{" "}<Button variant="outline" onClick={()=>setPreparation(null)} disabled={busy}>{tr("documents.annuler")}</Button></div>}

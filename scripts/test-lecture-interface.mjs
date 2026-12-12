@@ -118,6 +118,30 @@ try {
   await page.getByText(/4 original\(aux\) vérifié\(s\)/i).waitFor();
   await page.getByRole("button", { name: "Réassocier ces originaux pour cette session" }).click();
   await page.getByRole("status").getByText(/original déjà présent/i).waitFor();
+  // Un autre onglet change la base : conserver les originaux et les rendre
+  // exportables depuis l'écran de protection, sans réassocier à la nouvelle base.
+  const nomDossier = await page.evaluate(id => JSON.parse(localStorage.getItem("fimaac_db_v1")).companies.find(c => c.id === id)?.name, inventory.companyId);
+  assert(nomDossier);
+  const autreOnglet = await context.newPage();
+  await autreOnglet.goto(`${origin}/#/login`);
+  const sourceExterne = await autreOnglet.evaluate(() => {
+    const db=JSON.parse(localStorage.getItem("fimaac_db_v1"));
+    db.companies[0].name="Modification extérieure synthétique";
+    const raw=JSON.stringify(db);localStorage.setItem("fimaac_db_v1",raw);return raw;
+  });
+  await page.getByRole("heading", {name:/Stockage local protégé/}).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem("fimaac_db_v1")),sourceExterne);
+  const secours = page.getByRole("region", {name:/Secours des originaux/});
+  const recup = page.waitForEvent("download");
+  await secours.getByRole("heading", {name:nomDossier, exact:true}).locator("..").getByRole("button", {name:"Exporter les originaux disponibles"}).click();
+  const archiveSecours=await JSZip.loadAsync(await readFile(await (await recup).path()));
+  const inventaireSecours=JSON.parse(await archiveSecours.file("inventaire.json").async("string"));
+  for (const fixture of fixtures) {
+    const item=inventaireSecours.documents.find(d=>d.nomDeclare===fixture.name);
+    assert(item && item.statut==="inclus");
+    assert.deepEqual(Buffer.from(await archiveSecours.file(item.chemin).async("uint8array")),fixture.buffer);
+  }
+  await autreOnglet.close();
   reading = false;
   assert.deepEqual(externalDuringReading, [], "La lecture et l’export ne doivent appeler aucun service externe");
   assert.deepEqual(errors, [], "Aucune erreur JavaScript n'est attendue");

@@ -131,6 +131,19 @@ describe('Protection du stockage local au chargement',()=>{
   environnement(null);const documents=await import('../documentStore');expect(documents.contientOriginauxSession()).toBe(false);
   const fichier={} as File;documents.putDocumentFile('piece',fichier);expect(documents.contientOriginauxSession()).toBe(true);expect(documents.getDocumentFile('piece')).toBe(fichier);
  });
+ it('protège les originaux et la base en mémoire si une source valide change ailleurs',async()=>{
+  const env=environnement(null);const store=await import('../store');const docs=await import('../documentStore');
+  const fichier={} as File;docs.putDocumentFile('piece',fichier);const avant=store.exportDB();const autre=JSON.parse(avant);autre.companies[0].name='base remplacée';const raw=JSON.stringify(autre);
+  env.externe(raw);evenement(env.fenetre,cle,raw);
+  expect(store.incidentStockageLocal()).toMatchObject({raison:'conflit',copie:raw,copieMemoire:avant});expect(store.exportDB()).toBe(avant);expect(docs.getDocumentFile('piece')).toBe(fichier);expect(env.source()).toBe(raw);
+ });
+ it('ne rejoue pas une mutation en attente sur une base externe déjà reçue',async()=>{
+  const env=environnement(null);let liberer!:()=>void;const attente=new Promise<void>(r=>{liberer=r;});
+  vi.stubGlobal('navigator',{locks:{request:async (_nom:string,_options:unknown,fn:()=>void)=>{await attente;fn();}}});
+  const store=await import('../store');const avant=store.exportDB();store.mutate(s=>{s.companies[0].name='action périmée';});await Promise.resolve();
+  const autre=JSON.parse(avant);autre.companies[0].name='source externe';const raw=JSON.stringify(autre);env.externe(raw);evenement(env.fenetre,cle,raw);
+  liberer();await store.attendreMutations();expect(store.incidentStockageLocal()?.raison).toBe('conflit');expect(store.exportDB()).toBe(avant);expect(env.source()).toBe(raw);
+ });
  it('bloque si le stockage est inaccessible',async()=>{
   vi.stubGlobal('window',new EventTarget());vi.stubGlobal('localStorage',{getItem:()=>{throw new Error('blocked');},setItem:vi.fn()});
   const store=await import('../store');expect(store.incidentStockageLocal()).toEqual({raison:'indisponible',copie:null});

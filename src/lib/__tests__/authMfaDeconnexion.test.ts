@@ -18,6 +18,25 @@ function fixture(){
 }
 beforeEach(()=>{mock.client=null;});
 describe('Réponse MFA tardive après déconnexion',()=>{
+ it('bloque les nouvelles sessions et demandes Auth jusqu’à la fin de toutes les déconnexions',async()=>{
+  const f=fixture();const terminer:Array<(v:{error:null})=>void>=[];
+  f.signOut.mockImplementation(()=>new Promise(r=>terminer.push(r)));
+  const premiere=f.auth.deconnecter(),seconde=f.auth.deconnecter();expect(terminer).toHaveLength(2);
+  const url='https://app.example.invalid/';
+  expect(await f.auth.connecter('test@example.invalid','test')).toBe(false);
+  expect(await f.auth.inscrire('test@example.invalid','motdepassevalide',url,'https://app.example.invalid')).toBe(false);
+  expect(await f.auth.demanderRecuperation('test@example.invalid',url,'https://app.example.invalid')).toBe(false);
+  expect(await f.auth.ouvrirRecuperation('token','refresh')).toEqual({ok:false});
+  terminer[1]({error:null});expect(await seconde).toBe(true);
+  expect(await f.auth.connecter('test@example.invalid','test')).toBe(false);
+  terminer[0]({error:null});expect(await premiere).toBe(true);
+  expect(await f.auth.connecter('test@example.invalid','test')).toBe(true);
+ });
+ it('libère le verrou après une erreur de déconnexion sans prétendre que la révocation a réussi',async()=>{
+  const f=fixture();f.signOut.mockRejectedValueOnce(new Error('réseau'));
+  expect(await f.auth.deconnecter()).toBe(false);
+  expect(await f.auth.connecter('test@example.invalid','test')).toBe(true);
+ });
  it('efface localement la session tardive après un défi de connexion',async()=>{
   const f=fixture();expect(await f.auth.connecter('test@example.invalid','test')).toBe(true);
   expect((await f.auth.preparerSecondFacteur()).ok).toBe(true);

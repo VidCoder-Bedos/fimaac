@@ -39,6 +39,8 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
   let premierFacteurValide = false;
   let generation = 0;
   let connexionEnCours = false;
+  // Plusieurs déconnexions peuvent se chevaucher ; attendre toutes leurs réponses.
+  let deconnexionsEnCours = 0;
   let facteursEnAttente: string[] = [];
   let verificationEnCours = false;
   let inscriptionFacteur: string | null = null;
@@ -74,7 +76,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
     async inscrire(email: string, motDePasse: string, redirect: string, origine: string): Promise<boolean> {
       const cible = urlConfirmationPermise(redirect, origine);
       const adresse = email.trim();
-      if (!cible || autorise || premierFacteurValide || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length || !adresse || adresse.length > 254 || motDePasse.length < 12 || motDePasse.length > 72) return false;
+      if (!cible || autorise || premierFacteurValide || connexionEnCours || deconnexionsEnCours > 0 || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length || !adresse || adresse.length > 254 || motDePasse.length < 12 || motDePasse.length > 72) return false;
       connexionEnCours = true;
       const courant = ++generation;
       try {
@@ -87,13 +89,13 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
     },
     async demanderRecuperation(email: string, redirect: string, origine: string): Promise<boolean> {
       const cible = urlConfirmationPermise(redirect, origine); const adresse = email.trim();
-      if (!cible || !adresse || adresse.length > 254 || autorise || premierFacteurValide || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length) return false;
+      if (!cible || !adresse || adresse.length > 254 || autorise || premierFacteurValide || connexionEnCours || deconnexionsEnCours > 0 || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length) return false;
       connexionEnCours = true; const courant = ++generation;
       try { const { error } = await client.auth.resetPasswordForEmail(adresse, { redirectTo: cible }); return courant === generation && !error; }
       catch { return false; } finally { connexionEnCours = false; }
     },
     async ouvrirRecuperation(accessToken: string, refreshToken: string): Promise<{ ok: true; facteurs: Array<{ id: string; nom: string }> } | { ok: false }> {
-      if (autorise || premierFacteurValide || connexionEnCours || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length || !accessToken || !refreshToken || accessToken.length > 8192 || refreshToken.length > 8192) return { ok: false };
+      if (autorise || premierFacteurValide || connexionEnCours || deconnexionsEnCours > 0 || verificationEnCours || recuperation !== "aucune" || facteursEnAttente.length || !accessToken || !refreshToken || accessToken.length > 8192 || refreshToken.length > 8192) return { ok: false };
       connexionEnCours = true; const courant = ++generation; let accepte = false;
       try {
         const session = await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
@@ -146,7 +148,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       return succes;
     },
     async connecter(email: string, motDePasse: string): Promise<boolean> {
-      if (connexionEnCours || verificationEnCours || recuperation !== "aucune") return false;
+      if (connexionEnCours || deconnexionsEnCours > 0 || verificationEnCours || recuperation !== "aucune") return false;
       connexionEnCours = true;
       autorise = false;
       premierFacteurValide = false;
@@ -168,7 +170,7 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       }
     },
     async preparerSecondFacteur(): Promise<{ ok: true; facteurs: Array<{ id: string; nom: string }> } | { ok: false }> {
-      if (!premierFacteurValide || connexionEnCours || verificationEnCours || recuperation !== "aucune") return { ok: false };
+      if (!premierFacteurValide || connexionEnCours || deconnexionsEnCours > 0 || verificationEnCours || recuperation !== "aucune") return { ok: false };
       verificationEnCours = true;
       const courant = generation;
       try {
@@ -647,8 +649,10 @@ export function creerAuthSupabase(url: string, clePublique: string, transport?: 
       inscriptionFacteur = null;
       recuperation = "aucune"; facteursRecuperation = [];
       generation++;
+      deconnexionsEnCours++;
       try { const { error } = await client.auth.signOut(); return !error; }
       catch { return false; }
+      finally { deconnexionsEnCours--; }
     },
   };
 }

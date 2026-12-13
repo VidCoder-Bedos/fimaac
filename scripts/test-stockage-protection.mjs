@@ -10,6 +10,16 @@ const server=await preview({preview:{host:'127.0.0.1',port:0},logLevel:'error'})
 try{
  const address=server.httpServer.address();if(!address||typeof address==='string')throw new Error('Port indisponible');
  const origin=`http://127.0.0.1:${address.port}`;browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox']});
+ // Un lien Auth envoyé par erreur vers le build local ne démarre aucun store.
+ const lien=await browser.newContext();const requetes=[];await lien.route('**/*',route=>{const url=route.request().url();if(url.startsWith(origin+'/'))return route.continue();requetes.push(url);return route.abort();});
+ await lien.addInitScript(()=>localStorage.setItem('fimaac_db_v1','{source locale synthétique'));
+ const pageLien=await lien.newPage();await pageLien.goto(`${origin}/?controle=1#access_token=factice&refresh_token=factice&type=recovery`);
+ await pageLien.getByRole('heading',{name:'Lien de connexion indisponible'}).waitFor();
+ assert.equal(await pageLien.evaluate(()=>window.location.hash),'');assert.equal(await pageLien.evaluate(()=>window.location.search),'?controle=1');
+ assert.equal(await pageLien.evaluate(()=>localStorage.getItem('fimaac_db_v1')),'{source locale synthétique');assert.equal(await pageLien.locator('input[type="email"]').count(),0);
+ // Les feuilles de polices locales peuvent avoir été demandées avant le JS ;
+ // aucune destination externe ne doit recevoir le fragment.
+ assert(requetes.every(url=>!url.includes('access_token')&&!url.includes('refresh_token')));await lien.close();
  const context=await browser.newContext();await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
  const page=await context.newPage();await page.goto(`${origin}/#/login`);await page.locator('input[type="email"]').waitFor();
  const valide=await page.evaluate(()=>localStorage.getItem('fimaac_db_v1'));assert(valide);

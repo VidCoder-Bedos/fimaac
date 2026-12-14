@@ -1,0 +1,1 @@
+export function essayerStorage(config:{projet:string;cleSecrete:string;confirmation:string;autorisation:string;transport?:typeof fetch;timeoutMs?:number}):Promise<{ok:boolean;etape:string;nettoyage:string;bucket?:string;objet?:string}>;

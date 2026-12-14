@@ -1,0 +1,35 @@
+begin;
+grant execute on function public.fimaac_create_period_once(uuid,uuid,date,date),public.fimaac_close_period(uuid),public.fimaac_list_periods(uuid,date,uuid,integer),public.fimaac_recent_period_requests(),public.fimaac_close_period_for_company(uuid,uuid) to authenticated;
+do $$
+declare u uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); org uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); p uuid; p2 uuid; failed boolean;
+begin
+ insert into auth.users(id,email,email_confirmed_at) values(u,u::text||'@example.invalid',now()),(v,v::text||'@example.invalid',now());
+ insert into public.fimaac_organizations(id,name,country_code) values(org,'Test','TG');
+ insert into public.fimaac_memberships(organization_id,user_id,role) values(org,u,'owner'),(org,v,'accountant');
+ insert into public.fimaac_companies(id,organization_id,name,country_code,currency_code) values(c,org,'Test','TG','XOF'),(c2,org,'Autre','TG','XOF');
+ insert into public.fimaac_company_access(organization_id,company_id,user_id) values(org,c,v);
+ perform set_config('request.jwt.claim.sub',u::text,true); execute 'set local role authenticated';
+ p:=public.fimaac_create_period_once(c,r,'2026-01-01','2026-12-31');
+ if p<>public.fimaac_create_period_once(c,r,'2026-01-01','2026-12-31') then raise exception 'Rejeu incorrect'; end if;
+ failed:=false; begin perform public.fimaac_create_period_once(c,r,'2027-01-01','2027-12-31'); exception when invalid_parameter_value then failed:=true; end; if not failed then raise exception 'Clé réutilisée'; end if;
+ failed:=false; begin perform public.fimaac_create_period_once(c,gen_random_uuid(),'2026-12-31','2027-12-31'); exception when invalid_parameter_value then failed:=true; end; if not failed then raise exception 'Chevauchement accepté'; end if;
+ p2:=public.fimaac_create_period_once(c,gen_random_uuid(),'2027-01-01','2027-12-31');
+ if (select count(*) from public.fimaac_list_periods(c,null,null,1))<>1 or (select id from public.fimaac_list_periods(c,'2026-01-01',p,1))<>p2 then raise exception 'Pagination incorrecte'; end if;
+ if (select count(*) from public.fimaac_recent_period_requests())<>2 then raise exception 'Historique personnel absent'; end if;
+ failed:=false; begin perform public.fimaac_close_period_for_company(c2,p); exception when insufficient_privilege then failed:=true; end; if not failed then raise exception 'Clôture dossier incorrect'; end if;
+ if not public.fimaac_close_period_for_company(c,p) then raise exception 'Clôture impossible'; end if;
+ if p<>public.fimaac_create_period_once(c,r,'2026-01-01','2026-12-31') then raise exception 'Rejeu après clôture incorrect'; end if;
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ if (select count(*) from public.fimaac_list_periods(c,null,null,25))<>2 then raise exception 'Attribution ignorée'; end if;
+ failed:=false; begin perform public.fimaac_list_periods(c2,null,null,25); exception when insufficient_privilege then failed:=true; end; if not failed then raise exception 'Autre dossier visible'; end if;
+ failed:=false; begin perform public.fimaac_create_period_once(c,gen_random_uuid(),'2028-01-01','2028-12-31'); exception when insufficient_privilege then failed:=true; end; if not failed then raise exception 'Comptable administrateur'; end if;
+ if (select count(*) from public.fimaac_recent_period_requests())<>0 then raise exception 'Historique autre acteur divulgué'; end if;
+ execute 'reset role'; delete from public.fimaac_company_access where organization_id=org and company_id=c and user_id=v; execute 'set local role authenticated';
+ failed:=false; begin perform public.fimaac_list_periods(c,null,null,25); exception when insufficient_privilege then failed:=true; end; if not failed then raise exception 'Révocation ignorée'; end if;
+ execute 'reset role'; insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values(gen_random_uuid(),u,'totp','verified',now(),now());
+ perform set_config('request.jwt.claim.sub',u::text,true); execute 'set local role authenticated'; failed:=false; begin perform public.fimaac_create_period_once(c,r,'2026-01-01','2026-12-31'); exception when insufficient_privilege then failed:=true; end; if not failed then raise exception 'MFA ignoré'; end if;
+ perform set_config('request.jwt.claims','{"aal":"aal2"}',true); if p<>public.fimaac_create_period_once(c,r,'2026-01-01','2026-12-31') then raise exception 'Rejeu MFA incorrect'; end if;
+ execute 'reset role';
+ if has_function_privilege('anon','public.fimaac_create_period_once(uuid,uuid,date,date)','execute') or has_table_privilege('authenticated','public.fimaac_period_requests','SELECT') then raise exception 'Périodes exposées'; end if;
+end $$;
+rollback;

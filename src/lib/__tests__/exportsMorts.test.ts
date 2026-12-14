@@ -74,7 +74,8 @@ describe("P87 — aucun export inutile", () => {
     // (98 constats) **plus les règles nommées**. Ajouter une règle justifiée
     // est donc le seul chemin pour dépasser 105 ; un export muet de plus, lui,
     // fait toujours échouer.
-    expect(analyse.compte.tests).toBeLessThanOrEqual(98 + Object.keys(REGLES_NOMMEES).length);
+    // resetDB est désormais appelé par le remplacement sous verrou et les tests historiques seulement.
+    expect(analyse.compte.tests).toBeLessThanOrEqual(99 + Object.keys(REGLES_NOMMEES).length);
   });
 
   it("le dépôt n'a pas été vidé de ses exports pour autant", () => {

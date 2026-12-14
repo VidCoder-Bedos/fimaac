@@ -99,21 +99,21 @@ export function storageMessage(usage: StorageUsage, persistError: string | null 
       title: "Vos modifications ne sont plus enregistrées",
       detail:
         `Le navigateur a refusé l'écriture (${persistError}). Le dossier reste affiché en mémoire, ` +
-        "mais il sera perdu au rechargement : exportez une sauvegarde immédiatement.",
+        "mais il sera perdu au rechargement : exportez le JSON immédiatement. Il ne contient pas les fichiers originaux.",
     };
   }
   if (usage.level === "critical") {
     return {
       tone: "critical",
       title: `Stockage local presque saturé (${usage.percent} %)`,
-      detail: `${humanBytes(usage.bytes)} sur ${humanBytes(usage.budgetBytes)}. Exportez la sauvegarde puis archivez les exercices clos.`,
+      detail: `${humanBytes(usage.bytes)} sur ${humanBytes(usage.budgetBytes)}. Exportez le JSON puis archivez les exercices clos. Le JSON ne contient pas les fichiers originaux.`,
     };
   }
   if (usage.level === "warn") {
     return {
       tone: "warn",
       title: `Stockage local à ${usage.percent} %`,
-      detail: `${humanBytes(usage.bytes)} sur ${humanBytes(usage.budgetBytes)}. Pensez à exporter une sauvegarde.`,
+      detail: `${humanBytes(usage.bytes)} sur ${humanBytes(usage.budgetBytes)}. Exportez le JSON ; il ne contient pas les fichiers originaux.`,
     };
   }
   return {
@@ -121,6 +121,6 @@ export function storageMessage(usage: StorageUsage, persistError: string | null 
     title: "Environnement de démonstration — données locales",
     detail:
       `Vos données sont stockées dans ce navigateur (${humanBytes(usage.bytes)} sur ${humanBytes(usage.budgetBytes)}) ` +
-      "et peuvent être effacées. Exportez une sauvegarde avant toute manipulation importante.",
+      "et peuvent être effacées. Exportez le JSON ; il ne contient pas les fichiers originaux.",
   };
 }

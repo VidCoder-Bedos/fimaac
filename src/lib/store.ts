@@ -3,6 +3,7 @@ import type { DBState, JournalEntry } from "./types";
 import { seedDatabase } from "./seed";
 import { brancherLangueDossier } from "./i18n";
 import { measureSerialized, type StorageUsage } from "./storage";
+import { contientOriginauxSession } from "./documentStore";
 
 /**
  * B1 — VERSIONNEMENT + MIGRATION du schéma persistant.
@@ -96,32 +97,53 @@ function migrate(parsed: Record<string, unknown>): DBState {
   return s as DBState;
 }
 
+type IncidentStockage = { raison: "illisible" | "version" | "indisponible" | "supprime" | "conflit" | "verrou"; copie: string | null; copieMemoire?: string };
+let incidentStockage: IncidentStockage | null = null;
+const auditeursIncident = new Set<() => void>();
+function protegerSource(raison: IncidentStockage["raison"], copie: string | null, copieMemoire?: string) {
+  // Conserver la première copie observée : un autre onglet peut changer la clé.
+  if (!incidentStockage) { incidentStockage = copieMemoire === undefined ? { raison, copie } : { raison, copie, copieMemoire }; auditeursIncident.forEach(f => f()); }
+}
+export function incidentStockageLocal(): IncidentStockage | null { return incidentStockage; }
+export function abonnerIncidentStockage(f: () => void): () => void { auditeursIncident.add(f); return () => auditeursIncident.delete(f); }
+
+/** Validation minimale de structure, pas certification de la base ni de son contenu. */
+function lireBase(raw: string): DBState {
+  const data: unknown = JSON.parse(raw);
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("illisible");
+  const parsed = data as Record<string, unknown>;
+  if (parsed.booted !== true || !["organizations", "users", "companies"].every(k => Array.isArray(parsed[k]))) throw new Error("illisible");
+  if (parsed.version !== undefined && (!Number.isSafeInteger(parsed.version) || (parsed.version as number) < 1)) throw new Error("illisible");
+  if (typeof parsed.version === "number" && parsed.version > DB_VERSION) throw new Error("version");
+  if (parsed.version === DB_VERSION) {
+    if (![...COLLECTION_KEYS, "journals", "fiscalYears", "periods", "entries"].every(k => Array.isArray(parsed[k])) || !parsed.session || typeof parsed.session !== "object" || Array.isArray(parsed.session) || !parsed.preferences || typeof parsed.preferences !== "object" || Array.isArray(parsed.preferences)) throw new Error("illisible");
+    return parsed as unknown as DBState;
+  }
+  return migrate(parsed);
+}
+
+// Texte exact observé, pour détecter une écriture externe avant persistance.
+// Ce contrôle n'est pas atomique : deux onglets peuvent encore écrire ensemble.
+let derniereSource: string | null | undefined;
 function load(): DBState {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as DBState & { version?: number };
-      if (parsed && parsed.booted) {
-        try {
-          // État d'une version antérieure → migration normalisante.
-          // Si la migration échoue (état illisible) → re-seed propre ci-dessous.
-          return parsed.version === DB_VERSION
-            ? parsed
-            : migrate(parsed as unknown as Record<string, unknown>);
-        } catch {
-          /* état corrompu → re-seed */
-        }
-      }
-    }
-  } catch {
-    /* localStorage indisponible ou JSON invalide */
+  // Les tests et l'exécution hors navigateur n'ont pas de stockage local.
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return seedDatabase();
+  let raw: string | null;
+  try { raw = localStorage.getItem(KEY); }
+  catch { protegerSource("indisponible", null); return seedDatabase(); }
+  derniereSource = raw;
+  if (raw !== null) {
+    try { return lireBase(raw); }
+    catch (e) { protegerSource(e instanceof Error && e.message === "version" ? "version" : "illisible", raw); return seedDatabase(); }
   }
   const fresh = seedDatabase();
   try {
-    localStorage.setItem(KEY, JSON.stringify(fresh));
-  } catch {
-    /* quota dépassé — l'application fonctionne en mémoire pour la session */
+    // Une autre instance peut avoir initialisé entre la lecture et la création.
+    const actuelle=localStorage.getItem(KEY);
+    if (actuelle !== null) { protegerSource("conflit", actuelle); return fresh; }
+    const initiale=JSON.stringify(fresh); localStorage.setItem(KEY, initiale); derniereSource=initiale;
   }
+  catch { protegerSource("indisponible", null); }
   return fresh;
 }
 
@@ -142,17 +164,44 @@ export function getDB(): DBState {
 let persistError: string | null = null;
 let lastPersistedAt: string | null = null;
 
-function persist() {
+function sourceConforme(): boolean {
+  if (incidentStockage) return false;
+  if (derniereSource === undefined) return true; // Exécution hors navigateur.
+  let actuelle: string | null;
+  try { actuelle=localStorage.getItem(KEY); }
+  catch {
+    let copieMemoire: string | undefined;
+    try { copieMemoire=JSON.stringify(state, null, 2); } catch { /* copie indisponible */ }
+    protegerSource("indisponible", null, copieMemoire);
+    persistError = "stockage local inaccessible : écriture bloquée";
+    return false;
+  }
+  if (actuelle === derniereSource) return true;
+  let copieMemoire: string | undefined;
+  try { copieMemoire=JSON.stringify(state, null, 2); } catch { /* copie indisponible */ }
+  protegerSource("conflit", actuelle, copieMemoire);
+  persistError = "stockage local modifié dans un autre onglet : écriture bloquée";
+  return false;
+}
+
+function persist(candidate: DBState = state): boolean {
+  if (!sourceConforme()) return false;
+  // Hors navigateur, les tests ne disposent volontairement pas de localStorage.
+  if (typeof window === "undefined" && typeof localStorage === "undefined") return true;
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    const sortie=JSON.stringify(candidate);
+    localStorage.setItem(KEY, sortie);
+    derniereSource=sortie;
     persistError = null;
     lastPersistedAt = new Date().toISOString();
+    return true;
   } catch (e) {
     const err = e as { name?: string; message?: string };
     persistError =
       err?.name === "QuotaExceededError" || /quota/i.test(err?.message || "")
         ? "quota de stockage du navigateur dépassé"
         : err?.message || String(e);
+    return false;
   }
 }
 
@@ -181,20 +230,58 @@ function subscribe(cb: () => void): () => void {
  * (bug TOCTOU du pattern « read-then-clone »).
  */
 let chain: Promise<void> = Promise.resolve();
+let mutationsEnAttente = 0;
+
+const NOM_VERROU_LOCAL = "fimaac-local-store-v1";
+
+async function executerMutation(fn: (s: DBState) => void): Promise<void> {
+  const appliquer = () => {
+    if (incidentStockage) return;
+    const next: DBState = structuredClone(state);
+    fn(next);
+    state = next;
+    persist();
+    listeners.forEach((l) => l());
+  };
+  // Les instances récentes coopèrent ; les anciens onglets, imports directs et
+  // réinitialisations synchrones ne prennent pas ce verrou. Le contrôle de
+  // source reste obligatoire, y compris quand l'API n'existe pas.
+  if (typeof navigator === "undefined" || !navigator.locks?.request) { appliquer(); return; }
+  const controle = new AbortController();
+  let timeout: ReturnType<typeof setTimeout>;
+  const expiration = new Promise<never>((_, reject) => {
+    timeout = setTimeout(() => { controle.abort(); reject(new Error("verrou expiré")); }, 10000);
+  });
+  let acquis = false;
+  try {
+    const attente = navigator.locks.request(NOM_VERROU_LOCAL, { mode: "exclusive", signal: controle.signal }, () => {
+      // Même une implémentation qui ignore l'annulation ne peut appliquer
+      // tardivement une action déjà signalée comme non exécutée.
+      if (controle.signal.aborted || incidentStockage) return;
+      acquis = true;
+      clearTimeout(timeout);
+      appliquer();
+    });
+    await Promise.race([attente, expiration]);
+  } catch (error) {
+    if (acquis) throw error; // Une erreur métier ne doit pas être masquée comme un verrou.
+    let copie: string | null = null, copieMemoire: string | undefined;
+    try { copie=localStorage.getItem(KEY); } catch { /* source indisponible */ }
+    try { copieMemoire=JSON.stringify(state, null, 2); } catch { /* copie indisponible */ }
+    protegerSource("verrou", copie, copieMemoire);
+  } finally { clearTimeout(timeout!); }
+}
 
 export function mutate(fn: (s: DBState) => void): void {
+  if (incidentStockage) return;
+  mutationsEnAttente++;
   chain = chain
-    .then(() => {
-      const next: DBState = structuredClone(state);
-      fn(next);
-      state = next;
-      persist();
-      listeners.forEach((l) => l());
-    })
+    .then(() => executerMutation(fn))
     .catch((err) => {
       // Une mutation qui échoue ne casse jamais la file ni les suivantes.
       console.error("[FIMAAC] mutation échouée :", err);
-    });
+    })
+    .finally(() => { mutationsEnAttente--; });
 }
 
 /**
@@ -217,23 +304,41 @@ export function attendreMutations(): Promise<void> {
  */
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key !== KEY || !e.newValue) return;
+    if (incidentStockage || (e.key !== KEY && e.key !== null)) return;
+    // `clear()` émet key=null. Ne pas réécrire ensuite une base effacée ailleurs.
+    if (e.storageArea && e.storageArea !== localStorage) return;
+    // Capturer le travail en mémoire avant de bloquer ; il peut être incomplet
+    // et n'inclut pas les mutations encore en attente ni les fichiers originaux.
+    const copieMemoire = () => { try { return JSON.stringify(state, null, 2); } catch { return undefined; } };
+    let actuelle: string | null;
+    try { actuelle=localStorage.getItem(KEY); }
+    catch { protegerSource("indisponible", null, copieMemoire()); return; }
+    if (actuelle === derniereSource) return; // Événement retardé déjà pris en compte.
+    if (actuelle === null) { protegerSource("supprime", null, copieMemoire()); return; }
+    // Une écriture locale échouée reste en mémoire : ne pas la remplacer en silence.
+    if (persistError) { protegerSource("conflit", actuelle, copieMemoire()); return; }
     try {
-      const incoming = JSON.parse(e.newValue) as DBState;
-      if (incoming?.booted && incoming.version === DB_VERSION) {
-        state = incoming;
-        listeners.forEach((l) => l());
-      }
-    } catch {
-      /* événement storage illisible — ignoré */
+      const incoming = lireBase(actuelle);
+      // Ne jamais associer les fichiers de cette page à une base différente,
+      // ni rejouer une action en attente sur un état remplacé entre-temps.
+      if (mutationsEnAttente || contientOriginauxSession()) { protegerSource("conflit", actuelle, copieMemoire()); return; }
+      state = incoming;
+      derniereSource = actuelle;
+      listeners.forEach((l) => l());
+    } catch (error) {
+      protegerSource(error instanceof Error && error.message === "version" ? "version" : "illisible", actuelle, copieMemoire());
     }
   });
 }
 
-export function resetDB(): void {
-  state = seedDatabase();
-  persist();
+export function resetDB(): boolean {
+  // Ne pas remplacer une base alors qu'une action de l'ancien état est en attente.
+  if (mutationsEnAttente || !sourceConforme()) return false;
+  const next=seedDatabase();
+  if (!persist(next)) { listeners.forEach(l => l()); return false; }
+  state = next;
   listeners.forEach((l) => l());
+  return true;
 }
 
 export function exportDB(): string {
@@ -241,18 +346,44 @@ export function exportDB(): string {
 }
 
 export function importDB(json: string): boolean {
+  if (mutationsEnAttente || !sourceConforme()) return false;
   try {
-    const parsed = JSON.parse(json) as DBState & { version?: number };
-    if (!parsed || !parsed.booted) return false;
-    state = parsed.version === DB_VERSION
-      ? parsed
-      : migrate(parsed as unknown as Record<string, unknown>);
-    persist();
+    const next = lireBase(json);
+    if (!persist(next)) { listeners.forEach(l => l()); return false; }
+    state = next;
     listeners.forEach((l) => l());
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * Verrou non bloquant pour les remplacements demandés par l'interface.
+ * Les API synchrones restent disponibles aux tests : elles ne prennent pas ce
+ * verrou et ne doivent pas être utilisées par un écran de remplacement.
+ */
+async function remplacerAvecVerrou(action: () => boolean): Promise<boolean> {
+  if (incidentStockage || mutationsEnAttente) return false;
+  if (typeof navigator === "undefined" || !navigator.locks?.request) return action();
+  let actif = true;
+  let timeout: ReturnType<typeof setTimeout>;
+  const expiration = new Promise<boolean>(resolve => { timeout=setTimeout(() => { actif=false; resolve(false); }, 10000); });
+  try {
+    const operation=navigator.locks.request(NOM_VERROU_LOCAL, { mode: "exclusive", ifAvailable: true }, verrou => {
+      if (!actif || !verrou || incidentStockage || mutationsEnAttente) return false;
+      return action();
+    });
+    return await Promise.race([operation, expiration]);
+  } catch { return false; }
+  finally { actif=false; clearTimeout(timeout!); }
+}
+
+export function resetDBAvecVerrou(autorise: () => boolean): Promise<boolean> {
+  return remplacerAvecVerrou(() => autorise() && resetDB());
+}
+export function importDBAvecVerrou(json: string, autorise: () => boolean): Promise<boolean> {
+  return remplacerAvecVerrou(() => autorise() && importDB(json));
 }
 
 export function useDB(): DBState {
